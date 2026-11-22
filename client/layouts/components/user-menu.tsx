@@ -2,8 +2,9 @@ import { useAuthenticationErrorResolver } from '@nocobase/app-plugin-authenticat
 import { getAvatarInitials, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
-import { LogOut, UserRound } from 'lucide-react';
+import { KeyRound, LogOut, UserRound } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
+import { useNavigate } from 'react-router';
 
 import {
   DropdownMenu,
@@ -35,6 +36,7 @@ export function UserMenu(): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
   const resolveError = useAuthenticationErrorResolver();
+  const navigate = useNavigate();
 
   const name =
     identity?.fullName ||
@@ -75,6 +77,18 @@ export function UserMenu(): ReactElement {
             </p>
           ) : null}
         </div>
+        <DropdownMenuSeparator />
+        {/* NocoEdu: each person's own API keys (`client/pages/khoa-tich-hop/`). The account menu is where a page about
+            the signed-in account belongs; the sidebar holds the club's work and System settings its administration. */}
+        <DropdownMenuItem
+          onClick={() => {
+            void navigate('/khoa-tich-hop');
+          }}
+          className='gap-2'
+        >
+          <KeyRound className='size-4' />
+          {t('edu.khoaTichHop.menu')}
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <LanguageSwitcher />
         <ThemeSettings />

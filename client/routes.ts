@@ -298,6 +298,17 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/inbox',
   },
   {
+    // Each person's own API keys, reached from the account menu (`client/layouts/components/user-menu.tsx`). Every
+    // signed-in user may open it: Better Auth's `/api/auth/api-key/*` acts only on the caller's own keys and refuses a
+    // request made with a key, so the page needs no page grant of its own.
+    authz: 'skip',
+    auth: 'required',
+    breadcrumb: { title: 'edu.khoaTichHop.title' },
+    componentLoader: () => import('./pages/khoa-tich-hop/index.js'),
+    name: 'khoa-tich-hop',
+    path: '/khoa-tich-hop',
+  },
+  {
     auth: 'guest',
     authz: 'skip',
     componentLoader: () => import('./pages/auth/login.js'),

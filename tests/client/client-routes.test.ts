@@ -184,7 +184,8 @@ describe('app client routes', () => {
     // access is a new grant somebody has to be given.
     const resolved = resolveRoutes();
 
-    // The landing page and the inbox opted out of page authorization, so they are reachable by every signed-in user.
+    // The landing page, the inbox and the integration keys page opted out of page authorization, so they are reachable
+    // by every signed-in user (the keys page acts on the caller's own keys only).
     // Every NocoEdu page needs its own page grant, given by the NocoEdu permission sets; the Users and
     // Permission management pages stay behind the platform's own user and permission-set permissions.
     expect(pageAuthorizations(resolved.routes)).toEqual([
@@ -196,6 +197,7 @@ describe('app client routes', () => {
       { name: 'edu-kiemTra-chi-tiet', authorizedAs: 'edu.kiemTra' },
       { name: 'edu-phuHuynh', authorizedAs: 'edu.phuHuynh' },
       { name: 'inbox', authorizedAs: null },
+      { name: 'khoa-tich-hop', authorizedAs: null },
       // The sidebar sections, in menu order. Grouping the menu never changes the grant of a page.
       { name: 'edu-diemDanh', authorizedAs: 'edu.diemDanh' },
       { name: 'edu-nhanXet', authorizedAs: 'edu.nhanXet' },
@@ -230,11 +232,16 @@ describe('app client routes', () => {
       pagePaths(built.routes).filter((path) => path.startsWith('/settings')),
     ).toEqual(expect.arrayContaining(['/settings', '/settings/users']));
     for (const entry of pageAuthorizations(built.routes)) {
-      // Only the landing page, the inbox, edu-sao-luu and the settings home may skip page authorization.
+      // Only the landing page, the inbox, the integration keys page, edu-sao-luu and the settings home may skip page
+      // authorization.
       if (entry.authorizedAs === null)
-        expect(['home', 'inbox', 'settingsHome', 'edu-sao-luu']).toContain(
-          entry.name,
-        );
+        expect([
+          'home',
+          'inbox',
+          'khoa-tich-hop',
+          'settingsHome',
+          'edu-sao-luu',
+        ]).toContain(entry.name);
     }
     for (const loader of componentLoadersIn(built.routes))
       await expect(loader()).resolves.toMatchObject({
@@ -297,6 +304,19 @@ describe('app client routes', () => {
     );
     expect(pagePaths(resolveRoutes().routes)).toContain('/settings/sao-luu');
     expect(pagePaths(resolveRoutes().routes)).not.toContain('/sao-luu');
+  });
+
+  it('keeps the integration keys page out of the sidebar, reached from the account menu', () => {
+    const route = applicationRoutes[0].routes.find(
+      (candidate) => candidate.name === 'khoa-tich-hop',
+    );
+    expect(route).toMatchObject({
+      path: '/khoa-tich-hop',
+      auth: 'required',
+      authz: 'skip',
+      breadcrumb: { title: 'edu.khoaTichHop.title' },
+    });
+    expect(route).not.toHaveProperty('navigation');
   });
 
   it('keeps the inbox out of the application navigation', () => {

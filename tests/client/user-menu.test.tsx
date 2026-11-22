@@ -2,6 +2,7 @@ import { AppThemeProvider } from '../../client/theme/index.js';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { useLocation } from 'react-router';
 
 import { UserMenu } from '../../client/layouts/components/user-menu.js';
 import { renderAuthenticatedClient } from '../helpers/authenticated-client.js';
@@ -62,4 +63,25 @@ it('uses CJK name endings in the avatar while retaining the full account name an
     'https://example.test/avatar.png',
   );
   expect(trigger).not.toHaveTextContent('周');
+});
+
+function LocationProbe() {
+  return <span data-testid='location'>{useLocation().pathname}</span>;
+}
+
+it('opens the integration keys page from the account menu', async () => {
+  await renderAuthenticatedClient(
+    <AppThemeProvider>
+      <UserMenu />
+      <LocationProbe />
+    </AppThemeProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Open account menu' }));
+  await user.click(
+    within(screen.getByRole('menu')).getByRole('menuitem', {
+      name: 'Integration keys',
+    }),
+  );
+  expect(screen.getByTestId('location')).toHaveTextContent('/khoa-tich-hop');
 });
