@@ -20,6 +20,7 @@ import { EDU_KIEN_THUC_ROWS } from './edu-copy-kien-thuc.js';
 import { EDU_KIEM_TRA_ROWS } from './edu-copy-kiem-tra.js';
 import { EDU_PHIEU_BAO_ROWS } from './edu-copy-phieu-bao.js';
 import { EDU_HO_SO_ROWS } from './edu-copy-ho-so.js';
+import { EDU_KHOA_TICH_HOP_ROWS } from './edu-copy-khoa-tich-hop.js';
 
 type Row = readonly [key: string, vi: string, en: string, zh: string];
 
@@ -355,6 +356,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_KIEN_THUC_ROWS,
     ...EDU_KIEM_TRA_ROWS,
     ...EDU_PHIEU_BAO_ROWS,
+    ...EDU_KHOA_TICH_HOP_ROWS,
   ]) {
     const parts = row[0].split('.');
     let node = root;
