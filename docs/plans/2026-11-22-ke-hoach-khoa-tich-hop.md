@@ -80,3 +80,23 @@ khớp, ghi rõ lý do.
   `tests/client/client-routes.test.ts`, `page-permission-*`, `app-locale-coverage`, `layout-i18n`, `client-shell`,
   `header-hover`, `client-auth`, `edu-sao-luu`, `tests/project/agents-md.test.ts`.
 - Ảnh: trang mẫu dựng tĩnh bằng Vite, chụp bằng Edge ở 1280 px và 390 px (không tràn ngang, không lỗi JS).
+
+## 6. Kết quả triển khai (2026-11-22, ~16:40 giờ VN)
+
+- PR #58 qua CI (`check`, `postgres`), merge thành `main@bfd17a6`.
+- Sao lưu: `/root/backups/nocoedu-20261122-truoc-khoa-tich-hop/` — `nocoedu.dump` (711 KB), `storage.tgz` (14,6 MB);
+  image cũ tag `nocoedu-app:rollback-20261122`. Log build: `/root/backups/redeploy-khoa-tich-hop.log`.
+- Build `nocoedu-app:main` từ `bfd17a6` trên VPS, thay container `app` (CSDL giữ nguyên); healthy sau ~55 giây, log
+  không có dòng lỗi. Không có migration mới (bảng `apikey` đã có từ trước).
+- Ngay sau khi thay container, Traefik trả 404 "page not found" trong khoảng một phút rồi tự định tuyến lại; app trong
+  container trả 200 suốt thời gian đó.
+- Dữ liệu giữ nguyên: 174 học viên, 8 lớp, 0 API key (trước và sau).
+- Kiểm tra trên `https://nocoedu.dsc.edu.vn/main`: `/api/healthz` 200, `/khoa-tich-hop` 200; `POST /api/coSo/findMany`
+  không key → 401; key không tồn tại → 403 `INVALID_API_KEY` (lỗi của Better Auth cho key sai định dạng/không có);
+  `/api/auth/api-key/list` bằng key → 403; `/api/auth/list-sessions` bằng key → 403 `API_KEY_SESSION_FORBIDDEN`,
+  không key → 401.
+- Chưa kiểm trên bản thật: tạo/thu hồi một key thật qua giao diện (làm khi tạo key cho `nocofin-service`, bước 4 mục 4;
+  sau khi thu hồi, key đó phải nhận 401).
+
+Hoàn tác nếu cần: `docker tag nocoedu-app:rollback-20261122 nocoedu-app:main` rồi
+`docker compose -p compose-synthesize-online-firewall-897jlk up -d app` trong thư mục compose.
