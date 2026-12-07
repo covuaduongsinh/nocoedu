@@ -14,7 +14,7 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -68,6 +68,7 @@ const api = vi.fn(({ method, path, json, query }: ApiCall) => {
     const id = (json as { filter: { id: number } }).filter.id;
     return { data: students.find((row) => row.id === id) ?? null };
   }
+  if (path === 'goiHoc/taoMoi') return { data: { id: 3 } };
   if (path === 'lop/findMany')
     return { data: [{ id: 1, ma: 'L1', ten: 'Lớp Mẫu 01' }] };
   if (path === 'goiHoc/findMany' || path === 'goiHoc/count')
@@ -298,6 +299,51 @@ describe('tuition page', () => {
     expect(screen.getByRole('link', { name: 'Phiếu báo' })).toHaveAttribute(
       'href',
       expect.stringContaining('/hoc-vien/8?tab=hoc-phi&phieu=hien-tai'),
+    );
+  });
+
+  it('sells one of the three standard packages, 20 sessions by default, with the book money on its own line', async () => {
+    await render(<HocPhiPage />, '/hoc-phi?search=HS8', '/hoc-phi');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Bán gói học mới' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    const sessions = dialog.getByLabelText(/Số buổi học/u);
+    const price = dialog.getByLabelText(/Đơn giá mỗi buổi/u);
+    const preset = (count: number) =>
+      dialog.getByRole('button', { name: `${count} buổi` });
+    const line = (testId: string) => dialog.getByTestId(testId);
+
+    expect(preset(20)).toHaveAttribute('aria-pressed', 'true');
+    expect(sessions).toHaveValue(20);
+    expect(price).toHaveValue(150000);
+    expect(line('sell-tuition')).toHaveTextContent('3.000.000');
+    expect(line('sell-book')).toHaveTextContent('200.000');
+    expect(line('sell-grand')).toHaveTextContent('3.200.000');
+
+    await userEvent.click(preset(10));
+    expect(line('sell-tuition')).toHaveTextContent('1.500.000');
+    expect(line('sell-grand')).toHaveTextContent('1.700.000');
+
+    await userEvent.click(preset(40));
+    expect(line('sell-tuition')).toHaveTextContent('5.500.000');
+    expect(line('sell-book')).toHaveTextContent('Miễn phí');
+    expect(line('sell-grand')).toHaveTextContent('5.500.000');
+
+    // Still editable by hand; a count that is no standard package carries no book line.
+    await userEvent.clear(sessions);
+    await userEvent.type(sessions, '12');
+    expect(preset(40)).toHaveAttribute('aria-pressed', 'false');
+    expect(dialog.queryByTestId('sell-book')).not.toBeInTheDocument();
+
+    await userEvent.click(preset(40));
+    await userEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(callsTo('goiHoc/taoMoi')[0]?.json).toMatchObject({
+        hocVienId: 8,
+        soBuoi: 40,
+        donGia: 137500,
+      }),
     );
   });
 

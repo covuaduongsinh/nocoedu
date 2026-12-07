@@ -48,6 +48,10 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 
 import {
+  DEFAULT_PACKAGE,
+  STANDARD_PACKAGES,
+} from '../../../shared/edu-goi-chuan.js';
+import {
   canThuTableSource,
   thanhToanTableSource,
 } from '../../../shared/edu-table-sources.js';
@@ -384,6 +388,52 @@ function Suggestions(props: {
   );
 }
 
+function sellValues(pack: { soBuoi: number; donGia: number }): {
+  soBuoi: string;
+  donGia: string;
+} {
+  return { soBuoi: String(pack.soBuoi), donGia: String(pack.donGia) };
+}
+
+/**
+ * Tuition of the package being sold, with the book money of a standard session count on its own line. The book money is
+ * not saved with the package: it is recorded on the book page once it has really been received.
+ */
+function SellSummary(props: { soBuoi: string; donGia: string }): ReactElement {
+  const { t } = useTranslation();
+  const tuition = Number(props.soBuoi) * Number(props.donGia) || 0;
+  const book = STANDARD_PACKAGES.find(
+    (pack) => pack.soBuoi === Number(props.soBuoi),
+  )?.tienSach;
+  const money = (amount: number) =>
+    t('edu.common.money', { amount: formatMoney(amount) });
+  return (
+    <div className='space-y-1 rounded-lg bg-muted p-3 text-sm'>
+      <div data-testid='sell-tuition'>
+        {t('edu.hocPhi.sellTotal')}:{' '}
+        <strong className='text-base text-primary'>{money(tuition)}</strong>
+      </div>
+      {book === undefined ? null : (
+        <>
+          <div data-testid='sell-book'>
+            {t('edu.hocPhi.sellBook')}:{' '}
+            <strong>{book ? money(book) : t('edu.hocPhi.sellBookFree')}</strong>
+          </div>
+          <div data-testid='sell-grand'>
+            {t('edu.hocPhi.sellGrand')}:{' '}
+            <strong>{money(tuition + book)}</strong>
+          </div>
+          {book ? (
+            <p className='text-xs text-muted-foreground'>
+              {t('edu.hocPhi.sellBookNote')}
+            </p>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
 /** The student being served: their packages, with "sell a package", "take a payment" and the VietQR code. */
 function Served(props: {
   readonly studentId: number;
@@ -487,7 +537,7 @@ function Served(props: {
           {canSell ? (
             <Button
               size='sm'
-              onClick={() => setSell({ soBuoi: '12', donGia: '150000' })}
+              onClick={() => setSell(sellValues(DEFAULT_PACKAGE))}
             >
               <DollarSign className='h-3.5 w-3.5' />
               {t('edu.hocPhi.sellNew')}
@@ -596,6 +646,28 @@ function Served(props: {
             reload();
           }}
         >
+          <div
+            role='group'
+            aria-label={t('edu.hocPhi.sellPresets')}
+            className='grid grid-cols-3 gap-2'
+          >
+            {STANDARD_PACKAGES.map((pack) => {
+              const values = sellValues(pack);
+              const selected =
+                sell.soBuoi === values.soBuoi && sell.donGia === values.donGia;
+              return (
+                <Button
+                  key={pack.soBuoi}
+                  type='button'
+                  variant={selected ? 'default' : 'outline'}
+                  aria-pressed={selected}
+                  onClick={() => setSell(values)}
+                >
+                  {t('edu.hocPhi.sellPreset', { count: pack.soBuoi })}
+                </Button>
+              );
+            })}
+          </div>
           <TextField
             id='sell-so-buoi'
             label={t('edu.hocPhi.sellSessions')}
@@ -612,16 +684,7 @@ function Served(props: {
             required
             onChange={(donGia) => setSell({ ...sell, donGia })}
           />
-          <div className='rounded-lg bg-muted p-3 text-sm'>
-            {t('edu.hocPhi.sellTotal')}:{' '}
-            <strong className='text-base text-primary'>
-              {t('edu.common.money', {
-                amount: formatMoney(
-                  Number(sell.soBuoi) * Number(sell.donGia) || 0,
-                ),
-              })}
-            </strong>
-          </div>
+          <SellSummary soBuoi={sell.soBuoi} donGia={sell.donGia} />
         </FormDialog>
       ) : null}
 
