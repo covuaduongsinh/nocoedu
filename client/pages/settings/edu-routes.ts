@@ -1,4 +1,4 @@
-import { Database } from 'lucide-react';
+import { Bot, Database } from 'lucide-react';
 import {
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
@@ -31,6 +31,23 @@ const eduSettingsRoutes: AppClientRouteContribution =
       },
       breadcrumb: { title: 'edu.nav.saoLuu' },
       componentLoader: () => import('../edu/sao-luu.js'),
+    },
+    {
+      parent: SYSTEM_SETTINGS_CATEGORIES.automation,
+      name: 'edu-mcp-server',
+      path: '/mcp-server',
+      auth: 'required',
+      authz: {
+        resource: { type: 'settings', id: 'mcpServer.configuration' },
+        action: 'read',
+      },
+      navigation: {
+        title: 'edu.mcpServer.navTitle',
+        description: 'edu.mcpServer.navDescription',
+        icon: Bot,
+      },
+      breadcrumb: { title: 'edu.mcpServer.navTitle' },
+      componentLoader: () => import('./mcp-server.js'),
     },
   ]);
 

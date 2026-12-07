@@ -21,6 +21,7 @@ import { EDU_KIEM_TRA_ROWS } from './edu-copy-kiem-tra.js';
 import { EDU_PHIEU_BAO_ROWS } from './edu-copy-phieu-bao.js';
 import { EDU_HO_SO_ROWS } from './edu-copy-ho-so.js';
 import { EDU_KHOA_TICH_HOP_ROWS } from './edu-copy-khoa-tich-hop.js';
+import { EDU_MCP_SERVER_ROWS } from './edu-copy-mcp-server.js';
 
 type Row = readonly [key: string, vi: string, en: string, zh: string];
 
@@ -42,6 +43,8 @@ const ROWS: readonly Row[] = [
   ['common.choose', 'Chọn…', 'Choose…', '请选择'],
   ['common.yes', 'Có', 'Yes', '是'],
   ['common.no', 'Không', 'No', '否'],
+  ['common.tableView', 'Chế độ bảng', 'Table view', '表格视图'],
+  ['common.gridView', 'Chế độ thẻ', 'Card view', '卡片视图'],
   [
     'common.loadError',
     'Không tải được dữ liệu. Vui lòng thử lại.',
@@ -128,6 +131,7 @@ const ROWS: readonly Row[] = [
   ['status.dang_mo', 'Đang mở', 'Open', '开放'],
   ['status.da_dong', 'Đã đóng', 'Closed', '已关闭'],
   ['status.dang_hoc', 'Đang học', 'Studying', '在读'],
+  ['status.cho_xep_lop', 'Chờ xếp lớp', 'Waiting for class', '待分班'],
   ['status.tam_nghi', 'Tạm nghỉ', 'On break', '休学'],
   ['status.da_nghi', 'Đã nghỉ', 'Left', '已退出'],
 
@@ -357,6 +361,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_KIEM_TRA_ROWS,
     ...EDU_PHIEU_BAO_ROWS,
     ...EDU_KHOA_TICH_HOP_ROWS,
+    ...EDU_MCP_SERVER_ROWS,
   ]) {
     const parts = row[0].split('.');
     let node = root;

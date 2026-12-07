@@ -1,3 +1,4 @@
+import { pushConfig } from '@nocobase/app-plugin-notification-web-push/server';
 import { defineAuditConfig, type AuditConfig } from '@nocobase/audit';
 import agents from './agents.js';
 import mailers from './mailers.js';
@@ -29,7 +30,19 @@ import database from './database.js';
 import snowflake from './snowflake.js';
 import users from './users.js';
 
-const audit = defineAuditConfig();
+const audit = defineAuditConfig({
+  redact: {
+    fields: [
+      'soDienThoai',
+      'zalo',
+      'ngaySinh',
+      'password',
+      'token',
+      'secret',
+      'key',
+    ],
+  },
+});
 
 const defaultConfigs: AppConfigFactory<{
   agents: ReturnType<typeof agents>;
@@ -37,6 +50,7 @@ const defaultConfigs: AppConfigFactory<{
   auth: ReturnType<typeof auth>;
   authorization: ReturnType<typeof authorization>;
   notification: ReturnType<typeof notification>;
+  push: ReturnType<typeof pushConfig>;
   mail: ReturnType<typeof mail>;
   secrets: ReturnType<typeof secrets>;
   session: ReturnType<typeof session>;
@@ -64,6 +78,7 @@ const defaultConfigs: AppConfigFactory<{
   auth,
   authorization,
   notification,
+  push: pushConfig,
   mail,
   secrets,
   session,

@@ -1,29 +1,52 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
+import {
+  listQuery,
+  useTableViews,
+  type TableViewColumnSpec,
+} from '@nocobase/app-plugin-table-views/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Clock, Plus, School, UserCheck, Users } from 'lucide-react';
-import { useEffect, useState, type ReactElement } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  Clock,
+  LayoutGrid,
+  LayoutList,
+  Plus,
+  School,
+  UserCheck,
+  Users,
+} from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
+import { DataTable, DataTableColumnHeader } from '#components/data-table';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Button, buttonVariants } from '#components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '#components/ui/empty';
 
-import { InitialsAvatar, LevelBadge } from './edu-ui-parts.js';
+import { hocVienTableSource } from '../../../shared/edu-table-sources.js';
+import { InitialsAvatar, LevelBadge, MetricCard } from './edu-ui-parts.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import {
   LEVEL_KEYS,
   LEVEL_ORDER,
   post,
   text,
-  useListState,
-  usePagedRows,
+  todayVn,
   useRows,
+  useTableViewData,
   type Row,
 } from './kit.js';
 import { useGroupNames } from './nhom.js';
-import { ListPage } from './list-page.js';
 import { RowManage } from './sua-xoa.js';
 import { ExportCsv } from './xuat-csv.js';
 import { ImportCsv } from './nhap-csv.js';
@@ -42,15 +65,9 @@ export default function HocVienPage(): ReactElement {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const api = useApiClient();
-  const list = useListState();
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [activeTab, setActiveTab] = useState('all');
 
-  const { loaded, total, reload } = usePagedRows('hocVien', {
-    page: list.page,
-    search: list.applied,
-    searchFields: ['ma', 'hoTen'],
-  });
   const classes = useRows('lop').loaded;
   const branches = useRows('coSo').loaded;
   const { can: canCreate } = useCan({
@@ -107,307 +124,554 @@ export default function HocVienPage(): ReactElement {
     }
   }, [searchParams, setSearchParams]);
 
-  const classRows = classes.state === 'ready' ? classes.rows : [];
+  const classRows = useMemo(
+    () => (classes.state === 'ready' ? classes.rows : []),
+    [classes],
+  );
   const branchRows = branches.state === 'ready' ? branches.rows : [];
   const className = (id: unknown): string =>
     id == null
       ? t('edu.hocVien.noClass')
       : text(classRows.find((row) => row.id === id)?.ten);
 
-  const rawRows = loaded.state === 'ready' ? loaded.rows : [];
-  const groupName = useGroupNames(rawRows.map((row) => row.nhomId));
-  const activeStudents = rawRows.filter((r) => r.trangThai === 'dang_hoc');
-  const waitingStudents = rawRows.filter(
-    (r) => r.trangThai === 'cho_xep_lop' || r.lopId == null,
-  );
-  const otherStudents = rawRows.filter(
-    (r) => r.trangThai !== 'dang_hoc' && r.trangThai !== 'cho_xep_lop',
+  const viewColumns = useMemo<readonly TableViewColumnSpec<Row>[]>(
+    () => [
+      { id: 'ma', label: t('edu.hocVien.ma') },
+      { id: 'hoTen', label: t('edu.hocVien.hoTen') },
+      { id: 'namSinh', label: t('edu.hocVien.namSinh') },
+      {
+        id: 'levelKey',
+        label: t('edu.hocVien.level'),
+        options: LEVEL_KEYS.map((key) => ({
+          value: key,
+          label: t(`edu.level.${key}`),
+        })),
+      },
+      {
+        id: 'lopId',
+        label: t('edu.hocVien.lop'),
+        exportValue: (row) =>
+          row.lopId == null
+            ? t('edu.hocVien.noClass')
+            : text(classRows.find((c) => c.id === row.lopId)?.ten),
+      },
+      { id: 'soBuoiConLai', label: t('edu.hocVien.soBuoi') },
+      { id: 'nhomId', label: t('edu.nhom.label'), hidden: true },
+      {
+        id: 'trangThai',
+        label: t('edu.hocVien.trangThai'),
+        options: ['dang_hoc', 'cho_xep_lop', 'tam_nghi', 'da_nghi'].map(
+          (status) => ({
+            value: status,
+            label: t(`edu.status.${status}`, { defaultValue: status }),
+          }),
+        ),
+      },
+    ],
+    [classRows, t],
   );
 
-  const filteredRows =
-    loaded.state === 'ready'
-      ? activeTab === 'dang_hoc'
-        ? activeStudents
-        : activeTab === 'cho_xep_lop'
-          ? waitingStudents
-          : activeTab === 'other'
-            ? otherStudents
-            : rawRows
-      : [];
+  const baseListPath =
+    activeTab === 'all'
+      ? 'hocVien/bang'
+      : `hocVien/bang?tab=${encodeURIComponent(activeTab)}`;
 
-  const displayLoaded =
-    loaded.state === 'ready' ? { ...loaded, rows: filteredRows } : loaded;
+  const views = useTableViews<Row>({
+    source: hocVienTableSource,
+    columns: viewColumns,
+    defaultPageSize: 20,
+    export: canExport
+      ? { path: baseListPath, fileName: `hoc-vien-${todayVn()}.csv` }
+      : undefined,
+  });
+
+  const requestPath = listQuery(baseListPath, views.request);
+  const { rows, total, summary, listState, loading, reload } =
+    useTableViewData<Row>(requestPath, {
+      filtered: views.tableProps.filtered || activeTab !== 'all',
+    });
+
+  const groupName = useGroupNames(rows.map((row) => row.nhomId));
+  const totalAll = summary?.totalAll ?? total;
+  const dangHocCount =
+    summary?.dangHoc ?? rows.filter((r) => r.trangThai === 'dang_hoc').length;
+  const choXepLopCount =
+    summary?.choXepLop ??
+    rows.filter((r) => r.trangThai === 'cho_xep_lop' || r.lopId == null).length;
+  const otherCount =
+    summary?.other ??
+    rows.filter(
+      (r) => r.trangThai !== 'dang_hoc' && r.trangThai !== 'cho_xep_lop',
+    ).length;
+
+  const columns: ColumnDef<Row>[] = [
+    {
+      id: 'ma',
+      accessorKey: 'ma',
+      enableHiding: false,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('edu.hocVien.ma')} />
+      ),
+      cell: ({ row }) => (
+        <span className='font-mono text-xs'>{text(row.original.ma)}</span>
+      ),
+    },
+    {
+      id: 'hoTen',
+      accessorKey: 'hoTen',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('edu.hocVien.hoTen')} />
+      ),
+      cell: ({ row }) => (
+        <div className='flex items-center gap-2.5'>
+          <InitialsAvatar name={text(row.original.hoTen)} size='sm' />
+          <RecordLink to={`/hoc-vien/${row.original.id}`}>
+            {text(row.original.hoTen)}
+          </RecordLink>
+        </div>
+      ),
+    },
+    {
+      id: 'namSinh',
+      accessorKey: 'namSinh',
+      header: ({ column }) => (
+        <DataTableColumnHeader
+          column={column}
+          title={t('edu.hocVien.namSinh')}
+        />
+      ),
+    },
+    {
+      id: 'levelKey',
+      accessorKey: 'levelKey',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('edu.hocVien.level')} />
+      ),
+      cell: ({ row }) => (
+        <LevelBadge levelKey={row.original.levelKey} size='sm' />
+      ),
+    },
+    {
+      id: 'lopId',
+      accessorKey: 'lopId',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('edu.hocVien.lop')} />
+      ),
+      cell: ({ row }) =>
+        row.original.lopId != null ? (
+          <RecordLink to={`/lop/${text(row.original.lopId)}`}>
+            {className(row.original.lopId)}
+          </RecordLink>
+        ) : (
+          className(row.original.lopId)
+        ),
+    },
+    {
+      id: 'soBuoiConLai',
+      accessorKey: 'soBuoiConLai',
+      header: ({ column }) => (
+        <DataTableColumnHeader
+          column={column}
+          title={t('edu.hocVien.soBuoi')}
+        />
+      ),
+      cell: ({ row }) => (
+        <span className='tabular-nums font-medium'>
+          {Number(row.original.soBuoiConLai ?? 0)}
+        </span>
+      ),
+    },
+    {
+      id: 'nhomId',
+      accessorKey: 'nhomId',
+      enableSorting: false,
+      header: t('edu.nhom.label'),
+      cell: ({ row }) => groupName(row.original.nhomId),
+    },
+    {
+      id: 'trangThai',
+      accessorKey: 'trangThai',
+      header: ({ column }) => (
+        <DataTableColumnHeader
+          column={column}
+          title={t('edu.hocVien.trangThai')}
+        />
+      ),
+      cell: ({ row }) => (
+        <StatusBadge
+          tone={row.original.trangThai === 'dang_hoc' ? 'success' : 'neutral'}
+        >
+          {t(`edu.status.${text(row.original.trangThai)}`, {
+            defaultValue: text(row.original.trangThai),
+          })}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: 'actions',
+      enableSorting: false,
+      enableHiding: false,
+      header: () => null,
+      cell: ({ row }) => (
+        <div className='flex flex-wrap items-center justify-end gap-1.5'>
+          {canLevelUp ? (
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={Number(row.original.levelOrder) >= 6}
+              onClick={() =>
+                setLevelUp({
+                  row: row.original,
+                  levelKey:
+                    LEVEL_KEYS[Math.min(Number(row.original.levelOrder), 5)] ??
+                    'ma',
+                })
+              }
+            >
+              {t('edu.hocVien.levelUp')}
+            </Button>
+          ) : null}
+          {canAddParent ? (
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={() => setParent({ row: row.original, form: NEW_PARENT })}
+            >
+              {t('edu.hocVien.addParent')}
+            </Button>
+          ) : null}
+          <Link
+            to={`/hoc-vien/${row.original.id}?tab=buoi-hoc`}
+            className={buttonVariants({
+              variant: 'outline',
+              size: 'sm',
+              className: 'h-8 px-2 text-xs font-medium text-primary',
+            })}
+          >
+            {t('edu.hoSo.tab.buoi-hoc')}
+          </Link>
+          <RowManage kind='hocVien' row={row.original} onChanged={reload} />
+        </div>
+      ),
+    },
+  ];
+
+  const tabs = [
+    { key: 'all', label: 'Tất cả học viên', count: totalAll },
+    { key: 'dang_hoc', label: 'Đang học', count: dangHocCount },
+    { key: 'cho_xep_lop', label: 'Chờ xếp lớp', count: choXepLopCount },
+    { key: 'other', label: 'Bảo lưu / Khác', count: otherCount },
+  ];
 
   return (
     <>
-      <ListPage
-        title={t('edu.hocVien.title')}
-        description={t('edu.hocVien.description')}
-        emptyTitle={t('edu.hocVien.empty')}
-        emptyHint={t('edu.hocVien.emptyHint')}
-        loaded={displayLoaded}
-        onRetry={reload}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        metrics={[
-          {
-            label: 'Tổng số học viên',
-            value: total,
-            sub: 'Học viên trong danh mục',
-            icon: Users,
-            tone: 'primary',
-          },
-          {
-            label: 'Đang theo học',
-            value: activeStudents.length,
-            sub: 'Đang sinh hoạt tại lớp',
-            icon: UserCheck,
-            tone: 'success',
-          },
-          {
-            label: 'Chờ xếp lớp',
-            value: waitingStudents.length,
-            sub: 'Cần phân lớp học',
-            icon: Clock,
-            tone: 'warning',
-          },
-          {
-            label: 'Lớp học hiện có',
-            value: classRows.length,
-            sub: 'Các lớp đang mở',
-            icon: School,
-            tone: 'info',
-          },
-        ]}
-        tabs={[
-          { key: 'all', label: 'Tất cả học viên', count: total },
-          { key: 'dang_hoc', label: 'Đang học', count: activeStudents.length },
-          {
-            key: 'cho_xep_lop',
-            label: 'Chờ xếp lớp',
-            count: waitingStudents.length,
-          },
-          {
-            key: 'other',
-            label: 'Bảo lưu / Khác',
-            count: otherStudents.length,
-          },
-        ]}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        renderGridItem={(row: Row) => (
-          <Card
-            key={row.id}
-            className='group relative flex flex-col justify-between overflow-hidden transition-all duration-200 hover:border-primary/40 hover:shadow-sm'
-          >
-            <CardHeader className='pb-3'>
-              <div className='flex items-start justify-between gap-2'>
-                <div className='flex items-center gap-3'>
-                  <InitialsAvatar name={text(row.hoTen)} size='md' />
-                  <div className='space-y-0.5'>
-                    <CardTitle className='text-base font-semibold text-foreground'>
-                      <RecordLink to={`/hoc-vien/${row.id}`}>
-                        {text(row.hoTen)}
-                      </RecordLink>
-                    </CardTitle>
-                    <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-                      <span className='font-mono'>{text(row.ma)}</span>
-                      <span>·</span>
-                      <span>{text(row.namSinh)}</span>
-                    </div>
-                  </div>
-                </div>
-                <LevelBadge levelKey={row.levelKey} size='sm' />
+      <PageContainer className='mx-auto max-w-6xl space-y-6 pb-16'>
+        <PageHeader
+          title={t('edu.hocVien.title')}
+          description={t('edu.hocVien.description')}
+          actions={
+            canCreate || canImport || canExport ? (
+              <div className='flex flex-wrap gap-2'>
+                {canExport ? <ExportCsv /> : null}
+                {canImport ? <ImportCsv onImported={reload} /> : null}
+                {canCreate ? (
+                  <Button
+                    onClick={() => setStudent(NEW_STUDENT)}
+                    className='gap-1.5'
+                  >
+                    <Plus className='h-4 w-4' />
+                    <span>{t('edu.hocVien.new')}</span>
+                  </Button>
+                ) : null}
               </div>
-            </CardHeader>
+            ) : null
+          }
+        />
 
-            <CardContent className='space-y-3 pt-0'>
-              <div className='space-y-1.5 text-xs text-muted-foreground'>
-                <div className='flex items-center justify-between'>
-                  <span className='flex items-center gap-1.5'>
-                    <School className='h-3.5 w-3.5' />
-                    <span>{className(row.lopId)}</span>
-                  </span>
-                  <StatusBadge
-                    size='sm'
-                    tone={row.trangThai === 'dang_hoc' ? 'success' : 'neutral'}
-                  >
-                    {t(`edu.status.${text(row.trangThai)}`)}
-                  </StatusBadge>
-                </div>
-              </div>
+        <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+          <MetricCard
+            title='Tổng số học viên'
+            value={totalAll}
+            subtitle='Học viên trong danh mục'
+            icon={Users}
+            tone='primary'
+          />
+          <MetricCard
+            title='Đang theo học'
+            value={dangHocCount}
+            subtitle='Đang sinh hoạt tại lớp'
+            icon={UserCheck}
+            tone='success'
+          />
+          <MetricCard
+            title='Chờ xếp lớp'
+            value={choXepLopCount}
+            subtitle='Cần phân lớp học'
+            icon={Clock}
+            tone='warning'
+          />
+          <MetricCard
+            title='Lớp học hiện có'
+            value={classRows.length}
+            subtitle='Các lớp đang mở'
+            icon={School}
+            tone='info'
+          />
+        </div>
 
-              <div className='flex items-center justify-between border-t pt-3'>
-                <div className='flex items-center gap-1.5'>
-                  <Link
-                    to={`/hoc-vien/${row.id}`}
-                    className={buttonVariants({
-                      variant: 'outline',
-                      size: 'sm',
-                      className: 'h-7 text-xs',
-                    })}
-                  >
-                    {t('edu.nav.hoSo360')}
-                  </Link>
-                  <Link
-                    to={`/hoc-vien/${row.id}?tab=buoi-hoc`}
-                    className={buttonVariants({
-                      variant: 'ghost',
-                      size: 'sm',
-                      className: 'h-7 text-xs text-primary font-medium',
-                    })}
-                  >
-                    {t('edu.hoSo.tab.buoi-hoc')}
-                  </Link>
-                  <Link
-                    to={`/hoc-phi?search=${encodeURIComponent(text(row.ma))}`}
-                    className={buttonVariants({
-                      variant: 'ghost',
-                      size: 'sm',
-                      className: 'h-7 text-xs text-muted-foreground',
-                    })}
-                  >
-                    {t('edu.hoSo.collect')}
-                  </Link>
-                </div>
-                <div className='flex items-center gap-1'>
-                  {canLevelUp ? (
-                    <Button
-                      size='sm'
-                      variant='ghost'
-                      className='h-7 px-2 text-xs'
-                      disabled={Number(row.levelOrder) >= 6}
-                      onClick={() =>
-                        setLevelUp({
-                          row,
-                          levelKey:
-                            LEVEL_KEYS[Math.min(Number(row.levelOrder), 5)] ??
-                            'ma',
-                        })
-                      }
-                    >
-                      {t('edu.hocVien.levelUp')}
-                    </Button>
-                  ) : null}
-                  <RowManage kind='hocVien' row={row} onChanged={reload} />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-        paging={{ page: list.page, total, onPage: list.setPage }}
-        search={{
-          value: list.search,
-          label: t('edu.common.search'),
-          onChange: list.setSearch,
-        }}
-        actions={
-          canCreate || canImport || canExport ? (
-            <div className='flex flex-wrap gap-2'>
-              {canExport ? <ExportCsv /> : null}
-              {canImport ? <ImportCsv onImported={reload} /> : null}
-              {canCreate ? (
-                <Button
-                  onClick={() => setStudent(NEW_STUDENT)}
-                  className='gap-1.5'
+        <div className='flex flex-wrap items-center justify-between gap-3 border-b pb-3'>
+          <div className='flex flex-wrap items-center gap-1'>
+            {tabs.map((tab) => {
+              const active = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type='button'
+                  onClick={() => setActiveTab(tab.key)}
+                  className={
+                    active
+                      ? 'flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground shadow-sm transition-all'
+                      : 'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-all hover:bg-muted/80 hover:text-foreground'
+                  }
                 >
-                  <Plus className='h-4 w-4' />
-                  <span>{t('edu.hocVien.new')}</span>
-                </Button>
-              ) : null}
-            </div>
-          ) : null
-        }
-        columns={[
-          { key: 'ma', label: t('edu.hocVien.ma') },
-          {
-            key: 'hoTen',
-            label: t('edu.hocVien.hoTen'),
-            render: (row) => (
-              <div className='flex items-center gap-2.5'>
-                <InitialsAvatar name={text(row.hoTen)} size='sm' />
-                <RecordLink to={`/hoc-vien/${row.id}`}>
-                  {text(row.hoTen)}
-                </RecordLink>
-              </div>
-            ),
-          },
-          { key: 'namSinh', label: t('edu.hocVien.namSinh') },
-          {
-            key: 'levelKey',
-            label: t('edu.hocVien.level'),
-            render: (row) => <LevelBadge levelKey={row.levelKey} size='sm' />,
-          },
-          {
-            key: 'lopId',
-            label: t('edu.hocVien.lop'),
-            render: (row) =>
-              row.lopId != null ? (
-                <RecordLink to={`/lop/${text(row.lopId)}`}>
-                  {className(row.lopId)}
-                </RecordLink>
-              ) : (
-                className(row.lopId)
-              ),
-          },
-          {
-            key: 'nhom',
-            label: t('edu.nhom.label'),
-            render: (row) => groupName(row.nhomId),
-          },
-          {
-            key: 'trangThai',
-            label: t('edu.hocVien.trangThai'),
-            render: (row) => (
-              <StatusBadge
-                tone={row.trangThai === 'dang_hoc' ? 'success' : 'neutral'}
-              >
-                {t(`edu.status.${text(row.trangThai)}`)}
-              </StatusBadge>
-            ),
-          },
-        ]}
-        rowActions={(row) => (
-          <div className='flex flex-wrap items-center justify-end gap-1.5'>
-            {canLevelUp ? (
-              <Button
-                size='sm'
-                variant='outline'
-                disabled={Number(row.levelOrder) >= 6}
-                onClick={() =>
-                  setLevelUp({
-                    row,
-                    levelKey:
-                      LEVEL_KEYS[Math.min(Number(row.levelOrder), 5)] ?? 'ma',
-                  })
-                }
-              >
-                {t('edu.hocVien.levelUp')}
-              </Button>
-            ) : null}
-            {canAddParent ? (
-              <Button
-                size='sm'
-                variant='outline'
-                onClick={() => setParent({ row, form: NEW_PARENT })}
-              >
-                {t('edu.hocVien.addParent')}
-              </Button>
-            ) : null}
-            <Link
-              to={`/hoc-vien/${row.id}?tab=buoi-hoc`}
-              className={buttonVariants({
-                variant: 'outline',
-                size: 'sm',
-                className: 'h-8 px-2 text-xs text-primary font-medium',
-              })}
-            >
-              {t('edu.hoSo.tab.buoi-hoc')}
-            </Link>
-            <RowManage kind='hocVien' row={row} onChanged={reload} />
+                  <span>{tab.label}</span>
+                  <span
+                    className={
+                      active
+                        ? 'ml-1 rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-[11px] font-bold text-primary-foreground'
+                        : 'ml-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground'
+                    }
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
+          <div className='flex items-center gap-1 rounded-lg border bg-muted/40 p-1'>
+            <Button
+              type='button'
+              variant={viewMode === 'table' ? 'secondary' : 'ghost'}
+              size='icon-sm'
+              aria-label={t('edu.common.tableView', {
+                defaultValue: 'Chế độ bảng',
+              })}
+              onClick={() => setViewMode('table')}
+              className='h-7 w-7 rounded-md'
+            >
+              <LayoutList className='h-4 w-4' />
+            </Button>
+            <Button
+              type='button'
+              variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
+              size='icon-sm'
+              aria-label={t('edu.common.gridView', {
+                defaultValue: 'Chế độ thẻ',
+              })}
+              onClick={() => setViewMode('grid')}
+              className='h-7 w-7 rounded-md'
+            >
+              <LayoutGrid className='h-4 w-4' />
+            </Button>
+          </div>
+        </div>
+
+        {viewMode === 'grid' ? (
+          rows.length === 0 && !loading ? (
+            <Empty className='border'>
+              <EmptyHeader>
+                <EmptyTitle>{t('edu.hocVien.empty')}</EmptyTitle>
+                <EmptyDescription>
+                  {t('edu.hocVien.emptyHint')}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <div className='space-y-4'>
+              <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
+                {rows.map((row: Row) => (
+                  <Card
+                    key={row.id}
+                    className='group relative flex flex-col justify-between overflow-hidden transition-all duration-200 hover:border-primary/40 hover:shadow-sm'
+                  >
+                    <CardHeader className='pb-3'>
+                      <div className='flex items-start justify-between gap-2'>
+                        <div className='flex items-center gap-3'>
+                          <InitialsAvatar name={text(row.hoTen)} size='md' />
+                          <div className='space-y-0.5'>
+                            <CardTitle className='text-base font-semibold text-foreground'>
+                              <RecordLink to={`/hoc-vien/${row.id}`}>
+                                {text(row.hoTen)}
+                              </RecordLink>
+                            </CardTitle>
+                            <div className='flex items-center gap-2 text-xs text-muted-foreground'>
+                              <span className='font-mono'>{text(row.ma)}</span>
+                              <span>·</span>
+                              <span>{text(row.namSinh)}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <LevelBadge levelKey={row.levelKey} size='sm' />
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className='space-y-3 pt-0'>
+                      <div className='space-y-1.5 text-xs text-muted-foreground'>
+                        <div className='flex items-center justify-between'>
+                          <span className='flex items-center gap-1.5'>
+                            <School className='h-3.5 w-3.5' />
+                            <span>{className(row.lopId)}</span>
+                          </span>
+                          <StatusBadge
+                            size='sm'
+                            tone={
+                              row.trangThai === 'dang_hoc'
+                                ? 'success'
+                                : 'neutral'
+                            }
+                          >
+                            {t(`edu.status.${text(row.trangThai)}`, {
+                              defaultValue: text(row.trangThai),
+                            })}
+                          </StatusBadge>
+                        </div>
+                      </div>
+
+                      <div className='flex items-center justify-between border-t pt-3'>
+                        <div className='flex items-center gap-1.5'>
+                          <Link
+                            to={`/hoc-vien/${row.id}`}
+                            className={buttonVariants({
+                              variant: 'outline',
+                              size: 'sm',
+                              className: 'h-7 text-xs',
+                            })}
+                          >
+                            {t('edu.nav.hoSo360')}
+                          </Link>
+                          <Link
+                            to={`/hoc-vien/${row.id}?tab=buoi-hoc`}
+                            className={buttonVariants({
+                              variant: 'ghost',
+                              size: 'sm',
+                              className: 'h-7 text-xs font-medium text-primary',
+                            })}
+                          >
+                            {t('edu.hoSo.tab.buoi-hoc')}
+                          </Link>
+                          <Link
+                            to={`/hoc-phi?search=${encodeURIComponent(text(row.ma))}`}
+                            className={buttonVariants({
+                              variant: 'ghost',
+                              size: 'sm',
+                              className: 'h-7 text-xs text-muted-foreground',
+                            })}
+                          >
+                            {t('edu.hoSo.collect')}
+                          </Link>
+                        </div>
+                        <div className='flex items-center gap-1'>
+                          {canLevelUp ? (
+                            <Button
+                              size='sm'
+                              variant='ghost'
+                              className='h-7 px-2 text-xs'
+                              disabled={Number(row.levelOrder) >= 6}
+                              onClick={() =>
+                                setLevelUp({
+                                  row,
+                                  levelKey:
+                                    LEVEL_KEYS[
+                                      Math.min(Number(row.levelOrder), 5)
+                                    ] ?? 'ma',
+                                })
+                              }
+                            >
+                              {t('edu.hocVien.levelUp')}
+                            </Button>
+                          ) : null}
+                          <RowManage
+                            kind='hocVien'
+                            row={row}
+                            onChanged={reload}
+                          />
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+              <div className='flex items-center justify-between gap-3 border-t pt-3 text-sm'>
+                <span className='text-muted-foreground'>
+                  {t('dataTable.pageOf', {
+                    page: views.tableProps.paginationState.pageIndex + 1,
+                    pageCount: Math.max(
+                      1,
+                      Math.ceil(
+                        total / views.tableProps.paginationState.pageSize,
+                      ),
+                    ),
+                  })}
+                </span>
+                <div className='flex items-center gap-2'>
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    disabled={views.tableProps.paginationState.pageIndex <= 0}
+                    onClick={() =>
+                      views.tableProps.onPaginationChange((prev) => ({
+                        ...prev,
+                        pageIndex: Math.max(0, prev.pageIndex - 1),
+                      }))
+                    }
+                  >
+                    {t('dataTable.previousPage')}
+                  </Button>
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    disabled={
+                      views.tableProps.paginationState.pageIndex + 1 >=
+                      Math.max(
+                        1,
+                        Math.ceil(
+                          total / views.tableProps.paginationState.pageSize,
+                        ),
+                      )
+                    }
+                    onClick={() =>
+                      views.tableProps.onPaginationChange((prev) => ({
+                        ...prev,
+                        pageIndex: prev.pageIndex + 1,
+                      }))
+                    }
+                  >
+                    {t('dataTable.nextPage')}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )
+        ) : (
+          <DataTable
+            columns={columns}
+            data={rows}
+            rowCount={total}
+            listState={listState}
+            loading={loading}
+            loadingIdentity={requestPath}
+            onRetry={reload}
+            getRowId={(row) => String(row.id)}
+            getColumnLabel={(col) =>
+              views.tableProps.views.labelOf(col.id) ??
+              views.tableProps.views.nameOf(col.id)
+            }
+            showSelectedCount={false}
+            emptyMessage={t('edu.hocVien.empty')}
+            {...views.tableProps}
+          />
         )}
-      />
+      </PageContainer>
 
       {student ? (
         <FormDialog

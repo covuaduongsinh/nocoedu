@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
+import { describeAudit } from '@nocobase/audit';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -254,6 +255,11 @@ export default [
           ...apiErrorResponses,
         },
       }),
+      describeAudit({
+        resource: 'eduLienHe',
+        action: 'crmLeadSync',
+        redact: { fields: ['soDienThoai', 'zalo'] },
+      }),
       apiValidator('json', CrmLeadInput),
       async (c) => {
         const input = c.req.valid('json');
@@ -398,6 +404,11 @@ export default [
         'Restore system database from JSON backup snapshot',
         'restoreBackupJson',
       ),
+      describeAudit({
+        resource: 'eduHeThong',
+        action: 'restoreBackupJson',
+        captureBody: false,
+      }),
       needs('edu.heThong', 'restore'),
       apiValidator('json', BackupImportInput),
       async (c) => {
@@ -533,6 +544,11 @@ export default [
     router.post(
       '/diemDanh/xuatCsv',
       declare('Export attendance records to CSV', 'exportAttendanceCsv'),
+      describeAudit({
+        resource: 'eduDiemDanh',
+        action: 'exportAttendanceCsv',
+        captureBody: false,
+      }),
       needs('edu.baoCao', 'export'),
       apiValidator('json', DiemDanhExportInput),
       async (c) => {
@@ -708,6 +724,11 @@ export default [
     router.post(
       '/hocPhi/xuatCsv',
       declare('Export tuition summary and packages to CSV', 'exportTuitionCsv'),
+      describeAudit({
+        resource: 'eduGoiHoc',
+        action: 'exportTuitionCsv',
+        captureBody: false,
+      }),
       needs('edu.baoCao', 'export'),
       apiValidator('json', HocPhiExportInput),
       async (c) => {

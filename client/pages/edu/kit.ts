@@ -1,8 +1,10 @@
 import {
   ApiClientError,
   createUuid,
+  resolveListState,
   useApiClient,
   type ApiClient,
+  type ListState,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -446,4 +448,90 @@ export function useRequest<T>(
 /** Today in Vietnam as `YYYY-MM-DD`, the club's calendar day. */
 export function todayVn(): string {
   return new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+}
+
+export interface TableViewPageMeta {
+  readonly page?: number;
+  readonly pageSize?: number;
+  readonly total?: number;
+  readonly summary?: Readonly<Record<string, number>>;
+}
+
+export interface TableViewPayload<T> {
+  readonly data: readonly T[];
+  readonly meta?: TableViewPageMeta;
+}
+
+/**
+ * Fetches one Table Views GET endpoint whenever `path` or `reloadKey` changes, returning the rows, total, optional
+ * summary counters, and the framework's `ListState` for `DataTable`.
+ */
+export function useTableViewData<T>(
+  path: string,
+  options: {
+    readonly filtered?: boolean;
+    readonly reloadKey?: number;
+  } = {},
+): {
+  rows: readonly T[];
+  total: number;
+  summary: Readonly<Record<string, number>> | undefined;
+  listState: ListState;
+  loading: boolean;
+  reload: () => void;
+} {
+  const api = useApiClient();
+  const [version, setVersion] = useState(0);
+  const queryKey = `${path}:${options.reloadKey ?? 0}:${version}`;
+  const [snapshot, setSnapshot] = useState<{
+    key: string;
+    data?: TableViewPayload<T>;
+    error?: unknown;
+  }>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void api
+      .request<TableViewPayload<T>>({ path, signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setSnapshot({ key: queryKey, data });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setSnapshot((prev) => ({
+            key: queryKey,
+            data: prev?.data,
+            error,
+          }));
+        }
+      });
+    return () => controller.abort();
+  }, [api, path, queryKey]);
+
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const isCurrent = snapshot?.key === queryKey;
+  const rows = snapshot?.data?.data ?? [];
+  const total = Number(snapshot?.data?.meta?.total ?? rows.length) || 0;
+  const isFetching = !isCurrent;
+  const listState = resolveListState(
+    {
+      data: snapshot?.data,
+      error: isCurrent ? snapshot?.error : undefined,
+      isPending: snapshot?.data === undefined && !isCurrent,
+      isFetching,
+      isPlaceholderData: snapshot?.data !== undefined && isFetching,
+    },
+    rows.length,
+    options.filtered,
+  );
+  return {
+    rows,
+    total,
+    summary: snapshot?.data?.meta?.summary,
+    listState,
+    loading: isFetching,
+    reload,
+  };
 }
