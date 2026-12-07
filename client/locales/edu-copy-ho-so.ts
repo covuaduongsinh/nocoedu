@@ -518,6 +518,22 @@ export const EDU_HO_SO_ROWS: readonly Row[] = [
     '每节单价（越南盾）',
   ],
   ['hocPhi.sellTotal', 'Tổng học phí', 'Total', '学费合计'],
+  ['hocPhi.sellPresets', 'Gói chuẩn', 'Standard packages', '标准课时包'],
+  [
+    'hocPhi.sellPreset',
+    '{{count}} buổi',
+    '{{count}} sessions',
+    '{{count}}课时',
+  ],
+  ['hocPhi.sellBook', 'Tiền sách', 'Book money', '书费'],
+  ['hocPhi.sellBookFree', 'Miễn phí', 'Free', '免费'],
+  ['hocPhi.sellGrand', 'Tổng phải thu', 'Total to collect', '应收合计'],
+  [
+    'hocPhi.sellBookNote',
+    'Tiền sách không nằm trong gói học. Thu xong ghi ở trang Phát sách.',
+    'Book money is not part of the package. Record it on the book page once received.',
+    '书费不含在课时包内，收款后请在发书页面登记。',
+  ],
   [
     'hocPhi.payTitle',
     'Xác nhận thu tiền học phí',
