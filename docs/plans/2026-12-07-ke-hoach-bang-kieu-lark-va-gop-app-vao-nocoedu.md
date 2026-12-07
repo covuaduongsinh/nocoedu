@@ -3,6 +3,7 @@
 - Lập: 07/12/2026, COS Công nghệ. Người duyệt: Thầy Phùng Đức Tường.
 - Yêu cầu của Thầy (07/12): (1) lấy điểm mạnh trình bày dạng bảng của NocoBase v2 (gần Larkbase) đưa vào NocoEdu (NocoBase 3); (2) gộp các app đang dùng vào một app NocoEdu cho gọn, dễ đồng bộ.
 - Kho: `covuaduongsinh/nocoedu`, bản mẫu `2.0.0-beta.11` (lên production 07/12, container `nocoedu-app:main`).
+- **Cập nhật 07/12 (Thầy chốt): làm Phần A (bảng kiểu Lark) trên NocoEdu hiện tại trước. Phần B (gộp app) tạm hoãn, chưa làm gì; xét lại sau khi Phần A chạy ổn.**
 - File này không chứa tên, SĐT học viên/phụ huynh hay khóa bí mật.
 
 ## 1. Kết luận
@@ -24,18 +25,21 @@ Nguyên tắc: mở rộng `#components/data-table` (không viết bảng mới)
 
 | # | Tính năng (như Larkbase) | Có chưa | Ưu tiên |
 |---|---|---|---|
+| A0 | Đưa màn Lớp, Cần thu sang bảng chung `DataTable` (hiện chưa dùng); Điểm danh giữ màn nhập riêng | Chưa | **Làm đầu tiên** |
 | A1 | View lưu sẵn theo người/nhóm, chia sẻ view | Có (`table-views`) – mở rộng cho Lớp, Điểm danh, Phụ huynh, Tuyển sinh | Đợt 1 |
 | A2 | **Sửa ô trực tiếp** (chữ, số, ngày, chọn), Enter lưu, Esc hủy, báo lỗi tại ô | Chưa | Đợt 1 |
 | A3 | **Nhóm theo cột** (cơ sở, lớp, trạng thái) có thu/mở nhóm, đếm | Chưa | Đợt 1 |
 | A4 | **Dòng tổng** cuối cột (tổng tiền, đếm, trung bình), theo bộ lọc | Chưa | Đợt 1 |
-| A5 | Ghim cột trái, ghim tiêu đề, mật độ dòng | Chưa | Đợt 1 |
+| A5 | Ghim tiêu đề khi cuộn (ghim cột trái, mật độ dòng đã có) | Một phần | Đợt 1 |
 | A6 | Mở dòng thành ngăn kéo chi tiết (sửa đủ trường, xem lịch sử) | Một phần (trang chi tiết) | Đợt 1 |
 | A7 | View **Kanban** (kéo thả trạng thái: tuyển sinh, chăm sóc) | Chưa | Đợt 2 |
 | A8 | View **Lịch** (buổi học, giải đấu) | Chưa | Đợt 2 |
 | A9 | Dán nhiều ô từ Excel/Lark, chọn vùng ô, sửa hàng loạt | Chưa (có nhập CSV) | Đợt 2 |
 | — | Tự tạo bảng/trường mới không cần code (lõi no-code v2) | **Không làm** | Thay bằng: Dev thêm trường theo yêu cầu, 1–2 ngày/lần |
 
-## 4. Phần B — Gộp app
+Quy tắc sửa ô (UX 07/12): tiền, học phí, số buổi, cấp độ **không** sửa tại ô; Sổ quỹ chỉ đọc; điện thoại sửa qua form. Trước khi làm A2 phải kiểm có audit ở đường sửa bản ghi.
+
+## 4. Phần B — Gộp app (TẠM HOÃN theo quyết định 07/12)
 
 | App | Việc của nó | Xử lý | Đợt |
 |---|---|---|---|
