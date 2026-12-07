@@ -405,7 +405,7 @@ describe('parents of students already in NocoEdu', () => {
     expect(p.phuHuynh.map((row) => row.soDienThoai)).toEqual(['0900000001']);
     const data = fixtureData();
     const contact = data.contact.find((r) => r.recordId === IDS.contactMe);
-    (contact?.fields as Record<string, unknown>)['Số đt'] = 900000001;
+    (contact!.fields as Record<string, unknown>)['Số đt'] = 900000001;
     const numeric = lapKeHoach(data, EMPTY_STATE, {
       unexcusedAbsenceDeducts: false,
     });
@@ -482,7 +482,7 @@ describe('what is printed', () => {
     const data = fixtureData();
     const contact = data.contact.find((r) => r.recordId === IDS.contactMe);
     // A phone number that is not a mobile number: the parent is left out and the student keeps a warning.
-    (contact?.fields as Record<string, unknown>)['Số đt'] = '0900 000';
+    (contact!.fields as Record<string, unknown>)['Số đt'] = '0900 000';
     const p = lapKeHoach(data, EMPTY_STATE, { unexcusedAbsenceDeducts: false });
     expect(p.problems).toContainEqual({
       table: 'phuHuynh',
