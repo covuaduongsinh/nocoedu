@@ -66,7 +66,7 @@ Trang chủ (theo vai trò: lớp hôm nay, buổi chưa điểm danh, học vi�
 
 ## Nhập học viên từ CSV
 
-`EDU_IMPORT_CSV=/đường/dẫn/tuyệt/đối/ngoài/repo/hoc-vien.csv pnpm nocobase app edu import-hoc-vien --dry-run --json`, bỏ `--dry-run` để ghi thật. Cột (dòng đầu là tiêu đề): `hoTen, namSinh, coSoMa, lopMa, capHienTai, phuHuynhHoTen, phuHuynhSdt, phuHuynhZalo, quanHe`; bắt buộc `hoTen, namSinh, coSoMa, phuHuynhHoTen, phuHuynhSdt`. Trùng = cùng tên (không phân biệt hoa thường, khoảng trắng) + năm sinh + số điện thoại phụ huynh (đã chuẩn hoá +84 → 0), so với dữ liệu có sẵn và với các dòng trước trong file. Còn dòng trùng hoặc lỗi thì không ghi dòng nào; kết quả chỉ nêu số dòng và mã lỗi, không in tên hay số điện thoại. Cùng số điện thoại thì dùng chung một phụ huynh. File nằm trong repo bị từ chối.
+`EDU_IMPORT_CSV=/đường/dẫn/tuyệt/đối/ngoài/repo/hoc-vien.csv pnpm nocobase app edu import-hoc-vien --dry-run --json`, bỏ `--dry-run` để ghi thật. Cột (dòng đầu là tiêu đề): `hoTen, namSinh, coSoMa, lopMa, capHienTai, phuHuynhHoTen, phuHuynhSdt, phuHuynhZalo, quanHe, trangThai`; `trangThai` để trống là `dang_hoc` (`cho_xep_lop` mà có `lopMa` thì thành `dang_hoc`); bắt buộc `hoTen, namSinh, coSoMa, phuHuynhHoTen, phuHuynhSdt`. Trùng = cùng tên (không phân biệt hoa thường, khoảng trắng) + năm sinh + số điện thoại phụ huynh (đã chuẩn hoá +84 → 0), so với dữ liệu có sẵn và với các dòng trước trong file. Còn dòng trùng hoặc lỗi thì không ghi dòng nào; kết quả chỉ nêu số dòng và mã lỗi, không in tên hay số điện thoại. Cùng số điện thoại thì dùng chung một phụ huynh. File nằm trong repo bị từ chối.
 
 ## Dữ liệu mẫu và tài khoản mẫu
 

@@ -123,12 +123,12 @@ test('an administrator gets the import columns, a byte order mark, one row per p
   // Student A has two parents (main contact first); student B has none: one row with empty parent columns.
   expect(rows).toHaveLength(4);
   expect(rows[1]).toBe(
-    'Học viên Mẫu A,2016,CS-A,L-A1,tot,Phụ huynh PH-X1,0900111001,0900000999,me',
+    'Học viên Mẫu A,2016,CS-A,L-A1,tot,Phụ huynh PH-X1,0900111001,0900000999,me,dang_hoc',
   );
   expect(rows[2]).toBe(
-    'Học viên Mẫu A,2016,CS-A,L-A1,tot,Phụ huynh PH-X2,0900111002,0900000999,bo',
+    'Học viên Mẫu A,2016,CS-A,L-A1,tot,Phụ huynh PH-X2,0900111002,0900000999,bo,dang_hoc',
   );
-  expect(rows[3]).toBe('Học viên Mẫu B,2015,CS-B,L-B1,tot,,,,');
+  expect(rows[3]).toBe('Học viên Mẫu B,2015,CS-B,L-B1,tot,,,,,dang_hoc');
   // Minimum collection: no full date of birth, no coach note.
   expect(csv).not.toContain('2016-05-20');
   expect(csv).not.toContain('nhạy cảm');

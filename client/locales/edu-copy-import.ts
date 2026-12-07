@@ -141,6 +141,12 @@ export const EDU_IMPORT_ROWS: readonly (readonly [
     '关系必须是 bo、me、ong、ba、nguoi_giam_ho 或 khac。',
   ],
   [
+    'import.problem.BAD_STATUS',
+    'Trạng thái phải là dang_hoc, hoc_thu, cho_xep_lop, tam_nghi hoặc da_nghi.',
+    'The status must be dang_hoc, hoc_thu, cho_xep_lop, tam_nghi or da_nghi.',
+    '状态必须是 dang_hoc、hoc_thu、cho_xep_lop、tam_nghi 或 da_nghi。',
+  ],
+  [
     'import.problem.DUPLICATE_IN_FILE',
     'Học viên và số điện thoại này đã xuất hiện ở dòng trên trong tệp.',
     'This student and phone number already appear on an earlier row.',

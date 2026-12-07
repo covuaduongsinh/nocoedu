@@ -1,5 +1,9 @@
 import type { DatabaseManager } from '@nocobase/db';
 
+import {
+  HOC_VIEN_STATUSES,
+  statusWithClass,
+} from '../../shared/edu-hoc-vien-status.js';
 import { LEVEL_KEYS, levelOrder } from './levels.js';
 import { asText, codeFromId, normalizePhone, tempCode } from './names.js';
 
@@ -7,7 +11,8 @@ import { asText, codeFromId, normalizePhone, tempCode } from './names.js';
  * Import of students and their parents from a CSV file, all or nothing.
  *
  * Columns (header row required): `hoTen`, `namSinh`, `coSoMa`, `lopMa` (optional), `capHienTai` (optional,
- * default `tot`), `phuHuynhHoTen`, `phuHuynhSdt`, `phuHuynhZalo` (optional), `quanHe` (optional, default `khac`).
+ * default `tot`), `phuHuynhHoTen`, `phuHuynhSdt`, `phuHuynhZalo` (optional), `quanHe` (optional, default `khac`),
+ * `trangThai` (optional, default `dang_hoc`; `cho_xep_lop` with a class becomes `dang_hoc`).
  * A row is a duplicate when the same name, birth year and parent phone number already exist, in the database or earlier
  * in the file. Any duplicate or invalid row stops the whole import: nothing is written. The result names rows by line
  * number and reason only — never a name or a phone number — so it is safe to print or log.
@@ -22,6 +27,7 @@ export const IMPORT_COLUMNS = [
   'phuHuynhSdt',
   'phuHuynhZalo',
   'quanHe',
+  'trangThai',
 ] as const;
 
 const RELATIONS = ['bo', 'me', 'ong', 'ba', 'nguoi_giam_ho', 'khac'];
@@ -36,6 +42,7 @@ export type ImportProblem =
   | 'CLASS_NOT_IN_BRANCH'
   | 'BAD_LEVEL'
   | 'BAD_RELATION'
+  | 'BAD_STATUS'
   | 'DUPLICATE_IN_FILE'
   | 'DUPLICATE_EXISTING'
   // Only the web import.
@@ -104,6 +111,7 @@ export interface Candidate {
   phone: string;
   zalo: string | null;
   quanHe: string;
+  trangThai: string;
 }
 
 export const REQUIRED_COLUMNS = [
@@ -156,6 +164,9 @@ export function readRow(
     return fail('BAD_LEVEL');
   const quanHe = column(row, 'quanHe') || 'khac';
   if (!RELATIONS.includes(quanHe)) return fail('BAD_RELATION');
+  const trangThai = column(row, 'trangThai') || 'dang_hoc';
+  if (!(HOC_VIEN_STATUSES as readonly string[]).includes(trangThai))
+    return fail('BAD_STATUS');
   return {
     line,
     hoTen,
@@ -167,6 +178,7 @@ export function readRow(
     phone,
     zalo: column(row, 'phuHuynhZalo') || null,
     quanHe,
+    trangThai: statusWithClass(trangThai, lopId),
   };
 }
 
@@ -274,7 +286,7 @@ export async function importStudents(
           levelOrder: levelOrder(item.levelKey) ?? 1,
           lopId: item.lopId,
           coSoId: item.coSoId,
-          trangThai: 'dang_hoc',
+          trangThai: item.trangThai,
           ghiChuHlv: null,
           soBuoiConLai: 0,
         },
