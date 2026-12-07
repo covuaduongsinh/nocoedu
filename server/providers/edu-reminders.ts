@@ -24,6 +24,12 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
   private readonly unregister: (() => void)[] = [];
 
   override async boot(): Promise<void> {
+    // A runtime composed without the notification plugin has nothing to register with.
+    if (
+      !this.app.container.has(notificationTemplateRegistryToken) ||
+      !this.app.container.has(notificationServiceToken)
+    )
+      return;
     const database = this.app.container.resolve(databaseManagerToken);
     const registry = this.app.container.resolve(
       notificationTemplateRegistryToken,

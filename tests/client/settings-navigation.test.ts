@@ -52,9 +52,10 @@ function find(
   return undefined as unknown as AppClientRegisteredRoute;
 }
 
+const mcpServerModule = ['edu-mcp-server', '/settings/mcp-server'];
 const workflowCategory = [
   'systemSettings.automation',
-  [['workflowManagement', '/settings/workflows/definitions']],
+  [['workflowManagement', '/settings/workflows/definitions'], mcpServerModule],
 ];
 
 const catalog = (
@@ -347,7 +348,9 @@ it('keeps workflow management out of the menu when both views are denied', () =>
     ['/settings/workflows/executions', 'required', 'unrestricted'],
   ]);
   expect(catalog(routes)).toContainEqual(workflowCategory);
-  expect(catalog(routes, new Set(views.map(routeKey)))).not.toContainEqual(
-    workflowCategory,
-  );
+  // Only NocoEdu's MCP server page stays in the category.
+  expect(catalog(routes, new Set(views.map(routeKey)))).toContainEqual([
+    'systemSettings.automation',
+    [mcpServerModule],
+  ]);
 });

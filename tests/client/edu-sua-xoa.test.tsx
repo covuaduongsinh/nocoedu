@@ -8,6 +8,7 @@ import {
   authorizationClientToken,
   type AuthorizationSnapshot,
 } from '@nocobase/app-plugin-authorization/client';
+import tableViews from '@nocobase/app-plugin-table-views/client';
 import {
   answerApi,
   renderWithApp,
@@ -27,10 +28,19 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 let permissions: AuthorizationSnapshot;
 const getSession = vi.fn(async () => ({ data: null }));
 const api = vi.fn(({ method, path }: ApiCall) => {
+  if (path.startsWith('tableViewSettings'))
+    return {
+      data: {
+        personal: null,
+        tableDefault: null,
+        canCustomize: true,
+        canPublish: false,
+      },
+    };
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: permissions };
   if (path === 'hocVien/count' || path === 'phuHuynh/count') return { data: 1 };
-  if (path === 'hocVien/findMany')
+  if (path === 'hocVien/findMany' || path.startsWith('hocVien/bang'))
     return {
       data: [
         {
@@ -106,6 +116,7 @@ async function render(route: string) {
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: viVN },
       fetch: answerApi(api),
+      plugins: [tableViews()],
       services: (app) => {
         app.container.instance(authenticationClientToken, { getSession });
         app.container.singleton(

@@ -135,6 +135,10 @@ describe('app client routes', () => {
       { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
       { name: 'workflowDefinitions', authorizedAs: 'unrestricted' },
       { name: 'workflowExecutions', authorizedAs: 'unrestricted' },
+      {
+        name: 'edu-mcp-server',
+        authorizedAs: 'settings:mcpServer.configuration',
+      },
       // The backup moved from the sidebar into System settings; only who holds `edu.heThong` sees its entry.
       { name: 'edu-sao-luu', authorizedAs: 'edu.heThong' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
@@ -166,6 +170,7 @@ describe('app client routes', () => {
       '/settings/permission-check',
       '/settings/workflows/definitions',
       '/settings/workflows/executions',
+      '/settings/mcp-server',
       '/settings/sao-luu',
       '/settings/database-explorer',
     ]);
