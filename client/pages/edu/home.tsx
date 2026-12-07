@@ -2,16 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { buildFilter, buildSort } from '@nocobase/repository-input';
-import {
-  AlertCircle,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Phone,
-  Plus,
-  School,
-  Users,
-} from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, Phone, Plus } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -31,9 +22,9 @@ import {
 import {
   InitialsAvatar,
   LevelBadge,
-  MetricCard,
   SessionBalanceBadge,
 } from './edu-ui-parts.js';
+import { TodayPanel } from './today-panel.js';
 import { LEVEL_KEYS, text, todayVn, useRequest, type Row } from './kit.js';
 
 interface SessionView {
@@ -69,45 +60,13 @@ interface LowStudent {
  */
 export default function EduHome(): ReactElement {
   const { t } = useTranslation();
-  const api = useApiClient();
   const navigate = useNavigate();
   const summary = useRequest<Summary>('/trangChu/tomTat', {});
   // The same list and threshold as the "Cần thu" tab of the tuition page and the counters of the audit page.
   const low = useRequest<LowBalanceAnswer>('/soDu/canhBao', { limit: 10 });
-  const [counts, setCounts] = useState<{
-    students: number | null;
-    classes: number | null;
-  }>({
-    students: null,
-    classes: null,
-  });
-
-  useEffect(() => {
-    let live = true;
-    const count = (name: string): Promise<number | null> =>
-      api
-        .repository(name)
-        .count()
-        .then((value) => value)
-        .catch(() => null);
-    void Promise.all([count('hocVien'), count('lop')]).then(
-      ([students, classes]) => {
-        if (live) setCounts({ students, classes });
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [api]);
-
   const nothing =
-    counts.students === null &&
-    counts.classes === null &&
-    summary.result.state === 'error' &&
-    low.result.state === 'error';
+    summary.result.state === 'error' && low.result.state === 'error';
 
-  const todaySessions =
-    summary.result.state === 'ready' ? summary.result.data.homNay : [];
   const unmarkedSessions =
     summary.result.state === 'ready' ? summary.result.data.chuaDiemDanh : [];
   const lowStudents =
@@ -161,73 +120,12 @@ export default function EduHome(): ReactElement {
         </p>
       ) : (
         <>
-          {/* Executive KPI Metrics Grid */}
-          <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-            <MetricCard
-              title={t('edu.home.students')}
-              value={counts.students ?? '–'}
-              subtitle='Học viên đang theo học'
-              icon={Users}
-              tone='primary'
-              onClick={() => void navigate('/hoc-vien')}
-            />
-            <MetricCard
-              title={t('edu.home.classes')}
-              value={counts.classes ?? '–'}
-              subtitle='Lớp học đang hoạt động'
-              icon={School}
-              tone='info'
-              onClick={() => void navigate('/lop')}
-            />
-            <MetricCard
-              title={t('edu.home.low')}
-              value={lowTotal}
-              subtitle='Học viên còn ≤ 2 buổi'
-              icon={AlertCircle}
-              tone={lowTotal > 0 ? 'warning' : 'neutral'}
-              onClick={() => void navigate('/hoc-phi')}
-            />
-            <MetricCard
-              title={t('edu.home.today')}
-              value={todaySessions.length}
-              subtitle='Buổi học diễn ra hôm nay'
-              icon={Calendar}
-              tone='success'
-              onClick={() => void navigate('/diem-danh')}
-            />
-          </div>
+          <TodayPanel />
 
           {/* Main 2-column Operational Grid */}
           <div className='grid gap-6 lg:grid-cols-12'>
             {/* Left Column (8 cols): Class Sessions & Attendance */}
             <div className='space-y-6 lg:col-span-8'>
-              {/* Today's Schedule Card */}
-              {summary.result.state === 'ready' ? (
-                <Card className='shadow-xs'>
-                  <CardHeader className='pb-3'>
-                    <div className='flex items-center justify-between'>
-                      <div>
-                        <CardTitle className='text-base font-semibold sm:text-lg'>
-                          {t('edu.home.today')}
-                        </CardTitle>
-                        <CardDescription>
-                          {t('edu.home.todayHint')}
-                        </CardDescription>
-                      </div>
-                      <Badge variant='outline' className='font-normal'>
-                        {todaySessions.length} ca học
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <SessionList
-                      sessions={todaySessions}
-                      empty={t('edu.home.todayEmpty')}
-                    />
-                  </CardContent>
-                </Card>
-              ) : null}
-
               {/* Unmarked Sessions Requiring Attention */}
               {summary.result.state === 'ready' &&
               unmarkedSessions.length > 0 ? (

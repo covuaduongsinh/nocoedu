@@ -158,3 +158,15 @@ test('a branch manager closes only their own branch; a coach only reads', async 
     2,
   );
 });
+
+test('a holiday session is not listed as waiting to be marked', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin } = await setup(testApp, connection);
+  const waiting = async () =>
+    (await data(await post(admin, '/trangChu/tomTat', {}))).chuaDiemDanh.length;
+  expect(await waiting()).toBe(2);
+  await post(admin, '/lichNghi/tao', body());
+  expect(await waiting()).toBe(0);
+});
