@@ -13,6 +13,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { HOC_VIEN_STATUSES } from '../../shared/edu-hoc-vien-status.js';
 import { toCsv } from '../edu/csv.js';
 import { anyOf } from '../edu/filters.js';
 import { IMPORT_COLUMNS } from '../edu/import-csv.js';
@@ -46,7 +47,7 @@ const PAGE = 100;
 const Input = z.object({
   coSoId: z.coerce.number().int().positive().optional(),
   lopId: z.coerce.number().int().positive().optional(),
-  trangThai: z.enum(['dang_hoc', 'tam_nghi', 'da_nghi', 'hoc_thu']).optional(),
+  trangThai: z.enum(HOC_VIEN_STATUSES).optional(),
 });
 
 type Row = Record<string, unknown>;

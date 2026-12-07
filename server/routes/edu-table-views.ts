@@ -98,25 +98,33 @@ function combineFilters(
   );
 }
 
+/** Waiting for a class: marked so, or studying / on trial without one. Someone on break or gone is not waiting. */
+const waitingForClass: FilterFn = (f) =>
+  f.or([
+    f.string('trangThai').eq('cho_xep_lop'),
+    f.and([
+      f.number('lopId').empty(),
+      f.or([
+        f.string('trangThai').eq('dang_hoc'),
+        f.string('trangThai').eq('hoc_thu'),
+      ]),
+    ]),
+  ]);
+
+/** Everyone who is neither studying nor waiting for a class. */
+const otherStudents: FilterFn = (f) =>
+  f.and([
+    f.string('trangThai').ne('dang_hoc'),
+    f.string('trangThai').ne('cho_xep_lop'),
+    f.or([f.string('trangThai').ne('hoc_thu'), f.number('lopId').notEmpty()]),
+  ]);
+
 function studentTabFilter(
   tab: 'all' | 'dang_hoc' | 'cho_xep_lop' | 'other' | undefined,
 ): FilterFn | undefined {
   if (!tab || tab === 'all') return undefined;
-  if (tab === 'dang_hoc') {
-    return (f) => f.string('trangThai').eq('dang_hoc');
-  }
-  if (tab === 'cho_xep_lop') {
-    return (f) =>
-      f.or([
-        f.string('trangThai').eq('cho_xep_lop'),
-        f.number('lopId').empty(),
-      ]);
-  }
-  return (f) =>
-    f.and([
-      f.string('trangThai').ne('dang_hoc'),
-      f.string('trangThai').ne('cho_xep_lop'),
-    ]);
+  if (tab === 'dang_hoc') return (f) => f.string('trangThai').eq('dang_hoc');
+  return tab === 'cho_xep_lop' ? waitingForClass : otherStudents;
 }
 
 export default [
@@ -181,22 +189,17 @@ export default [
         );
         const offset = (q.page - 1) * q.pageSize;
 
-        const [rows, total, totalAll, dangHoc, choXepLop] = await Promise.all([
-          students.findMany({ filter, sort, limit: q.pageSize, offset }),
-          students.count({ filter }),
-          students.count({}),
-          students.count({
-            filter: buildFilter((f) => f.string('trangThai').eq('dang_hoc')),
-          }),
-          students.count({
-            filter: buildFilter((f) =>
-              f.or([
-                f.string('trangThai').eq('cho_xep_lop'),
-                f.number('lopId').empty(),
-              ]),
-            ),
-          }),
-        ]);
+        const [rows, total, totalAll, dangHoc, choXepLop, other] =
+          await Promise.all([
+            students.findMany({ filter, sort, limit: q.pageSize, offset }),
+            students.count({ filter }),
+            students.count({}),
+            students.count({
+              filter: buildFilter((f) => f.string('trangThai').eq('dang_hoc')),
+            }),
+            students.count({ filter: buildFilter(waitingForClass) }),
+            students.count({ filter: buildFilter(otherStudents) }),
+          ]);
         // Totals and groups cover the whole filtered result inside the caller's record scope, not just this page.
         const sums = await students.aggregate({
           filter,
@@ -233,7 +236,7 @@ export default [
               totalAll: totalAllCount,
               dangHoc: dangHocCount,
               choXepLop: choXepLopCount,
-              other: Math.max(0, totalAllCount - dangHocCount - choXepLopCount),
+              other: Number(other) || 0,
             },
           },
         });

@@ -190,4 +190,29 @@ describe('students page', () => {
       ).toBe(true),
     );
   });
+
+  it('offers the five statuses when adding a student', async () => {
+    permissions = {
+      unrestricted: false,
+      permissions: [
+        {
+          resource: { type: 'composite', id: 'edu.hocVien' },
+          actions: ['manage'],
+        },
+      ],
+    };
+    await render();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Thêm học viên' }),
+    );
+    const status = within(await screen.findByRole('dialog')).getByLabelText(
+      'Trạng thái',
+    );
+    expect(
+      within(status)
+        .getAllByRole('option')
+        .map((option) => option.getAttribute('value')),
+    ).toEqual(['dang_hoc', 'hoc_thu', 'cho_xep_lop', 'tam_nghi', 'da_nghi']);
+    expect(status).toHaveValue('dang_hoc');
+  });
 });

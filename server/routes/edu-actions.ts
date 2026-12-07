@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { HOC_VIEN_STATUSES } from '../../shared/edu-hoc-vien-status.js';
 import { STUDENT_CELL_FIELDS } from '../../shared/edu-table-plus.js';
 import { LEVEL_KEYS, levelOrder } from '../edu/levels.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
@@ -45,9 +46,7 @@ const HocVienInput = z.object({
   levelKey: z.enum(LEVEL_KEYS).default('tot'),
   lopId: Id.nullish(),
   coSoId: Id,
-  trangThai: z
-    .enum(['dang_hoc', 'tam_nghi', 'da_nghi', 'hoc_thu'])
-    .default('dang_hoc'),
+  trangThai: z.enum(HOC_VIEN_STATUSES).default('dang_hoc'),
   ghiChuHlv: z.string().trim().max(2000).nullish(),
 });
 

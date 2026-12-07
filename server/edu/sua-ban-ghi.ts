@@ -1,3 +1,4 @@
+import { HOC_VIEN_STATUSES } from '../../shared/edu-hoc-vien-status.js';
 import { LEVEL_KEYS, levelOrder } from './levels.js';
 import { normalizePhone } from './names.js';
 import { isCalendarDay } from './so-du.js';
@@ -17,7 +18,7 @@ export interface Problem {
 export const STATUSES = {
   coSo: ['hoat_dong', 'tam_dung'],
   lop: ['dang_mo', 'da_dong'],
-  hocVien: ['dang_hoc', 'tam_nghi', 'da_nghi', 'hoc_thu'],
+  hocVien: HOC_VIEN_STATUSES,
 } as const;
 
 const isText = (value: unknown, max: number): value is string =>

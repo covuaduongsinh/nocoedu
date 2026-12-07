@@ -26,6 +26,7 @@ import viVN from '../../client/locales/vi-VN.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
 let permissions: AuthorizationSnapshot;
+let studentStatus = 'dang_hoc';
 const getSession = vi.fn(async () => ({ data: null }));
 const api = vi.fn(({ method, path }: ApiCall) => {
   if (path.startsWith('tableViewSettings'))
@@ -52,7 +53,7 @@ const api = vi.fn(({ method, path }: ApiCall) => {
           levelOrder: 1,
           lopId: 1,
           coSoId: 1,
-          trangThai: 'dang_hoc',
+          trangThai: studentStatus,
         },
       ],
     };
@@ -137,6 +138,7 @@ const grant = (id: string) => ({
 describe('edit and remove', () => {
   beforeEach(() => {
     api.mockClear();
+    studentStatus = 'dang_hoc';
     permissions = { unrestricted: false, permissions: [] };
   });
 
@@ -216,6 +218,21 @@ describe('edit and remove', () => {
         }),
       ),
     );
+  });
+
+  it('keeps showing an old status outside the list instead of replacing it', async () => {
+    permissions = {
+      unrestricted: false,
+      permissions: [grant('edu.hocVien')],
+    };
+    studentStatus = 'gia_tri_cu';
+    await render('/hoc-vien');
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
+    const status = within(await screen.findByRole('dialog')).getByLabelText(
+      'Trạng thái',
+    );
+    expect(status).toHaveValue('gia_tri_cu');
+    expect(within(status).getAllByRole('option')).toHaveLength(6);
   });
 
   it('"removes" a student by setting the status to left, never by deleting', async () => {

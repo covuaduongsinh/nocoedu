@@ -17,6 +17,7 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
+import { HOC_VIEN_STATUSES } from '../../shared/edu-hoc-vien-status.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import HocVienPage from '../../client/pages/edu/hoc-vien.js';
@@ -167,6 +168,15 @@ describe('students table, Lark style', () => {
     );
     return screen.getByRole('combobox', { name: 'Trạng thái' });
   };
+
+  it('offers the five shared statuses in the cell editor', async () => {
+    const user = userEvent.setup();
+    await render();
+    const combobox = await openStatus(user);
+    expect(
+      Array.from(combobox.querySelectorAll('option'), (o) => o.value),
+    ).toEqual([...HOC_VIEN_STATUSES]);
+  });
 
   it('does not save a status reached by the arrow keys until Enter, and Escape cancels', async () => {
     const user = userEvent.setup();

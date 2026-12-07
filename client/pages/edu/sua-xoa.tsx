@@ -6,6 +6,7 @@ import { useState, type ReactElement } from 'react';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 
+import { HOC_VIEN_STATUSES } from '../../../shared/edu-hoc-vien-status.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import {
   deleteOne,
@@ -45,7 +46,7 @@ const ENDED: Record<Exclude<Kind, 'phuHuynh'>, string> = {
 const STATUS_OPTIONS: Record<Exclude<Kind, 'phuHuynh'>, readonly string[]> = {
   coSo: ['hoat_dong', 'tam_dung'],
   lop: ['dang_mo', 'da_dong'],
-  hocVien: ['dang_hoc', 'tam_nghi', 'da_nghi', 'hoc_thu'],
+  hocVien: HOC_VIEN_STATUSES,
 };
 
 /** "Edit" and "Remove" buttons of one row, with their dialogs. `onChanged` reloads whatever the page shows. */
@@ -143,10 +144,16 @@ function statusField(
       label={label}
       value={value}
       onChange={onChange}
-      options={STATUS_OPTIONS[kind].map((key) => ({
-        value: key,
-        label: t(`edu.status.${key}`),
-      }))}
+      options={[
+        ...STATUS_OPTIONS[kind].map((key) => ({
+          value: key,
+          label: t(`edu.status.${key}`),
+        })),
+        // A stored value outside the list stays visible: opening the form must not change it silently.
+        ...(value === '' || STATUS_OPTIONS[kind].includes(value)
+          ? []
+          : [{ value, label: value }]),
+      ]}
     />
   );
 }
