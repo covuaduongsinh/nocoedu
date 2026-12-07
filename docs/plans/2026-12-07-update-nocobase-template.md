@@ -56,4 +56,8 @@ khoản, chưa chuyển sang `/me`.
 
 `main` đã tự nâng cấp lên `2.0.0-beta.11` (`7e3b7f3`) và thêm tính năng mới, xem
 `2026-12-07-ke-hoach-upgrade-nocobase-template-2.0.0-beta.11.md`. Khi gộp `main` vào nhánh này, mọi xung đột lấy bản
-của `main`. Nhánh này vì vậy không còn thay đổi mã nào, chỉ còn tài liệu.
+của `main`. Phần còn lại của nhánh này:
+
+- `package.json`: `lint`/`lint:fix` thêm `--disable-nested-config` để lint ở gốc không nạp cấu hình oxlint của package nội bộ.
+- `edu-table-views.ts`, `edu-reminders.ts`: bỏ qua khi runtime không có plugin tương ứng (trước đó app không khởi động được).
+- Cập nhật test theo tính năng mới trên `main` (trang MCP server, bảng học viên dùng table views).

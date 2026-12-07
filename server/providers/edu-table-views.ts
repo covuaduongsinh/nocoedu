@@ -18,6 +18,12 @@ export default class EduTableViewsProvider extends ServiceProvider<AppPluginAppl
   private readonly unregister: (() => void)[] = [];
 
   override async boot(): Promise<void> {
+    // A runtime composed without these plugins has nothing to register with.
+    if (
+      !this.app.container.has(authorizationToken) ||
+      !this.app.container.has(tableViewSourcesToken)
+    )
+      return;
     const authz = this.app.container.resolve(authorizationToken);
     const sources = this.app.container.resolve(tableViewSourcesToken);
 
