@@ -47,7 +47,7 @@ khoản, chưa chuyển sang `/me`.
 ## Kết quả (07/12/2026, Windows, Node 24.18.0, pnpm 11.7.0)
 
 - `check:packages`, `lint`, `format:check`, `typecheck`, `build` đạt.
-- `pnpm test`: 1207/1219 đạt ở lượt đầu. 4 test hỏng do kỳ vọng điều hướng cũ đã sửa và chạy lại đạt. 8 test còn lại
+- `pnpm test`: 1207/1219 đạt ở lượt đầu. 3 test hỏng do kỳ vọng điều hướng cũ đã sửa và chạy lại đạt. 9 test còn lại
   hỏng do môi trường Windows (`spawn pnpm ENOENT`, `lark-cli` giả là script shell, `internal-packages`); chờ CI Linux.
 - Lint mới (oxlint) buộc sửa: `client/pages/edu/kit.ts` và `?.` trước ép kiểu trong vài test server.
 - Chưa kiểm: nâng cấp trên DB có dữ liệu, giao diện trên trình duyệt.
