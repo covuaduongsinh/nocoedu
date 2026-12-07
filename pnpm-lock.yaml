@@ -65,6 +65,9 @@ importers:
       '@nocobase/app-plugin-notification-providers':
         specifier: 1.0.0-beta.23
         version: 1.0.0-beta.23(@nocobase/app-plugin-authentication@2.0.0-beta.28(d66f48b7f19372637fc347e9121703ed))(@nocobase/app-plugin-notification@2.0.0-beta.14(ccc57b26108cc8863f763cdc96ed00bf))(@nocobase/app-server@5.0.0-beta.15(3dcb9866d3b63c3185b182702b398351))(@nocobase/i18n@2.0.0-beta.3(hono@4.13.17)(react-i18next@17.1.13(i18next@27.2.11(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2))(@nocobase/service-provider@0.0.2-beta.2)
+      '@nocobase/app-plugin-notification-web-push':
+        specifier: 0.1.0-beta.15
+        version: 0.1.0-beta.15(a65a7b645f34ad449b88e3d956e1e6be)
       '@nocobase/app-plugin-scheduler':
         specifier: 1.0.0-beta.30
         version: 1.0.0-beta.30(d42d63b36cd968c1a8d1243e696eef4e)
@@ -168,9 +171,6 @@ importers:
       '@nocobase/app-plugin-knowledge':
         specifier: 0.1.0-beta.27
         version: 0.1.0-beta.27(8aa745d6b3de850420c910fbd551a120)
-      '@nocobase/app-plugin-notification-web-push':
-        specifier: 0.1.0-beta.15
-        version: 0.1.0-beta.15(a65a7b645f34ad449b88e3d956e1e6be)
       '@nocobase/app-plugin-template-print':
         specifier: 0.0.2-beta.4
         version: 0.0.2-beta.4
