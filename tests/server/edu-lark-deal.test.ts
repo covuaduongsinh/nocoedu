@@ -628,7 +628,7 @@ describe('rows Lark edited after the first --commit', () => {
   it('keeps a written package whose Deal lost the "Đã nộp" flag', () => {
     const tables = withDealStudents(buildFixture());
     const row = tables.dealHp.find((r) => r.recordId === 'recDealMau06b');
-    delete (row?.fields as Record<string, unknown>)['Đã nộp'];
+    delete (row!.fields as Record<string, unknown>)['Đã nộp'];
     const p = lapKeHoach(
       fixtureData(tables),
       written([[deal('recDealMau06b'), 8, '2026-01-05']]),
@@ -734,7 +734,7 @@ test('after rows are edited on Lark, a second --commit on a database that alread
 
   // (a) "chưa thống kê" of a written Deal goes from 2 to 4.
   const a = tables.dealHp.find((r) => r.recordId === 'recDealMau06a');
-  (a?.fields as Record<string, unknown>)['Số buổi đã học chưa thống kê'] = 4;
+  (a!.fields as Record<string, unknown>)['Số buổi đã học chưa thống kê'] = 4;
   const second = await cycle();
   expect(second.warnings).toContainEqual(
     expect.objectContaining({ code: 'DEAL_DA_DOI', count: 1 }),
@@ -743,7 +743,7 @@ test('after rows are edited on Lark, a second --commit on a database that alread
 
   // (b) a written Deal loses its "Đã nộp" flag.
   const b = tables.dealHp.find((r) => r.recordId === 'recDealMau06b');
-  delete (b?.fields as Record<string, unknown>)['Đã nộp'];
+  delete (b!.fields as Record<string, unknown>)['Đã nộp'];
   const third = await cycle();
   expect(third.warnings).toContainEqual(
     expect.objectContaining({ code: 'DEAL_DA_DOI', count: 2 }),
@@ -752,7 +752,7 @@ test('after rows are edited on Lark, a second --commit on a database that alread
 
   // (c) the opening balance of a student written by the first run changes on Lark.
   const s1 = tables.hocVien.find((r) => r.recordId === IDS.s1);
-  (s1?.fields as Record<string, unknown>)[
+  (s1!.fields as Record<string, unknown>)[
     'số buổi tồn update (vào ngày thống kê)'
   ] = { type: 2, value: [9] };
   const fourth = await cycle();
@@ -1054,7 +1054,7 @@ describe('a written Deal whose student changed on Lark', () => {
   it('warns DEAL_DOI_HOC_VIEN, not an error, when the link to the student was removed', () => {
     const tables = withDealStudents(buildFixture());
     const row = tables.dealHp.find((r) => r.recordId === 'recDealMau06a');
-    delete (row?.fields as Record<string, unknown>)['Học viên'];
+    delete (row!.fields as Record<string, unknown>)['Học viên'];
     const p = lapKeHoach(fixtureData(tables), holder(6), {
       unexcusedAbsenceDeducts: false,
     });

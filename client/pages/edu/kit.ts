@@ -408,7 +408,11 @@ export function useRequest<T>(
   useEffect(() => {
     let live = true;
     api
-      .request<{ data: T }>({ path, method: 'POST', json: JSON.parse(body) })
+      .request<{ data: T }>({
+        path,
+        method: 'POST',
+        json: JSON.parse(body) as unknown,
+      })
       .then((response) => {
         if (live)
           setDone({ key, value: { state: 'ready', data: response.data } });

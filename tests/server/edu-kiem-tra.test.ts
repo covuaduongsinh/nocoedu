@@ -629,7 +629,7 @@ test('the closed tests of one student, for the student file', async ({
   expect(mine.status).toBe(200);
   // Only the closed test, with each skill's mark and the state it earned (7/10 = 70% reaches the 70% pass mark).
   expect(mine.body.data?.baiKiemTra).toHaveLength(1);
-  const [result] = mine.body.data?.baiKiemTra as Record<string, any>[];
+  const [result] = mine.body.data!.baiKiemTra as Record<string, any>[];
   expect(result).toMatchObject({
     id: closedId,
     diem: 10,

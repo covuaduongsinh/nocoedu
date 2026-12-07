@@ -351,7 +351,7 @@ test('the administrator manages topics and skills; codes, levels and parents nev
   });
   expect(moved.status).toBe(200);
   const read = await call(admin, '/chuongTrinh/cay', {});
-  const s1 = (read.body.data?.kyNang as Record<string, any>[]).find(
+  const s1 = (read.body.data!.kyNang as Record<string, any>[]).find(
     (s) => s.id === skills.s1,
   );
   expect(s1).toMatchObject({
@@ -370,7 +370,7 @@ test('the administrator manages topics and skills; codes, levels and parents nev
       .status,
   ).toBe(200);
   const sorted = (
-    (await call(admin, '/chuongTrinh/cay', {})).body.data?.kyNang as Record<
+    (await call(admin, '/chuongTrinh/cay', {})).body.data!.kyNang as Record<
       string,
       any
     >[]
@@ -471,7 +471,7 @@ test('the curriculum CSV: preview, confirm, repeat, problems, export and the log
     written: 0,
   });
   expect(
-    ((await call(admin, '/chuongTrinh/cay', {})).body.data?.kyNang as [])
+    ((await call(admin, '/chuongTrinh/cay', {})).body.data!.kyNang as [])
       .length,
   ).toBe(6);
 
@@ -487,7 +487,7 @@ test('the curriculum CSV: preview, confirm, repeat, problems, export and the log
   expect(refused.status).toBe(400);
   expect(refused.body.error?.reason).toBe('EDU_IMPORT_HAS_PROBLEMS');
   expect(
-    ((await call(admin, '/chuongTrinh/cay', {})).body.data?.chuDe as []).length,
+    ((await call(admin, '/chuongTrinh/cay', {})).body.data!.chuDe as []).length,
   ).toBe(3);
   const statuses = (
     (await connection.query
@@ -600,7 +600,7 @@ test('the skills taught in a session: scope, groups, hidden skills and the limit
   });
   expect(read.body.data?.lopId).toBe(ids.lopA);
   expect(
-    (read.body.data?.danhSach as { kyNangId: number }[])
+    (read.body.data!.danhSach as { kyNangId: number }[])
       .map((d) => d.kyNangId)
       .sort(),
   ).toEqual([skills.s2, skills.s3].sort());
@@ -615,7 +615,7 @@ test('the skills taught in a session: scope, groups, hidden skills and the limit
         await call(hlvA.session, '/buoiHoc/kyNang/xem', {
           buoiHocId: ids.s1Session,
         })
-      ).body.data?.danhSach as unknown[]
+      ).body.data!.danhSach as unknown[]
     ).length,
   ).toBe(3);
   // …and saving the class list does not touch the group's.
@@ -626,7 +626,7 @@ test('the skills taught in a session: scope, groups, hidden skills and the limit
         await call(hlvA.session, '/buoiHoc/kyNang/xem', {
           buoiHocId: ids.s1Session,
         })
-      ).body.data?.danhSach as { nhomId: number | null }[]
+      ).body.data!.danhSach as { nhomId: number | null }[]
     ).map((d) => d.nhomId),
   ).toEqual([groupsA[0]]);
 
@@ -866,7 +866,7 @@ test('a skill taught in two sessions: a make-up closes the gap, removing the fir
     lopId: ids.lopA,
   });
   expect(
-    (after.body.data?.kyNang as { ma: string }[]).map((g) => g.ma),
+    (after.body.data!.kyNang as { ma: string }[]).map((g) => g.ma),
   ).toEqual(['T01-02']);
   // s1 now has one row for A2 (written by the second session) and the first session's row for A is intact.
   expect(
@@ -888,7 +888,7 @@ test('a skill taught in two sessions: a make-up closes the gap, removing the fir
   expect(
     (
       (await call(hlvA.session, '/kienThuc/loHong', { lopId: ids.lopA })).body
-        .data?.kyNang as unknown[]
+        .data!.kyNang as unknown[]
     ).length,
   ).toBe(2);
 });
@@ -1122,7 +1122,7 @@ test('the matrix of a class: skills of its level, a page of students, a group, t
     trang: 2,
     limit: 2,
   });
-  expect((paged.body.data?.hocVien as unknown[]).length).toBe(1);
+  expect((paged.body.data!.hocVien as unknown[]).length).toBe(1);
   expect(paged.body.data?.tong).toBe(3);
   // A group: only its students, and only what was taught to it or to everyone.
   const grouped = await call(hlvA.session, '/kienThuc/maTran', {
@@ -1130,7 +1130,7 @@ test('the matrix of a class: skills of its level, a page of students, a group, t
     nhomId: groupsA[0],
   });
   expect(
-    (grouped.body.data?.hocVien as { id: number }[]).map((s) => s.id),
+    (grouped.body.data!.hocVien as { id: number }[]).map((s) => s.id),
   ).toEqual([hocVienA]);
   // Another level, a topic of another level, a group of another class.
   const other = await call(hlvA.session, '/kienThuc/maTran', {
@@ -1222,7 +1222,7 @@ test('the gap list: scope, filters, pages and a student the caller does not see'
 
   const everything = await gaps(hlvA.session, { lopId: ids.lopA });
   const byMa = new Map(
-    (everything.body.data?.kyNang as Record<string, any>[]).map((k) => [
+    (everything.body.data!.kyNang as Record<string, any>[]).map((k) => [
       k.ma,
       (k.hocVien as { hocVienId: number }[]).map((h) => h.hocVienId).sort(),
     ]),
@@ -1236,8 +1236,8 @@ test('the gap list: scope, filters, pages and a student the caller does not see'
   // By level and by group.
   expect(
     (
-      (await gaps(hlvA.session, { lopId: ids.lopA, levelKey: 'ma' })).body.data
-        ?.kyNang as { ma: string }[]
+      (await gaps(hlvA.session, { lopId: ids.lopA, levelKey: 'ma' })).body.data!
+        .kyNang as { ma: string }[]
     ).map((k) => k.ma),
   ).toEqual(['M01-01']);
   expect(
@@ -1319,7 +1319,7 @@ test('the student file: tree with the state of every skill, the gaps, and the su
   });
   expect(file.status).toBe(200);
   expect(file.body.data?.capDo).toHaveLength(6);
-  const tot = (file.body.data?.capDo as Record<string, any>[])[0]!;
+  const tot = (file.body.data!.capDo as Record<string, any>[])[0]!;
   expect(tot).toMatchObject({ levelKey: 'tot', tong: 3, daHoc: 0 });
   const leaf = (tot.chuDe[0].kyNang as Record<string, any>[]).find(
     (k) => k.id === skills.s1,
@@ -1333,7 +1333,7 @@ test('the student file: tree with the state of every skill, the gaps, and the su
   const mine = await call(hlvA.session, '/kienThuc/hoSo', {
     hocVienId: hocVienA,
   });
-  expect((mine.body.data?.capDo as Record<string, any>[])[0]).toMatchObject({
+  expect((mine.body.data!.capDo as Record<string, any>[])[0]).toMatchObject({
     daHoc: 2,
     dat: 1,
     phanTram: 67,
@@ -1405,23 +1405,23 @@ test('the report "loHongKienThuc": gated by edu.kienThuc, through the caller\'s 
     ngayVang: '2026-11-02',
     cap: 'tot',
   });
-  expect((all.body.data?.columns as unknown[]).length).toBe(8);
+  expect((all.body.data!.columns as unknown[]).length).toBe(8);
   // A coach sees only the gaps of their class; a branch manager those of their branch.
   expect(
-    ((await report(hlvA.session)).body.data?.rows as { ma: string }[]).map(
+    ((await report(hlvA.session)).body.data!.rows as { ma: string }[]).map(
       (r) => r.ma,
     ),
   ).toEqual(['HS-A2']);
   expect(
-    ((await report(hlvB.session)).body.data?.rows as { ma: string }[]).map(
+    ((await report(hlvB.session)).body.data!.rows as { ma: string }[]).map(
       (r) => r.ma,
     ),
   ).toEqual(['HS-B']);
   expect(
-    ((await report(managerA.session)).body.data?.rows as unknown[]).length,
+    ((await report(managerA.session)).body.data!.rows as unknown[]).length,
   ).toBe(1);
   expect(
-    ((await report(admin, { lopId: ids.lopB })).body.data?.rows as unknown[])
+    ((await report(admin, { lopId: ids.lopB })).body.data!.rows as unknown[])
       .length,
   ).toBe(1);
   // The accountant has no `edu.kienThuc`: refused.
