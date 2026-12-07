@@ -1,4 +1,5 @@
 import { defineTableSource } from '@nocobase/app-plugin-table-views/shared';
+import { HOC_VIEN_STATUSES } from './edu-hoc-vien-status.js';
 
 export const hocVienTableSource = defineTableSource({
   key: 'edu.hocVien',
@@ -16,7 +17,7 @@ export const hocVienTableSource = defineTableSource({
     trangThai: {
       type: 'enum',
       filter: ['eq', 'ne'],
-      values: ['dang_hoc', 'cho_xep_lop', 'tam_nghi', 'da_nghi'],
+      values: [...HOC_VIEN_STATUSES],
       sort: true,
     },
     soBuoiConLai: {

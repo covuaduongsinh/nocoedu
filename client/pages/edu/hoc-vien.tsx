@@ -34,6 +34,7 @@ import {
   EmptyTitle,
 } from '#components/ui/empty';
 
+import { HOC_VIEN_STATUSES } from '../../../shared/edu-hoc-vien-status.js';
 import {
   STUDENT_GROUP_FIELDS,
   type StudentCellField,
@@ -63,7 +64,12 @@ const NEW_STUDENT = {
   coSoId: '',
   lopId: '',
   levelKey: 'tot',
+  trangThai: 'dang_hoc',
 };
+const isWaitingForClass = (row: Row): boolean =>
+  row.trangThai === 'cho_xep_lop' ||
+  (row.lopId == null &&
+    (row.trangThai === 'dang_hoc' || row.trangThai === 'hoc_thu'));
 const NEW_PARENT = { hoTen: '', soDienThoai: '', zalo: '', quanHe: 'me' };
 const RELATIONS = ['bo', 'me', 'ong', 'ba', 'nguoi_giam_ho', 'khac'] as const;
 
@@ -119,6 +125,7 @@ export default function HocVienPage(): ReactElement {
           coSoId,
           lopId: '',
           levelKey: 'tot',
+          trangThai: 'dang_hoc',
         });
         if (parentName || parentPhone) {
           setPendingParent({
@@ -168,12 +175,10 @@ export default function HocVienPage(): ReactElement {
       {
         id: 'trangThai',
         label: t('edu.hocVien.trangThai'),
-        options: ['dang_hoc', 'cho_xep_lop', 'tam_nghi', 'da_nghi'].map(
-          (status) => ({
-            value: status,
-            label: t(`edu.status.${status}`, { defaultValue: status }),
-          }),
-        ),
+        options: HOC_VIEN_STATUSES.map((status) => ({
+          value: status,
+          label: t(`edu.status.${status}`, { defaultValue: status }),
+        })),
       },
     ],
     [classRows, t],
@@ -202,8 +207,12 @@ export default function HocVienPage(): ReactElement {
       filtered: views.tableProps.filtered || activeTab !== 'all',
     });
 
-  const statusLabel = (status: unknown): string =>
-    t(`edu.status.${text(status)}`, { defaultValue: text(status) });
+  /** An old value outside the list is shown as stored. */
+  const statusLabel = (value: unknown): string =>
+    (HOC_VIEN_STATUSES as readonly string[]).includes(text(value))
+      ? t(`edu.status.${text(value)}`)
+      : text(value);
+
   const rowGroups = useRowGroups<Row>({
     field: groupBy || undefined,
     groups,
@@ -233,9 +242,15 @@ export default function HocVienPage(): ReactElement {
               ? 'select'
               : 'text'
         }
-        options={['dang_hoc', 'tam_nghi', 'da_nghi', 'hoc_thu'].map(
-          (status) => ({ value: status, label: statusLabel(status) }),
-        )}
+        // An old value outside the list stays selectable, so opening the editor never changes it.
+        options={[
+          ...HOC_VIEN_STATUSES,
+          ...((HOC_VIEN_STATUSES as readonly string[]).includes(
+            text(row.trangThai),
+          )
+            ? []
+            : [text(row.trangThai)]),
+        ].map((status) => ({ value: status, label: statusLabel(status) }))}
         label={label}
         editLabel={t('edu.bang.editCell', {
           field: label,
@@ -273,13 +288,11 @@ export default function HocVienPage(): ReactElement {
   const dangHocCount =
     summary?.dangHoc ?? rows.filter((r) => r.trangThai === 'dang_hoc').length;
   const choXepLopCount =
-    summary?.choXepLop ??
-    rows.filter((r) => r.trangThai === 'cho_xep_lop' || r.lopId == null).length;
+    summary?.choXepLop ?? rows.filter(isWaitingForClass).length;
   const otherCount =
     summary?.other ??
-    rows.filter(
-      (r) => r.trangThai !== 'dang_hoc' && r.trangThai !== 'cho_xep_lop',
-    ).length;
+    rows.filter((r) => r.trangThai !== 'dang_hoc' && !isWaitingForClass(r))
+      .length;
 
   const columns: ColumnDef<Row>[] = [
     {
@@ -613,9 +626,7 @@ export default function HocVienPage(): ReactElement {
                                 : 'neutral'
                             }
                           >
-                            {t(`edu.status.${text(row.trangThai)}`, {
-                              defaultValue: text(row.trangThai),
-                            })}
+                            {statusLabel(row.trangThai)}
                           </StatusBadge>
                         </div>
                       </div>
@@ -802,6 +813,7 @@ export default function HocVienPage(): ReactElement {
               coSoId: Number(student.coSoId),
               lopId: student.lopId ? Number(student.lopId) : null,
               levelKey: student.levelKey,
+              trangThai: student.trangThai,
             })) as { data?: { id?: number } };
             reload();
             if (pendingParent && res?.data?.id) {
@@ -860,6 +872,16 @@ export default function HocVienPage(): ReactElement {
             options={LEVEL_KEYS.map((key) => ({
               value: key,
               label: t(`edu.level.${key}`),
+            }))}
+          />
+          <SelectField
+            id='hv-trang-thai'
+            label={t('edu.hocVien.trangThai')}
+            value={student.trangThai}
+            onChange={(trangThai) => setStudent({ ...student, trangThai })}
+            options={HOC_VIEN_STATUSES.map((key) => ({
+              value: key,
+              label: t(`edu.status.${key}`),
             }))}
           />
         </FormDialog>

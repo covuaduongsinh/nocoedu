@@ -7,6 +7,7 @@ import type { DatabaseManager } from '@nocobase/db';
 import { buildFilter, buildSort } from '@nocobase/repository-input';
 import { z } from 'zod';
 
+import { HOC_VIEN_STATUSES } from '../../shared/edu-hoc-vien-status.js';
 import {
   generateEduReport,
   policiesForAuthz,
@@ -50,9 +51,7 @@ const StudentLookupInput = z.object({
   query: z.string().trim().max(100).optional(),
   coSoId: z.number().int().positive().optional(),
   lopId: z.number().int().positive().optional(),
-  trangThai: z
-    .enum(['dang_hoc', 'cho_xep_lop', 'tam_nghi', 'da_nghi'])
-    .optional(),
+  trangThai: z.enum(HOC_VIEN_STATUSES).optional(),
   limit: z.number().int().min(1).max(30).default(15),
 });
 

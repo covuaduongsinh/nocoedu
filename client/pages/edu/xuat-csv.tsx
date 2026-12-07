@@ -12,11 +12,10 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 
+import { HOC_VIEN_STATUSES } from '../../../shared/edu-hoc-vien-status.js';
 import { SelectField } from './form-parts.js';
 import { saveCsvStream } from './download.js';
 import { useErrorMessage, useRows } from './kit.js';
-
-const STATUSES = ['dang_hoc', 'tam_nghi', 'da_nghi', 'hoc_thu'] as const;
 
 /**
  * Downloads students with their parents as a CSV file in the columns of the import file, for the branch, class and
@@ -107,7 +106,7 @@ export function ExportCsv(): ReactElement {
               value={trangThai}
               allowEmpty
               onChange={setTrangThai}
-              options={STATUSES.map((key) => ({
+              options={HOC_VIEN_STATUSES.map((key) => ({
                 value: key,
                 label: t(`edu.status.${key}`),
               }))}
