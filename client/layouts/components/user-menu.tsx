@@ -1,15 +1,20 @@
 import { useAuthenticationErrorResolver } from '@nocobase/app-plugin-authentication/client/actions';
 import {
   getAvatarInitials,
+  useApiClient,
   useClientApplication,
   usePersonalSettingsNavigation,
   useToaster,
 } from '@nocobase/app-client';
+import {
+  pushBase,
+  unsubscribeDevice,
+} from '@nocobase/app-plugin-notification-web-push/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { KeyRound, LogOut, UserCog, UserRound } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
-import { useNavigate } from 'react-router';
+import { useHref, useNavigate } from 'react-router';
 
 import {
   DropdownMenu,
@@ -41,12 +46,14 @@ export function UserMenu(): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
   const resolveError = useAuthenticationErrorResolver();
-  const navigate = useNavigate();
   const { open } = usePersonalSettingsNavigation();
   const { config, runtime } = useClientApplication();
   const hasPersonalSettings = runtime.routes.some(
     (route) => route.surface === 'personalSettings',
   );
+  const api = useApiClient();
+  const pushBasePath = pushBase(useHref('/'));
+  const navigate = useNavigate();
 
   const name =
     identity?.fullName ||
@@ -125,6 +132,9 @@ export function UserMenu(): ReactElement {
             void (async () => {
               setIsLoggingOut(true);
               try {
+                if (identity?.id) {
+                  await unsubscribeDevice(api, pushBasePath, identity.id);
+                }
                 // Better Auth returns API failures as data rather than throwing.
                 const result = await client.signOut();
                 if (result.error) {

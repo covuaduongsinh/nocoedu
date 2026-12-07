@@ -1,0 +1,159 @@
+import {
+  notificationServiceToken,
+  notificationTemplateRegistryToken,
+} from '@nocobase/app-plugin-notification/server';
+import { schedulerServiceToken } from '@nocobase/app-plugin-scheduler/server/tokens';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { databaseManagerToken } from '@nocobase/db';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+import {
+  ADMISSIONS_REMINDER_KIND,
+  TUITION_REMINDER_KIND,
+  dispatchAdmissionsReminders,
+  dispatchTuitionReminders,
+  renderAdmissionsReminderContent,
+  renderTuitionReminderContent,
+} from '../edu/reminders.js';
+
+const REMINDER_TARGET_TYPE = 'app.edu-reminders';
+
+/** Registers NocoEdu Web Push + In-App notification kinds and scheduled daily reminders. */
+export default class EduRemindersProvider extends ServiceProvider<AppPluginApplication> {
+  override readonly name = 'edu-reminders';
+  private readonly unregister: (() => void)[] = [];
+
+  override async boot(): Promise<void> {
+    const database = this.app.container.resolve(databaseManagerToken);
+    const registry = this.app.container.resolve(
+      notificationTemplateRegistryToken,
+    );
+    const notifications = this.app.container.resolve(notificationServiceToken);
+
+    this.unregister.push(
+      registry.register({
+        id: ADMISSIONS_REMINDER_KIND,
+        contributor: 'nocoedu',
+        contributorLabel: 'NocoEdu',
+        categoryKey: 'edu-reminders',
+        category: 'Nhắc việc NocoEdu',
+        name: 'Nhắc việc tuyển sinh đến hạn',
+        trigger: 'Lịch tự động 08:00 mỗi ngày (Asia/Ho_Chi_Minh)',
+        recipients: 'Quản lý cơ sở phụ trách và Quản trị hệ thống',
+        businessRule:
+          'Gửi khi có liên hệ tuyển sinh trạng thái mới / đang chăm sóc có ngày nhắc <= hôm nay.',
+        locales: ['vi-VN', 'en-US', 'zh-CN'],
+        languagePolicy: 'Gửi theo ngôn ngữ ưu tiên của từng người nhận',
+        variables: [
+          { name: 'branchName', description: 'Tên cơ sở' },
+          { name: 'count', description: 'Số liên hệ đến hạn' },
+          { name: 'names', description: 'Danh sách phụ huynh tiêu biểu' },
+        ],
+        channels: { 'in-app': 'required', 'web-push': 'on' },
+        content: renderAdmissionsReminderContent,
+        sample: {
+          branchName: 'Cơ sở Mẫu 1',
+          count: 2,
+          names: 'Phụ huynh An, Phụ huynh Bình',
+        },
+      }),
+      registry.register({
+        id: TUITION_REMINDER_KIND,
+        contributor: 'nocoedu',
+        contributorLabel: 'NocoEdu',
+        categoryKey: 'edu-reminders',
+        category: 'Nhắc việc NocoEdu',
+        name: 'Cảnh báo học phí cần thu',
+        trigger: 'Lịch tự động 08:30 mỗi ngày (Asia/Ho_Chi_Minh)',
+        recipients: 'Quản lý cơ sở, Kế toán và Quản trị hệ thống',
+        businessRule:
+          'Gửi khi có học viên đang học đạt ngưỡng cần thu học phí (còn <= 2 buổi hoặc nợ buổi).',
+        locales: ['vi-VN', 'en-US', 'zh-CN'],
+        languagePolicy: 'Gửi theo ngôn ngữ ưu tiên của từng người nhận',
+        variables: [
+          { name: 'branchName', description: 'Tên cơ sở' },
+          { name: 'count', description: 'Số học viên cần thu' },
+          { name: 'names', description: 'Danh sách học viên tiêu biểu' },
+        ],
+        channels: { 'in-app': 'required', 'web-push': 'on' },
+        content: renderTuitionReminderContent,
+        sample: {
+          branchName: 'Cơ sở Mẫu 1',
+          count: 3,
+          names: 'Nguyễn Văn A (HS001), Trần Thị B (HS002)',
+        },
+      }),
+    );
+
+    if (this.app.container.has(schedulerServiceToken)) {
+      const scheduler = this.app.container.resolve(schedulerServiceToken);
+      scheduler.registerTarget<{ readonly kind: string }>({
+        type: REMINDER_TARGET_TYPE,
+        title: 'Nhắc việc tuyển sinh & học phí NocoEdu',
+        validate(config) {
+          if (
+            config === null ||
+            typeof config !== 'object' ||
+            Array.isArray(config)
+          ) {
+            return { valid: false, reason: 'config-must-be-an-object' };
+          }
+          const kind = (config as { kind?: unknown }).kind;
+          if (kind !== 'admissions-due' && kind !== 'tuition-collection-due') {
+            return { valid: false, reason: 'unsupported-reminder-kind' };
+          }
+          return { valid: true };
+        },
+        async start(config, context) {
+          const summary =
+            config.kind === 'admissions-due'
+              ? await dispatchAdmissionsReminders(database, notifications, {
+                  occurrenceId: context.occurrenceId,
+                })
+              : await dispatchTuitionReminders(database, notifications, {
+                  occurrenceId: context.occurrenceId,
+                });
+          return {
+            state: 'completed',
+            outcome: 'succeeded',
+            result: {
+              notificationsSent: summary.notificationsSent,
+              branchesNotified: summary.branchesNotified,
+              totalRecords: summary.totalRecords,
+            },
+          };
+        },
+      });
+
+      scheduler.defineSchedule({
+        key: 'edu.admissions-due',
+        title: 'Nhắc việc tuyển sinh đến hạn hằng ngày',
+        description:
+          'Gửi thông báo trong app & Web Push khi có liên hệ tuyển sinh đến hạn gọi lại.',
+        schedule: { cron: '0 8 * * *', timezone: 'Asia/Ho_Chi_Minh' },
+        target: {
+          type: REMINDER_TARGET_TYPE,
+          config: { kind: 'admissions-due' },
+        },
+      });
+
+      scheduler.defineSchedule({
+        key: 'edu.tuition-collection-due',
+        title: 'Cảnh báo danh sách học phí cần thu hằng ngày',
+        description:
+          'Gửi thông báo trong app & Web Push danh sách học viên sắp hết buổi hoặc nợ buổi.',
+        schedule: { cron: '30 8 * * *', timezone: 'Asia/Ho_Chi_Minh' },
+        target: {
+          type: REMINDER_TARGET_TYPE,
+          config: { kind: 'tuition-collection-due' },
+        },
+      });
+    }
+  }
+
+  override async shutdown(): Promise<void> {
+    while (this.unregister.length > 0) {
+      this.unregister.pop()?.();
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -128,6 +129,16 @@ export default [
     router.post(
       '/hocVien/taoMoi',
       declare('Create a student', 'createStudent'),
+      describeAudit({
+        resource: 'eduHocVien',
+        action: 'createStudent',
+        resolveTargets: ({ response }) => {
+          const key = auditRecordKey(response, 'data', 'id');
+          return key === undefined
+            ? undefined
+            : { collection: 'eduHocVien', key };
+        },
+      }),
       needs('edu.hocVien', 'manage'),
       apiValidator('json', HocVienInput),
       async (c) => {
@@ -192,6 +203,16 @@ export default [
     router.post(
       '/hocVien/capNhatGhiChu',
       declare('Update the coach note of a student', 'updateStudentNote'),
+      describeAudit({
+        resource: 'eduHocVien',
+        action: 'updateStudentNote',
+        resolveTargets: ({ response }) => {
+          const key = auditRecordKey(response, 'data', 'id');
+          return key === undefined
+            ? undefined
+            : { collection: 'eduHocVien', key };
+        },
+      }),
       needs('edu.hocVien', 'updateNote'),
       apiValidator('json', GhiChuInput),
       async (c) => {
@@ -218,6 +239,17 @@ export default [
     router.post(
       '/hocVien/ngaySinh',
       declare("Read a student's full date of birth", 'readBirthDate'),
+      describeAudit({
+        resource: 'eduHocVien',
+        action: 'readBirthDate',
+        captureBody: false,
+        resolveTargets: ({ response }) => {
+          const key = auditRecordKey(response, 'data', 'id');
+          return key === undefined
+            ? undefined
+            : { collection: 'eduHocVien', key };
+        },
+      }),
       needs('edu.hocVien', 'manage'),
       apiValidator('json', z.object({ id: Id })),
       async (c) => {
@@ -252,6 +284,16 @@ export default [
         'Move a student to another class of the same branch',
         'moveStudent',
       ),
+      describeAudit({
+        resource: 'eduHocVien',
+        action: 'moveStudent',
+        resolveTargets: ({ response }) => {
+          const key = auditRecordKey(response, 'data', 'id');
+          return key === undefined
+            ? undefined
+            : { collection: 'eduHocVien', key };
+        },
+      }),
       needs('edu.hocVien', 'manage'),
       apiValidator('json', ChuyenLopInput),
       async (c) => {
@@ -324,6 +366,16 @@ export default [
     router.post(
       '/hocVien/lenCap',
       declare('Confirm that a student moved up a level', 'confirmLevelUp'),
+      describeAudit({
+        resource: 'eduHocVienLenCap',
+        action: 'confirmLevelUp',
+        resolveTargets: ({ response }) => {
+          const key = auditRecordKey(response, 'data', 'id');
+          return key === undefined
+            ? undefined
+            : { collection: 'eduHocVienLenCap', key };
+        },
+      }),
       needs('edu.hocVien', 'levelUp'),
       apiValidator('json', LenCapInput),
       async (c) => {
@@ -394,6 +446,17 @@ export default [
     router.post(
       '/phuHuynh/taoMoi',
       declare('Add a parent to a student', 'createParent'),
+      describeAudit({
+        resource: 'eduPhuHuynh',
+        action: 'createParent',
+        redact: { fields: ['soDienThoai', 'zalo'] },
+        resolveTargets: ({ response }) => {
+          const key = auditRecordKey(response, 'data', 'id');
+          return key === undefined
+            ? undefined
+            : { collection: 'eduPhuHuynh', key };
+        },
+      }),
       needs('edu.phuHuynh', 'manage'),
       apiValidator('json', PhuHuynhInput),
       async (c) => {
@@ -493,6 +556,10 @@ export default [
     router.post(
       '/phuHuynh/xoa',
       declare('Delete a parent that nothing refers to', 'deleteParent'),
+      describeAudit({
+        resource: 'eduPhuHuynh',
+        action: 'deleteParent',
+      }),
       needs('edu.phuHuynh', 'manage'),
       apiValidator('json', z.object({ id: Id })),
       async (c) => {
@@ -539,6 +606,16 @@ export default [
     router.post(
       '/dongY/ghiNhan',
       declare('Record a consent of a parent', 'recordConsent'),
+      describeAudit({
+        resource: 'eduDongY',
+        action: 'recordConsent',
+        resolveTargets: ({ response }) => {
+          const key = auditRecordKey(response, 'data', 'id');
+          return key === undefined
+            ? undefined
+            : { collection: 'eduDongY', key };
+        },
+      }),
       needs('edu.dongY', 'record'),
       apiValidator('json', DongYInput),
       async (c) => {
@@ -595,6 +672,10 @@ export default [
     router.post(
       '/dongY/rutLai',
       declare('Withdraw a consent', 'withdrawConsent'),
+      describeAudit({
+        resource: 'eduDongY',
+        action: 'withdrawConsent',
+      }),
       needs('edu.dongY', 'record'),
       apiValidator('json', RutLaiInput),
       async (c) => {

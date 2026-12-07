@@ -20,7 +20,7 @@ import {
 } from '../../client/routing/route-navigation.js';
 
 const componentLoader = async () => ({ default: () => null });
-const app = '@nocobase/app-template-default';
+const app = 'nocoedu';
 // User management joins Accounts and permissions from its plugin, as the application's client/plugins.ts registers it.
 const users = {
   packageName: '@nocobase/app-plugin-users',
@@ -273,7 +273,7 @@ describe('System settings navigation', () => {
   });
 });
 
-it('places database browsing in System and hides its card when access is denied', () => {
+it('places database browsing and NocoEdu backup in System and keeps the working menu structure', () => {
   const routes = resolveAppClientContributions([
     {
       packageName: app,
@@ -303,35 +303,22 @@ it('places database browsing in System and hides its card when access is denied'
     [
       'systemSettings.system',
       [
-        // NocoEdu's backup page.
         ['edu-sao-luu', '/settings/sao-luu'],
         ['databaseExplorer', '/settings/database-explorer'],
       ],
     ],
   ]);
-  // Without database browsing the System category keeps only the backup.
   expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
     account,
     workflowCategory,
     ['systemSettings.system', [['edu-sao-luu', '/settings/sao-luu']]],
   ]);
-});
-
-it('keeps the NocoEdu working menu in its sections', () => {
-  const routes = resolveAppClientContributions([
-    {
-      packageName: app,
-      source: 'application',
-      routes: createApplicationRoutes(),
-    },
-  ]).routes;
+  // The working menu: home, the sections with the pages inside them, the reports; the settings entry last.
   expect(
-    buildRouteNavigation(routes, new Set())
-      .filter(({ route }) => /^(home|edu-)/.test(route.name))
-      .map(({ route, children }) => [
-        route.name,
-        children.map((child) => child.route.name),
-      ]),
+    buildRouteNavigation(routes, new Set()).map(({ route, children }) => [
+      route.name,
+      children.map((child) => child.route.name),
+    ]),
   ).toEqual([
     ['home', []],
     ['edu-nhomHangNgay', ['edu-diemDanh', 'edu-nhanXet', 'edu-tuyenSinh']],
@@ -340,6 +327,7 @@ it('keeps the NocoEdu working menu in its sections', () => {
     ['edu-nhomChuyenMon', ['edu-chuongTrinh', 'edu-kienThuc', 'edu-kiemTra']],
     ['edu-nhomDanhMuc', ['edu-lop', 'edu-coSo', 'edu-hoSoGv', 'edu-sach']],
     ['edu-baoCao', []],
+    ['settingsHome', []],
   ]);
 });
 

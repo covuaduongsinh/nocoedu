@@ -8,6 +8,7 @@ import {
   authorizationClientToken,
   type AuthorizationSnapshot,
 } from '@nocobase/app-plugin-authorization/client';
+import tableViews from '@nocobase/app-plugin-table-views/client';
 import {
   answerApi,
   renderWithApp,
@@ -96,6 +97,32 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
       },
     };
   }
+  if (path.startsWith('tableViewSettings'))
+    return {
+      data: {
+        personal: null,
+        tableDefault: null,
+        canCustomize: true,
+        canPublish: false,
+      },
+    };
+  if (path.startsWith('thanhToan/bang'))
+    return {
+      data: [
+        {
+          id: 1,
+          hocVienId: 8,
+          hocVienMa: 'HS8',
+          hocVienTen: 'Học viên Mẫu 02',
+          soTien: 600000,
+          hinhThuc: 'chuyen_khoan',
+          ngay: '2026-11-02',
+          thang: '2026-11',
+          noiDungCk: 'HP HS8',
+        },
+      ],
+      meta: { page: 1, pageSize: 20, total: 1 },
+    };
   if (path === 'thanhToan/findMany')
     return {
       data: [
@@ -129,6 +156,7 @@ async function render(
     </AuthenticationProvider>,
     {
       route,
+      plugins: [tableViews()],
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: viVN },
       fetch: answerApi(api),
@@ -262,13 +290,14 @@ describe('tuition page', () => {
     expect(
       await screen.findByRole('link', { name: 'Học viên Mẫu 02 (HS8)' }),
     ).toBeInTheDocument();
-    expect(callsTo('thanhToan/findMany')[0]?.json).toMatchObject({
-      limit: 25,
-      offset: 0,
+    const bangCall = api.mock.calls
+      .map(([call]) => call)
+      .find((call) => call.path === 'thanhToan/bang');
+    expect(bangCall?.query).toMatchObject({
+      thang: '2026-11',
+      page: '1',
+      pageSize: '20',
     });
-    expect(JSON.stringify(callsTo('thanhToan/findMany')[0]?.json)).toContain(
-      '2026-11',
-    );
     expect(
       await screen.findByText('Tổng thu tháng 2026-11'),
     ).toBeInTheDocument();

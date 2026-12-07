@@ -180,7 +180,7 @@ notification:
     #   type: dingtalk-webhook
     #   webhookUrl: https://oapi.dingtalk.com/robot/send?access_token=replace-with-the-token
 
-# NocoEdu on Postgres: run `pnpm nocobase config init --dialect postgres`, or set DB_DIALECT=postgres together with
+# NocoEdu on Postgres: run pnpm nocobase config init --dialect postgres, or set DB_DIALECT=postgres together with
 # DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD in the environment (never write the password here).
 # DB_DIALECT, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD, DB_SSL and DB_FILENAME override the main
 # connection's fields from the environment.

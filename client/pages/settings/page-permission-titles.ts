@@ -5,6 +5,5 @@ import type { PagePermissionTitles } from '@nocobase/app-plugin-authorization/cl
  * Do not add navigation/breadcrumbs or change authorization ids just to name a permission.
  */
 export const pagePermissionTitles: PagePermissionTitles = {
-  // The template detail drawer shares the list page grant.
   'edu-phuHuynh': 'edu.nav.phuHuynh',
 };

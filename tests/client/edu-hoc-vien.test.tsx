@@ -8,6 +8,7 @@ import {
   authorizationClientToken,
   type AuthorizationSnapshot,
 } from '@nocobase/app-plugin-authorization/client';
+import tableViews from '@nocobase/app-plugin-table-views/client';
 import {
   answerApi,
   renderWithApp,
@@ -27,6 +28,38 @@ const getSession = vi.fn(async () => ({ data: null }));
 const api = vi.fn(({ method, path }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: permissions };
+  if (path.startsWith('tableViewSettings'))
+    return {
+      data: {
+        personal: null,
+        tableDefault: null,
+        canCustomize: true,
+        canPublish: false,
+      },
+    };
+  if (path.startsWith('hocVien/bang'))
+    return {
+      data: [
+        {
+          id: 1,
+          ma: 'HS00001',
+          hoTen: 'Học viên Mẫu 01',
+          namSinh: 2016,
+          levelKey: 'tot',
+          levelOrder: 1,
+          lopId: 1,
+          coSoId: 1,
+          trangThai: 'dang_hoc',
+          soBuoiConLai: 6,
+        },
+      ],
+      meta: {
+        page: 1,
+        pageSize: 20,
+        total: 60,
+        summary: { totalAll: 60, dangHoc: 50, choXepLop: 10, other: 0 },
+      },
+    };
   if (path === 'hocVien/count') return { data: 60 };
   if (path === 'hocVien/findMany')
     return {
@@ -61,6 +94,7 @@ async function render() {
     </AuthenticationProvider>,
     {
       route: '/hoc-vien',
+      plugins: [tableViews()],
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: viVN },
       fetch: answerApi(api),
@@ -127,36 +161,31 @@ describe('students page', () => {
     expect(
       await screen.findByRole('link', { name: 'Học viên Mẫu 01' }),
     ).toHaveAttribute('href', expect.stringMatching(/\/hoc-vien\/1$/));
-    // 60 students at 25 a page: three pages, and the first page asks for 25 from offset 0.
+    // 60 students at 20 a page: three pages, and the first page asks for page=1&pageSize=20.
     expect(screen.getByText('Trang 1 / 3')).toBeInTheDocument();
     const firstRead = api.mock.calls
       .map(([call]) => call)
-      .find((call) => call.path === 'hocVien/findMany');
-    expect(firstRead?.json).toMatchObject({ limit: 25, offset: 0 });
+      .find((call) => call.path === 'hocVien/bang');
+    expect(firstRead?.query).toMatchObject({ page: '1', pageSize: '20' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Sau' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
     await waitFor(() =>
       expect(
         api.mock.calls.some(
-          ([call]) =>
-            call.path === 'hocVien/findMany' &&
-            (call.json as { offset?: number }).offset === 25,
+          ([call]) => call.path === 'hocVien/bang' && call.query?.page === '2',
         ),
       ).toBe(true),
     );
 
-    await userEvent.type(
-      screen.getByRole('searchbox', { name: 'Tìm theo tên hoặc mã' }),
-      'Mẫu',
-    );
-    // The search goes to the server (a filter on name and code), and returns to page 1.
+    await userEvent.type(screen.getByRole('searchbox'), 'Mẫu');
+    // The search goes to the server (`search=` query parameter), and returns to page 1.
     await waitFor(() =>
       expect(
         api.mock.calls.some(
           ([call]) =>
-            call.path === 'hocVien/findMany' &&
-            JSON.stringify(call.json).includes('Mẫu') &&
-            (call.json as { offset?: number }).offset === 0,
+            call.path === 'hocVien/bang' &&
+            call.query?.search === 'Mẫu' &&
+            call.query?.page === '1',
         ),
       ).toBe(true),
     );

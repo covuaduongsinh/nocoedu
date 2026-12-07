@@ -1,3 +1,4 @@
+import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -160,6 +161,10 @@ export default [
         'Create the sessions of a class from its timetable',
         'generateSessions',
       ),
+      describeAudit({
+        resource: 'eduBuoiHoc',
+        action: 'generateSessions',
+      }),
       needs('edu.buoiHoc', 'manage'),
       apiValidator('json', GenerateInput),
       async (c) => {
@@ -245,6 +250,10 @@ export default [
     router.post(
       '/diemDanh/luu',
       declare('Save the attendance of a session', 'saveAttendance'),
+      describeAudit({
+        resource: 'eduDiemDanh',
+        action: 'saveAttendance',
+      }),
       needs('edu.diemDanh', 'record'),
       apiValidator('json', AttendanceInput),
       async (c) => {
@@ -350,6 +359,16 @@ export default [
     router.post(
       '/goiHoc/taoMoi',
       declare('Sell a package of sessions to a student', 'createPackage'),
+      describeAudit({
+        resource: 'eduGoiHoc',
+        action: 'createPackage',
+        resolveTargets: ({ response }) => {
+          const key = auditRecordKey(response, 'data', 'id');
+          return key === undefined
+            ? undefined
+            : { collection: 'eduGoiHoc', key };
+        },
+      }),
       needs('edu.goiHoc', 'manage'),
       apiValidator('json', PackageInput),
       async (c) => {
@@ -409,6 +428,16 @@ export default [
     router.post(
       '/thanhToan/ghiNhan',
       declare('Record a payment for a package', 'recordPayment'),
+      describeAudit({
+        resource: 'eduThanhToan',
+        action: 'recordPayment',
+        resolveTargets: ({ response }) => {
+          const key = auditRecordKey(response, 'data', 'id');
+          return key === undefined
+            ? undefined
+            : { collection: 'eduThanhToan', key };
+        },
+      }),
       needs('edu.thanhToan', 'manage'),
       apiValidator('json', PaymentInput),
       async (c) => {

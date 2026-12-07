@@ -18,7 +18,7 @@ function flatten(
 }
 
 describe('plugins page integration', () => {
-  it('lists Plugins in System settings behind «Plugins · View»', async () => {
+  it('lists Plugins and NocoEdu backup in System settings', async () => {
     const runtime = await resolveAppRuntime(appRuntime);
     const system = buildSettingsCatalog(runtime.routes, new Set()).find(
       ({ route }) => route.name === 'systemSettings.system',
@@ -32,10 +32,14 @@ describe('plugins page integration', () => {
       auth: 'required',
       authz: PLUGINS_ACCESS,
     });
-    // A settings page, not a business menu entry.
+    const backup = system?.modules.find(
+      ({ route }) => route.name === 'edu-sao-luu',
+    );
+    expect(backup?.target.path).toBe('/settings/sao-luu');
+    // Settings pages, not business menu entries.
     expect(
       buildRouteNavigation(runtime.routes, new Set()).some(
-        ({ route }) => route.name === 'plugins',
+        ({ route }) => route.name === 'plugins' || route.name === 'edu-sao-luu',
       ),
     ).toBe(false);
   });

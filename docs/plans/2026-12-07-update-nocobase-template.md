@@ -51,3 +51,9 @@ khoản, chưa chuyển sang `/me`.
   hỏng do môi trường Windows (`spawn pnpm ENOENT`, `lark-cli` giả là script shell, `internal-packages`); chờ CI Linux.
 - Lint mới (oxlint) buộc sửa: `client/pages/edu/kit.ts` và `?.` trước ép kiểu trong vài test server.
 - Chưa kiểm: nâng cấp trên DB có dữ liệu, giao diện trên trình duyệt.
+
+## Cập nhật sau khi `main` đổi (07/12/2026)
+
+`main` đã tự nâng cấp lên `2.0.0-beta.11` (`7e3b7f3`) và thêm tính năng mới, xem
+`2026-12-07-ke-hoach-upgrade-nocobase-template-2.0.0-beta.11.md`. Khi gộp `main` vào nhánh này, mọi xung đột lấy bản
+của `main`. Nhánh này vì vậy không còn thay đổi mã nào, chỉ còn tài liệu.

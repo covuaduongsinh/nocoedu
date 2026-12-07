@@ -18,8 +18,8 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import eduSettingsRoutes from './pages/settings/edu-routes.js';
 import personalSettingsRoutes from './pages/me/routes.js';
+import eduSettingsRoutes from './pages/settings/edu-routes.js';
 import workflowSettingsRoutes from './pages/settings/workflows/routes.js';
 import settingsShellRoutes from './pages/settings/shell-routes.js';
 import {
@@ -336,8 +336,8 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
 ]);
 
 // The System settings shell shows only the modules a viewer may open. The Users and Authorization plugins contribute
-// their modules to the same shell as Workflow management and Database Explorer, and `@nocobase/app-plugin-notification`
-// adds Messages › Notifications.
+// their modules to the same shell as Workflow management, Database Explorer, and NocoEdu's backup page
+// (`./pages/settings/edu-routes.js`), and `@nocobase/app-plugin-notification` adds Messages › Notifications.
 export function createApplicationRoutes(): readonly AppClientRouteContribution[] {
   return [
     appRoutes,

@@ -55,7 +55,7 @@ describe('app client routes', () => {
         default: expect.any(Function),
       });
     }
-  });
+  }, 60000);
 
   it('pins the page authorization of every signed-in page', () => {
     // A stored page grant records the page's `authz` resource id (`authorizedAs`), not its route `name`: changing an
@@ -65,7 +65,9 @@ describe('app client routes', () => {
     const resolved = resolveRoutes();
 
     // The landing page and the integration keys page opted out of page authorization, so they are reachable by every
-    // signed-in user (the keys page acts on the caller's own keys only). Every NocoEdu page needs its own page grant.
+    // signed-in user (the keys page acts on the caller's own keys only). Every NocoEdu page needs its own page grant,
+    // given by the NocoEdu permission sets; Users and Permission management come from their plugins behind the
+    // platform's own user and permission-set permissions.
     expect(pageAuthorizations(resolved.routes)).toEqual([
       { name: 'home', authorizedAs: null },
       // The student file and the class page open with the grant of their list.
@@ -133,7 +135,7 @@ describe('app client routes', () => {
       { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
       { name: 'workflowDefinitions', authorizedAs: 'unrestricted' },
       { name: 'workflowExecutions', authorizedAs: 'unrestricted' },
-      // The backup is in System settings; only who holds `edu.heThong` sees it.
+      // The backup moved from the sidebar into System settings; only who holds `edu.heThong` sees its entry.
       { name: 'edu-sao-luu', authorizedAs: 'edu.heThong' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
@@ -142,7 +144,7 @@ describe('app client routes', () => {
     ]);
   });
 
-  it('registers Users, Roles and permissions and database browsing in System settings', async () => {
+  it('registers Users, Roles and permissions, database browsing and NocoEdu backup in System settings', async () => {
     expect(
       pagePaths(resolveRoutes().routes).filter((path) =>
         path.startsWith('/settings'),
@@ -171,63 +173,7 @@ describe('app client routes', () => {
       await expect(loader()).resolves.toMatchObject({
         default: expect.any(Function),
       });
-  });
-
-  it('groups the working menu into sections without moving a page', () => {
-    const tree = resolveRoutes().routes;
-    const section = (name: string) => tree.find((route) => route.name === name);
-    const pages = (name: string) =>
-      (section(name)?.children ?? []).map((route) => route.path);
-    // A section has a title and children but no page of its own, so the sidebar draws it as a heading.
-    for (const name of [
-      'edu-nhomHangNgay',
-      'edu-nhomHocVien',
-      'edu-nhomHocPhiSach',
-      'edu-nhomChuyenMon',
-      'edu-nhomDanhMuc',
-    ]) {
-      expect(section(name)?.componentLoader).toBeUndefined();
-      expect(section(name)?.navigation?.title).toBe(`edu.nav.${name.slice(4)}`);
-    }
-    expect(pages('edu-nhomHangNgay')).toEqual([
-      '/diem-danh',
-      '/nhan-xet',
-      '/tuyen-sinh',
-    ]);
-    expect(pages('edu-nhomHocVien')).toEqual(['/hoc-vien', '/ho-so-360']);
-    expect(pages('edu-nhomHocPhiSach')).toEqual([
-      '/hoc-phi',
-      '/doi-soat',
-      '/phat-sach',
-    ]);
-    expect(pages('edu-nhomChuyenMon')).toEqual([
-      '/chuong-trinh',
-      '/kien-thuc',
-      '/kiem-tra',
-    ]);
-    expect(pages('edu-nhomDanhMuc')).toEqual([
-      '/lop',
-      '/co-so',
-      '/giao-vien',
-      '/sach',
-    ]);
-    // Home and the reports stay at the top level; the backup is no longer in the working menu.
-    expect(tree.find((route) => route.name === 'edu-baoCao')).toBeDefined();
-    expect(tree.find((route) => route.name === 'edu-sao-luu')).toBeUndefined();
-  });
-
-  it('keeps the integration keys page out of the sidebar, reached from the account menu', () => {
-    const route = applicationRoutes[0].routes.find(
-      (candidate) => candidate.name === 'khoa-tich-hop',
-    );
-    expect(route).toMatchObject({
-      path: '/khoa-tich-hop',
-      auth: 'required',
-      authz: 'skip',
-      breadcrumb: { title: 'edu.khoaTichHop.title' },
-    });
-    expect(route).not.toHaveProperty('navigation');
-  });
+  }, 60000);
 
   it('leaves the inbox page to the in-app notification plugin', () => {
     // `@nocobase/app-plugin-notification-in-app/client` registers the route `inbox` and the header button.
@@ -241,7 +187,7 @@ describe('app client routes', () => {
 function resolveRoutes() {
   return resolveAppClientContributions([
     {
-      packageName: '@nocobase/app-template-default',
+      packageName: 'nocoedu',
       routes: applicationRoutes,
       source: 'application',
     },

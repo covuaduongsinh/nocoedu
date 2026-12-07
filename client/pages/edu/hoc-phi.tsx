@@ -1,6 +1,12 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
+import {
+  listQuery,
+  useTableViews,
+  type TableViewColumnSpec,
+} from '@nocobase/app-plugin-table-views/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
 import {
   ArrowRight,
   BadgeAlert,
@@ -13,9 +19,10 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { DataTable, DataTableColumnHeader } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
@@ -40,6 +47,7 @@ import {
 } from '#components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 
+import { thanhToanTableSource } from '../../../shared/edu-table-sources.js';
 import { saveCsvStream } from './download.js';
 import { SessionBalanceBadge } from './edu-ui-parts.js';
 import { FilterSelect } from './filter-select.js';
@@ -54,10 +62,10 @@ import {
   usePagedRows,
   useRequest,
   useRows,
-  useRowsByIds,
+  useTableViewData,
   type Row,
 } from './kit.js';
-import { Pager, RowsTable } from './list-page.js';
+import { Pager } from './list-page.js';
 import { useUrlSearch, useUrlState } from './url-state.js';
 
 interface Qr {
@@ -217,9 +225,8 @@ export default function HocPhiPage(): ReactElement {
       {tab === 'ledger' ? (
         <CashBook
           month={url.values.thang}
-          page={url.page}
+          canExport={canExport}
           onMonth={(thang) => url.set({ thang })}
-          onPage={url.setPage}
           reloadKey={reloadKey}
         />
       ) : null}
@@ -718,27 +725,129 @@ function Served(props: {
 
 // --- Cash book -------------------------------------------------------------------------------------------------
 
-/** The payments of one month (or all), newest first, 25 a page, with the student's name; the month is in the address. */
+/** The payments of one month (or all) with Table Views settings, filters, sort and CSV export. */
 function CashBook(props: {
   readonly month: string;
-  readonly page: number;
+  readonly canExport: boolean;
   readonly onMonth: (month: string) => void;
-  readonly onPage: (page: number) => void;
   readonly reloadKey: number;
 }): ReactElement {
   const { t } = useTranslation();
   const all = props.month === 'all';
-  const payments = usePagedRows('thanhToan', {
-    page: props.page,
-    descending: true,
-    where: all ? {} : { thang: props.month },
-  });
-  void props.reloadKey;
-  const rows = payments.loaded.state === 'ready' ? payments.loaded.rows : [];
-  const students = useRowsByIds(
-    'hocVien',
-    rows.map((row) => Number(row.hocVienId)),
+  const basePath = all
+    ? 'thanhToan/bang'
+    : `thanhToan/bang?thang=${encodeURIComponent(props.month)}`;
+
+  const viewColumns = useMemo<readonly TableViewColumnSpec<Row>[]>(
+    () => [
+      { id: 'ngay', label: t('edu.hocPhi.paidOn') },
+      {
+        id: 'hocVienId',
+        label: t('edu.hocVien.hoTen'),
+        exportValue: (row) =>
+          row.hocVienTen
+            ? `${text(row.hocVienTen)} (${text(row.hocVienMa)})`
+            : text(row.hocVienId),
+      },
+      { id: 'soTien', label: t('edu.hocPhi.amount') },
+      {
+        id: 'hinhThuc',
+        label: t('edu.hocPhi.method'),
+        options: [
+          { value: 'chuyen_khoan', label: t('edu.hocPhi.transfer') },
+          { value: 'tien_mat', label: t('edu.hocPhi.cash') },
+        ],
+      },
+      { id: 'noiDungCk', label: t('edu.hocPhi.content') },
+    ],
+    [t],
   );
+
+  const views = useTableViews<Row>({
+    source: thanhToanTableSource,
+    columns: viewColumns,
+    defaultSort: [{ id: 'ngay', desc: true }],
+    defaultPageSize: 20,
+    export: props.canExport
+      ? {
+          path: basePath,
+          fileName: `so-thu-chi-${props.month}.csv`,
+        }
+      : undefined,
+  });
+
+  const requestPath = listQuery(basePath, views.request);
+  const { rows, total, listState, loading, reload } = useTableViewData<Row>(
+    requestPath,
+    {
+      filtered: views.tableProps.filtered || !all,
+      reloadKey: props.reloadKey,
+    },
+  );
+
+  const columns: ColumnDef<Row>[] = [
+    {
+      id: 'ngay',
+      accessorKey: 'ngay',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('edu.hocPhi.paidOn')} />
+      ),
+      cell: ({ row }) => formatDay(row.original.ngay),
+    },
+    {
+      id: 'hocVienId',
+      accessorKey: 'hocVienId',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('edu.hocVien.hoTen')} />
+      ),
+      cell: ({ row }) => (
+        <RecordLink to={`/hoc-vien/${text(row.original.hocVienId)}`}>
+          {row.original.hocVienTen
+            ? `${text(row.original.hocVienTen)} (${text(row.original.hocVienMa)})`
+            : t('edu.hocPhi.studentFallback', {
+                id: text(row.original.hocVienId),
+              })}
+        </RecordLink>
+      ),
+    },
+    {
+      id: 'soTien',
+      accessorKey: 'soTien',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('edu.hocPhi.amount')} />
+      ),
+      cell: ({ row }) => (
+        <span className='tabular-nums font-semibold'>
+          {formatMoney(row.original.soTien)}
+        </span>
+      ),
+    },
+    {
+      id: 'hinhThuc',
+      accessorKey: 'hinhThuc',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('edu.hocPhi.method')} />
+      ),
+      cell: ({ row }) => (
+        <StatusBadge
+          tone={row.original.hinhThuc === 'chuyen_khoan' ? 'info' : 'success'}
+          size='sm'
+        >
+          {row.original.hinhThuc === 'chuyen_khoan'
+            ? t('edu.hocPhi.transfer')
+            : t('edu.hocPhi.cash')}
+        </StatusBadge>
+      ),
+    },
+    {
+      id: 'noiDungCk',
+      accessorKey: 'noiDungCk',
+      enableSorting: false,
+      header: t('edu.hocPhi.content'),
+      cell: ({ row }) => text(row.original.noiDungCk) || '—',
+    },
+  ];
+
   const months = recentMonths(12);
   return (
     <div className='flex flex-col gap-5'>
@@ -755,67 +864,26 @@ function CashBook(props: {
           onChange={props.onMonth}
         />
         <span className='text-xs text-muted-foreground'>
-          {t('edu.hocPhi.paymentsCount', { count: payments.total })}
+          {t('edu.hocPhi.paymentsCount', { count: total })}
         </span>
       </div>
       {all ? null : <MonthTotal month={props.month} />}
-      <RowsTable
-        loaded={payments.loaded}
-        onRetry={payments.reload}
-        emptyTitle={t('edu.hocPhi.noPayments')}
-        emptyHint={t('edu.hocPhi.noPaymentsHint')}
-        paging={{
-          page: props.page,
-          total: payments.total,
-          onPage: props.onPage,
-        }}
-        columns={[
-          {
-            key: 'ngay',
-            label: t('edu.hocPhi.paidOn'),
-            render: (row) => formatDay(row.ngay),
-          },
-          {
-            key: 'hocVien',
-            label: t('edu.hocVien.hoTen'),
-            render: (row) => {
-              const student = students.get(Number(row.hocVienId));
-              return (
-                <RecordLink to={`/hoc-vien/${text(row.hocVienId)}`}>
-                  {student
-                    ? `${text(student.hoTen)} (${text(student.ma)})`
-                    : t('edu.hocPhi.studentFallback', {
-                        id: text(row.hocVienId),
-                      })}
-                </RecordLink>
-              );
-            },
-          },
-          {
-            key: 'soTien',
-            label: t('edu.hocPhi.amount'),
-            render: (row) => formatMoney(row.soTien),
-          },
-          {
-            key: 'hinhThuc',
-            label: t('edu.hocPhi.method'),
-            render: (row) => (
-              <StatusBadge
-                tone={row.hinhThuc === 'chuyen_khoan' ? 'info' : 'success'}
-                size='sm'
-              >
-                {row.hinhThuc === 'chuyen_khoan'
-                  ? t('edu.hocPhi.transfer')
-                  : t('edu.hocPhi.cash')}
-              </StatusBadge>
-            ),
-          },
-          {
-            key: 'noiDungCk',
-            label: t('edu.hocPhi.content'),
-            render: (row) => text(row.noiDungCk) || '—',
-          },
-        ]}
+      <DataTable
+        columns={columns}
+        data={rows}
+        rowCount={total}
+        listState={listState}
+        loading={loading}
+        loadingIdentity={requestPath}
+        onRetry={reload}
+        getRowId={(row) => String(row.id)}
+        getColumnLabel={(col) =>
+          views.tableProps.views.labelOf(col.id) ??
+          views.tableProps.views.nameOf(col.id)
+        }
+        showSelectedCount={false}
+        emptyMessage={t('edu.hocPhi.noPayments')}
+        {...views.tableProps}
       />
     </div>
   );
