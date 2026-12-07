@@ -28,6 +28,8 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 let permissions: AuthorizationSnapshot;
 let registerTotal = 1;
 let registerFails = false;
+let sessionPatch: Record<string, string> = {};
+let holidays: unknown[] = [];
 const getSession = vi.fn(async () => ({ data: null }));
 const session = {
   id: 5,
@@ -42,7 +44,11 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
     return { data: permissions };
   if (path === 'buoiHoc/findMany') return { data: [session] };
   if (path === 'buoiHoc/count') return { data: 1 };
-  if (path === 'buoiHoc/findOne') return { data: session };
+  if (path === 'buoiHoc/findOne')
+    return { data: { ...session, ...sessionPatch } };
+  if (path === 'lichNghi/danhSach') return { data: holidays };
+  if (path === 'buoiHoc/hoanHuy')
+    return { data: { buoiHocId: 5, buoiBuId: null } };
   if (path === 'lop/findMany')
     return {
       data: [
@@ -373,6 +379,111 @@ describe('attendance tab', () => {
     expect(
       await screen.findByRole('button', { name: /Xuất CSV/u }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('called-off, holiday and future sessions', () => {
+  const grant = (...extra: [string, string][]) => {
+    permissions = {
+      unrestricted: false,
+      permissions: [['edu.diemDanh', 'record'] as const, ...extra].map(
+        ([id, action]) => ({
+          resource: { type: 'composite', id },
+          actions: [action],
+        }),
+      ),
+    };
+  };
+  const open = async () => {
+    await render(<DiemDanhPage />, '/diem-danh?buoi=5', '/diem-danh');
+    await screen.findByText('Học viên Mẫu 01');
+  };
+  const saveButton = () =>
+    screen.queryAllByRole('button', { name: 'Lưu điểm danh' });
+
+  beforeEach(() => {
+    api.mockClear();
+    sessionPatch = {};
+    holidays = [];
+    grant();
+  });
+
+  it('locks the register of a session that has not happened yet', async () => {
+    sessionPatch = { ngay: '2999-01-01' };
+    await open();
+    expect(screen.getByText(/Chưa đến ngày học/u)).toBeInTheDocument();
+    expect(saveButton()).toHaveLength(0);
+  });
+
+  it('locks a cancelled session and shows why', async () => {
+    sessionPatch = { trangThai: 'huy', lyDoNghi: 'HLV ốm' };
+    await open();
+    expect(screen.getByText(/Buổi đã hủy: HLV ốm/u)).toBeInTheDocument();
+    expect(saveButton()).toHaveLength(0);
+  });
+
+  it('locks a session on a holiday of its branch only', async () => {
+    const holiday = {
+      id: 1,
+      tuNgay: '2026-11-09',
+      denNgay: '2026-11-10',
+      lyDo: 'Nghỉ mẫu',
+      trangThai: 'hieu_luc',
+    };
+    holidays = [{ ...holiday, coSoId: 2 }];
+    await open();
+    expect(saveButton().length).toBeGreaterThan(0);
+  });
+
+  it('locks a session on a center-wide holiday', async () => {
+    holidays = [
+      {
+        id: 1,
+        tuNgay: '2026-11-09',
+        denNgay: '2026-11-09',
+        coSoId: null,
+        lyDo: 'Nghỉ mẫu',
+        trangThai: 'hieu_luc',
+      },
+    ];
+    await open();
+    expect(await screen.findByText(/Nghỉ lễ: Nghỉ mẫu/u)).toBeInTheDocument();
+    expect(saveButton()).toHaveLength(0);
+  });
+
+  it('offers postpone or cancel only with the permission', async () => {
+    await open();
+    expect(
+      screen.queryByRole('button', { name: 'Hoãn / hủy buổi' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('postpones a session with a reason and a make-up session', async () => {
+    grant(['edu.buoiHoc', 'nghi']);
+    await open();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Hoãn / hủy buổi' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.selectOptions(dialog.getByLabelText('Lý do'), 'HLV ốm');
+    await userEvent.type(dialog.getByLabelText('Ngày bù'), '2999-01-02');
+    await userEvent.type(dialog.getByLabelText('Giờ bắt đầu'), '18:00');
+    await userEvent.type(dialog.getByLabelText('Giờ kết thúc'), '19:30');
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Xác nhận hoãn buổi' }),
+    );
+    await waitFor(() =>
+      expect(lastJson('buoiHoc/hoanHuy')).toEqual({
+        buoiHocId: 5,
+        loai: 'hoan',
+        lyDo: 'HLV ốm',
+        buoiBu: {
+          ngay: '2999-01-02',
+          gioBatDau: '18:00',
+          gioKetThuc: '19:30',
+        },
+      }),
+    );
   });
 });
 
