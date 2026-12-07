@@ -382,6 +382,12 @@ export const EDU_MORE_ROWS: readonly (readonly [
     '点名或课时刚被他人修改，请刷新后重试。',
   ],
   [
+    'errors.EDU_SESSION_IN_FUTURE',
+    'Chưa tới ngày học của buổi này nên chưa điểm danh được.',
+    'This session has not happened yet, so attendance cannot be taken.',
+    '该课次尚未到上课日期，暂不能点名。',
+  ],
+  [
     'errors.EDU_OVERPAYMENT',
     'Số tiền lớn hơn số còn nợ của gói này.',
     'The amount is more than is still due on this package.',

@@ -8,6 +8,7 @@ import { eduError } from '../routes/edu-support.js';
 import {
   asBoolean,
   sessionsToDeduct,
+  todayVn,
   unexcusedAbsenceDeductsOn,
   type AttendanceStatus,
 } from './so-du.js';
@@ -142,6 +143,14 @@ export async function lockSessionRule(
     .select(['ngay', 'truVangCoPhep', 'truVangKhongPhep'])
     .where('id', '=', buoiHocId)
     .executeTakeFirstOrThrow();
+  // Every register save passes here first, so a session that has not happened yet never moves a balance.
+  if (String(stored.ngay).slice(0, 10) > todayVn()) {
+    throw eduError(
+      'INVALID_ARGUMENT',
+      'EDU_SESSION_IN_FUTURE',
+      'Attendance cannot be taken before the day of the session.',
+    );
+  }
   const unset = (value: unknown): boolean =>
     value === null || value === undefined;
   // The branch is read only when one of the two rules is still to be fixed.

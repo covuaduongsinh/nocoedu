@@ -1,5 +1,7 @@
 import { expect } from 'vitest';
 
+import { addDays, todayVn } from '../../server/edu/so-du.js';
+
 import {
   adminSession,
   idByMa,
@@ -727,4 +729,36 @@ test('a package total stays inside a 32-bit column, and two payments at once nev
   expect(paid.reduce((sum: number, r: any) => sum + Number(r.soTien), 0)).toBe(
     1_000_000_000,
   );
+});
+
+test('a session after today cannot be marked; today can', async ({
+  testApp,
+  connection,
+}) => {
+  const { hlvA, ids, sessionA } = await setup(testApp, connection);
+  await resetStudent(connection, ids.hocVienA, 10);
+  const moveTo = (ngay: string) =>
+    connection.query
+      .updateTable('eduBuoiHoc')
+      .set({ ngay })
+      .where('id', '=', sessionA)
+      .execute();
+  const save = () =>
+    post(hlvA.session, '/diemDanh/luu', {
+      buoiHocId: sessionA,
+      danhSach: [{ hocVienId: ids.hocVienA, trangThai: 'co_mat' }],
+    });
+
+  await moveTo(addDays(todayVn(), 1));
+  const refused = await save();
+  expect(refused.status).toBe(400);
+  expect(JSON.stringify(await refused.json())).toContain(
+    'EDU_SESSION_IN_FUTURE',
+  );
+  expect(await balance(connection, ids.hocVienA)).toBe(10);
+  expect(await ledger(connection)).toHaveLength(0);
+
+  await moveTo(todayVn());
+  expect((await save()).status).toBe(200);
+  expect(await balance(connection, ids.hocVienA)).toBe(9);
 });
