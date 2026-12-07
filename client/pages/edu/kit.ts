@@ -455,6 +455,11 @@ export interface TableViewPageMeta {
   readonly pageSize?: number;
   readonly total?: number;
   readonly summary?: Readonly<Record<string, number>>;
+  readonly totals?: Readonly<Record<string, number>>;
+  readonly groups?: readonly {
+    readonly value: unknown;
+    readonly count: number;
+  }[];
 }
 
 export interface TableViewPayload<T> {
@@ -476,6 +481,8 @@ export function useTableViewData<T>(
   rows: readonly T[];
   total: number;
   summary: Readonly<Record<string, number>> | undefined;
+  totals: TableViewPageMeta['totals'];
+  groups: TableViewPageMeta['groups'];
   listState: ListState;
   loading: boolean;
   reload: () => void;
@@ -530,6 +537,8 @@ export function useTableViewData<T>(
     rows,
     total,
     summary: snapshot?.data?.meta?.summary,
+    totals: snapshot?.data?.meta?.totals,
+    groups: snapshot?.data?.meta?.groups,
     listState,
     loading: isFetching,
     reload,

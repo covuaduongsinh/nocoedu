@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { DataTable, DataTableColumnHeader } from '#components/data-table';
+import { EditableCell, useRowGroups } from '#components/data-table-plus/index';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
@@ -33,6 +34,10 @@ import {
   EmptyTitle,
 } from '#components/ui/empty';
 
+import {
+  STUDENT_GROUP_FIELDS,
+  type StudentCellField,
+} from '../../../shared/edu-table-plus.js';
 import { hocVienTableSource } from '../../../shared/edu-table-sources.js';
 import { InitialsAvatar, LevelBadge, MetricCard } from './edu-ui-parts.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
@@ -45,6 +50,7 @@ import {
   useRows,
   useTableViewData,
   type Row,
+  useErrorMessage,
 } from './kit.js';
 import { useGroupNames } from './nhom.js';
 import { RowManage } from './sua-xoa.js';
@@ -67,6 +73,8 @@ export default function HocVienPage(): ReactElement {
   const api = useApiClient();
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [activeTab, setActiveTab] = useState('all');
+  const [groupBy, setGroupBy] = useState('');
+  const errorMessage = useErrorMessage();
 
   const classes = useRows('lop').loaded;
   const branches = useRows('coSo').loaded;
@@ -185,11 +193,80 @@ export default function HocVienPage(): ReactElement {
       : undefined,
   });
 
-  const requestPath = listQuery(baseListPath, views.request);
-  const { rows, total, summary, listState, loading, reload } =
+  const listPath = listQuery(baseListPath, views.request);
+  const requestPath = groupBy
+    ? `${listPath}${listPath.includes('?') ? '&' : '?'}groupBy=${groupBy}`
+    : listPath;
+  const { rows, total, summary, totals, groups, listState, loading, reload } =
     useTableViewData<Row>(requestPath, {
       filtered: views.tableProps.filtered || activeTab !== 'all',
     });
+
+  const statusLabel = (status: unknown): string =>
+    t(`edu.status.${text(status)}`, { defaultValue: text(status) });
+  const rowGroups = useRowGroups<Row>({
+    field: groupBy || undefined,
+    groups,
+    valueOf: (row, field) => row[field],
+    label: (value) =>
+      groupBy === 'trangThai'
+        ? statusLabel(value)
+        : groupBy === 'lopId'
+          ? className(value)
+          : text(branchRows.find((row) => row.id === value)?.ten),
+  });
+
+  const editable = (
+    row: Row,
+    field: StudentCellField,
+    children: ReactElement | string,
+  ): ReactElement | string => {
+    if (!canCreate) return children;
+    const label = t(`edu.hocVien.${field}`);
+    return (
+      <EditableCell
+        value={text(row[field])}
+        type={
+          field === 'namSinh'
+            ? 'number'
+            : field === 'trangThai'
+              ? 'select'
+              : 'text'
+        }
+        options={['dang_hoc', 'tam_nghi', 'da_nghi', 'hoc_thu'].map(
+          (status) => ({ value: status, label: statusLabel(status) }),
+        )}
+        label={label}
+        editLabel={t('edu.bang.editCell', {
+          field: label,
+          name: text(row.hoTen),
+        })}
+        errorText={errorMessage}
+        confirmFor={(value) =>
+          field === 'trangThai' && value === 'da_nghi'
+            ? {
+                title: `${t('edu.edit.remove.hocVien')}: ${text(row.hoTen)}`,
+                description: t('edu.edit.removeHint.hocVien'),
+                confirmLabel: t('edu.edit.remove.hocVien'),
+                cancelLabel: t('edu.common.cancel'),
+              }
+            : undefined
+        }
+        onDiscardError={reload}
+        onSave={async (value, expected) => {
+          await post(api, 'hocVien/suaO', {
+            id: row.id,
+            field,
+            value: field === 'namSinh' ? Number(value) : value,
+            expected: field === 'namSinh' ? Number(expected) : expected,
+          });
+          reload();
+        }}
+      >
+        {children}
+      </EditableCell>
+    );
+  };
 
   const groupName = useGroupNames(rows.map((row) => row.nhomId));
   const totalAll = summary?.totalAll ?? total;
@@ -222,14 +299,17 @@ export default function HocVienPage(): ReactElement {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('edu.hocVien.hoTen')} />
       ),
-      cell: ({ row }) => (
-        <div className='flex items-center gap-2.5'>
-          <InitialsAvatar name={text(row.original.hoTen)} size='sm' />
-          <RecordLink to={`/hoc-vien/${row.original.id}`}>
-            {text(row.original.hoTen)}
-          </RecordLink>
-        </div>
-      ),
+      cell: ({ row }) =>
+        editable(
+          row.original,
+          'hoTen',
+          <div className='flex items-center gap-2.5'>
+            <InitialsAvatar name={text(row.original.hoTen)} size='sm' />
+            <RecordLink to={`/hoc-vien/${row.original.id}`}>
+              {text(row.original.hoTen)}
+            </RecordLink>
+          </div>,
+        ),
     },
     {
       id: 'namSinh',
@@ -240,6 +320,8 @@ export default function HocVienPage(): ReactElement {
           title={t('edu.hocVien.namSinh')}
         />
       ),
+      cell: ({ row }) =>
+        editable(row.original, 'namSinh', text(row.original.namSinh)),
     },
     {
       id: 'levelKey',
@@ -297,15 +379,16 @@ export default function HocVienPage(): ReactElement {
           title={t('edu.hocVien.trangThai')}
         />
       ),
-      cell: ({ row }) => (
-        <StatusBadge
-          tone={row.original.trangThai === 'dang_hoc' ? 'success' : 'neutral'}
-        >
-          {t(`edu.status.${text(row.original.trangThai)}`, {
-            defaultValue: text(row.original.trangThai),
-          })}
-        </StatusBadge>
-      ),
+      cell: ({ row }) =>
+        editable(
+          row.original,
+          'trangThai',
+          <StatusBadge
+            tone={row.original.trangThai === 'dang_hoc' ? 'success' : 'neutral'}
+          >
+            {statusLabel(row.original.trangThai)}
+          </StatusBadge>,
+        ),
     },
     {
       id: 'actions',
@@ -653,23 +736,57 @@ export default function HocVienPage(): ReactElement {
             </div>
           )
         ) : (
-          <DataTable
-            columns={columns}
-            data={rows}
-            rowCount={total}
-            listState={listState}
-            loading={loading}
-            loadingIdentity={requestPath}
-            onRetry={reload}
-            getRowId={(row) => String(row.id)}
-            getColumnLabel={(col) =>
-              views.tableProps.views.labelOf(col.id) ??
-              views.tableProps.views.nameOf(col.id)
-            }
-            showSelectedCount={false}
-            emptyMessage={t('edu.hocVien.empty')}
-            {...views.tableProps}
-          />
+          <>
+            <label className='flex items-center gap-2 self-end text-sm'>
+              <span className='text-muted-foreground'>
+                {t('edu.bang.groupBy')}
+              </span>
+              <select
+                className='h-8 rounded-md border border-input bg-background px-2'
+                value={groupBy}
+                onChange={(event) => {
+                  setGroupBy(event.target.value);
+                  views.tableProps.onPaginationChange((previous) => ({
+                    ...previous,
+                    pageIndex: 0,
+                  }));
+                }}
+              >
+                <option value=''>{t('edu.bang.noGroup')}</option>
+                {STUDENT_GROUP_FIELDS.map((field) => (
+                  <option key={field} value={field}>
+                    {t(`edu.bang.group.${field}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <DataTable
+              rowGroups={rowGroups}
+              stickyHeader
+              footerCell={(columnId) =>
+                columnId === 'ma' ? (
+                  t('edu.bang.totalStudents', { total })
+                ) : columnId === 'soBuoiConLai' ? (
+                  <span className='tabular-nums'>{totals?.soBuoiConLai}</span>
+                ) : null
+              }
+              columns={columns}
+              data={rows}
+              rowCount={total}
+              listState={listState}
+              loading={loading}
+              loadingIdentity={requestPath}
+              onRetry={reload}
+              getRowId={(row) => String(row.id)}
+              getColumnLabel={(col) =>
+                views.tableProps.views.labelOf(col.id) ??
+                views.tableProps.views.nameOf(col.id)
+              }
+              showSelectedCount={false}
+              emptyMessage={t('edu.hocVien.empty')}
+              {...views.tableProps}
+            />
+          </>
         )}
       </PageContainer>
 

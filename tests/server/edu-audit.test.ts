@@ -44,7 +44,8 @@ it('audits sensitive NocoEdu mutations and redacts parent phone/Zalo fields', as
       audit: {
         enabled: true,
         autoDetect: true,
-        captureBody: true,
+        // Production runs without body capture: targets must not depend on the response copy.
+        captureBody: false,
         transports: { capture: { driver: 'memory' } },
       },
       auth: {
@@ -99,6 +100,119 @@ it('audits sensitive NocoEdu mutations and redacts parent phone/Zalo fields', as
     });
     expect(payRes.status).toBe(201);
 
+    const cellRes = await post(admin, '/hocVien/suaO', {
+      id: studentData.data.id,
+      field: 'namSinh',
+      value: 2015,
+      expected: 2016,
+    });
+    expect(cellRes.status).toBe(200);
+    expect(
+      events.find((event) => event.action === 'editStudentCell')?.targets,
+    ).toEqual([
+      { collection: 'eduHocVien', key: studentData.data.id },
+      { collection: 'eduHocVien.field', key: 'namSinh' },
+    ]);
+
+    // Every other route of the same file that names a record.
+    const targetsAfter = async (
+      path: string,
+      body: Record<string, unknown>,
+      action: string,
+    ) => {
+      const res = await post(admin, path, body);
+      expect({ path, status: res.ok }).toEqual({ path, status: true });
+      const { data } = (await res.json()) as { data: { id: number } };
+      return {
+        id: data.id,
+        targets: events.find((event) => event.action === action)?.targets,
+      };
+    };
+    const hocVienId = studentData.data.id;
+    const student = { collection: 'eduHocVien', key: hocVienId };
+
+    expect(
+      (
+        await targetsAfter(
+          '/hocVien/capNhatGhiChu',
+          { id: hocVienId, ghiChuHlv: 'Ghi chú' },
+          'updateStudentNote',
+        )
+      ).targets,
+    ).toEqual([student, { collection: 'eduHocVien.field', key: 'ghiChuHlv' }]);
+    expect(
+      (
+        await targetsAfter(
+          '/hocVien/ngaySinh',
+          { id: hocVienId },
+          'readBirthDate',
+        )
+      ).targets,
+    ).toEqual([student]);
+    expect(
+      (
+        await targetsAfter(
+          '/hocVien/chuyenLop',
+          { id: hocVienId, lopId: null },
+          'moveStudent',
+        )
+      ).targets,
+    ).toEqual([student]);
+    const levelUp = await targetsAfter(
+      '/hocVien/lenCap',
+      { hocVienId, denLevelKey: 'vua' },
+      'confirmLevelUp',
+    );
+    expect(levelUp.targets).toEqual([
+      { collection: 'eduHocVienLenCap', key: levelUp.id },
+    ]);
+
+    const parentId = ((await parentRes.json()) as { data: { id: number } }).data
+      .id;
+    const consent = await targetsAfter(
+      '/dongY/ghiNhan',
+      {
+        hocVienId,
+        phuHuynhId: parentId,
+        mucDich: 'anh_video',
+        dongY: true,
+        treDongY: true,
+        phienBanDieuKhoan: 'v1',
+        kenh: 'giay',
+      },
+      'recordConsent',
+    );
+    expect(consent.targets).toEqual([
+      { collection: 'eduDongY', key: consent.id },
+    ]);
+    expect(
+      (
+        await targetsAfter(
+          '/dongY/rutLai',
+          { id: consent.id },
+          'withdrawConsent',
+        )
+      ).targets,
+    ).toEqual([{ collection: 'eduDongY', key: consent.id }]);
+    await app.connection.query
+      .insertInto('eduPhuHuynh')
+      .values({ ma: 'PH-SPARE', hoTen: 'Mẫu', soDienThoai: '0900000999' })
+      .execute();
+    const spare = await app.connection.query
+      .selectFrom('eduPhuHuynh')
+      .select('id')
+      .where('ma', '=', 'PH-SPARE')
+      .executeTakeFirstOrThrow();
+    expect(
+      (
+        await targetsAfter(
+          '/phuHuynh/xoa',
+          { id: Number(spare.id) },
+          'deleteParent',
+        )
+      ).targets,
+    ).toEqual([{ collection: 'eduPhuHuynh', key: Number(spare.id) }]);
+
     const createStudentEvent = events.find(
       (event) =>
         event.resource === 'eduHocVien' && event.action === 'createStudent',
@@ -113,7 +227,9 @@ it('audits sensitive NocoEdu mutations and redacts parent phone/Zalo fields', as
       (event) =>
         event.resource === 'eduPhuHuynh' && event.action === 'createParent',
     );
-    expect(createParentEvent).toBeDefined();
+    expect(createParentEvent?.targets).toEqual([
+      { collection: 'eduPhuHuynh', key: parentId },
+    ]);
     const rawParentReq = JSON.stringify(createParentEvent?.request ?? {});
     expect(rawParentReq).not.toContain('0909123456');
 

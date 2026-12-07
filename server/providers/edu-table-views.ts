@@ -8,7 +8,9 @@ import {
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
+  canThuTableSource,
   hocVienTableSource,
+  lopTableSource,
   thanhToanTableSource,
 } from '../../shared/edu-table-sources.js';
 
@@ -30,6 +32,24 @@ export default class EduTableViewsProvider extends ServiceProvider<AppPluginAppl
     registerTableViewPermissions(authz);
 
     this.unregister.push(
+      sources.register(
+        lopTableSource,
+        operationTableViewAccess({
+          read: {
+            resource: { type: 'composite', id: 'edu.lop' },
+            action: 'view',
+          },
+        }),
+      ),
+      sources.register(
+        canThuTableSource,
+        operationTableViewAccess({
+          read: {
+            resource: { type: 'composite', id: 'edu.hocVien' },
+            action: 'view',
+          },
+        }),
+      ),
       sources.register(
         hocVienTableSource,
         operationTableViewAccess({

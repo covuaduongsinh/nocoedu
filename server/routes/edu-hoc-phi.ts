@@ -1,4 +1,4 @@
-import { auditRecordKey, describeAudit } from '@nocobase/audit';
+import { describeAudit } from '@nocobase/audit';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -22,9 +22,9 @@ import {
 } from '../edu/balance.js';
 import { refreshTaughtKnowledge } from '../edu/kien-thuc-doc.js';
 import { asText } from '../edu/names.js';
-import { readNeedCollection } from '../edu/can-thu.js';
+import { readNeedCollectionWithMarks } from '../edu/can-thu.js';
 import { loadAllocation } from '../edu/phan-bo-doc.js';
-import { readCurrentMarks, type NoticeMark } from '../edu/phieu-bao.js';
+import { readCurrentMarks } from '../edu/phieu-bao.js';
 import {
   ATTENDANCE_STATUSES,
   datesBetween,
@@ -36,7 +36,9 @@ import {
   weekdayOf,
 } from '../edu/so-du.js';
 import {
+  auditedTargets,
   currentUserId,
+  noteAudit,
   eduError,
   needs,
   optionalPolicy,
@@ -110,8 +112,6 @@ const LowBalanceInput = z.object({
    */
   baoPhuHuynh: z.enum(['tat_ca', 'chua_bao', 'da_bao']).default('tat_ca'),
 });
-/** The most students the "told / not told" filter reads before it cuts a page; a club has a few hundred to chase. */
-const MAX_NEED_COLLECTION = 5000;
 const DetailInput = z.object({ goiHocId: Id });
 
 const today = (): string => todayVn();
@@ -362,12 +362,7 @@ export default [
       describeAudit({
         resource: 'eduGoiHoc',
         action: 'createPackage',
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduGoiHoc', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.goiHoc', 'manage'),
       apiValidator('json', PackageInput),
@@ -421,6 +416,7 @@ export default [
           });
           return { id, thanhTien, soBuoiConLai: after };
         });
+        noteAudit(c, 'eduGoiHoc', result.id);
         return c.json({ data: result }, 201);
       },
     );
@@ -431,12 +427,7 @@ export default [
       describeAudit({
         resource: 'eduThanhToan',
         action: 'recordPayment',
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduThanhToan', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.thanhToan', 'manage'),
       apiValidator('json', PaymentInput),
@@ -509,6 +500,7 @@ export default [
           }
           return { id, conNo: due - input.soTien };
         });
+        noteAudit(c, 'eduThanhToan', result.id);
         return c.json({ data: result }, 201);
       },
     );
@@ -649,53 +641,20 @@ export default [
         ]);
         const seesMarks = Boolean(payPolicy && packagePolicy);
         // The same students and threshold as the counters of the audit page (`server/edu/can-thu.ts`).
-        let rows: Record<string, unknown>[];
-        let total: number;
-        let marks = new Map<number, NoticeMark | null>();
-        if (seesMarks && baoPhuHuynh !== 'tat_ca') {
-          // The mark is worked out per student, so the filter reads the whole list and cuts the page afterwards.
-          const all = await readNeedCollection(database, studentPolicy, {
-            limit: MAX_NEED_COLLECTION,
-            offset: 0,
-          });
-          marks = await readCurrentMarks(
-            database.connection(),
-            all.rows.map((row) => Number(row.id)),
-          );
-          const kept = all.rows.filter(
-            (row) =>
-              (marks.get(Number(row.id)) != null) ===
-              (baoPhuHuynh === 'da_bao'),
-          );
-          total = kept.length;
-          rows = kept.slice(offset, offset + limit);
-        } else {
-          ({ rows, total } = await readNeedCollection(database, studentPolicy, {
-            limit,
-            offset,
-          }));
-          if (seesMarks)
-            marks = await readCurrentMarks(
-              database.connection(),
-              rows.map((row) => Number(row.id)),
-            );
-        }
+        const { rows, total } = await readNeedCollectionWithMarks(
+          database,
+          studentPolicy,
+          { limit, offset, told: baoPhuHuynh },
+          seesMarks
+            ? (ids) => readCurrentMarks(database.connection(), ids)
+            : undefined,
+        );
         return c.json({
           data: {
             nguong: LOW_BALANCE_THRESHOLD,
             tong: total,
             coBaoPhuHuynh: seesMarks,
-            hocVien: rows.map((row) => ({
-              id: Number(row.id),
-              ma: asText(row.ma),
-              hoTen: asText(row.hoTen),
-              lopId: row.lopId == null ? null : Number(row.lopId),
-              soBuoiConLai: Number(row.soBuoiConLai),
-              // The mark of the term the student is on; absent for a caller who sees no tuition.
-              ...(seesMarks
-                ? { daBao: marks.get(Number(row.id)) ?? null }
-                : {}),
-            })),
+            hocVien: rows,
           },
         });
       },
