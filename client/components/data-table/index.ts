@@ -2,6 +2,7 @@ export {
   DataTable,
   type DataTableCardParts,
   type DataTableProps,
+  type DataTableRowGroups,
   type DataTableViews,
 } from './data-table.js';
 export { DataTableFilter, type DataTableFilterProps } from './filters.js';

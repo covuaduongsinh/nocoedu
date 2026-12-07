@@ -27,6 +27,7 @@ import {
   hocVienTableSource,
   thanhToanTableSource,
 } from '../../shared/edu-table-sources.js';
+import { STUDENT_GROUP_FIELDS } from '../../shared/edu-table-plus.js';
 import { asText } from '../edu/names.js';
 import { needs, optionalPolicy, policyOf, type EduEnv } from './edu-support.js';
 
@@ -37,6 +38,7 @@ const StudentListQuery = z.object({
   orderBy: z.string().optional(),
   search: z.string().optional(),
   tab: z.enum(['all', 'dang_hoc', 'cho_xep_lop', 'other']).optional(),
+  groupBy: z.enum(STUDENT_GROUP_FIELDS).optional(),
 });
 
 const PaymentListQuery = z.object({
@@ -132,11 +134,21 @@ export default [
           studentTabFilter(q.tab),
           viewFilter(hocVienTableSource, viewQuery),
         ]);
+        // Rows of one group stay together across pages: the group column leads the order.
+        const group = q.groupBy;
+        const chosen = viewQuery.sort.length
+          ? viewQuery.sort
+          : [{ id: 'id', desc: false }];
         const sort = buildSort(
-          viewSort(viewQuery.sort, {
-            tiebreak: 'id',
-            fallback: [{ id: 'id', desc: false }],
-          }),
+          viewSort(
+            group
+              ? [
+                  { id: group, desc: false },
+                  ...chosen.filter((item) => item.id !== group),
+                ]
+              : chosen,
+            { tiebreak: 'id' },
+          ),
         );
         const offset = (q.page - 1) * q.pageSize;
 
@@ -156,6 +168,21 @@ export default [
             ),
           }),
         ]);
+        // Totals and groups cover the whole filtered result inside the caller's record scope, not just this page.
+        const sums = await students.aggregate({
+          filter,
+          aggregate: (a) => ({ soBuoiConLai: a.sum('soBuoiConLai') }),
+        });
+        const groups = group
+          ? await students.groupBy({
+              by: [group],
+              filter,
+              aggregate: (a) => ({
+                count: a.count(),
+                soBuoiConLai: a.sum('soBuoiConLai'),
+              }),
+            })
+          : undefined;
 
         const totalAllCount = Number(totalAll) || 0;
         const dangHocCount = Number(dangHoc) || 0;
@@ -167,6 +194,12 @@ export default [
             page: q.page,
             pageSize: q.pageSize,
             total: Number(total) || 0,
+            totals: { soBuoiConLai: Number(sums.soBuoiConLai ?? 0) },
+            groups: groups?.map((row) => ({
+              value: row[group!] ?? null,
+              count: Number(row.count),
+              soBuoiConLai: Number(row.soBuoiConLai ?? 0),
+            })),
             summary: {
               totalAll: totalAllCount,
               dangHoc: dangHocCount,

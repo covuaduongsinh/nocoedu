@@ -99,6 +99,16 @@ it('audits sensitive NocoEdu mutations and redacts parent phone/Zalo fields', as
     });
     expect(payRes.status).toBe(201);
 
+    const cellRes = await post(admin, '/hocVien/suaO', {
+      id: studentData.data.id,
+      field: 'namSinh',
+      value: 2015,
+    });
+    expect(cellRes.status).toBe(200);
+    expect(
+      events.find((event) => event.action === 'editStudentCell')?.targets,
+    ).toEqual([{ collection: 'eduHocVien', key: studentData.data.id }]);
+
     const createStudentEvent = events.find(
       (event) =>
         event.resource === 'eduHocVien' && event.action === 'createStudent',

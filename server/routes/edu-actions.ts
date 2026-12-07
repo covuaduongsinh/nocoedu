@@ -14,9 +14,11 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { STUDENT_CELL_FIELDS } from '../../shared/edu-table-plus.js';
 import { LEVEL_KEYS, levelOrder } from '../edu/levels.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
+import { checkUpdate } from '../edu/sua-ban-ghi.js';
 import {
   currentUserId,
   eduError,
@@ -60,6 +62,13 @@ const PhuHuynhInput = z.object({
 const GhiChuInput = z.object({
   id: Id,
   ghiChuHlv: z.string().trim().max(2000),
+});
+
+// One cell of the students table. Money, balance, level and class are not here: they have their own actions.
+const SuaOInput = z.object({
+  id: Id,
+  field: z.enum(STUDENT_CELL_FIELDS),
+  value: z.union([z.string().trim(), z.number()]),
 });
 
 const ChuyenLopInput = z.object({ id: Id, lopId: Id.nullable() });
@@ -109,6 +118,7 @@ export default [
     for (const path of [
       '/hocVien/taoMoi',
       '/hocVien/capNhatGhiChu',
+      '/hocVien/suaO',
       '/hocVien/ngaySinh',
       '/hocVien/chuyenLop',
       '/hocVien/lenCap',
@@ -228,6 +238,48 @@ export default [
           );
         }
         await repository.updateOne({ filter: { id }, values: { ghiChuHlv } });
+        return c.json({ data: { id } });
+      },
+    );
+
+    router.post(
+      '/hocVien/suaO',
+      declare('Edit one cell of a student', 'editStudentCell'),
+      describeAudit({
+        resource: 'eduHocVien',
+        action: 'editStudentCell',
+        resolveTargets: ({ response }) => {
+          const key = auditRecordKey(response, 'data', 'id');
+          return key === undefined
+            ? undefined
+            : { collection: 'eduHocVien', key };
+        },
+      }),
+      needs('edu.hocVien', 'manage'),
+      apiValidator('json', SuaOInput),
+      async (c) => {
+        const { id, field, value } = c.req.valid('json');
+        const values = { [field]: value };
+        const problem = checkUpdate('hocVien', values);
+        if (problem) {
+          throw eduError(
+            'INVALID_ARGUMENT',
+            problem.reason,
+            'The value is not valid.',
+            problem.field,
+          );
+        }
+        const repository = database
+          .repository('eduHocVien')
+          .withPolicy(policyOf(c, 'eduHocVien'));
+        if (!(await repository.findOne({ filter: { id } }))) {
+          throw eduError(
+            'NOT_FOUND',
+            'EDU_STUDENT_NOT_FOUND',
+            'Student not found.',
+          );
+        }
+        await repository.updateOne({ filter: { id }, values });
         return c.json({ data: { id } });
       },
     );

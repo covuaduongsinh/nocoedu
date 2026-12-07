@@ -30,6 +30,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  Fragment,
 } from 'react';
 
 import {
@@ -48,10 +49,24 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableFooter,
 } from '#components/ui/table';
 import { cn } from 'cn';
 
+/** Groups of rows that arrive already sorted together. Phone cards show the rows without groups. */
+export interface DataTableRowGroups<TData> {
+  readonly keyOf: (row: TData) => string;
+  /** The header shown above the first row of a group; it owns the collapse button. */
+  readonly header: (row: TData) => ReactNode;
+  readonly isCollapsed: (key: string) => boolean;
+}
+
 export interface DataTableProps<TData, TValue = unknown> {
+  readonly rowGroups?: DataTableRowGroups<TData>;
+  /** The totals row: what to show under a column. Not shown on phone cards. */
+  readonly footerCell?: (columnId: string) => ReactNode;
+  /** Keep the header in view while the rows scroll inside the table. */
+  readonly stickyHeader?: boolean;
   readonly columns: ColumnDef<TData, TValue>[];
   readonly data: readonly TData[];
   readonly manualPagination?: boolean;
@@ -352,6 +367,9 @@ function useIsPhone(enabled: boolean): boolean {
  */
 export function DataTable<TData, TValue = unknown>({
   columns,
+  rowGroups,
+  footerCell,
+  stickyHeader,
   data,
   className,
   toolbar,
@@ -813,7 +831,13 @@ export function DataTable<TData, TValue = unknown>({
           ) : null}
         </div>
       ) : (
-        <div className='relative overflow-hidden rounded-lg border'>
+        <div
+          className={cn(
+            'relative overflow-hidden rounded-lg border',
+            stickyHeader &&
+              '*:data-[slot=table-container]:max-h-[70vh] *:data-[slot=table-container]:overflow-auto',
+          )}
+        >
           {/* A retry after a refresh failure is announced by its own toolbar button. */}
           <RefreshIndicator
             pending={Boolean(loading && showRows && state !== 'refresh-failed')}
@@ -821,7 +845,11 @@ export function DataTable<TData, TValue = unknown>({
           />
           {/* Only retained rows are busy; a loading body owns its own busy region and status. */}
           <Table aria-busy={loading && showRows}>
-            <TableHeader>
+            <TableHeader
+              className={
+                stickyHeader ? 'sticky top-0 z-20 bg-background' : undefined
+              }
+            >
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id} ref={headerRowRef}>
                   {headerGroup.headers.map((header) => (
@@ -914,47 +942,92 @@ export function DataTable<TData, TValue = unknown>({
                 </TableRow>
               ) : null}
               {showRows
-                ? rows.map((row) => (
-                    <TableRow
-                      key={row.id}
-                      data-state={row.getIsSelected() ? 'selected' : undefined}
-                      className={onRowClick ? 'cursor-pointer' : undefined}
-                      onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    >
-                      {row.getVisibleCells().map((cell) => (
-                        <TableCell
-                          key={cell.id}
-                          style={
-                            views
-                              ? {
-                                  ...sizeStyle(cell.column.id),
-                                  ...frozenStyle(cell.column.id),
+                ? rows.map((row, index) => {
+                    const key = rowGroups?.keyOf(row.original);
+                    const previous = rows[index - 1];
+                    const startsGroup =
+                      rowGroups !== undefined &&
+                      (previous === undefined ||
+                        rowGroups.keyOf(previous.original) !== key);
+                    return (
+                      <Fragment key={row.id}>
+                        {startsGroup ? (
+                          <TableRow className='bg-muted/50'>
+                            <TableCell colSpan={feedbackColumnCount}>
+                              {rowGroups.header(row.original)}
+                            </TableCell>
+                          </TableRow>
+                        ) : null}
+                        {key !== undefined &&
+                        rowGroups?.isCollapsed(key) ? null : (
+                          <TableRow
+                            data-state={
+                              row.getIsSelected() ? 'selected' : undefined
+                            }
+                            className={
+                              onRowClick ? 'cursor-pointer' : undefined
+                            }
+                            onClick={
+                              onRowClick ? () => onRowClick(row) : undefined
+                            }
+                          >
+                            {row.getVisibleCells().map((cell) => (
+                              <TableCell
+                                key={cell.id}
+                                style={
+                                  views
+                                    ? {
+                                        ...sizeStyle(cell.column.id),
+                                        ...frozenStyle(cell.column.id),
+                                      }
+                                    : undefined
                                 }
-                              : undefined
-                          }
-                          className={
-                            views
-                              ? cn(
-                                  densityCell,
-                                  widthOf(cell.column.id) !== undefined &&
-                                    'overflow-hidden text-ellipsis',
-                                  frozenColumns.includes(cell.column.id) &&
-                                    frozen,
-                                  cell.column.id === lastFrozen && 'border-r',
-                                )
-                              : undefined
-                          }
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext(),
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
+                                className={
+                                  views
+                                    ? cn(
+                                        densityCell,
+                                        widthOf(cell.column.id) !== undefined &&
+                                          'overflow-hidden text-ellipsis',
+                                        frozenColumns.includes(
+                                          cell.column.id,
+                                        ) && frozen,
+                                        cell.column.id === lastFrozen &&
+                                          'border-r',
+                                      )
+                                    : undefined
+                                }
+                              >
+                                {flexRender(
+                                  cell.column.columnDef.cell,
+                                  cell.getContext(),
+                                )}
+                              </TableCell>
+                            ))}
+                          </TableRow>
+                        )}
+                      </Fragment>
+                    );
+                  })
                 : null}
             </TableBody>
+            {footerCell && showRows ? (
+              <TableFooter>
+                <TableRow>
+                  {table.getVisibleLeafColumns().map((column) => (
+                    <TableCell
+                      key={column.id}
+                      style={views ? frozenStyle(column.id) : undefined}
+                      className={cn(
+                        frozenColumns.includes(column.id) && frozen,
+                        column.id === lastFrozen && 'border-r',
+                      )}
+                    >
+                      {footerCell(column.id)}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              </TableFooter>
+            ) : null}
           </Table>
         </div>
       )}
