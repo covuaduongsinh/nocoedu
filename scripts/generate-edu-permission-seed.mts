@@ -30,7 +30,10 @@ const withoutLaterActions = (grants: readonly unknown[]): unknown[] =>
             (a) => !['import', 'export'].includes(a.action),
           ),
         }
-      : g;
+      : g.resource.type === 'composite' && g.resource.id === 'edu.buoiHoc'
+        ? // `nghi` came later still: `202612080001_edu_buoi_nghi_grant`.
+          { ...g, actions: g.actions.filter((a) => a.action !== 'nghi') }
+        : g;
   });
 // The books page and the `edu.sach` grant were added later still: `202611130003_edu_sach_grant`.
 const withoutSach = (grants: readonly unknown[]): unknown[] =>

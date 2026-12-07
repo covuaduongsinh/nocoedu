@@ -388,6 +388,36 @@ export const EDU_MORE_ROWS: readonly (readonly [
     '该课次尚未到上课日期，暂不能点名。',
   ],
   [
+    'errors.EDU_SESSION_CALLED_OFF',
+    'Buổi này đã hoãn hoặc hủy.',
+    'This session was postponed or cancelled.',
+    '该课次已延期或取消。',
+  ],
+  [
+    'errors.EDU_SESSION_ALREADY_MARKED',
+    'Buổi này đã điểm danh nên không hoãn hoặc hủy được.',
+    'Attendance was taken, so this session cannot be called off.',
+    '该课次已点名，无法延期或取消。',
+  ],
+  [
+    'errors.EDU_SESSION_EXISTS',
+    'Lớp đã có buổi học vào ngày giờ này.',
+    'The class already has a session at that day and time.',
+    '该班级在此日期时间已有课次。',
+  ],
+  [
+    'errors.EDU_MAKEUP_EXISTS',
+    'Buổi này đã có buổi bù.',
+    'This session already has a make-up session.',
+    '该课次已安排补课。',
+  ],
+  [
+    'errors.EDU_MAKEUP_NOT_ALLOWED',
+    'Buổi hủy không có buổi bù. Hãy chọn hoãn nếu muốn dạy bù.',
+    'A cancelled session has no make-up. Postpone it instead.',
+    '取消的课次不安排补课，请改为延期。',
+  ],
+  [
     'errors.EDU_OVERPAYMENT',
     'Số tiền lớn hơn số còn nợ của gói này.',
     'The amount is more than is still due on this package.',

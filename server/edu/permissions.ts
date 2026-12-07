@@ -195,6 +195,9 @@ export const FIELDS = {
       'hlvId',
       'loai',
       'trangThai',
+      'lyDoNghi',
+      'nghiLuc',
+      'buoiBuChoId',
     ],
     write: [
       'lopId',
@@ -845,6 +848,16 @@ export const buoiHoc = defineCompositeResource('edu.buoiHoc', (r) =>
       a
         .title('Tạo buổi theo lịch lớp')
         .grant('data', buoiHocRead.create([...FIELDS.buoiHoc.write])),
+    )
+    .action('nghi', (a) =>
+      a
+        .title('Hoãn/hủy buổi')
+        .grant(
+          'data',
+          buoiHocRead
+            .create([...FIELDS.buoiHoc.write, 'buoiBuChoId'])
+            .update(['trangThai', 'lyDoNghi', 'nguoiNghiId', 'nghiLuc']),
+        ),
     ),
 );
 

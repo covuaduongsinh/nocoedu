@@ -126,7 +126,11 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
     dongY.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
   )
   .grant(
-    buoiHoc.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
+    buoiHoc.reference().grant({
+      view: { data: ALL },
+      manage: { data: ALL },
+      nghi: { data: ALL },
+    }),
   )
   .grant(
     diemDanh.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
@@ -250,9 +254,11 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       .grant({ view: { data: MY_BRANCHES }, record: { data: MY_BRANCHES } }),
   )
   .grant(
-    buoiHoc
-      .reference()
-      .grant({ view: { data: MY_BRANCHES }, manage: { data: MY_BRANCHES } }),
+    buoiHoc.reference().grant({
+      view: { data: MY_BRANCHES },
+      manage: { data: MY_BRANCHES },
+      nghi: { data: MY_BRANCHES },
+    }),
   )
   .grant(
     diemDanh

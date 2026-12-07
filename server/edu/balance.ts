@@ -140,7 +140,7 @@ export async function lockSessionRule(
 ): Promise<{ excusedDeducts: boolean; unexcusedDeducts: boolean }> {
   const stored = await connection.query
     .selectFrom('eduBuoiHoc')
-    .select(['ngay', 'truVangCoPhep', 'truVangKhongPhep'])
+    .select(['ngay', 'loai', 'trangThai', 'truVangCoPhep', 'truVangKhongPhep'])
     .where('id', '=', buoiHocId)
     .executeTakeFirstOrThrow();
   // Every register save passes here first, so a session that has not happened yet never moves a balance.
@@ -151,6 +151,21 @@ export async function lockSessionRule(
       'Attendance cannot be taken before the day of the session.',
     );
   }
+  if (stored.trangThai === 'hoan' || stored.trangThai === 'huy') {
+    throw eduError(
+      'FAILED_PRECONDITION',
+      'EDU_SESSION_CALLED_OFF',
+      'This session was postponed or cancelled; it takes no attendance.',
+    );
+  }
+  // A write that changes nothing locks the row, so calling the session off cannot slip in during this save.
+  const held = await connection.query
+    .updateTable('eduBuoiHoc')
+    .set({ loai: stored.loai })
+    .where('id', '=', buoiHocId)
+    .where('trangThai', '=', stored.trangThai)
+    .execute();
+  if (held.updatedCount !== 1) throw conflict();
   const unset = (value: unknown): boolean =>
     value === null || value === undefined;
   // The branch is read only when one of the two rules is still to be fixed.
