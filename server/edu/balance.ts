@@ -12,6 +12,7 @@ import {
   unexcusedAbsenceDeductsOn,
   type AttendanceStatus,
 } from './so-du.js';
+import { isHoliday } from './ngay-nghi.js';
 
 /**
  * The only code that changes `eduHocVien.soBuoiConLai`. Every route that moves a balance (attendance, selling a package,
@@ -156,6 +157,15 @@ export async function lockSessionRule(
       'FAILED_PRECONDITION',
       'EDU_SESSION_CALLED_OFF',
       'This session was postponed or cancelled; it takes no attendance.',
+    );
+  }
+  if (
+    await isHoliday(connection.query, String(stored.ngay).slice(0, 10), coSoId)
+  ) {
+    throw eduError(
+      'FAILED_PRECONDITION',
+      'EDU_SESSION_ON_HOLIDAY',
+      'This day is a holiday; its sessions take no attendance.',
     );
   }
   // A write that changes nothing locks the row, so calling the session off cannot slip in during this save.

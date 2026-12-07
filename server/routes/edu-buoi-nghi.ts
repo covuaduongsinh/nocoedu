@@ -15,6 +15,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { asText } from '../edu/names.js';
+import { isHoliday } from '../edu/ngay-nghi.js';
 import {
   auditedTargets,
   currentUserId,
@@ -146,6 +147,23 @@ export default [
           let buoiBuId: number | null = null;
           if (input.buoiBu) {
             const lopId = Number(session.lopId);
+            const lop = await connection.query
+              .selectFrom('eduLop')
+              .select('coSoId')
+              .where('id', '=', lopId)
+              .executeTakeFirstOrThrow();
+            if (
+              await isHoliday(
+                connection.query,
+                input.buoiBu.ngay,
+                Number(lop.coSoId),
+              )
+            ) {
+              throw refused(
+                'EDU_SESSION_ON_HOLIDAY',
+                'The make-up day is a holiday.',
+              );
+            }
             const existing = await connection.query
               .selectFrom('eduBuoiHoc')
               .select(['ngay', 'gioBatDau', 'buoiBuChoId'])

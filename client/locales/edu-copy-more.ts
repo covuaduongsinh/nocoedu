@@ -388,6 +388,42 @@ export const EDU_MORE_ROWS: readonly (readonly [
     '该课次尚未到上课日期，暂不能点名。',
   ],
   [
+    'errors.EDU_SESSION_ON_HOLIDAY',
+    'Ngày này là ngày nghỉ, không điểm danh và không xếp buổi.',
+    'This day is a holiday: no attendance and no session.',
+    '该日为假期，不能点名或排课。',
+  ],
+  [
+    'errors.EDU_HOLIDAY_SESSIONS_MARKED',
+    'Có buổi trong khoảng này đã điểm danh nên không đặt nghỉ được.',
+    'Some sessions in this range already have attendance.',
+    '此期间已有课次完成点名。',
+  ],
+  [
+    'errors.EDU_HOLIDAY_IN_PAST',
+    'Lịch nghỉ chỉ tạo hoặc hủy từ hôm nay trở đi.',
+    'Holidays are created or cancelled from today on.',
+    '假期只能从今天起创建或取消。',
+  ],
+  [
+    'errors.EDU_HOLIDAY_CANCELLED',
+    'Lịch nghỉ này đã hủy.',
+    'This holiday is already cancelled.',
+    '该假期已取消。',
+  ],
+  [
+    'errors.EDU_HOLIDAY_NOT_FOUND',
+    'Không tìm thấy lịch nghỉ.',
+    'Holiday not found.',
+    '未找到该假期。',
+  ],
+  [
+    'errors.EDU_BRANCH_NOT_FOUND',
+    'Không tìm thấy cơ sở.',
+    'Branch not found.',
+    '未找到该分校。',
+  ],
+  [
     'errors.EDU_SESSION_CALLED_OFF',
     'Buổi này đã hoãn hoặc hủy.',
     'This session was postponed or cancelled.',
