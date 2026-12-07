@@ -81,6 +81,7 @@ describe('app client routes', () => {
       { name: 'edu-diemDanh', authorizedAs: 'edu.diemDanh' },
       { name: 'edu-nhanXet', authorizedAs: 'edu.nhanXet' },
       { name: 'edu-tuyenSinh', authorizedAs: 'edu.tuyenSinh' },
+      { name: 'edu-lich-nghi', authorizedAs: 'edu.diemDanh' },
       { name: 'edu-hocVien', authorizedAs: 'edu.hocVien' },
       // "Hồ sơ 360°" in the menu opens with the grant of the student list.
       { name: 'edu-hoSo360', authorizedAs: 'edu.hocVien' },

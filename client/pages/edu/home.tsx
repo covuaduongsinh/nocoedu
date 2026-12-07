@@ -2,7 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { buildFilter, buildSort } from '@nocobase/repository-input';
-import { AlertCircle, CheckCircle2, Clock, Phone, Plus } from 'lucide-react';
+import { CheckCircle2, Clock, Phone, Plus } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
 
