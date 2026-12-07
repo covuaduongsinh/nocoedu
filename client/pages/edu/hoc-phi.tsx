@@ -47,7 +47,10 @@ import {
 } from '#components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 
-import { thanhToanTableSource } from '../../../shared/edu-table-sources.js';
+import {
+  canThuTableSource,
+  thanhToanTableSource,
+} from '../../../shared/edu-table-sources.js';
 import { saveCsvStream } from './download.js';
 import { SessionBalanceBadge } from './edu-ui-parts.js';
 import { FilterSelect } from './filter-select.js';
@@ -65,7 +68,6 @@ import {
   useTableViewData,
   type Row,
 } from './kit.js';
-import { Pager } from './list-page.js';
 import { useUrlSearch, useUrlState } from './url-state.js';
 
 interface Qr {
@@ -77,12 +79,9 @@ interface Qr {
 const TABS = ['cashier', 'ledger', 'can-thu'] as const;
 type Tab = (typeof TABS)[number];
 
-/** The answer of `/soDu/canhBao`: `coBaoPhuHuynh` and each row's `daBao` only for who sees tuition. */
+/** What the tab badge reads of `/soDu/canhBao`. */
 interface NeedCollection {
   readonly tong: number;
-  readonly hocVien: Row[];
-  readonly nguong: number;
-  readonly coBaoPhuHuynh?: boolean;
 }
 /** The "was the parent told" filter of the "Cần thu" tab (`bao` in the address); empty is everybody. */
 const TOLD_FILTERS = ['chua_bao', 'da_bao'] as const;
@@ -111,6 +110,9 @@ export default function HocPhiPage(): ReactElement {
     hocVienId: '',
     thang: month,
     bao: '',
+    // Written by the table views of the cash book and of "Cần thu"; listed here so a change of tab can drop them.
+    where: '',
+    orderBy: '',
   });
   const tab: Tab = (TABS as readonly string[]).includes(url.values.tab)
     ? (url.values.tab as Tab)
@@ -131,7 +133,7 @@ export default function HocPhiPage(): ReactElement {
   // The number on the "Cần thu" tab is the total of the same list that tab shows (everybody, whatever the "told"
   // filter says: a filtered list is asked for by the tab itself).
   const collect = useRequest<NeedCollection>('/soDu/canhBao', {
-    trang: tab === 'can-thu' && told === '' ? url.page : 1,
+    trang: 1,
     limit: PAGE_SIZE,
   });
   const reloadCollect = collect.reload;
@@ -184,7 +186,10 @@ export default function HocPhiPage(): ReactElement {
       <Tabs
         value={tab}
         onValueChange={(next) =>
-          url.set({ tab: String(next) }, { replace: false })
+          url.set(
+            { tab: String(next), where: '', orderBy: '' },
+            { replace: false },
+          )
         }
         className='mb-6'
       >
@@ -230,26 +235,23 @@ export default function HocPhiPage(): ReactElement {
           reloadKey={reloadKey}
         />
       ) : null}
-      {tab === 'can-thu' && told === '' ? (
+      {tab === 'can-thu' ? (
         <NeedToPay
-          request={collect}
-          told=''
-          onTold={(bao) => url.set({ bao })}
-          page={url.page}
-          onPage={url.setPage}
-          onServe={(hocVienId) =>
-            url.set({ tab: 'cashier', hocVienId, bao: '' }, { replace: false })
-          }
-        />
-      ) : null}
-      {tab === 'can-thu' && told !== '' ? (
-        <NeedToPayFiltered
           told={told}
           onTold={(bao) => url.set({ bao })}
-          page={url.page}
-          onPage={url.setPage}
+          reloadKey={reloadKey}
           onServe={(hocVienId) =>
-            url.set({ tab: 'cashier', hocVienId, bao: '' }, { replace: false })
+            url.set(
+              {
+                tab: 'cashier',
+                hocVienId,
+                search: '',
+                bao: '',
+                where: '',
+                orderBy: '',
+              },
+              { replace: false },
+            )
           }
         />
       ) : null}
@@ -950,70 +952,166 @@ function ToldBadge({ mark }: { readonly mark: unknown }): ReactElement {
   );
 }
 
-/** The "Cần thu" list narrowed to the students whose parent was, or was not, told: a list of its own request. */
-function NeedToPayFiltered(props: {
-  readonly told: ToldFilter;
-  readonly onTold: (told: string) => void;
-  readonly page: number;
-  readonly onPage: (page: number) => void;
-  readonly onServe: (hocVienId: string) => void;
-}): ReactElement {
-  const request = useRequest<NeedCollection>('/soDu/canhBao', {
-    trang: props.page,
-    limit: PAGE_SIZE,
-    baoPhuHuynh: props.told,
-  });
-  return <NeedToPay {...props} request={request} />;
-}
-
 /**
- * The students who are studying and have `nguong` sessions left or fewer (or owe sessions): the list of the server
- * (`/soDu/canhBao`), the same one the home page warns about and the audit page counts.
+ * The students who are studying and have `nguong` sessions left or fewer (or owe sessions): the same students the home
+ * page warns about and the audit page counts, filtered, sorted and paged by the server (`/soDu/canThu/bang`).
  */
 function NeedToPay(props: {
-  readonly request: ReturnType<typeof useRequest<NeedCollection>>;
   readonly told: ToldFilter;
   readonly onTold: (told: string) => void;
-  readonly page: number;
-  readonly onPage: (page: number) => void;
+  readonly reloadKey: number;
   readonly onServe: (hocVienId: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const classes = useRows('lop').loaded;
-  const { result, reload } = props.request;
-  if (result.state === 'loading')
-    return (
-      <p role='status' className='text-sm text-muted-foreground'>
-        {t('edu.common.loading')}
-      </p>
-    );
-  if (result.state === 'error')
-    return (
-      <div role='alert' className='flex flex-col items-start gap-3'>
-        <p className='text-sm text-destructive'>{t('edu.common.loadError')}</p>
-        <Button variant='outline' onClick={reload}>
-          {t('edu.common.retry')}
-        </Button>
-      </div>
-    );
-  const { hocVien, tong, nguong } = result.data;
-  // "Was the parent told" is shown to who sees tuition; a filtered list was asked for by such a person.
-  const showsTold = result.data.coBaoPhuHuynh === true || props.told !== '';
+  const classRows = useMemo(
+    () => (classes.state === 'ready' ? classes.rows : []),
+    [classes],
+  );
   const className = (id: unknown): string =>
-    classes.state === 'ready'
-      ? text(classes.rows.find((row) => row.id === id)?.ten) || '—'
-      : '—';
+    text(classRows.find((row) => row.id === id)?.ten) || '—';
+  // Whether this person sees "was the parent told" is learnt from the answer; a told filter implies they do.
+  const [seesTold, setSeesTold] = useState(false);
+  const showsTold = seesTold || props.told !== '';
+
+  const viewColumns = useMemo<readonly TableViewColumnSpec<Row>[]>(
+    () => [
+      { id: 'ma', label: t('edu.hocVien.ma') },
+      { id: 'hoTen', label: t('edu.hocVien.hoTen') },
+      {
+        id: 'lopId',
+        label: t('edu.hocVien.lop'),
+        options: classRows.map((row) => ({
+          value: String(row.id),
+          label: text(row.ten),
+        })),
+      },
+      { id: 'soBuoiConLai', label: t('edu.diemDanh.balance') },
+      ...(showsTold
+        ? [{ id: 'daBao', label: t('edu.phieuBao.told.column') }]
+        : []),
+    ],
+    [classRows, showsTold, t],
+  );
+  const views = useTableViews<Row>({
+    source: canThuTableSource,
+    columns: viewColumns,
+    defaultSort: [{ id: 'soBuoiConLai', desc: false }],
+    defaultPageSize: 20,
+  });
+  const requestPath = listQuery(
+    props.told === ''
+      ? 'soDu/canThu/bang'
+      : `soDu/canThu/bang?bao=${props.told}`,
+    views.request,
+  );
+  const { rows, total, summary, listState, loading, reload } =
+    useTableViewData<Row>(requestPath, {
+      // The "told" filter is left out so an empty answer says what it means (`edu.phieuBao.told.empty`).
+      filtered: views.tableProps.filtered,
+      reloadKey: props.reloadKey,
+    });
+  const marksSent = summary?.coBaoPhuHuynh === 1;
+  // Adjusted during render: the column set follows the latest answer.
+  if (summary && marksSent !== seesTold) setSeesTold(marksSent);
+
+  const header =
+    (title: string): ColumnDef<Row>['header'] =>
+    ({ column }) => <DataTableColumnHeader column={column} title={title} />;
+  const columns: ColumnDef<Row>[] = [
+    {
+      id: 'ma',
+      accessorKey: 'ma',
+      enableHiding: false,
+      header: header(t('edu.hocVien.ma')),
+      cell: ({ row }) => (
+        <span className='font-mono font-bold'>{text(row.original.ma)}</span>
+      ),
+    },
+    {
+      id: 'hoTen',
+      accessorKey: 'hoTen',
+      header: header(t('edu.hocVien.hoTen')),
+      cell: ({ row }) => (
+        <RecordLink to={`/hoc-vien/${row.original.id}`}>
+          {text(row.original.hoTen)}
+        </RecordLink>
+      ),
+    },
+    {
+      id: 'lopId',
+      accessorKey: 'lopId',
+      enableSorting: false,
+      header: t('edu.hocVien.lop'),
+      cell: ({ row }) => className(row.original.lopId),
+    },
+    {
+      id: 'soBuoiConLai',
+      accessorKey: 'soBuoiConLai',
+      header: header(t('edu.diemDanh.balance')),
+      cell: ({ row }) => (
+        <SessionBalanceBadge
+          balance={Number(row.original.soBuoiConLai)}
+          size='sm'
+        />
+      ),
+    },
+    ...(showsTold
+      ? [
+          {
+            id: 'daBao',
+            accessorKey: 'daBao',
+            enableSorting: false,
+            header: t('edu.phieuBao.told.column'),
+            cell: ({ row }) => <ToldBadge mark={row.original.daBao} />,
+          } satisfies ColumnDef<Row>,
+        ]
+      : []),
+    {
+      id: 'actions',
+      enableSorting: false,
+      enableHiding: false,
+      header: () => null,
+      cell: ({ row }) => (
+        <div className='flex items-center justify-end gap-2'>
+          <Button
+            size='sm'
+            onClick={() => props.onServe(String(row.original.id))}
+          >
+            <DollarSign className='h-3 w-3' />
+            {t('edu.hocPhi.collectNow')}
+          </Button>
+          {/* The notice of the term in use, ready to send to the parent (the student file opens it). */}
+          <Link
+            to={`/hoc-vien/${row.original.id}?tab=hoc-phi&phieu=hien-tai`}
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          >
+            {t('edu.phieuBao.link')}
+          </Link>
+          <Link
+            to={`/hoc-vien/${row.original.id}?tab=hoc-phi`}
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          >
+            {t('edu.hocPhi.openFile')}
+          </Link>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className='rounded-2xl border bg-card p-5 shadow-sm'>
       <div className='mb-3 flex flex-wrap items-start justify-between gap-3 border-b pb-2.5'>
         <div>
           <h3 className='flex items-center gap-2 text-sm font-bold'>
             <BadgeAlert className='h-4 w-4 text-primary' />
-            {t('edu.hocPhi.canThuTitle', { count: tong })}
+            {t('edu.hocPhi.canThuTitle', { count: total })}
           </h3>
-          <p className='mt-0.5 text-xs text-muted-foreground'>
-            {t('edu.hocPhi.canThuHint', { count: nguong })}
-          </p>
+          {summary ? (
+            <p className='mt-0.5 text-xs text-muted-foreground'>
+              {t('edu.hocPhi.canThuHint', { count: summary.nguong })}
+            </p>
+          ) : null}
         </div>
         {showsTold ? (
           <FilterSelect
@@ -1028,89 +1126,27 @@ function NeedToPay(props: {
           />
         ) : null}
       </div>
-      {hocVien.length === 0 ? (
-        <p className='p-8 text-center text-xs text-muted-foreground'>
-          {props.told === ''
+      <DataTable
+        columns={columns}
+        data={rows}
+        rowCount={total}
+        listState={listState}
+        loading={loading}
+        loadingIdentity={requestPath}
+        onRetry={reload}
+        getRowId={(row) => String(row.id)}
+        getColumnLabel={(col) =>
+          views.tableProps.views.labelOf(col.id) ??
+          views.tableProps.views.nameOf(col.id)
+        }
+        showSelectedCount={false}
+        emptyMessage={
+          props.told === ''
             ? t('edu.hocPhi.canThuEmpty')
-            : t('edu.phieuBao.told.empty')}
-        </p>
-      ) : (
-        <div className='overflow-x-auto rounded-lg border'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('edu.hocVien.ma')}</TableHead>
-                <TableHead>{t('edu.hocVien.hoTen')}</TableHead>
-                <TableHead>{t('edu.hocVien.lop')}</TableHead>
-                <TableHead>{t('edu.diemDanh.balance')}</TableHead>
-                {showsTold ? (
-                  <TableHead>{t('edu.phieuBao.told.column')}</TableHead>
-                ) : null}
-                <TableHead className='text-right'>
-                  {t('edu.common.actions')}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {hocVien.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className='font-mono font-bold'>
-                    {text(row.ma)}
-                  </TableCell>
-                  <TableCell>
-                    <RecordLink to={`/hoc-vien/${row.id}`}>
-                      {text(row.hoTen)}
-                    </RecordLink>
-                  </TableCell>
-                  <TableCell>{className(row.lopId)}</TableCell>
-                  <TableCell>
-                    <SessionBalanceBadge
-                      balance={Number(row.soBuoiConLai)}
-                      size='sm'
-                    />
-                  </TableCell>
-                  {showsTold ? (
-                    <TableCell>
-                      <ToldBadge mark={row.daBao} />
-                    </TableCell>
-                  ) : null}
-                  <TableCell className='text-right'>
-                    <div className='flex items-center justify-end gap-2'>
-                      <Button
-                        size='sm'
-                        onClick={() => props.onServe(String(row.id))}
-                      >
-                        <DollarSign className='h-3 w-3' />
-                        {t('edu.hocPhi.collectNow')}
-                      </Button>
-                      {/* The notice of the term in use, ready to send to the parent (the student file opens it). */}
-                      <Link
-                        to={`/hoc-vien/${row.id}?tab=hoc-phi&phieu=hien-tai`}
-                        className={buttonVariants({
-                          variant: 'outline',
-                          size: 'sm',
-                        })}
-                      >
-                        {t('edu.phieuBao.link')}
-                      </Link>
-                      <Link
-                        to={`/hoc-vien/${row.id}?tab=hoc-phi`}
-                        className={buttonVariants({
-                          variant: 'outline',
-                          size: 'sm',
-                        })}
-                      >
-                        {t('edu.hocPhi.openFile')}
-                      </Link>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <Pager page={props.page} total={tong} onPage={props.onPage} />
-        </div>
-      )}
+            : t('edu.phieuBao.told.empty')
+        }
+        {...views.tableProps}
+      />
     </div>
   );
 }

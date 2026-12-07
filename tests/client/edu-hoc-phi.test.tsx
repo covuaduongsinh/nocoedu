@@ -45,7 +45,7 @@ const students = [
     soBuoiConLai: -2,
   },
 ];
-const api = vi.fn(({ method, path, json }: ApiCall) => {
+const api = vi.fn(({ method, path, json, query }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: permissions };
   if (path === 'hocVien/findMany') {
@@ -94,6 +94,27 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
               ? rows
               : rows.map(({ daBao: _, ...row }) => row)
             : [],
+      },
+    };
+  }
+  if (path.startsWith('soDu/canThu/bang')) {
+    const told = (query as Record<string, string> | undefined)?.bao;
+    const rows =
+      told === 'chua_bao'
+        ? []
+        : [
+            {
+              ...students[1],
+              ...(seesTold ? { daBao: { id: 5, ngay: '2026-11-18' } } : {}),
+            },
+          ];
+    return {
+      data: rows,
+      meta: {
+        page: 1,
+        pageSize: 20,
+        total: rows.length,
+        summary: { nguong: 2, coBaoPhuHuynh: seesTold ? 1 : 0 },
       },
     };
   }
@@ -188,11 +209,11 @@ describe('tuition page', () => {
     expect(
       await screen.findByText('Không có học viên nào khớp bộ lọc.'),
     ).toBeInTheDocument();
-    expect(callsTo('soDu/canhBao').at(-1)?.json).toMatchObject({
-      trang: 1,
-      limit: 25,
-      baoPhuHuynh: 'chua_bao',
-    });
+    const asked = new URLSearchParams(
+      listCalls().at(-1)?.query as Record<string, string>,
+    );
+    expect(asked.get('bao')).toBe('chua_bao');
+    expect(asked.get('page')).toBe('1');
     // The number on the tab stays the whole list.
     expect(screen.getByRole('tab', { name: /Cần thu/u })).toHaveTextContent(
       '1',
@@ -211,6 +232,11 @@ describe('tuition page', () => {
 
   const callsTo = (path: string) =>
     api.mock.calls.map(([call]) => call).filter((call) => call.path === path);
+
+  const listCalls = () =>
+    api.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.path.startsWith('soDu/canThu/bang'));
 
   // The cashier looks a student up on the server (25 a page), nothing is read until the person types, and the text is
   // kept in the address.
@@ -253,7 +279,12 @@ describe('tuition page', () => {
     await render(<HocPhiPage />, '/hoc-phi?tab=can-thu', '/hoc-phi');
     expect(await screen.findByText('Học viên Mẫu 02')).toBeInTheDocument();
     expect(screen.queryByText('Học viên Mẫu 01')).not.toBeInTheDocument();
-    // The tab carries the total of that list, and asks for 25 a page.
+    // The tab carries the total of that list; the table asks the server for its own page, worst balance first.
+    const asked = new URLSearchParams(
+      listCalls()[0]?.query as Record<string, string>,
+    );
+    expect(asked.get('pageSize')).toBe('20');
+    expect(asked.get('orderBy')).toMatch(/soBuoiConLai/u);
     expect(screen.getByRole('tab', { name: /Cần thu/u })).toHaveTextContent(
       '1',
     );

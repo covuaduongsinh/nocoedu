@@ -24,10 +24,15 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import {
+  canThuTableSource,
   hocVienTableSource,
+  lopTableSource,
   thanhToanTableSource,
 } from '../../shared/edu-table-sources.js';
+import { readNeedCollectionWithMarks } from '../edu/can-thu.js';
 import { asText } from '../edu/names.js';
+import { readCurrentMarks } from '../edu/phieu-bao.js';
+import { LOW_BALANCE_THRESHOLD } from '../edu/so-du.js';
 import { needs, optionalPolicy, policyOf, type EduEnv } from './edu-support.js';
 
 const StudentListQuery = z.object({
@@ -49,6 +54,25 @@ const PaymentListQuery = z.object({
     .string()
     .regex(/^(all|\d{4}-\d{2})$/u)
     .optional(),
+});
+
+const ClassListQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  filter: z.string().optional(),
+  orderBy: z.string().optional(),
+  search: z.string().optional(),
+  tab: z.enum(['all', 'active', 'closed']).optional(),
+});
+
+const NeedCollectionListQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  filter: z.string().optional(),
+  orderBy: z.string().optional(),
+  search: z.string().optional(),
+  /** Same meaning as `baoPhuHuynh` of `/soDu/canhBao`; ignored for a caller who sees no tuition. */
+  bao: z.enum(['tat_ca', 'chua_bao', 'da_bao']).default('tat_ca'),
 });
 
 const PagedListResponse = z.object({
@@ -100,7 +124,12 @@ export default [
     const database = app.container.resolve(databaseManagerToken);
     const router = new Hono<EduEnv>();
 
-    for (const path of ['/hocVien/bang', '/thanhToan/bang']) {
+    for (const path of [
+      '/hocVien/bang',
+      '/thanhToan/bang',
+      '/lop/bang',
+      '/soDu/canThu/bang',
+    ]) {
       router.use(path, auth.required(), authz.middleware());
     }
 
@@ -277,6 +306,141 @@ export default [
             page: q.page,
             pageSize: q.pageSize,
             total: Number(total) || 0,
+          },
+        });
+      },
+    );
+
+    router.get(
+      '/lop/bang',
+      describeRoute({
+        tags: ['NocoEdu'],
+        summary:
+          'List classes with server-side Table Views filter, sort and paging',
+        operationId: 'listClassesTableView',
+        responses: {
+          '200': dataResponse(PagedListResponse),
+          ...apiErrorResponses,
+        },
+      }),
+      needs('edu.lop', 'view'),
+      apiValidator('query', ClassListQuery),
+      async (c) => {
+        const q = c.req.valid('query');
+        const viewQuery = parseViewQuery(lopTableSource, {
+          filter: q.filter,
+          orderBy: q.orderBy,
+          search: q.search,
+        });
+        const classes = database
+          .repository('eduLop')
+          .withPolicy(policyOf(c, 'eduLop'));
+        const open: FilterFn = (f) => f.string('trangThai').eq('dang_mo');
+        const tabNode: FilterFn | undefined =
+          q.tab === 'active'
+            ? open
+            : q.tab === 'closed'
+              ? (f) => f.string('trangThai').ne('dang_mo')
+              : undefined;
+        const filter = combineFilters([
+          tabNode,
+          viewFilter(lopTableSource, viewQuery),
+        ]);
+        const sort = buildSort(
+          viewSort(
+            viewQuery.sort.map((entry) =>
+              entry.id === 'levelKey' ? { ...entry, id: 'levelOrder' } : entry,
+            ),
+            {
+              tiebreak: 'id',
+              fallback: [{ id: 'id', desc: false }],
+            },
+          ),
+        );
+        const offset = (q.page - 1) * q.pageSize;
+
+        // The tab counters cover every class the caller may see, whatever the page or the filters.
+        const [rows, total, totalAll, dangMo] = await Promise.all([
+          classes.findMany({ filter, sort, limit: q.pageSize, offset }),
+          classes.count({ filter }),
+          classes.count({}),
+          classes.count({ filter: buildFilter(open) }),
+        ]);
+        const all = Number(totalAll) || 0;
+        const openCount = Number(dangMo) || 0;
+
+        return c.json({
+          data: rows,
+          meta: {
+            page: q.page,
+            pageSize: q.pageSize,
+            total: Number(total) || 0,
+            summary: {
+              totalAll: all,
+              dangMo: openCount,
+              daDong: Math.max(0, all - openCount),
+            },
+          },
+        });
+      },
+    );
+
+    router.get(
+      '/soDu/canThu/bang',
+      describeRoute({
+        tags: ['NocoEdu'],
+        summary:
+          'Students who need to pay, with server-side Table Views filter, sort and paging',
+        operationId: 'listNeedCollectionTableView',
+        responses: {
+          '200': dataResponse(PagedListResponse),
+          ...apiErrorResponses,
+        },
+      }),
+      needs('edu.hocVien', 'view'),
+      apiValidator('query', NeedCollectionListQuery),
+      async (c) => {
+        const q = c.req.valid('query');
+        const viewQuery = parseViewQuery(canThuTableSource, {
+          filter: q.filter,
+          orderBy: q.orderBy,
+          search: q.search,
+        });
+        const [payPolicy, packagePolicy] = await Promise.all([
+          optionalPolicy(c, 'edu.thanhToan', 'view', 'eduThanhToan'),
+          optionalPolicy(c, 'edu.goiHoc', 'view', 'eduGoiHoc'),
+        ]);
+        const seesMarks = Boolean(payPolicy && packagePolicy);
+        const { rows, total } = await readNeedCollectionWithMarks(
+          database,
+          policyOf(c, 'eduHocVien'),
+          {
+            limit: q.pageSize,
+            offset: (q.page - 1) * q.pageSize,
+            where: viewFilter(canThuTableSource, viewQuery),
+            sort: buildSort(
+              viewSort(viewQuery.sort, {
+                tiebreak: 'id',
+                fallback: [{ id: 'soBuoiConLai', desc: false }],
+              }),
+            ),
+            told: q.bao,
+          },
+          seesMarks
+            ? (ids) => readCurrentMarks(database.connection(), ids)
+            : undefined,
+        );
+
+        return c.json({
+          data: rows,
+          meta: {
+            page: q.page,
+            pageSize: q.pageSize,
+            total,
+            summary: {
+              nguong: LOW_BALANCE_THRESHOLD,
+              coBaoPhuHuynh: seesMarks ? 1 : 0,
+            },
           },
         });
       },
