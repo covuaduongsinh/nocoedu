@@ -158,6 +158,26 @@ it('audits sensitive NocoEdu mutations and redacts parent phone/Zalo fields', as
         )
       ).targets,
     ).toEqual([student]);
+    // A student waiting for a class is moved to studying by the assignment: the audit names that change too.
+    await app.connection.query
+      .updateTable('eduHocVien')
+      .set({ trangThai: 'cho_xep_lop' })
+      .where('id', '=', hocVienId)
+      .execute();
+    events.splice(
+      0,
+      events.length,
+      ...events.filter((event) => event.action !== 'moveStudent'),
+    );
+    expect(
+      (
+        await targetsAfter(
+          '/hocVien/chuyenLop',
+          { id: hocVienId, lopId: ids.lopA },
+          'moveStudent',
+        )
+      ).targets,
+    ).toEqual([student, { collection: 'eduHocVien.field', key: 'trangThai' }]);
     const levelUp = await targetsAfter(
       '/hocVien/lenCap',
       { hocVienId, denLevelKey: 'vua' },

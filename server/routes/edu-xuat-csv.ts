@@ -224,7 +224,8 @@ export default [
               : (classCode.get(Number(student.lopId)) ?? ''),
             asText(student.levelKey),
           ];
-          if (own.length === 0) rows.push([...base, '', '', '', '']);
+          const trangThai = asText(student.trangThai);
+          if (own.length === 0) rows.push([...base, '', '', '', '', trangThai]);
           for (const { link, parent } of own)
             rows.push([
               ...base,
@@ -232,6 +233,7 @@ export default [
               asText(parent.soDienThoai),
               asText(parent.zalo),
               asText(link.quanHe),
+              trangThai,
             ]);
         }
 

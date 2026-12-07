@@ -76,6 +76,12 @@ const kienThucPage = page(PAGES.kienThuc);
 // The tests page is the last: `202611180006_edu_kiem_tra_grant` (GĐ 5). The accountant has neither it nor its grant.
 const kiemTraPage = page(PAGES.kiemTra);
 
+// Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
+const tableViewsCustomize = {
+  resource: { type: 'tableViews' as const, id: 'tableViews' },
+  actions: [{ action: 'customize' }],
+};
+
 export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .title('NocoEdu - Quản trị')
   .grant(...everyPage)
@@ -189,6 +195,7 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       manage: { bai: ALL, ketQua: ALL, mucDo: ALL },
     }),
   )
+  .grant(tableViewsCustomize)
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -312,6 +319,7 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       manage: { bai: MY_BRANCHES, ketQua: MY_BRANCHES, mucDo: MY_BRANCHES },
     }),
   )
+  .grant(tableViewsCustomize)
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -415,6 +423,7 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   // The accountant may read the curriculum, nothing of what a student has learned.
   .grant(chuongTrinhPage)
   .grant(chuongTrinh.reference().grant({ view: { chuDe: ALL, kyNang: ALL } }))
+  .grant(tableViewsCustomize)
   .build();
 
 export const eduApiDoc = definePermissionSet('edu_api_doc')

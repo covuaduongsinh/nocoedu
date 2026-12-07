@@ -1,3 +1,4 @@
+import { statusWithClass } from '../../../shared/edu-hoc-vien-status.js';
 import type { DatabaseManager } from '@nocobase/db';
 
 import { levelOrder } from '../levels.js';
@@ -430,7 +431,10 @@ export async function ghiTrongGiaoDich(
         levelOrder: levelOrder(row.levelKey) ?? 1,
         lopId: row.lopKey ? (classIds.get(row.lopKey) ?? null) : null,
         coSoId: branchIds.get(row.coSoKey),
-        trangThai: row.trangThai,
+        trangThai: statusWithClass(
+          row.trangThai,
+          row.lopKey ? classIds.get(row.lopKey) : null,
+        ),
         soBuoiConLai: 0,
         externalId: row.externalId,
         externalCode: row.externalCode,

@@ -452,7 +452,7 @@ export async function applyImport(
               levelOrder: levelOrder(row.levelKey) ?? 1,
               lopId: row.lopId,
               coSoId: row.coSoId,
-              trangThai: 'dang_hoc',
+              trangThai: row.trangThai,
               ghiChuHlv: null,
               soBuoiConLai: 0,
             },

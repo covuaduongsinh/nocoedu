@@ -14,7 +14,10 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { HOC_VIEN_STATUSES } from '../../shared/edu-hoc-vien-status.js';
+import {
+  HOC_VIEN_STATUSES,
+  statusWithClass,
+} from '../../shared/edu-hoc-vien-status.js';
 import { STUDENT_CELL_FIELDS } from '../../shared/edu-table-plus.js';
 import { LEVEL_KEYS, levelOrder } from '../edu/levels.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
@@ -181,7 +184,7 @@ export default [
               levelOrder: levelOrder(input.levelKey) ?? 1,
               lopId: input.lopId ?? null,
               coSoId: input.coSoId,
-              trangThai: input.trangThai,
+              trangThai: statusWithClass(input.trangThai, input.lopId),
               ghiChuHlv: input.ghiChuHlv ?? null,
               soBuoiConLai: 0,
             },
@@ -351,6 +354,7 @@ export default [
       async (c) => {
         const { id, lopId } = c.req.valid('json');
         const classPolicy = (await policiesOf(c, 'edu.lop', 'view')).eduLop;
+        let statusChanged = false;
         await database.transaction(async (connection) => {
           const student = await connection
             .repository('eduHocVien')
@@ -391,9 +395,16 @@ export default [
             (student.lopId == null ? null : Number(student.lopId)) === lopId;
           // The policy of the manage action does not let the class column change through the repository; the
           // checks above are what make this write safe.
+          const trangThai = asText(student.trangThai);
+          const next = statusWithClass(trangThai, lopId);
+          statusChanged = next !== trangThai;
           await connection.query
             .updateTable('eduHocVien')
-            .set(sameClass ? { lopId } : { lopId, nhomId: null })
+            .set({
+              lopId,
+              ...(sameClass ? {} : { nhomId: null }),
+              ...(statusChanged ? { trangThai: next } : {}),
+            })
             .where('id', '=', id)
             .execute();
           // A group belongs to one class, so the student leaves theirs; the move is kept in the history.
@@ -411,7 +422,7 @@ export default [
               .execute();
           }
         });
-        noteAudit(c, 'eduHocVien', id);
+        noteAudit(c, 'eduHocVien', id, statusChanged ? 'trangThai' : undefined);
         return c.json({ data: { id } });
       },
     );

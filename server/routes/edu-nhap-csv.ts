@@ -76,6 +76,7 @@ const SAMPLE_ROWS = [
     '0900000001',
     '',
     'me',
+    'dang_hoc',
   ],
   [
     'Học viên Mẫu 02',
@@ -87,6 +88,7 @@ const SAMPLE_ROWS = [
     '0900000001',
     '',
     'me',
+    'dang_hoc',
   ],
 ] as const;
 
