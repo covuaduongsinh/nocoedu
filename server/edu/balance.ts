@@ -193,6 +193,45 @@ export async function lockSessionRule(
   return { excusedDeducts, unexcusedDeducts };
 }
 
+/** Writes one history row when a save changes the status, homework flag or note of an existing attendance row. */
+async function logCorrection(
+  connection: DatabaseConnection,
+  entry: {
+    buoiHocId: number;
+    hocVienId: number;
+    trangThai: AttendanceStatus;
+    daLamBtvn: boolean;
+  },
+  before: Record<string, unknown>,
+  note: string | null,
+  userId: string,
+): Promise<void> {
+  const homeworkBefore = asBoolean(before.daLamBtvn);
+  const noteBefore = (before.nhanXet as string | null | undefined) || null;
+  if (
+    before.trangThai === entry.trangThai &&
+    homeworkBefore === entry.daLamBtvn &&
+    noteBefore === (note || null)
+  )
+    return;
+  await connection.query
+    .insertInto('eduDiemDanhNhatKy')
+    .values({
+      diemDanhId: Number(before.id),
+      buoiHocId: entry.buoiHocId,
+      hocVienId: entry.hocVienId,
+      trangThaiCu: String(before.trangThai),
+      trangThaiMoi: entry.trangThai,
+      daLamBtvnCu: homeworkBefore,
+      daLamBtvnMoi: entry.daLamBtvn,
+      nhanXetCu: noteBefore,
+      nhanXetMoi: note || null,
+      nguoiSuaId: userId,
+      luc: new Date().toISOString(),
+    })
+    .execute();
+}
+
 /**
  * Saves one attendance row of a session and moves the balance by the difference, in the caller's transaction. Shared by
  * the register (`/diemDanh/luu`), the quick edit of the reconciliation page and the CSV import, so all three apply the
@@ -239,6 +278,10 @@ export async function saveAttendanceRow(
           rule.excusedDeducts,
           rule.unexcusedDeducts,
         );
+  const note =
+    entry.keepNote && !entry.nhanXet
+      ? ((existing?.nhanXet as string | null | undefined) ?? null)
+      : (entry.nhanXet ?? null);
   let diemDanhId: number;
   let alreadyDeducted: number;
   if (existing) {
@@ -250,10 +293,7 @@ export async function saveAttendanceRow(
       .set({
         trangThai: entry.trangThai,
         daLamBtvn: entry.daLamBtvn,
-        nhanXet:
-          entry.keepNote && !entry.nhanXet
-            ? (existing.nhanXet ?? null)
-            : (entry.nhanXet ?? null),
+        nhanXet: note,
         soBuoiDaTru: target,
         nguoiDiemDanhId: userId,
       })
@@ -261,6 +301,7 @@ export async function saveAttendanceRow(
       .where('soBuoiDaTru', '=', alreadyDeducted)
       .execute();
     if (updated.updatedCount !== 1) throw conflict();
+    await logCorrection(connection, entry, existing, note, userId);
   } else {
     alreadyDeducted = 0;
     try {

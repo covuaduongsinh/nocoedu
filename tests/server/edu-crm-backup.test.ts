@@ -604,7 +604,7 @@ type Snapshot = {
   };
 };
 
-/** A row in every one of the 31 tables of a snapshot (made-up data), on top of what `seedSchool` made. */
+/** A row in every one of the 32 tables of a snapshot (made-up data), on top of what `seedSchool` made. */
 async function everyTable(
   connection: Parameters<typeof seedSchool>[0],
   ids: Awaited<ReturnType<typeof seedSchool>>,
@@ -821,6 +821,20 @@ async function everyTable(
     })
     .execute();
   await q
+    .insertInto('eduDiemDanhNhatKy')
+    .values({
+      diemDanhId: markId,
+      buoiHocId: 1,
+      hocVienId: ids.hocVienA,
+      trangThaiCu: 'co_mat',
+      trangThaiMoi: 'vang_co_phep',
+      daLamBtvnCu: false,
+      daLamBtvnMoi: false,
+      nguoiSuaId: hlvId,
+      luc: '2026-11-02T10:30:00.000Z',
+    })
+    .execute();
+  await q
     .insertInto('eduNhanXetThang')
     .values({
       hocVienId: ids.hocVienA,
@@ -903,7 +917,7 @@ async function everyTable(
     .execute();
 }
 
-test('a snapshot holds all 31 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 32 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -911,8 +925,8 @@ test('a snapshot holds all 31 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.4');
-  expect(before.data.tongSoBang).toBe(31);
+  expect(before.data.phienBan).toBe('2.5');
+  expect(before.data.tongSoBang).toBe(32);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,

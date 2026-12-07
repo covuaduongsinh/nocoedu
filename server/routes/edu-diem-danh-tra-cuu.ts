@@ -118,7 +118,11 @@ export default [
     const database = app.container.resolve(databaseManagerToken);
     const router = new Hono<EduEnv>();
 
-    for (const path of ['/diemDanh/traCuu', '/diemDanh/giaoVien']) {
+    for (const path of [
+      '/diemDanh/traCuu',
+      '/diemDanh/giaoVien',
+      '/diemDanh/nhatKy',
+    ]) {
       router.use(
         path,
         auth.required(),
@@ -474,6 +478,62 @@ export default [
           data: ids
             .map((id) => ({ id, ten: names.get(id) ?? '' }))
             .sort((a, b) => a.ten.localeCompare(b.ten, 'vi')),
+        });
+      },
+    );
+
+    // The corrections made to the register of one session, newest first, for the rows the caller may see.
+    router.post(
+      '/diemDanh/nhatKy',
+      declare(
+        'History of attendance corrections of a session',
+        'attendanceLog',
+      ),
+      needs('edu.diemDanh', 'view'),
+      apiValidator('json', z.object({ buoiHocId: Id })),
+      async (c) => {
+        const { buoiHocId } = c.req.valid('json');
+        const attendance = reader('eduDiemDanh', policyOf(c, 'eduDiemDanh'));
+        const visible = await readAll(
+          attendance,
+          buildFilter((f) => f.number('buoiHocId').eq(buoiHocId)),
+          MAX_SESSIONS,
+        );
+        if (visible.length === 0) return c.json({ data: [] });
+        const rows = await database
+          .connection()
+          .query.selectFrom('eduDiemDanhNhatKy')
+          .select([
+            'id',
+            'hocVienId',
+            'trangThaiCu',
+            'trangThaiMoi',
+            'daLamBtvnCu',
+            'daLamBtvnMoi',
+            'nhanXetCu',
+            'nhanXetMoi',
+            'nguoiSuaId',
+            'luc',
+          ])
+          .where(
+            'diemDanhId',
+            'in',
+            visible.map((row) => num(row.id)),
+          )
+          .orderBy('id', 'desc')
+          .execute();
+        const names = await staffNames(
+          rows.map((row) => asText(row.nguoiSuaId)),
+        );
+        return c.json({
+          data: rows.map((row) => ({
+            ...row,
+            id: num(row.id),
+            hocVienId: num(row.hocVienId),
+            daLamBtvnCu: Boolean(row.daLamBtvnCu),
+            daLamBtvnMoi: Boolean(row.daLamBtvnMoi),
+            nguoiSua: names.get(asText(row.nguoiSuaId)) ?? null,
+          })),
         });
       },
     );
