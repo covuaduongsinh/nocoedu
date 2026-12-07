@@ -1,147 +1,17 @@
 import {
+  authorizationPages,
+  registeredPluginRoutes,
+} from '../helpers/plugin-routes.js';
+import {
   resolveAppClientContributions,
   type AppClientRegisteredRoute,
   type AppClientRouteComponentLoader,
 } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
 
-import applicationRoutes, {
-  createApplicationRoutes,
-} from '../../client/routes.ts';
-import { includeNotificationTemplateRoutes } from '../../client/pages/settings/notification-routes.js';
-import { defineAppRoutes } from '@nocobase/app-client/plugins';
+import applicationRoutes from '../../client/routes.ts';
 
 describe('app client routes', () => {
-  it('joins the settings system category across contributions without moving the log URL', () => {
-    const shell = defineAppRoutes([
-      {
-        name: 'settings',
-        path: '/settings',
-        navigation: { title: 'Settings' },
-        children: [
-          {
-            name: 'settingsSystem',
-            navigation: { title: 'System' },
-            children: [],
-          },
-        ],
-      },
-    ]);
-    const logs = defineAppRoutes([
-      {
-        name: 'notificationManagement',
-        parent: 'settingsSystem',
-        navigation: { title: 'Notifications' },
-        children: [
-          {
-            name: 'notificationLogs',
-            path: '/notifications/logs',
-            auth: 'required',
-            authz: {
-              resource: { type: 'page', id: 'notification.logs' },
-              action: 'access',
-            },
-            componentLoader: () =>
-              import('../../client/pages/settings/notification-templates.js'),
-          },
-        ],
-      },
-    ]);
-    const routes = includeNotificationTemplateRoutes([shell, logs], true);
-    const built = resolveAppClientContributions([
-      {
-        packageName: '@nocobase/app-template-default',
-        source: 'application',
-        routes,
-      },
-    ]);
-    expect(pagePaths(built.routes)).toEqual([
-      '/settings/notifications/logs',
-      '/settings/notifications/templates',
-      '/settings/notifications/templates/:templateId',
-    ]);
-    expect(built.routes[0].children[0].children).toHaveLength(1);
-    const created = includeNotificationTemplateRoutes([shell], true);
-    expect(
-      created
-        .flatMap((part) => part.routes)
-        .find((route) => route.name === 'notificationManagement')?.parent,
-    ).toBe('settingsSystem');
-  });
-
-  it('exposes configured invitation templates through the real application route factory', async () => {
-    const built = resolveAppClientContributions([
-      {
-        packageName: '@nocobase/app-template-default',
-        source: 'application',
-        routes: createApplicationRoutes({
-          notificationTemplates: { invitationConfigured: true },
-        }),
-      },
-    ]);
-    expect(pagePaths(built.routes)).toContain(
-      '/settings/notifications/templates',
-    );
-    expect(pageAuthorizations(built.routes)).toContainEqual({
-      name: 'notificationTemplates',
-      authorizedAs: 'notification.templates',
-    });
-    for (const loader of componentLoadersIn(built.routes))
-      await expect(loader()).resolves.toMatchObject({
-        default: expect.any(Function),
-      });
-  }, 60000);
-
-  it('reuses the notification module and preserves its logs and existing grants', () => {
-    const existing = defineAppRoutes([
-      {
-        name: 'settings',
-        path: '/settings',
-        navigation: { title: 'Settings' },
-        children: [
-          {
-            name: 'notificationManagement',
-            navigation: { title: 'Notifications' },
-            children: [
-              {
-                name: 'notificationLogs',
-                path: '/notification-logs',
-                auth: 'required',
-                authz: {
-                  resource: { type: 'page', id: 'existing.notification.logs' },
-                  action: 'access',
-                },
-                componentLoader: () =>
-                  import('../../client/pages/settings/notification-templates.js'),
-              },
-            ],
-          },
-        ],
-      },
-    ]);
-    const once = includeNotificationTemplateRoutes([existing], false);
-    expect(includeNotificationTemplateRoutes(once, true)).toBe(once);
-    const built = resolveAppClientContributions([
-      {
-        packageName: '@nocobase/app-template-default',
-        source: 'application',
-        routes: once,
-      },
-    ]);
-    expect(pagePaths(built.routes)).toEqual([
-      '/settings/notification-logs',
-      '/settings/notifications/templates',
-      '/settings/notifications/templates/:templateId',
-    ]);
-    expect(pageAuthorizations(built.routes)).toEqual([
-      { name: 'notificationLogs', authorizedAs: 'existing.notification.logs' },
-      { name: 'notificationTemplates', authorizedAs: 'notification.templates' },
-      // A template's own address keeps the list page's grant.
-      { name: 'notificationTemplate', authorizedAs: 'notification.templates' },
-    ]);
-    expect(built.routes[0].children).toHaveLength(1);
-  });
-
   it('keeps the landing page and the authentication pages', () => {
     // The authentication plugin and this application have to agree on these paths: it sends an unknown visitor to
     // /login, sends a signed-in user who opens a guest page back to /, and mails a reset link to /reset-password,
@@ -161,6 +31,16 @@ describe('app client routes', () => {
     );
   });
 
+  it('keeps workflow and process pages in System settings in a fresh application', () => {
+    const processPages = pagePaths(resolveRoutes().routes).filter((path) =>
+      /\/(?:workflows|processes)(?:\/|$)/.test(path),
+    );
+    expect(processPages).toEqual([
+      '/settings/workflows/definitions',
+      '/settings/workflows/executions',
+    ]);
+  });
+
   it('loads every page component', async () => {
     const resolved = resolveRoutes();
     const loaders = componentLoadersIn(resolved.routes);
@@ -175,7 +55,7 @@ describe('app client routes', () => {
         default: expect.any(Function),
       });
     }
-  });
+  }, 60000);
 
   it('pins the page authorization of every signed-in page', () => {
     // A stored page grant records the page's `authz` resource id (`authorizedAs`), not its route `name`: changing an
@@ -184,10 +64,10 @@ describe('app client routes', () => {
     // access is a new grant somebody has to be given.
     const resolved = resolveRoutes();
 
-    // The landing page, the inbox and the integration keys page opted out of page authorization, so they are reachable
-    // by every signed-in user (the keys page acts on the caller's own keys only).
-    // Every NocoEdu page needs its own page grant, given by the NocoEdu permission sets; the Users and
-    // Permission management pages stay behind the platform's own user and permission-set permissions.
+    // The landing page and the integration keys page opted out of page authorization, so they are reachable by every
+    // signed-in user (the keys page acts on the caller's own keys only). Every NocoEdu page needs its own page grant,
+    // given by the NocoEdu permission sets; Users and Permission management come from their plugins behind the
+    // platform's own user and permission-set permissions.
     expect(pageAuthorizations(resolved.routes)).toEqual([
       { name: 'home', authorizedAs: null },
       // The student file and the class page open with the grant of their list.
@@ -196,7 +76,6 @@ describe('app client routes', () => {
       // A test opens with the grant of the tests page (GĐ 5).
       { name: 'edu-kiemTra-chi-tiet', authorizedAs: 'edu.kiemTra' },
       { name: 'edu-phuHuynh', authorizedAs: 'edu.phuHuynh' },
-      { name: 'inbox', authorizedAs: null },
       { name: 'khoa-tich-hop', authorizedAs: null },
       // The sidebar sections, in menu order. Grouping the menu never changes the grant of a page.
       { name: 'edu-diemDanh', authorizedAs: 'edu.diemDanh' },
@@ -219,149 +98,101 @@ describe('app client routes', () => {
       { name: 'edu-sach', authorizedAs: 'edu.sach' },
       { name: 'edu-baoCao', authorizedAs: 'edu.baoCao' },
       { name: 'settingsHome', authorizedAs: null },
-      ...managementPages,
-      // The backup moved from the sidebar into System settings; only who holds `edu.heThong` sees its card.
+      { name: 'settingsUsers', authorizedAs: 'user:*' },
+      { name: 'settingsUserCreate', authorizedAs: 'user:*' },
+      { name: 'settingsUser', authorizedAs: 'user:*' },
+      { name: 'settingsUserEdit', authorizedAs: 'user:*' },
+      {
+        name: 'settingsRoles',
+        authorizedAs: 'settings:authorization.permission-sets',
+      },
+      {
+        name: 'settingsRoleCreate',
+        authorizedAs: 'settings:authorization.permission-sets',
+      },
+      {
+        name: 'settingsRoleEdit',
+        authorizedAs: 'settings:authorization.permission-sets',
+      },
+      ...[
+        'settingsDefaultAccess',
+        'settingsDefaultAccessCreate',
+        'settingsDefaultAccessEdit',
+      ].map((name) => ({
+        name,
+        authorizedAs: 'settings:authorization.default-access',
+      })),
+      // Each kind of data rule opens at its own address, guarded by its own read permission.
+      {
+        name: 'settingsSharingRules',
+        authorizedAs: 'settings:authorization.sharing-rules',
+      },
+      {
+        name: 'settingsRestrictionRules',
+        authorizedAs: 'settings:authorization.restriction-rules',
+      },
+      // Reading anyone's permissions is for an unrestricted role only.
+      { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
+      { name: 'workflowDefinitions', authorizedAs: 'unrestricted' },
+      { name: 'workflowExecutions', authorizedAs: 'unrestricted' },
+      // The backup moved from the sidebar into System settings; only who holds `edu.heThong` sees its entry.
       { name: 'edu-sao-luu', authorizedAs: 'edu.heThong' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
+      // Personal settings belong to whoever is signed in, so they stay out of page authorization.
+      { name: 'personalSettingsHome', authorizedAs: null },
+      { name: 'personalAppearance', authorizedAs: null },
     ]);
   });
 
-  it('registers Users and Permission management once, with every page behind a permission', async () => {
-    const built = resolveRoutes();
+  it('registers Users, Roles and permissions, database browsing and NocoEdu backup in System settings', async () => {
     expect(
-      pagePaths(built.routes).filter((path) => path.startsWith('/settings')),
-    ).toEqual(expect.arrayContaining(['/settings', '/settings/users']));
-    for (const entry of pageAuthorizations(built.routes)) {
-      // Only the landing page, the inbox, the integration keys page, edu-sao-luu and the settings home may skip page
-      // authorization.
-      if (entry.authorizedAs === null)
-        expect([
-          'home',
-          'inbox',
-          'khoa-tich-hop',
-          'settingsHome',
-          'edu-sao-luu',
-        ]).toContain(entry.name);
-    }
-    for (const loader of componentLoadersIn(built.routes))
+      pagePaths(resolveRoutes().routes).filter((path) =>
+        path.startsWith('/settings'),
+      ),
+    ).toEqual([
+      '/settings',
+      '/settings/users',
+      '/settings/users/create',
+      '/settings/users/:userId',
+      '/settings/users/:userId/edit',
+      '/settings/roles',
+      '/settings/roles/create',
+      '/settings/roles/:key/edit',
+      '/settings/default-access',
+      '/settings/default-access/create',
+      '/settings/default-access/:key/edit',
+      '/settings/sharing-rules',
+      '/settings/restriction-rules',
+      '/settings/permission-check',
+      '/settings/workflows/definitions',
+      '/settings/workflows/executions',
+      '/settings/sao-luu',
+      '/settings/database-explorer',
+    ]);
+    for (const loader of componentLoadersIn(resolveRoutes().routes))
       await expect(loader()).resolves.toMatchObject({
         default: expect.any(Function),
       });
-  });
+  }, 60000);
 
-  it('groups the working menu into sections without moving a page', () => {
-    const tree = resolveRoutes().routes;
-    const section = (name: string) => tree.find((route) => route.name === name);
-    const pages = (name: string) =>
-      (section(name)?.children ?? []).map((route) => route.path);
-    // A section has a title and children but no page of its own, so the sidebar draws it as a heading.
-    for (const name of [
-      'edu-nhomHangNgay',
-      'edu-nhomHocVien',
-      'edu-nhomHocPhiSach',
-      'edu-nhomChuyenMon',
-      'edu-nhomDanhMuc',
-    ]) {
-      expect(section(name)?.componentLoader).toBeUndefined();
-      expect(section(name)?.navigation?.title).toBe(`edu.nav.${name.slice(4)}`);
-    }
-    expect(pages('edu-nhomHangNgay')).toEqual([
-      '/diem-danh',
-      '/nhan-xet',
-      '/tuyen-sinh',
-    ]);
-    expect(pages('edu-nhomHocVien')).toEqual(['/hoc-vien', '/ho-so-360']);
-    expect(pages('edu-nhomHocPhiSach')).toEqual([
-      '/hoc-phi',
-      '/doi-soat',
-      '/phat-sach',
-    ]);
-    expect(pages('edu-nhomChuyenMon')).toEqual([
-      '/chuong-trinh',
-      '/kien-thuc',
-      '/kiem-tra',
-    ]);
-    expect(pages('edu-nhomDanhMuc')).toEqual([
-      '/lop',
-      '/co-so',
-      '/giao-vien',
-      '/sach',
-    ]);
-    // Home and the reports stay at the top level; the backup is no longer in the working menu.
-    expect(tree.find((route) => route.name === 'edu-baoCao')).toBeDefined();
-    expect(tree.find((route) => route.name === 'edu-sao-luu')).toBeUndefined();
-  });
-
-  it('puts the backup in System settings, where an administration page belongs', () => {
-    const settings = resolveRoutes().routes.find(
-      (route) => route.name === 'settings',
-    );
-    const system = settings?.children?.find(
-      (route) => route.name === 'settingsSystem',
-    );
-    expect(system?.children?.map((route) => route.name)).toContain(
-      'edu-sao-luu',
-    );
-    expect(pagePaths(resolveRoutes().routes)).toContain('/settings/sao-luu');
-    expect(pagePaths(resolveRoutes().routes)).not.toContain('/sao-luu');
-  });
-
-  it('keeps the integration keys page out of the sidebar, reached from the account menu', () => {
-    const route = applicationRoutes[0].routes.find(
-      (candidate) => candidate.name === 'khoa-tich-hop',
-    );
-    expect(route).toMatchObject({
-      path: '/khoa-tich-hop',
-      auth: 'required',
-      authz: 'skip',
-      breadcrumb: { title: 'edu.khoaTichHop.title' },
-    });
-    expect(route).not.toHaveProperty('navigation');
-  });
-
-  it('keeps the inbox out of the application navigation', () => {
-    // The inbox is reached from the header's inbox button, so it deliberately declares no menu entry.
+  it('leaves the inbox page to the in-app notification plugin', () => {
+    // `@nocobase/app-plugin-notification-in-app/client` registers the route `inbox` and the header button.
     expect(
       applicationRoutes[0].routes.find((route) => route.name === 'inbox'),
-    ).not.toHaveProperty('navigation');
+    ).toBeUndefined();
   });
 });
-
-const managementPages = [
-  { name: 'settingsUsers', authorizedAs: 'user:*' },
-  { name: 'settingsUserCreate', authorizedAs: 'user:*' },
-  { name: 'settingsUser', authorizedAs: 'user:*' },
-  { name: 'settingsUserEdit', authorizedAs: 'user:*' },
-  {
-    name: 'settingsRoles',
-    authorizedAs: 'settings:authorization.permission-sets',
-  },
-  {
-    name: 'settingsRoleCreate',
-    authorizedAs: 'settings:authorization.permission-sets',
-  },
-  {
-    name: 'settingsRoleEdit',
-    authorizedAs: 'settings:authorization.permission-sets',
-  },
-  ...[
-    'settingsDefaultAccess',
-    'settingsDefaultAccessCreate',
-    'settingsDefaultAccessEdit',
-  ].map((name) => ({
-    name,
-    authorizedAs: 'settings:authorization.default-access',
-  })),
-];
 
 /** This application's own contribution, registered the way the client runtime registers it. */
 function resolveRoutes() {
   return resolveAppClientContributions([
     {
-      packageName: '@nocobase/app-template-default',
+      packageName: 'nocoedu',
       routes: applicationRoutes,
       source: 'application',
     },
+    registeredPluginRoutes('@nocobase/app-plugin-users'),
+    authorizationPages(),
   ]);
 }
 

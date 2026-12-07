@@ -317,7 +317,7 @@ test('answers within a few seconds with 2,000 students, 80,000 marks and 200 ski
     { loai: 'loHongKienThuc', lopId },
     20000,
   );
-  expect((report.data?.rows as unknown[]).length).toBeGreaterThan(0);
+  expect((report.data!.rows as unknown[]).length).toBeGreaterThan(0);
   // The whole club is more rows than a report holds: refused with a clear error, never cut short.
   const whole = await timed('report of the whole club (administrator)', () =>
     post(admin, '/baoCao/xem', { loai: 'loHongKienThuc' }),

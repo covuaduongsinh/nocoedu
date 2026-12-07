@@ -1,8 +1,9 @@
 import { AppThemeProvider } from '../../client/theme/index.js';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
 import { useLocation } from 'react-router';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import { UserMenu } from '../../client/layouts/components/user-menu.js';
 import { renderAuthenticatedClient } from '../helpers/authenticated-client.js';
@@ -65,23 +66,48 @@ it('uses CJK name endings in the avatar while retaining the full account name an
   expect(trigger).not.toHaveTextContent('周');
 });
 
-function LocationProbe() {
-  return <span data-testid='location'>{useLocation().pathname}</span>;
+function Location(): ReactElement {
+  return <output aria-label='Location'>{useLocation().pathname}</output>;
 }
+
+it('opens personal settings from the first account menu entry', async () => {
+  await renderAuthenticatedClient(
+    <AppThemeProvider>
+      <UserMenu />
+      <Location />
+    </AppThemeProvider>,
+  );
+  const user = userEvent.setup();
+  // The trigger also opens on hover. Open it from the keyboard so no hover timer can close the menu again while the
+  // pointer moves from the trigger to the item, which made this test fail under load.
+  screen.getByRole('button', { name: 'Open account menu' }).focus();
+  await user.keyboard('{Enter}');
+  const [first] = within(await screen.findByRole('menu')).getAllByRole(
+    'menuitem',
+  );
+  expect(first).toHaveTextContent('Personal settings');
+  await user.click(first!);
+  expect(
+    await screen.findByRole('status', { name: 'Location' }),
+  ).toHaveTextContent('/me');
+});
 
 it('opens the integration keys page from the account menu', async () => {
   await renderAuthenticatedClient(
     <AppThemeProvider>
       <UserMenu />
-      <LocationProbe />
+      <Location />
     </AppThemeProvider>,
   );
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'Open account menu' }));
+  screen.getByRole('button', { name: 'Open account menu' }).focus();
+  await user.keyboard('{Enter}');
   await user.click(
-    within(screen.getByRole('menu')).getByRole('menuitem', {
+    within(await screen.findByRole('menu')).getByRole('menuitem', {
       name: 'Integration keys',
     }),
   );
-  expect(screen.getByTestId('location')).toHaveTextContent('/khoa-tich-hop');
+  expect(
+    await screen.findByRole('status', { name: 'Location' }),
+  ).toHaveTextContent('/khoa-tich-hop');
 });
