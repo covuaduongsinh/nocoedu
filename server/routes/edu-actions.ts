@@ -1,4 +1,4 @@
-import { auditRecordKey, describeAudit } from '@nocobase/audit';
+import { describeAudit } from '@nocobase/audit';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -20,7 +20,9 @@ import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
 import { checkUpdate } from '../edu/sua-ban-ghi.js';
 import {
+  auditedTargets,
   currentUserId,
+  noteAudit,
   eduError,
   needs,
   policiesOf,
@@ -69,6 +71,8 @@ const SuaOInput = z.object({
   id: Id,
   field: z.enum(STUDENT_CELL_FIELDS),
   value: z.union([z.string().trim(), z.number()]),
+  // What the editor showed when it opened. The write is refused when the cell no longer holds it.
+  expected: z.union([z.string(), z.number()]),
 });
 
 const ChuyenLopInput = z.object({ id: Id, lopId: Id.nullable() });
@@ -142,12 +146,7 @@ export default [
       describeAudit({
         resource: 'eduHocVien',
         action: 'createStudent',
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduHocVien', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.hocVien', 'manage'),
       apiValidator('json', HocVienInput),
@@ -206,6 +205,7 @@ export default [
             .execute();
           return { id, ma };
         });
+        noteAudit(c, 'eduHocVien', created.id);
         return c.json({ data: created }, 201);
       },
     );
@@ -216,12 +216,7 @@ export default [
       describeAudit({
         resource: 'eduHocVien',
         action: 'updateStudentNote',
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduHocVien', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.hocVien', 'updateNote'),
       apiValidator('json', GhiChuInput),
@@ -238,6 +233,7 @@ export default [
           );
         }
         await repository.updateOne({ filter: { id }, values: { ghiChuHlv } });
+        noteAudit(c, 'eduHocVien', id, 'ghiChuHlv');
         return c.json({ data: { id } });
       },
     );
@@ -248,17 +244,12 @@ export default [
       describeAudit({
         resource: 'eduHocVien',
         action: 'editStudentCell',
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduHocVien', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.hocVien', 'manage'),
       apiValidator('json', SuaOInput),
       async (c) => {
-        const { id, field, value } = c.req.valid('json');
+        const { id, field, value, expected } = c.req.valid('json');
         const values = { [field]: value };
         const problem = checkUpdate('hocVien', values);
         if (problem) {
@@ -279,7 +270,26 @@ export default [
             'Student not found.',
           );
         }
-        await repository.updateOne({ filter: { id }, values });
+        // The expected value is part of the predicate, so two writers cannot both succeed.
+        const updated = await repository.updateMany({
+          filter: (f) =>
+            f.and([
+              f.number('id').eq(id),
+              field === 'namSinh'
+                ? f.number(field).eq(Number(expected))
+                : f.string(field).eq(String(expected)),
+            ]),
+          values,
+        });
+        if (updated.updatedCount !== 1) {
+          throw eduError(
+            'FAILED_PRECONDITION',
+            'EDU_CELL_CHANGED',
+            'Someone else has just changed this cell. Reload and try again.',
+            field,
+          );
+        }
+        noteAudit(c, 'eduHocVien', id, field);
         return c.json({ data: { id } });
       },
     );
@@ -295,12 +305,7 @@ export default [
         resource: 'eduHocVien',
         action: 'readBirthDate',
         captureBody: false,
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduHocVien', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.hocVien', 'manage'),
       apiValidator('json', z.object({ id: Id })),
@@ -324,6 +329,7 @@ export default [
           .select('ngaySinh')
           .where('id', '=', id)
           .executeTakeFirst();
+        noteAudit(c, 'eduHocVien', id);
         return c.json({
           data: { id, ngaySinh: row?.ngaySinh ?? null },
         });
@@ -339,12 +345,7 @@ export default [
       describeAudit({
         resource: 'eduHocVien',
         action: 'moveStudent',
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduHocVien', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.hocVien', 'manage'),
       apiValidator('json', ChuyenLopInput),
@@ -411,6 +412,7 @@ export default [
               .execute();
           }
         });
+        noteAudit(c, 'eduHocVien', id);
         return c.json({ data: { id } });
       },
     );
@@ -421,12 +423,7 @@ export default [
       describeAudit({
         resource: 'eduHocVienLenCap',
         action: 'confirmLevelUp',
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduHocVienLenCap', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.hocVien', 'levelUp'),
       apiValidator('json', LenCapInput),
@@ -490,6 +487,7 @@ export default [
             });
           return { id: Number(history.record.id) };
         });
+        noteAudit(c, 'eduHocVienLenCap', row.id);
         return c.json({ data: row }, 201);
       },
     );
@@ -502,12 +500,7 @@ export default [
         resource: 'eduPhuHuynh',
         action: 'createParent',
         redact: { fields: ['soDienThoai', 'zalo'] },
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduPhuHuynh', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.phuHuynh', 'manage'),
       apiValidator('json', PhuHuynhInput),
@@ -599,6 +592,7 @@ export default [
           });
           return { id, ma };
         });
+        noteAudit(c, 'eduPhuHuynh', result.id);
         return c.json({ data: result }, 201);
       },
     );
@@ -611,6 +605,7 @@ export default [
       describeAudit({
         resource: 'eduPhuHuynh',
         action: 'deleteParent',
+        resolveTargets: auditedTargets,
       }),
       needs('edu.phuHuynh', 'manage'),
       apiValidator('json', z.object({ id: Id })),
@@ -650,6 +645,7 @@ export default [
             .where('id', '=', id)
             .execute();
         });
+        noteAudit(c, 'eduPhuHuynh', id);
         return c.json({ data: { id } });
       },
     );
@@ -661,12 +657,7 @@ export default [
       describeAudit({
         resource: 'eduDongY',
         action: 'recordConsent',
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduDongY', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.dongY', 'record'),
       apiValidator('json', DongYInput),
@@ -717,6 +708,7 @@ export default [
           }
           return { id };
         });
+        noteAudit(c, 'eduDongY', result.id);
         return c.json({ data: result }, 201);
       },
     );
@@ -727,6 +719,7 @@ export default [
       describeAudit({
         resource: 'eduDongY',
         action: 'withdrawConsent',
+        resolveTargets: auditedTargets,
       }),
       needs('edu.dongY', 'record'),
       apiValidator('json', RutLaiInput),
@@ -756,6 +749,7 @@ export default [
             f.and([f.number('id').eq(id), f.date('rutLaiLuc').empty()]),
           values: { rutLaiLuc: new Date(), lyDoRut: lyDo ?? null },
         });
+        noteAudit(c, 'eduDongY', id);
         return c.json({ data: { id } });
       },
     );

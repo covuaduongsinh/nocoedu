@@ -242,11 +242,23 @@ export default function HocVienPage(): ReactElement {
           name: text(row.hoTen),
         })}
         errorText={errorMessage}
-        onSave={async (value) => {
+        confirmFor={(value) =>
+          field === 'trangThai' && value === 'da_nghi'
+            ? {
+                title: `${t('edu.edit.remove.hocVien')}: ${text(row.hoTen)}`,
+                description: t('edu.edit.removeHint.hocVien'),
+                confirmLabel: t('edu.edit.remove.hocVien'),
+                cancelLabel: t('edu.common.cancel'),
+              }
+            : undefined
+        }
+        onDiscardError={reload}
+        onSave={async (value, expected) => {
           await post(api, 'hocVien/suaO', {
             id: row.id,
             field,
             value: field === 'namSinh' ? Number(value) : value,
+            expected: field === 'namSinh' ? Number(expected) : expected,
           });
           reload();
         }}

@@ -14,7 +14,7 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -155,7 +155,78 @@ describe('students table, Lark style', () => {
       id: 1,
       field: 'hoTen',
       value: 'Học viên Mẫu Sửa',
+      expected: 'Học viên Mẫu 01',
     });
+  });
+
+  const openStatus = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Sửa Trạng thái: Học viên Mẫu 01',
+      }),
+    );
+    return screen.getByRole('combobox', { name: 'Trạng thái' });
+  };
+
+  it('does not save a status reached by the arrow keys until Enter, and Escape cancels', async () => {
+    const user = userEvent.setup();
+    await render();
+
+    let select = await openStatus(user);
+    // A closed native select reports every arrow key as a change.
+    fireEvent.keyDown(select, { key: 'ArrowDown' });
+    fireEvent.change(select, { target: { value: 'tam_nghi' } });
+    expect(saves()).toHaveLength(0);
+    fireEvent.keyDown(select, { key: 'Escape' });
+    expect(screen.queryByRole('combobox', { name: 'Trạng thái' })).toBeNull();
+    expect(saves()).toHaveLength(0);
+
+    select = await openStatus(user);
+    fireEvent.keyDown(select, { key: 'ArrowDown' });
+    fireEvent.change(select, { target: { value: 'tam_nghi' } });
+    fireEvent.keyDown(select, { key: 'Enter' });
+    await waitFor(() => expect(saves()).toHaveLength(1));
+  });
+
+  it('saves a status picked with the pointer', async () => {
+    const user = userEvent.setup();
+    await render();
+    await user.selectOptions(await openStatus(user), 'tam_nghi');
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]![0].json).toEqual({
+      id: 1,
+      field: 'trangThai',
+      value: 'tam_nghi',
+      expected: 'dang_hoc',
+    });
+  });
+
+  it('asks before marking a student as left', async () => {
+    const user = userEvent.setup();
+    await render();
+
+    await user.selectOptions(await openStatus(user), 'da_nghi');
+    let dialog = await screen.findByRole('alertdialog');
+    expect(saves()).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(saves()).toHaveLength(0);
+
+    await user.selectOptions(await openStatus(user), 'da_nghi');
+    dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Cho nghỉ học' }),
+    );
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(saves()[0]![0].json).toMatchObject({ value: 'da_nghi' });
+  });
+
+  it('shows the pencil without hovering on touch screens', async () => {
+    await render();
+    const pencil = await editName();
+    // Hidden only for a fine pointer (mouse); a phone has none to hover with.
+    expect(pencil.className.split(' ')).not.toContain('opacity-0');
+    expect(pencil.className.split(' ')).toContain('pointer-fine:opacity-0');
   });
 
   it('keeps the editor open and shows the error at the cell when saving fails', async () => {
@@ -172,6 +243,13 @@ describe('students table, Lark style', () => {
     expect(
       screen.getByRole('textbox', { name: 'Họ và tên' }),
     ).toBeInTheDocument();
+
+    // Leaving a refused edit reloads, so the cell shows what the server holds now.
+    const loads = () =>
+      api.mock.calls.filter(([c]) => c.path === 'hocVien/bang').length;
+    const before = loads();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(loads()).toBeGreaterThan(before));
   });
 
   it('offers no cell editing without the manage grant, and never for the balance', async () => {

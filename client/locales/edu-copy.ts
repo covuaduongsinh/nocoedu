@@ -95,6 +95,12 @@ const ROWS: readonly Row[] = [
     '新级别必须高于当前级别。',
   ],
   [
+    'errors.EDU_CELL_CHANGED',
+    'Người khác vừa sửa ô này nên chưa lưu. Bấm Esc để xem giá trị mới rồi sửa lại.',
+    'Someone else has just changed this cell, so nothing was saved. Press Esc to see the new value, then edit again.',
+    '他人刚刚修改了此单元格，未保存。按 Esc 查看新值后重新编辑。',
+  ],
+  [
     'errors.EDU_LEVEL_CHANGED',
     'Cấp của học viên vừa thay đổi. Hãy tải lại rồi thử lại.',
     'The level of the student has just changed. Reload and try again.',

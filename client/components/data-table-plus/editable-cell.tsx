@@ -1,8 +1,26 @@
 import { Pencil } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
+
+/** The question asked before a value that deserves a second thought is saved. */
+export interface CellConfirmation {
+  readonly title: string;
+  readonly description: string;
+  readonly confirmLabel: string;
+  readonly cancelLabel: string;
+}
 
 export interface EditableCellProps {
   readonly value: string;
@@ -15,7 +33,11 @@ export interface EditableCellProps {
   readonly label: string;
   /** Translated name of the pencil button, unique per cell. */
   readonly editLabel: string;
-  readonly onSave: (value: string) => Promise<void>;
+  /** `expected` is what the cell held when the editor opened, so the server can refuse to overwrite a newer value. */
+  readonly onSave: (value: string, expected: string) => Promise<void>;
+  readonly confirmFor?: (value: string) => CellConfirmation | undefined;
+  /** A refused edit was abandoned; what the cell shows may be out of date. */
+  readonly onDiscardError?: () => void;
   readonly errorText: (cause: unknown) => string;
   /** What the cell shows while it is not being edited. */
   readonly children: ReactNode;
@@ -23,34 +45,51 @@ export interface EditableCellProps {
 
 /**
  * One cell edited in place: the pencil or a double click opens it, Enter saves, Escape cancels, and a refused value
- * stays in the editor with its message under it. A select saves as soon as another option is chosen.
+ * stays in the editor with its message under it. A select saves when an option is picked with the pointer; reached with
+ * the keyboard it waits for Enter, because a closed select reports every arrow key as a change.
  */
 export function EditableCell(props: EditableCellProps): ReactElement {
   const [draft, setDraft] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
+  const [confirmation, setConfirmation] = useState<CellConfirmation>();
+  const opened = useRef(props.value);
+  const byKeyboard = useRef(false);
+  const confirming = useRef(false);
 
   const open = (): void => {
+    opened.current = props.value;
+    byKeyboard.current = false;
     setError(undefined);
     setDraft(props.value);
   };
   const close = (): void => {
+    confirming.current = false;
+    setConfirmation(undefined);
     setError(undefined);
     setDraft(undefined);
+    if (error) props.onDiscardError?.();
   };
   const save = async (next: string): Promise<void> => {
     if (saving) return;
-    if (next === props.value) return close();
     setSaving(true);
     setError(undefined);
     try {
-      await props.onSave(next);
-      close();
+      await props.onSave(next, opened.current);
+      setDraft(undefined);
     } catch (cause) {
       setError(props.errorText(cause));
     } finally {
       setSaving(false);
     }
+  };
+
+  const commit = (next: string): void => {
+    if (next === opened.current) return close();
+    const question = props.confirmFor?.(next);
+    if (!question) return void save(next);
+    confirming.current = true;
+    setConfirmation(question);
   };
 
   if (draft === undefined) {
@@ -62,7 +101,7 @@ export function EditableCell(props: EditableCellProps): ReactElement {
           variant='ghost'
           size='icon-sm'
           aria-label={props.editLabel}
-          className='opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100'
+          className='pointer-fine:opacity-0 pointer-fine:group-hover/cell:opacity-100 pointer-fine:focus-visible:opacity-100'
           onClick={open}
         >
           <Pencil className='h-3.5 w-3.5' />
@@ -76,7 +115,7 @@ export function EditableCell(props: EditableCellProps): ReactElement {
       close();
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      void save(draft);
+      commit(draft);
     }
   };
   return (
@@ -91,11 +130,17 @@ export function EditableCell(props: EditableCellProps): ReactElement {
           className='h-8 rounded-md border border-input bg-background px-2 text-sm'
           value={draft}
           disabled={saving}
-          onKeyDown={keys}
-          onBlur={() => (error ? undefined : close())}
+          onKeyDown={(event) => {
+            byKeyboard.current = true;
+            keys(event);
+          }}
+          onPointerDown={() => {
+            byKeyboard.current = false;
+          }}
+          onBlur={() => (error || confirming.current ? undefined : close())}
           onChange={(event) => {
             setDraft(event.target.value);
-            void save(event.target.value);
+            if (!byKeyboard.current) commit(event.target.value);
           }}
         >
           {props.options?.map((option) => (
@@ -121,6 +166,35 @@ export function EditableCell(props: EditableCellProps): ReactElement {
         <span role='alert' className='text-xs text-destructive'>
           {error}
         </span>
+      ) : null}
+      {confirmation ? (
+        <AlertDialog
+          open
+          onOpenChange={(next) => {
+            if (!next) close();
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{confirmation.title}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {confirmation.description}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{confirmation.cancelLabel}</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  // `confirming` stays set until the save settles, so the select's blur does not close the editor.
+                  setConfirmation(undefined);
+                  void save(draft);
+                }}
+              >
+                {confirmation.confirmLabel}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       ) : null}
     </div>
   );

@@ -1,3 +1,4 @@
+import type { AuditExecutionResult, AuditTargets } from '@nocobase/audit';
 import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import { AuthorizationDeniedError } from '@nocobase/authorization/core';
 import { ApiError } from '@nocobase/app-server/router';
@@ -10,8 +11,33 @@ export type EduEnv = {
   Variables: AuthorizationEnv['Variables'] & {
     auth: { user: { id: string } } | null;
     eduPolicies: Readonly<Record<string, RepositoryPolicy>>;
+    eduAuditTargets?: AuditTargets['targets'];
   };
 };
+
+/**
+ * Names what a successful request touched. The handler notes it; `describeAudit` reads it back with `auditedTargets`.
+ * The response copy cannot be used: with `captureBody: false` there is none.
+ */
+export function noteAudit(
+  c: Context<EduEnv>,
+  collection: string,
+  key: number,
+  field?: string,
+): void {
+  c.set('eduAuditTargets', [
+    { collection, key },
+    ...(field ? [{ collection: `${collection}.field`, key: field }] : []),
+  ]);
+}
+
+export function auditedTargets(
+  _result: AuditExecutionResult,
+  c: Context,
+): AuditTargets | undefined {
+  const targets = (c as Context<EduEnv>).get('eduAuditTargets');
+  return targets && { targets };
+}
 
 /**
  * Authorizes one composite action before anything else runs (before input validation, so a caller without the

@@ -1,4 +1,4 @@
-import { auditRecordKey, describeAudit } from '@nocobase/audit';
+import { describeAudit } from '@nocobase/audit';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -36,7 +36,9 @@ import {
   weekdayOf,
 } from '../edu/so-du.js';
 import {
+  auditedTargets,
   currentUserId,
+  noteAudit,
   eduError,
   needs,
   optionalPolicy,
@@ -362,12 +364,7 @@ export default [
       describeAudit({
         resource: 'eduGoiHoc',
         action: 'createPackage',
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduGoiHoc', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.goiHoc', 'manage'),
       apiValidator('json', PackageInput),
@@ -421,6 +418,7 @@ export default [
           });
           return { id, thanhTien, soBuoiConLai: after };
         });
+        noteAudit(c, 'eduGoiHoc', result.id);
         return c.json({ data: result }, 201);
       },
     );
@@ -431,12 +429,7 @@ export default [
       describeAudit({
         resource: 'eduThanhToan',
         action: 'recordPayment',
-        resolveTargets: ({ response }) => {
-          const key = auditRecordKey(response, 'data', 'id');
-          return key === undefined
-            ? undefined
-            : { collection: 'eduThanhToan', key };
-        },
+        resolveTargets: auditedTargets,
       }),
       needs('edu.thanhToan', 'manage'),
       apiValidator('json', PaymentInput),
@@ -509,6 +502,7 @@ export default [
           }
           return { id, conNo: due - input.soTien };
         });
+        noteAudit(c, 'eduThanhToan', result.id);
         return c.json({ data: result }, 201);
       },
     );

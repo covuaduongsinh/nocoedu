@@ -80,12 +80,21 @@ test('students table: grouping, totals and one-cell edits stay inside the caller
   expect(badGroup.status).toBe(400);
 
   // One-cell edit.
-  const edit = (
+  const edit = async (
     session: typeof admin,
     id: unknown,
     field: string,
     value: unknown,
-  ) => post(session, '/hocVien/suaO', { id: Number(id), field, value });
+    expected?: unknown,
+  ) => {
+    const row = await read(id);
+    return post(session, '/hocVien/suaO', {
+      id: Number(id),
+      field,
+      value,
+      expected: expected ?? row[field as keyof typeof row] ?? '',
+    });
+  };
   const read = async (id: unknown) =>
     connection.query
       .selectFrom('eduHocVien')
@@ -128,4 +137,10 @@ test('students table: grouping, totals and one-cell edits stay inside the caller
     404,
   );
   expect(await read(other.id)).toEqual(before);
+
+  // Someone else changed the cell after this editor opened: refuse, keep their value.
+  const stale = await edit(admin, own.id, 'hoTen', 'Ghi đè', 'Tên cũ lúc mở ô');
+  expect(stale.status).toBe(400);
+  expect(await stale.text()).toContain('EDU_CELL_CHANGED');
+  expect((await read(own.id)).hoTen).toBe('Học viên Mẫu Sửa');
 });
