@@ -156,6 +156,10 @@ export const REQUIRED_FIELDS: Readonly<
     'Số buổi nộp',
     'Số buổi đã học chưa thống kê',
     'Số buổi còn tồn',
+    'Ngày học test',
+    '2024 Tkê ngày học',
+    '2025 Tkê ngày học',
+    '2026 Tkê ngày học',
   ],
 };
 
