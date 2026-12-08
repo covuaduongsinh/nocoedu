@@ -3,7 +3,7 @@ import { Flags } from '@oclif/core';
 import type { Interfaces } from '@oclif/core';
 
 /**
- * `pnpm nocobase app edu import-lark [--dry-run | --commit --user <id>]`: reads the club's Lark Base through the
+ * `pnpm nocobase app edu import-lark [--dry-run | --commit --user <id>] [--update]`: reads the club's Lark Base through the
  * official `lark-cli` (as the app bot, never as a person) and plans, or writes, the students, parents, classes,
  * opening packages and attendance. The framework puts an application's commands under the `app` topic, hence
  * `app edu import-lark`; in a Docker image it is `node dist/cli/index.js app edu import-lark`.
@@ -12,6 +12,8 @@ import type { Interfaces } from '@oclif/core';
  *   the recomputed balance with the balance on Lark.
  * - `--commit` writes in one transaction and records the run in `eduNhapLarkNhatKy`. It needs `--user`: the person
  *   who runs it, written as the creator of the packages and of the attendance rows.
+ * - `--update` also edits the rows an earlier run imported, matched by their Lark record id (see
+ *   `server/edu/lark/cap-nhat.ts`). It deletes nothing and can run again and again. Works with both modes above.
  *
  * Environment: `LARK_APP_ID`, `LARK_APP_SECRET`, `LARK_DOMAIN` (never on the command line) and `LARK_CLI` (path of the
  * `lark-cli` binary, default `lark-cli` on `PATH`). Output holds counts, Lark record ids and reason codes only.
@@ -22,10 +24,12 @@ export default class ImportLark extends AppCommand {
   static override examples = [
     '<%= config.bin %> <%= command.id %> --dry-run',
     '<%= config.bin %> <%= command.id %> --commit --user <user id>',
+    '<%= config.bin %> <%= command.id %> --update --dry-run',
   ];
   static override flags: {
     'dry-run': Interfaces.BooleanFlag<boolean>;
     commit: Interfaces.BooleanFlag<boolean>;
+    update: Interfaces.BooleanFlag<boolean>;
     user: Interfaces.OptionFlag<string | undefined>;
     'delay-ms': Interfaces.OptionFlag<number>;
   } = {
@@ -36,6 +40,11 @@ export default class ImportLark extends AppCommand {
     commit: Flags.boolean({
       default: false,
       description: 'Write the plan in one transaction and log the run.',
+    }),
+    update: Flags.boolean({
+      default: false,
+      description:
+        'Also edit imported rows to what Lark says now (matched by Lark record id).',
     }),
     user: Flags.string({
       description:
@@ -61,6 +70,7 @@ export default class ImportLark extends AppCommand {
         commit: flags.commit,
         user: flags.user,
         delayMs: flags['delay-ms'],
+        update: flags.update,
       });
     } catch (error) {
       if (error instanceof LarkImportError)

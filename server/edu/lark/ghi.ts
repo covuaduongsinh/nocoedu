@@ -4,6 +4,12 @@ import type { DatabaseManager } from '@nocobase/db';
 import { levelOrder } from '../levels.js';
 import { ensureDefaultGroups } from '../nhom.js';
 import { asText, codeFromId } from '../names.js';
+import {
+  ghiCapNhat,
+  timDongMatTrenLark,
+  type CapNhatKetQua,
+  type DongBoQua,
+} from './cap-nhat.js';
 import type {
   ExistingState,
   ExistingStudent,
@@ -11,6 +17,7 @@ import type {
   PlanTable,
 } from './ke-hoach.js';
 import { EMPTY_STATE } from './ke-hoach.js';
+import type { LarkData } from './nguon.js';
 import {
   ghiSach,
   KHONG_GHI_SACH,
@@ -105,11 +112,11 @@ export async function docTrangThaiHienCo(
   const withDeal = new Set<number>();
   const packages = new Map<
     string,
-    { soBuoi: number; ngayMua: string; hocVienId: number }
+    { soBuoi: number; ngayMua: string; hocVienId: number; trangThai: string }
   >();
   for (const row of await query
     .selectFrom('eduGoiHoc')
-    .select(['hocVienId', 'externalId', 'soBuoi', 'ngayMua'])
+    .select(['hocVienId', 'externalId', 'soBuoi', 'ngayMua', 'trangThai'])
     .where('externalId', 'is not', null)
     .execute()) {
     const key = externalIdOrNull(row.externalId);
@@ -118,6 +125,7 @@ export async function docTrangThaiHienCo(
       soBuoi: Number(row.soBuoi),
       ngayMua: asText(row.ngayMua),
       hocVienId: Number(row.hocVienId),
+      trangThai: asText(row.trangThai),
     });
     if (key.startsWith('lark:deal:')) withDeal.add(Number(row.hocVienId));
   }
@@ -229,6 +237,16 @@ export interface WriteTotals {
   readonly thanhToan: ThanhToanKetQua;
   /** The books of `Sách` written (none when the plan has none). */
   readonly sach: SachKetQua;
+  /** `--update`: the rows edited, left alone and gone from Lark; absent without it. */
+  readonly capNhat?: CapNhatKetQua;
+}
+
+export interface WriteOptions {
+  readonly userId: string;
+  readonly thanhToan?: ThanhToanPlan;
+  readonly sach?: SachPlan;
+  /** `--update`: the records read from Lark, to edit imported rows and list those gone. */
+  readonly capNhat?: LarkData;
 }
 
 /**
@@ -241,7 +259,7 @@ type Connection = Parameters<Parameters<DatabaseManager['transaction']>[0]>[0];
 export async function ghiKeHoach(
   database: DatabaseManager,
   plan: Plan,
-  options: { userId: string; thanhToan?: ThanhToanPlan; sach?: SachPlan },
+  options: WriteOptions,
 ): Promise<WriteTotals> {
   let totals: WriteTotals | undefined;
   await database.transaction(async (connection) => {
@@ -270,7 +288,7 @@ class MoPhongXong extends Error {
 export async function moPhongGhi(
   database: DatabaseManager,
   plan: Plan,
-  options: { userId: string; thanhToan?: ThanhToanPlan; sach?: SachPlan },
+  options: WriteOptions,
 ): Promise<{ totals: WriteTotals; soDu: ReadonlyMap<string, number> }> {
   try {
     await database.transaction(async (connection) => {
@@ -298,7 +316,7 @@ export async function moPhongGhi(
 export async function ghiTrongGiaoDich(
   connection: Connection,
   plan: Plan,
-  options: { userId: string; thanhToan?: ThanhToanPlan; sach?: SachPlan },
+  options: WriteOptions,
 ): Promise<WriteTotals> {
   const written = Object.fromEntries(
     [
@@ -314,6 +332,25 @@ export async function ghiTrongGiaoDich(
   ) as Record<PlanTable, number>;
   let ledgerRows = 0;
   let boSung: number;
+  const skipped: DongBoQua[] = [];
+  // The balances before anything is written, for the table of balance changes of `--update`.
+  const balancesNow = async () =>
+    new Map(
+      (
+        await connection.query
+          .selectFrom('eduHocVien')
+          .select(['externalId', 'externalCode', 'soBuoiConLai'])
+          .where('externalId', 'is not', null)
+          .execute()
+      ).map((row) => [
+        asText(row.externalId),
+        {
+          externalCode: asText(row.externalCode ?? row.externalId),
+          soDu: Number(row.soBuoiConLai),
+        },
+      ]),
+    );
+  const before = options.capNhat ? await balancesNow() : undefined;
 
   {
     const q = connection.query;
@@ -499,8 +536,20 @@ export async function ghiTrongGiaoDich(
                 ];
           }),
     );
-    await insertAll(q, 'eduHocVienPhuHuynh', supplements);
-    boSung = supplements.length;
+    // A parent whose phone changed on Lark is already linked: a link is never inserted twice.
+    const linked = new Set(
+      (
+        await q
+          .selectFrom('eduHocVienPhuHuynh')
+          .select(['hocVienId', 'phuHuynhId'])
+          .execute()
+      ).map((row) => `${Number(row.hocVienId)}|${Number(row.phuHuynhId)}`),
+    );
+    const freshLinks = supplements.filter(
+      (link) => !linked.has(`${link.hocVienId}|${link.phuHuynhId}`),
+    );
+    await insertAll(q, 'eduHocVienPhuHuynh', freshLinks);
+    boSung = freshLinks.length;
 
     // 5. Packages: the Deal rows, or the opening balance of a student without any
     const newPackages = plan.goiHoc.filter((row) => row.action === 'tao');
@@ -551,7 +600,26 @@ export async function ghiTrongGiaoDich(
     );
     written.buoiHoc = newSessions.length;
     const sessionIds = await idsByExternalId(q, 'eduBuoiHoc');
-    const newAttendance = plan.diemDanh.filter((row) => row.action === 'tao');
+    // One mark per student and session: a row re-created on Lark does not get a second one.
+    const marked = new Set(
+      (
+        await q
+          .selectFrom('eduDiemDanh')
+          .select(['buoiHocId', 'hocVienId'])
+          .execute()
+      ).map((row) => `${Number(row.buoiHocId)}|${Number(row.hocVienId)}`),
+    );
+    const newAttendance = plan.diemDanh.filter((row) => {
+      if (row.action !== 'tao') return false;
+      const pair = `${sessionIds.get(row.buoiKey)}|${studentIds.get(row.hocVienKey)}`;
+      if (!marked.has(pair)) return true;
+      skipped.push({
+        table: 'diemDanh',
+        id: row.externalId,
+        code: 'DA_CO_DIEM_DANH_BUOI_NAY',
+      });
+      return false;
+    });
     await insertAll(
       q,
       'eduDiemDanh',
@@ -639,6 +707,10 @@ export async function ghiTrongGiaoDich(
         );
     }
   }
+  // Rows an earlier run wrote are edited after the new ones exist (a mark may move to a new session).
+  const updated = options.capNhat
+    ? await ghiCapNhat(connection.query, plan, options)
+    : undefined;
   // 7. The tuition payments of `Tổng Deal`: after the packages they point to, in the same transaction.
   const thanhToan = options.thanhToan
     ? await ghiThanhToan(connection.query, options.thanhToan, options)
@@ -646,7 +718,37 @@ export async function ghiTrongGiaoDich(
   const sach = options.sach
     ? await ghiSach(connection.query, options.sach)
     : KHONG_GHI_SACH;
-  return { written, ledgerRows, boSung, thanhToan, sach };
+  let capNhat: CapNhatKetQua | undefined;
+  if (options.capNhat && updated && before) {
+    const after = await balancesNow();
+    capNhat = {
+      rows: updated.rows,
+      skipped: [...skipped, ...updated.skipped],
+      missing: await timDongMatTrenLark(connection.query, options.capNhat),
+      balances: [...before]
+        .flatMap(([key, old]) => {
+          const now = after.get(key);
+          return now && now.soDu !== old.soDu
+            ? [
+                {
+                  externalCode: old.externalCode,
+                  truoc: old.soDu,
+                  sau: now.soDu,
+                },
+              ]
+            : [];
+        })
+        .sort((a, b) => a.externalCode.localeCompare(b.externalCode)),
+    };
+  }
+  return {
+    written,
+    ledgerRows,
+    boSung,
+    thanhToan,
+    sach,
+    ...(capNhat ? { capNhat } : {}),
+  };
 }
 
 /** One row of `eduNhapLarkNhatKy`: counts and reason codes only. Written in its own transaction so a failure is kept. */

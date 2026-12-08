@@ -114,7 +114,7 @@ export interface ExistingState {
    */
   readonly packages?: ReadonlyMap<
     string,
-    { soBuoi: number; ngayMua: string; hocVienId: number }
+    { soBuoi: number; ngayMua: string; hocVienId: number; trangThai?: string }
   >;
   /** The attendance rows written by an earlier run, by Lark record id, with the status that was written. */
   readonly attendance?: ReadonlyMap<string, { trangThai: string }>;
@@ -140,6 +140,8 @@ export const EMPTY_STATE: ExistingState = {
 export interface PlanOptions {
   /** `EDU_TRU_BUOI_VANG_KHONG_PHEP` at the time of the import; fixed on every imported session. */
   readonly unexcusedAbsenceDeducts: boolean;
+  /** `--update`: the packages of the plan carry what Lark says now, not what an earlier run wrote. */
+  readonly update?: boolean;
 }
 
 export interface CoSoRow {
@@ -841,17 +843,26 @@ export function lapKeHoach(
         warn('goiHoc', id, 'DEAL_DOI_HOC_VIEN');
         continue;
       }
-      // Written by an earlier run: a package is never edited, so the plan keeps what was written. If Lark says
-      // something else now (edited, no longer paid), the dry run says so and the balance stays the one in the database.
-      if (sessionsNow() !== writtenDeal.soBuoi)
+      // Written by an earlier run: without `--update` a package is never edited, so the plan keeps what was written. If
+      // Lark says something else now (edited, no longer paid), the dry run says so and the balance stays the one in the
+      // database. With `--update` the plan takes the sessions and day Lark has now, as long as it still gives sessions.
+      const now = sessionsNow();
+      const paidOn = dateVn(f['Ngày nộp HP']) ?? dateVn(f['Ngày bắt đầu']);
+      const take =
+        options.update === true &&
+        writtenDeal.trangThai !== 'da_huy' &&
+        now !== null &&
+        now > 0 &&
+        paidOn !== null;
+      if (!take && now !== writtenDeal.soBuoi)
         warn('goiHoc', id, 'DEAL_DA_DOI');
       dealsOfStudent.set(studentKey, [
         ...(dealsOfStudent.get(studentKey) ?? []),
         {
           externalId: `lark:deal:${id}`,
           hocVienKey: studentKey,
-          soBuoi: writtenDeal.soBuoi,
-          ngayChot: writtenDeal.ngayMua,
+          soBuoi: take ? now : writtenDeal.soBuoi,
+          ngayChot: take ? paidOn : writtenDeal.ngayMua,
           loai: 'mua',
           action: 'trung',
         },
@@ -939,9 +950,22 @@ export function lapKeHoach(
       dateVn(f['Ngày update gần nhất về HP']),
     );
     let deals = dealsOfStudent.get(student.externalId) ?? [];
+    const soduKey = `lark:sodu:${student.externalId}`;
+    const writtenSodu = existing.packages?.get(soduKey);
+    // `nap-hoc-phi` replaced his opening package by Deal packages and cancelled it: it is not used again.
+    const converted = writtenSodu?.trangThai === 'da_huy';
+    // He is already in NocoEdu with a balance that did not come from Lark (a merge, also on the runs after it): Lark's
+    // sessions are never added on top of it.
+    const ownBalance =
+      existingStudent?.coSoDu === true &&
+      (student.action === 'ghep' ||
+        (student.action === 'trung' &&
+          !existing.externalIds.goiHoc.has(soduKey) &&
+          existingStudent.coGoiDeal !== true));
     if (
       deals.length > 0 &&
-      existing.externalIds.goiHoc.has(`lark:sodu:${student.externalId}`)
+      !converted &&
+      existing.externalIds.goiHoc.has(soduKey)
     ) {
       // An earlier run already wrote an opening package for him: adding the Deal packages would count his sessions twice.
       warn('goiHoc', student.externalId, 'GOI_CU_LARK_SODU');
@@ -959,31 +983,21 @@ export function lapKeHoach(
       deals = [];
     }
     let skipWarned = false;
-    if (
-      deals.length > 0 &&
-      student.action === 'ghep' &&
-      existingStudent?.coSoDu
-    ) {
+    if (deals.length > 0 && ownBalance) {
       warn('goiHoc', student.externalId, 'GHEP_BO_QUA_SO_DU');
       skipWarned = true;
       deals = [];
     }
     const usesDeals = deals.length > 0;
     let packageToUse = !usesDeals && opening.ok ? opening.value : null;
-    const soduKey = `lark:sodu:${student.externalId}`;
-    const writtenSodu = existing.packages?.get(soduKey);
+    if (converted) packageToUse = null;
     if (!usesDeals && !opening.ok && !writtenSodu)
       fail('goiHoc', student.externalId, opening.code);
-    if (
-      !usesDeals &&
-      packageToUse &&
-      student.action === 'ghep' &&
-      existingStudent?.coSoDu
-    ) {
+    if (!usesDeals && packageToUse && ownBalance) {
       // A student already in NocoEdu with a package or a balance: Lark's balance is not added on top of it.
       if (!skipWarned) warn('goiHoc', student.externalId, 'GHEP_BO_QUA_SO_DU');
       packageToUse = null;
-    } else if (!usesDeals && !packageToUse && opening.ok) {
+    } else if (!usesDeals && !packageToUse && !converted && opening.ok) {
       warn('goiHoc', student.externalId, 'KHONG_CO_SO_DU');
     }
     if (
@@ -997,19 +1011,21 @@ export function lapKeHoach(
       warn('goiHoc', student.externalId, 'SO_DU_BO_QUA_DA_CO_DEAL');
       packageToUse = null;
     }
-    if (!usesDeals && writtenSodu) {
-      // The opening package an earlier run wrote is never edited: if Lark changed the balance or its date since,
+    if (!usesDeals && writtenSodu && !converted) {
+      // Without `--update` the opening package an earlier run wrote is never edited: if Lark changed the balance or its date since,
       // the plan keeps the written values (what the database holds) and says so.
-      if (
-        !packageToUse ||
-        packageToUse.soBuoi !== writtenSodu.soBuoi ||
-        packageToUse.ngayChot !== writtenSodu.ngayMua
-      )
-        warn('goiHoc', student.externalId, 'SO_DU_LARK_DA_DOI');
-      packageToUse = {
-        soBuoi: writtenSodu.soBuoi,
-        ngayChot: writtenSodu.ngayMua,
-      };
+      if (options.update !== true || !packageToUse) {
+        if (
+          !packageToUse ||
+          packageToUse.soBuoi !== writtenSodu.soBuoi ||
+          packageToUse.ngayChot !== writtenSodu.ngayMua
+        )
+          warn('goiHoc', student.externalId, 'SO_DU_LARK_DA_DOI');
+        packageToUse = {
+          soBuoi: writtenSodu.soBuoi,
+          ngayChot: writtenSodu.ngayMua,
+        };
+      }
     }
     if (usesDeals) {
       goiHoc.push(
@@ -1087,7 +1103,12 @@ export function lapKeHoach(
       ngay: row.ngay,
       trangThai: status,
     }));
-    const recomputed = usesDeals
+    // All his sessions count when he is on Deal packages (also one whose Deal rows are gone from Lark).
+    const allCounted =
+      usesDeals ||
+      converted ||
+      (!packageToUse && existingStudent?.coGoiDeal === true);
+    const recomputed = allCounted
       ? recomputeFromPackages(
           deals.reduce((sum, deal) => sum + deal.soBuoi, 0),
           attendanceInput,
@@ -1153,8 +1174,7 @@ export function lapKeHoach(
         : null;
     // A student merged with one that already had a package or a balance keeps it (no package, no deduction is added):
     // the comparison shows the balance he has in NocoEdu, not a 0 that nothing computed.
-    const keepsOldBalance =
-      student.action === 'ghep' && existingStudent?.coSoDu === true;
+    const keepsOldBalance = ownBalance;
     const shown = keepsOldBalance
       ? (existingStudent?.soBuoiConLai ?? 0)
       : recomputed.soBuoiConLai;
