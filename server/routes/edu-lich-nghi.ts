@@ -197,7 +197,8 @@ export default [
             (row) =>
               row.trangThai === 'da_diem_danh' || markedIds.has(Number(row.id)),
           );
-          if (marked.length) {
+          // The preview lists the sessions in the way, so the manager sees which ones they are.
+          if (marked.length && !xemTruoc) {
             const named = marked
               .slice(0, 10)
               .map(
@@ -215,7 +216,27 @@ export default [
             soBuoi: affected.length,
             soLop: new Set(affected.map((row) => Number(row.lopId))).size,
           };
-          if (xemTruoc) return { id: null, ...counts };
+          if (xemTruoc) {
+            const names = marked.length
+              ? await connection.query
+                  .selectFrom('eduLop')
+                  .select(['id', 'ten'])
+                  .where(
+                    'id',
+                    'in',
+                    marked.map((row) => Number(row.lopId)),
+                  )
+                  .execute()
+              : [];
+            const daDiemDanh = marked.map((row) => ({
+              ngay: asText(row.ngay),
+              gioBatDau: asText(row.gioBatDau),
+              tenLop: asText(
+                names.find((lop) => Number(lop.id) === Number(row.lopId))?.ten,
+              ),
+            }));
+            return { id: null, ...counts, daDiemDanh };
+          }
           await connection.query
             .insertInto('eduNgayNghi')
             .values({

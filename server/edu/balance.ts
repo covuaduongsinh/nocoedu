@@ -159,6 +159,15 @@ export async function lockSessionRule(
       'This session was postponed or cancelled; it takes no attendance.',
     );
   }
+  // A write that changes nothing locks the row, so calling the session off cannot slip in during this save.
+  const held = await connection.query
+    .updateTable('eduBuoiHoc')
+    .set({ loai: stored.loai })
+    .where('id', '=', buoiHocId)
+    .where('trangThai', '=', stored.trangThai)
+    .execute();
+  if (held.updatedCount !== 1) throw conflict();
+  // Read after the lock: a holiday saved at the same moment holds this row until it commits.
   if (
     await isHoliday(connection.query, String(stored.ngay).slice(0, 10), coSoId)
   ) {
@@ -168,14 +177,6 @@ export async function lockSessionRule(
       'This day is a holiday; its sessions take no attendance.',
     );
   }
-  // A write that changes nothing locks the row, so calling the session off cannot slip in during this save.
-  const held = await connection.query
-    .updateTable('eduBuoiHoc')
-    .set({ loai: stored.loai })
-    .where('id', '=', buoiHocId)
-    .where('trangThai', '=', stored.trangThai)
-    .execute();
-  if (held.updatedCount !== 1) throw conflict();
   const unset = (value: unknown): boolean =>
     value === null || value === undefined;
   // The branch is read only when one of the two rules is still to be fixed.

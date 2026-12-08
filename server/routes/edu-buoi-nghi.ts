@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import { asText } from '../edu/names.js';
 import { isHoliday } from '../edu/ngay-nghi.js';
+import { todayVn } from '../edu/so-du.js';
 import {
   auditedTargets,
   currentUserId,
@@ -91,6 +92,14 @@ export default [
             'buoiBu',
           );
         }
+        if (input.buoiBu && input.buoiBu.ngay < todayVn()) {
+          throw eduError(
+            'INVALID_ARGUMENT',
+            'EDU_MAKEUP_IN_PAST',
+            'A make-up session is today or later.',
+            'buoiBu',
+          );
+        }
         const policy = policyOf(c, 'eduBuoiHoc');
         const userId = currentUserId(c);
         const result = await database.transaction(async (connection) => {
@@ -112,7 +121,15 @@ export default [
             session.trangThai === 'hoan' &&
             input.loai === 'hoan' &&
             Boolean(input.buoiBu);
-          if (!addingMakeUp) {
+          if (addingMakeUp) {
+            // A write that changes nothing locks the row, so a second make-up waits and then sees the first.
+            await connection.query
+              .updateTable('eduBuoiHoc')
+              .set({ trangThai: 'hoan' })
+              .where('id', '=', input.buoiHocId)
+              .where('trangThai', '=', 'hoan')
+              .execute();
+          } else {
             // Guarded by the state: a register saved at the same moment makes this match no row.
             const updated = await connection.query
               .updateTable('eduBuoiHoc')

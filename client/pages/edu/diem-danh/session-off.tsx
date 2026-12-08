@@ -5,7 +5,7 @@ import { useState, type ReactElement } from 'react';
 import { Input } from '#components/ui/input';
 
 import { Field, FormDialog, SelectField, TextField } from '../form-parts.js';
-import { post } from '../kit.js';
+import { post, todayVn } from '../kit.js';
 
 const REASONS = ['sick', 'repair', 'travel', 'other'] as const;
 
@@ -86,6 +86,8 @@ export function CallOffDialog(props: {
             label={t('edu.diemDanh.off.makeupDay')}
             type='date'
             value={day}
+            min={todayVn()}
+            required={from !== '' || to !== ''}
             onChange={setDay}
           />
           {(

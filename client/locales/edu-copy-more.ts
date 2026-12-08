@@ -448,6 +448,12 @@ export const EDU_MORE_ROWS: readonly (readonly [
     '该课次已安排补课。',
   ],
   [
+    'errors.EDU_MAKEUP_IN_PAST',
+    'Ngày bù phải từ hôm nay trở đi.',
+    'The make-up day must be today or later.',
+    '补课日期须为今天或之后。',
+  ],
+  [
     'errors.EDU_MAKEUP_NOT_ALLOWED',
     'Buổi hủy không có buổi bù. Hãy chọn hoãn nếu muốn dạy bù.',
     'A cancelled session has no make-up. Postpone it instead.',

@@ -107,7 +107,7 @@ export default function LichNghiPage(): ReactElement {
                   <TableCell className='text-right'>
                     {canClose &&
                     item.trangThai === 'hieu_luc' &&
-                    item.tuNgay > todayVn() &&
+                    item.tuNgay >= todayVn() &&
                     (item.coSoId !== null || canCloseAll) ? (
                       <Button
                         size='sm'
@@ -239,11 +239,26 @@ function Preview({
 }): ReactElement | null {
   const { t } = useTranslation();
   // The reason does not change the count, so it is not sent again on every keystroke.
-  const { result } = useRequest<{ soBuoi: number; soLop: number }>(
-    '/lichNghi/tao',
-    { ...input, lyDo: '-', xemTruoc: true },
-  );
+  const { result } = useRequest<{
+    soBuoi: number;
+    soLop: number;
+    daDiemDanh: { ngay: string; gioBatDau: string; tenLop: string }[];
+  }>('/lichNghi/tao', { ...input, lyDo: '-', xemTruoc: true });
   if (result.state !== 'ready') return null;
+  if (result.data.daDiemDanh.length) {
+    return (
+      <div role='alert' className='text-sm text-destructive'>
+        <p>{t('edu.errors.EDU_HOLIDAY_SESSIONS_MARKED')}</p>
+        <ul className='list-disc pl-5'>
+          {result.data.daDiemDanh.map((row) => (
+            <li key={`${row.tenLop}-${row.ngay}-${row.gioBatDau}`}>
+              {`${row.tenLop} · ${row.ngay} ${row.gioBatDau}`}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
     <p className='text-sm text-muted-foreground'>
       {t('edu.lichNghi.preview', {

@@ -93,12 +93,23 @@ test('a center holiday blocks attendance until it is cancelled', async ({
     });
 
   const preview = await post(admin, '/lichNghi/tao', body({ xemTruoc: true }));
-  expect(await data(preview)).toEqual({ id: null, soBuoi: 2, soLop: 2 });
+  expect(await data(preview)).toEqual({
+    id: null,
+    soBuoi: 2,
+    soLop: 2,
+    daDiemDanh: [],
+  });
   expect((await mark()).status).toBe(200);
   // A marked session is in the way, and is named.
   const marked = await post(admin, '/lichNghi/tao', body());
   expect(marked.status).toBe(400);
   expect(await marked.text()).toContain('EDU_HOLIDAY_SESSIONS_MARKED');
+  const blocked = await data(
+    await post(admin, '/lichNghi/tao', body({ xemTruoc: true })),
+  );
+  expect(blocked.daDiemDanh).toEqual([
+    { ngay: todayVn(), gioBatDau: '00:00', tenLop: expect.any(String) },
+  ]);
 
   const created = await data(
     await post(admin, '/lichNghi/tao', body({ tuNgay: shift(1) })),

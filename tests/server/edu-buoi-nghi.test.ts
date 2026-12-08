@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 
+import { todayVn } from '../../server/edu/so-du.js';
 import {
   adminSession,
   post,
@@ -9,7 +10,11 @@ import {
 } from '../helpers/edu.js';
 
 const PATH = '/buoiHoc/hoanHuy';
-const MAKEUP = { ngay: '2026-11-09', gioBatDau: '17:30', gioKetThuc: '19:00' };
+const later = (days: number) =>
+  new Date(Date.parse(`${todayVn()}T00:00:00Z`) + days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+const MAKEUP = { ngay: later(7), gioBatDau: '17:30', gioKetThuc: '19:00' };
 
 async function setup(
   testApp: Parameters<typeof adminSession>[0],
@@ -109,7 +114,19 @@ test('a make-up session can be created with the postponement or later, only once
   testApp,
   connection,
 }) => {
-  const { managerA, sessionA, sessions } = await setup(testApp, connection);
+  const { managerA, ids, sessionA, sessions, q } = await setup(
+    testApp,
+    connection,
+  );
+  await q
+    .insertInto('eduBuoiHoc')
+    .values({
+      lopId: ids.lopA,
+      ngay: later(3),
+      gioBatDau: '17:30',
+      gioKetThuc: '19:00',
+    })
+    .execute();
   const call = (body: object) =>
     post(managerA.session, PATH, {
       buoiHocId: sessionA,
@@ -120,7 +137,7 @@ test('a make-up session can be created with the postponement or later, only once
 
   expect((await call({})).status).toBe(200);
   // The time of a session that exists is refused.
-  const taken = await call({ buoiBu: { ...MAKEUP, ngay: '2026-11-02' } });
+  const taken = await call({ buoiBu: { ...MAKEUP, ngay: later(3) } });
   expect(taken.status).toBe(409);
   expect((await call({ buoiBu: MAKEUP })).status).toBe(200);
   expect((await sessions()).at(-1)).toMatchObject({
@@ -129,10 +146,31 @@ test('a make-up session can be created with the postponement or later, only once
     trangThai: 'du_kien',
     buoiBuChoId: sessionA,
   });
-  expect(
-    (await call({ buoiBu: { ...MAKEUP, ngay: '2026-11-10' } })).status,
-  ).toBe(400);
-  expect(await sessions()).toHaveLength(3);
+  expect((await call({ buoiBu: { ...MAKEUP, ngay: later(8) } })).status).toBe(
+    400,
+  );
+  expect(await sessions()).toHaveLength(4);
+});
+
+test('a make-up day in the past is refused and the session stays planned', async ({
+  testApp,
+  connection,
+}) => {
+  const { managerA, sessionA, q } = await setup(testApp, connection);
+  const refused = await post(managerA.session, PATH, {
+    buoiHocId: sessionA,
+    loai: 'hoan',
+    lyDo: 'HLV ốm',
+    buoiBu: { ...MAKEUP, ngay: later(-1) },
+  });
+  expect(refused.status).toBe(400);
+  expect(await refused.text()).toContain('EDU_MAKEUP_IN_PAST');
+  const row = await q
+    .selectFrom('eduBuoiHoc')
+    .select('trangThai')
+    .where('id', '=', sessionA)
+    .executeTakeFirstOrThrow();
+  expect(row.trangThai).toBe('du_kien');
 });
 
 test('a cancelled session has no make-up and a marked session cannot be called off', async ({

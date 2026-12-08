@@ -17,11 +17,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { todayVn } from '../../client/pages/edu/kit.js';
 import LichNghiPage from '../../client/pages/edu/lich-nghi.js';
 import viVN from '../../client/locales/vi-VN.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
 let permissions: AuthorizationSnapshot;
+let startsOn = '2999-01-01';
 const getSession = vi.fn(async () => ({ data: null }));
 const api = vi.fn(({ method, path, json }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
@@ -31,7 +33,7 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
       data: [
         {
           id: 3,
-          tuNgay: '2999-01-01',
+          tuNgay: startsOn,
           denNgay: '2999-01-03',
           coSoId: null,
           lyDo: 'Nghỉ Tết mẫu',
@@ -46,6 +48,10 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
         id: (json as { xemTruoc?: boolean }).xemTruoc ? null : 4,
         soBuoi: 6,
         soLop: 4,
+        daDiemDanh:
+          (json as { tuNgay: string }).tuNgay === '2999-03-01'
+            ? [{ ngay: '2999-03-01', gioBatDau: '17:30', tenLop: 'Lớp Mẫu' }]
+            : [],
       },
     };
   if (path === 'lichNghi/huy') return { data: { id: 3 } };
@@ -80,6 +86,7 @@ const calls = (path: string) =>
 describe('holiday page', () => {
   beforeEach(() => {
     api.mockClear();
+    startsOn = '2999-01-01';
     permissions = { unrestricted: true, permissions: [] };
   });
 
@@ -116,6 +123,27 @@ describe('holiday page', () => {
         lyDo: 'Nghỉ mẫu',
       }),
     );
+  });
+
+  it('offers cancelling a holiday that starts today', async () => {
+    startsOn = todayVn();
+    await open();
+    expect(
+      await screen.findByRole('button', { name: 'Hủy lịch nghỉ' }),
+    ).toBeInTheDocument();
+  });
+
+  it('names the marked sessions that block a holiday', async () => {
+    await open();
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Thêm ngày nghỉ/u }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Từ ngày'), '2999-03-01');
+    await userEvent.type(dialog.getByLabelText('Đến ngày'), '2999-03-01');
+    expect(
+      await dialog.findByText('Lớp Mẫu · 2999-03-01 17:30'),
+    ).toBeInTheDocument();
   });
 
   it('cancels a holiday after confirming', async () => {
