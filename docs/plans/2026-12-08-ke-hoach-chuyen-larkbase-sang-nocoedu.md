@@ -1,7 +1,7 @@
 # PLAN-DSC-EDU-15 — Chuyển Larkbase sang NocoEdu (DUO-80)
 
 - Ngày lập: 08/12/2026 · Người lập: COS Công nghệ · Người duyệt: Thầy Tường
-- Trạng thái: **Thầy đã đồng ý hướng làm lúc 12:11 UTC 08/12 và chốt các điểm ở mục 5 lúc 12:45 UTC 08/12. Bắt đầu đợt 0.**
+- Trạng thái: **Thầy duyệt kế hoạch và lệnh triển khai lúc 13:06 UTC 08/12. Đang làm đợt 0 (DUO-81 Dev, DUO-82 Ops).**
 - Linear: [DUO-80](https://linear.app/duongsinhchess/issue/DUO-80)
 - Đầu vào: kiểm kê Larkbase của RE ngày 08/12 (`kiem-ke-larkbase-2026-12-08.md`, chỉ ghi cấu trúc và số dòng, không có dữ liệu học viên)
 
@@ -39,7 +39,7 @@ Vì sao chọn NocoBase mà không chọn NocoDB, Baserow hay Teable: bản mi�
 ## 5. Thầy đã chốt (08/12/2026)
 1. Dòng đã nhập từ tháng 11: **cập nhật theo mã Lark**, không xóa đi nhập lại. Dev thêm chế độ cập nhật cho `import-lark`.
 2. HLV bắt đầu điểm danh trên NocoEdu từ **01/01/2027**. Trong tháng 12, NocoEdu được cập nhật từ Larkbase mỗi tuần (đợt 1a).
-3. HRM-ATS: Thầy chưa nhớ Base này. Mặc định **chỉ xuất lưu trữ**, không chuyển. Có thể đổi nếu Thầy xác nhận đang dùng.
+3. HRM-ATS (Base tuyển dụng, có vẻ là bản mẫu do Yspace cài 11/08/2026): Thầy chốt 08/12 **chưa cần**, chỉ xuất lưu trữ, không chuyển.
 4. Phần "Larkbase sang EzyCRM" của PLAN-DSC-INT-10 **vẫn chạy song song** để thử 2 hướng. Hai hướng chỉ đọc Larkbase nên không ghi đè lên nhau. Chọn nơi gốc sau khi có kết quả thử; từ 01/01/2027 Larkbase không có dòng mới nên EzyCRM cần nguồn khác (NocoEdu hoặc nhập tay).
 5. 3 quy tắc nhập trong `server/edu/lark/chua-xac-nhan.ts`: Thầy chưa trả lời, **giữ mặc định hiện tại** cho lượt nhập thử; trước lượt `--commit` đầu tiên sẽ hỏi lại cùng bảng lệch.
 
