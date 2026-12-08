@@ -1,7 +1,7 @@
 # PLAN-DSC-EDU-15 — Chuyển Larkbase sang NocoEdu (DUO-80)
 
 - Ngày lập: 08/12/2026 · Người lập: COS Công nghệ · Người duyệt: Thầy Tường
-- Trạng thái: **Thầy đã đồng ý hướng làm lúc 12:11 UTC 08/12; kế hoạch chi tiết chờ Thầy duyệt**
+- Trạng thái: **Thầy đã đồng ý hướng làm lúc 12:11 UTC 08/12 và chốt các điểm ở mục 5 lúc 12:45 UTC 08/12. Bắt đầu đợt 0.**
 - Linear: [DUO-80](https://linear.app/duongsinhchess/issue/DUO-80)
 - Đầu vào: kiểm kê Larkbase của RE ngày 08/12 (`kiem-ke-larkbase-2026-12-08.md`, chỉ ghi cấu trúc và số dòng, không có dữ liệu học viên)
 
@@ -31,16 +31,17 @@ Vì sao chọn NocoBase mà không chọn NocoDB, Baserow hay Teable: bản mi�
 |---|---|---|---|
 | 0 | 09–10/12 | Xuất `.base` và Excel mọi Base làm mốc, mã hóa, lưu ngoài kho mã. Dev thêm chế độ **cập nhật theo mã Lark** cho `import-lark`: dòng đã có thì cập nhật, không xóa. Viết kiểm thử | Ops, Dev, QA |
 | 1 | 10–15/12 | Chạy `--dry-run` trên production → gửi Thầy bảng lệch số dư buổi → Thầy duyệt → `--commit` theo thứ tự: LopHoc → HocVien, Contact → Deal HP → điểm danh 2026, 2025, 2024 → Tổng Deal, Sách, Phát sách | Dev, Ops; Thầy duyệt |
-| 1b | từ 15/12 | HLV điểm danh và nhận xét trực tiếp trên NocoEdu, ngừng thêm dòng vào `2026 Nhận xét` | COS Đào tạo báo HLV |
+| 1a | 16–31/12 | HLV vẫn điểm danh trên Larkbase. Mỗi tuần chạy lại `import-lark` ở chế độ cập nhật để NocoEdu bám theo Larkbase. Mỗi lượt đều có sao lưu và bảng lệch | Dev, Ops |
+| 1b | từ 01/01/2027 | HLV điểm danh và nhận xét trực tiếp trên NocoEdu. Ngừng thêm dòng vào Larkbase | COS Đào tạo báo HLV trước 25/12 |
 | 2 | 16–24/12 | GiaoVien, Lead. Thay 6 tự động hóa đang bật bằng quy trình NocoEdu và bot báo tin | Dev, Ops |
-| 3 | 25–31/12 | Xuất lưu trữ nhóm C, D. Đối chiếu lần cuối. **01/01/2027 chuyển Larkbase sang chỉ đọc** | Ops, QA |
+| 3 | 25–31/12 | Xuất lưu trữ nhóm C, D. Tối 31/12 chạy lượt cập nhật cuối và đối chiếu. **01/01/2027 chuyển Larkbase sang chỉ đọc** | Ops, QA |
 
-## 5. Thầy cần chốt (mặc định em đề xuất in đậm)
-1. Dòng đã nhập từ tháng 11: **cập nhật theo mã Lark (Dev thêm chế độ cập nhật)**, hay xóa hết rồi nhập lại (có sao lưu)?
-2. Ngày HLV bắt đầu điểm danh trên NocoEdu: **15/12/2026**.
-3. HRM-ATS là bản mẫu chưa dùng: **chỉ xuất lưu trữ**.
-4. Phần "Larkbase sang EzyCRM" trong PLAN-DSC-INT-10 **thay bằng kế hoạch này**: NocoEdu là nơi gốc, EzyCRM chỉ gửi email. Điều này khớp với mặc định số 2 của PLAN-DSC-EDU-14. Kế hoạch này cũng được tách khỏi Phần B đang tạm hoãn của EDU-14.
-5. 3 quy tắc nhập còn để mặc định trong `server/edu/lark/chua-xac-nhan.ts`: **giữ như hiện tại**.
+## 5. Thầy đã chốt (08/12/2026)
+1. Dòng đã nhập từ tháng 11: **cập nhật theo mã Lark**, không xóa đi nhập lại. Dev thêm chế độ cập nhật cho `import-lark`.
+2. HLV bắt đầu điểm danh trên NocoEdu từ **01/01/2027**. Trong tháng 12, NocoEdu được cập nhật từ Larkbase mỗi tuần (đợt 1a).
+3. HRM-ATS: Thầy chưa nhớ Base này. Mặc định **chỉ xuất lưu trữ**, không chuyển. Có thể đổi nếu Thầy xác nhận đang dùng.
+4. Phần "Larkbase sang EzyCRM" của PLAN-DSC-INT-10 **vẫn chạy song song** để thử 2 hướng. Hai hướng chỉ đọc Larkbase nên không ghi đè lên nhau. Chọn nơi gốc sau khi có kết quả thử; từ 01/01/2027 Larkbase không có dòng mới nên EzyCRM cần nguồn khác (NocoEdu hoặc nhập tay).
+5. 3 quy tắc nhập trong `server/edu/lark/chua-xac-nhan.ts`: Thầy chưa trả lời, **giữ mặc định hiện tại** cho lượt nhập thử; trước lượt `--commit` đầu tiên sẽ hỏi lại cùng bảng lệch.
 
 ## 6. Chi phí
 Không phát sinh. NocoBase bản miễn phí chạy trên VPS sẵn có. Chỉ khi cần plugin thương mại mới phát sinh gói Standard 800 USD trả một lần; lúc đó sẽ trình đề xuất riêng.
@@ -48,7 +49,7 @@ Không phát sinh. NocoBase bản miễn phí chạy trên VPS sẵn có. Chỉ 
 ## 7. Rủi ro và cách xử lý
 - **Số dư buổi lệch** (NocoEdu tính lại từ gói trừ điểm danh): Thầy xem bảng lệch trước khi nhập thật. Không nhập thật khi chưa duyệt.
 - **Mất dòng do phụ huynh thiếu SĐT** (lệnh nhập bỏ qua): xuất danh sách bị bỏ để phòng Đào tạo bổ sung.
-- **Larkbase chặn ghi trước khi chuyển xong:** đợt 1b đưa điểm danh sang NocoEdu sớm. Nếu bị chặn trước 15/12 thì làm đợt 1b ngay.
+- **Larkbase chặn ghi trước 01/01/2027** (rủi ro cao hơn vì HLV vẫn ghi vào `2026 Nhận xét`, đã 3.004 dòng): Ops kiểm mỗi tuần. Nếu bị chặn, trình Thầy chọn: (a) đưa HLV sang NocoEdu sớm, hoặc (b) tạm tách bảng mới trên Lark cho phần còn lại của tháng 12 rồi nhập thêm bảng đó.
 - **Còn Base chưa tìm ra:** COS Đào tạo và quản trị viên Lark rà lại trước 20/12.
 - **Dữ liệu cá nhân:** bản sao lưu mã hóa, không đưa vào kho mã hay bản thử công khai.
 
