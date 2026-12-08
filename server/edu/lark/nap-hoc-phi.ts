@@ -394,7 +394,7 @@ export async function ghiHocPhi(
 
 /**
  * The correction of `nap-hoc-phi` inside a transaction that is already open (`edu import-lark --update` ends with it).
- * The students of `keep` are left as they are. The caller commits or rolls back.
+ * Only the students of `allowed` are corrected (balance, terms, payment links). The caller commits or rolls back.
  */
 export async function napHocPhiTrongGiaoDich(
   q: Query,
@@ -403,7 +403,7 @@ export async function napHocPhiTrongGiaoDich(
     readonly tongDeal: readonly LarkRecord[];
   },
   userId: string,
-  keep: ReadonlySet<string>,
+  allowed: ReadonlySet<string>,
 ): Promise<BaoCaoHocPhi> {
   const { hienCo, tienDaGhi } = await docHienCo(q);
   const full = lapKeHoachHocPhi(
@@ -411,10 +411,14 @@ export async function napHocPhiTrongGiaoDich(
     hienCo,
     tienDaGhi,
   );
-  const kept = new Set([...keep].map((key) => hienCo.hocVien.get(key)?.id));
+  const ids = new Set([...allowed].map((key) => hienCo.hocVien.get(key)?.id));
+  const holder = new Map(
+    hienCo.thanhToan.map((row) => [row.id, row.hocVienId]),
+  );
   const plan = {
     ...full,
-    hocVien: full.hocVien.filter((row) => !kept.has(row.hocVienId)),
+    hocVien: full.hocVien.filter((row) => ids.has(row.hocVienId)),
+    ganLai: full.ganLai.filter((row) => ids.has(holder.get(row.id))),
   };
   await ghiHocPhi(q, plan, userId);
   const soDu = await balancesOf(

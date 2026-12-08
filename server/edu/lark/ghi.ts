@@ -12,6 +12,7 @@ import {
   type DiemDanhDaChuyen,
   type CapNhatKetQua,
   type DongBoQua,
+  timPhatSachChuaCoGia,
 } from './cap-nhat.js';
 import type {
   ExistingState,
@@ -752,10 +753,10 @@ export async function ghiTrongGiaoDich(
         connection.query,
         options.capNhat,
         options.userId,
-        // A merged student keeps the balance he had: nothing of Lark is added on top of it.
+        // Only students this run planned: one left out of it (a bad row) or keeping a merged balance is not touched.
         new Set(
           plan.balances
-            .filter((row) => row.giuSoDuCu)
+            .filter((row) => !row.giuSoDuCu)
             .map((row) => row.hocVienKey),
         ),
       )
@@ -766,6 +767,7 @@ export async function ghiTrongGiaoDich(
     capNhat = {
       rows: updated.rows,
       hocPhi,
+      phatSachChuaCoGia: await timPhatSachChuaCoGia(connection.query),
       skipped: [...skipped, ...updated.skipped],
       missing: await timDongMatTrenLark(connection.query, options.capNhat),
       balances: [...before]
