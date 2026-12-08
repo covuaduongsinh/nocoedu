@@ -392,6 +392,38 @@ export async function ghiHocPhi(
       .execute();
 }
 
+/**
+ * The correction of `nap-hoc-phi` inside a transaction that is already open (`edu import-lark --update` ends with it).
+ * The students of `keep` are left as they are. The caller commits or rolls back.
+ */
+export async function napHocPhiTrongGiaoDich(
+  q: Query,
+  data: {
+    readonly dealHp: readonly LarkRecord[];
+    readonly tongDeal: readonly LarkRecord[];
+  },
+  userId: string,
+  keep: ReadonlySet<string>,
+): Promise<BaoCaoHocPhi> {
+  const { hienCo, tienDaGhi } = await docHienCo(q);
+  const full = lapKeHoachHocPhi(
+    docDuLieuLark(data.dealHp, data.tongDeal),
+    hienCo,
+    tienDaGhi,
+  );
+  const kept = new Set([...keep].map((key) => hienCo.hocVien.get(key)?.id));
+  const plan = {
+    ...full,
+    hocVien: full.hocVien.filter((row) => !kept.has(row.hocVienId)),
+  };
+  await ghiHocPhi(q, plan, userId);
+  const soDu = await balancesOf(
+    q,
+    plan.hocVien.map((row) => row.hocVienId),
+  );
+  return taoBaoCaoHocPhi(plan, 'commit', soDu);
+}
+
 class MoPhongXong extends Error {
   constructor(readonly soDu: ReadonlyMap<number, number>) {
     super('simulation done');

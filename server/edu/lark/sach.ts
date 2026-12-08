@@ -23,6 +23,10 @@ export interface SachRow {
   readonly ten: string;
   readonly giaBia: number;
   readonly giaBan: number;
+  /** The Lark cell is empty: the value above is a stand-in that never replaces a stored one. */
+  readonly tenTrong?: boolean;
+  readonly giaBiaTrong?: boolean;
+  readonly giaBanTrong?: boolean;
 }
 
 export interface SachProblem {
@@ -44,6 +48,10 @@ export interface PhatSachRow {
   readonly uuDai: number;
   /** `giaBan - uuDai` of the book on Lark. */
   readonly tienSach: number;
+  /** `Ưu đãi` is empty: `--update` keeps the stored discount. */
+  readonly uuDaiTrong?: boolean;
+  /** The book has no price on Lark: a new handout takes the price NocoEdu holds. */
+  readonly giaTrong?: boolean;
 }
 
 /** A book a student is learning or has finished (`HocVien`.`Sách đang học` / `Sách đã học`). */
@@ -145,7 +153,8 @@ export function lapSach(
     }
     seen.set(key, record.recordId);
     let ten = textOf(f['Tên sách']).normalize('NFC');
-    if (!ten) {
+    const tenTrong = !ten;
+    if (tenTrong) {
       warnings.push({ id: record.recordId, code: 'SACH_THIEU_TEN' });
       ten = kyHieu;
     }
@@ -168,6 +177,9 @@ export function lapSach(
       ten,
       giaBia: giaBia === null || Number.isNaN(giaBia) ? 0 : giaBia,
       giaBan: giaBan === null || Number.isNaN(giaBan) ? 0 : giaBan,
+      ...(tenTrong ? { tenTrong } : {}),
+      ...(giaBia === null ? { giaBiaTrong: true } : {}),
+      ...(giaBan === null ? { giaBanTrong: true } : {}),
     });
   }
   const phat = lapPhatSach(data, rows, students);
@@ -339,6 +351,8 @@ function lapPhatSach(
       ngay,
       uuDai,
       tienSach: book.giaBan - uuDai,
+      ...(numberOf(f['Ưu đãi']) === null ? { uuDaiTrong: true } : {}),
+      ...(book.giaBanTrong ? { giaTrong: true } : {}),
     });
   }
   return { phat, phatProblems };
@@ -603,11 +617,13 @@ async function ghiPhatSach(
     });
   const byRecord = new Map<string, number>();
   const bySymbol = new Map<string, number>();
+  const prices = new Map<number, number>();
   for (const row of await q
     .selectFrom('eduSach')
-    .select(['id', 'kyHieu', 'externalId'])
+    .select(['id', 'kyHieu', 'externalId', 'giaBan'])
     .execute()) {
     bySymbol.set(asText(row.kyHieu).toLowerCase(), Number(row.id));
+    prices.set(Number(row.id), Number(row.giaBan));
     if (row.externalId !== null)
       byRecord.set(asText(row.externalId), Number(row.id));
   }
@@ -634,7 +650,9 @@ async function ghiPhatSach(
       coSoId: student.coSoId,
       ngay: row.ngay,
       uuDai: row.uuDai,
-      tienSach: row.tienSach,
+      tienSach: row.giaTrong
+        ? Math.max(0, (prices.get(sachId) ?? 0) - row.uuDai)
+        : row.tienSach,
       ghiChu: null,
       nguoiTaoId: null,
       externalId: row.externalId,

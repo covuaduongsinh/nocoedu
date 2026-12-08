@@ -244,7 +244,7 @@ test('without --update a changed row is left as it was', async ({
   expect(await snapshot(connection)).toBe(before);
 });
 
-test('rows gone from Lark are only listed, and a re-created attendance row does not break the run', async ({
+test('rows gone from Lark are only listed, and a re-created attendance row keeps its stored row', async ({
   database,
   connection,
 }) => {
@@ -265,18 +265,17 @@ test('rows gone from Lark are only listed, and a re-created attendance row does 
     fixtureSource(tables),
     commit(userId),
   );
-  expect(report.capNhat?.missing).toEqual(
-    expect.arrayContaining([
-      { table: 'goiHoc', ids: ['lark:deal:recDealMau06b'] },
-      { table: 'diemDanh', ids: ['recNhanXet2025s6c'] },
-    ]),
-  );
-  expect(report.capNhat?.skipped).toContainEqual({
-    table: 'diemDanh',
-    id: 'recNhanXetMoi',
-    code: 'DA_CO_DIEM_DANH_BUOI_NAY',
-  });
-  expect(await snapshot(connection)).toBe(before);
+  expect(report.capNhat?.missing).toEqual([
+    { table: 'goiHoc', ids: ['lark:deal:recDealMau06b'] },
+  ]);
+  expect(report.capNhat?.rows).toEqual([
+    { table: 'diemDanh', id: 'recNhanXetMoi', fields: ['externalId'] },
+  ]);
+  expect(report.capNhat?.skipped).toEqual([]);
+  // Only the Lark id of that one row changed.
+  expect(
+    (await snapshot(connection)).replace('recNhanXetMoi', 'recNhanXet2025s6c'),
+  ).toBe(before);
 });
 
 test('a cancelled opening package is never revived and its history stays counted', async ({

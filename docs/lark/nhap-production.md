@@ -83,11 +83,11 @@ Các bước dành cho người có quyền vào server (Dokploy). Không đưa 
 Nếu production đã chạy `--commit` bằng bản trước, trong CSDL có phụ huynh `externalId = lark:ph:<SĐT>` và gói mở đầu `lark:sodu:<rec học viên>`. Bản mới dùng khoá khác (`lark:contact:<rec>`, `lark:deal:<rec>`), nên lệnh **không tự xoá và không nhân đôi**:
 
 - **Phụ huynh:** ghép theo số điện thoại với phụ huynh đã có (kể cả khoá cũ), chỉ bổ sung liên kết còn thiếu. Bản chạy thử báo `KHOA_CU_LARK_PH` để bạn biết có khoá cũ; cột "ghép" của bảng `phuHuynh` là số phụ huynh được ghép.
-- **Gói buổi:** học viên đã có gói `lark:sodu:*` mà nay có `Deal HP` **giữ nguyên gói cũ**, các Deal của họ bị bỏ qua và báo `GOI_CU_LARK_SODU` (thêm Deal vào sẽ đếm buổi hai lần). Muốn chuyển học viên đó sang số dư tính lại từ Deal, phải làm tay trên bản sao lưu: xoá gói `lark:sodu:*`, các dòng sổ số dư và điểm danh `lark:` của học viên đó rồi nhập lại. Chưa có lệnh làm việc này, nên hỏi trước khi làm; không xoá dữ liệu cũ khi chưa có sao lưu.
+- **Gói buổi:** học viên đã có gói `lark:sodu:*` mà nay có `Deal HP` **giữ nguyên gói cũ**, các Deal của họ bị bỏ qua và báo `GOI_CU_LARK_SODU` (thêm Deal vào sẽ đếm buổi hai lần). Muốn chuyển học viên đó sang số dư tính lại từ Deal, phải làm tay trên bản sao lưu: xoá gói `lark:sodu:*`, các dòng sổ số dư và điểm danh `lark:` của học viên đó rồi nhập lại. Từ DUO-81, `--update` tự chuyển học viên có gói mở đầu bằng bước cộng học phí (không xoá gì: gói mở đầu được đánh dấu huỷ), nên không cần xoá tay cho nhóm này.
 - **Học viên đã có điểm danh nhập từ Lark nhưng chưa có gói Deal nào** (lần nhập trước ghi điểm danh của họ là "đã nằm trong số dư mở đầu", `tinhVaoSoDu = false`, kể cả khi họ chưa có số dư) cũng **giữ nguyên số dư cũ**: Deal của họ bị bỏ qua và báo `DIEM_DANH_CU_KHONG_TRU`. Lý do: thêm gói mà không trừ lại các buổi cũ thì bản chạy thử (đếm mọi buổi) và `--commit` (chỉ trừ buổi mới) cho hai số dư khác nhau. Tổng kết chạy thử in một dòng "Học viên đã nhập trước giai đoạn 3 và GIỮ số dư cũ: N" cộng cả `GOI_CU_LARK_SODU` và `DIEM_DANH_CU_KHONG_TRU`.
 - Học viên **chưa** từng được nhập điểm danh và có Deal thì được nhập theo cách mới đầy đủ.
 - **Bước 0 (riêng, làm trước hết): dừng ứng dụng** để không ai ghi điểm danh hay bán gói, **trước khi sao lưu**, và giữ nguyên trạng thái dừng đến hết bước 5. Sao lưu lúc ứng dụng còn chạy có thể thiếu những gì HLV ghi giữa lúc sao lưu và lúc xoá.
-- **Chuyển nhóm học viên giữ số dư cũ sang số dư tính lại từ Deal (làm tay, chỉ khi Thầy Tường đồng ý).** Chưa có lệnh tự động; không làm khi chưa có bản sao lưu. Chỉ xoá những gì lệnh nhập đã ghi; mọi gói, điểm danh và dòng sổ do người dùng nhập tay được giữ, và số dư được **trừ đi đúng phần đã xoá**, không đặt về 0.
+- **Chuyển nhóm học viên giữ số dư cũ sang số dư tính lại từ Deal (làm tay, chỉ khi Thầy Tường đồng ý).** Chỉ dùng khi không chạy được `--update` (xem "Chế độ cập nhật"); không làm khi chưa có bản sao lưu. Chỉ xoá những gì lệnh nhập đã ghi; mọi gói, điểm danh và dòng sổ do người dùng nhập tay được giữ, và số dư được **trừ đi đúng phần đã xoá**, không đặt về 0.
   1. Chạy `--dry-run --json` và lưu danh sách mã học viên cũ (`HV-…`) bị `GOI_CU_LARK_SODU`/`DIEM_DANH_CU_KHONG_TRU`; đổi sang `id` của `eduHocVien` qua cột `externalCode`.
   2. **Sao lưu** bằng `pg_dump` ở container PostgreSQL như bước 5 ở trên (ứng dụng đã dừng ở bước 0).
   3. **Kiểm trước khi xoá** (chỉ đọc; tên bảng và cột là snake_case thật trên PostgreSQL, đã đối chiếu với production ngày 12/11/2026). Các dòng sổ sẽ bị xoá là dòng `chuyen_tu_lark` hoặc dòng gắn với điểm danh nhập từ Lark (`edu_diem_danh.external_id` không rỗng); `se_xoa` là tổng `thay_doi` của chúng:
@@ -200,13 +200,18 @@ Chạy thử: `node dist/cli/index.js app edu import-lark --update --dry-run`. G
 | `eduDiemDanh`          | `rec…`                                        | buổi, trạng thái, BTVN, nhận xét, điểm ý thức, số buổi trừ                         |
 | `eduThanhToan`         | `lark:tongdeal:<rec>`                         | số tiền, ngày, tháng (không đổi gói đã gắn)                                        |
 | `eduSach`              | `lark:sach:<rec>`                             | ký hiệu, tên, giá bìa, giá bán                                                     |
-| `eduPhatSach`          | `lark:phatsach:<rec>`                         | ngày, ưu đãi, tiền sách                                                            |
+| `eduPhatSach`          | `lark:phatsach:<rec>`                         | ngày, ưu đãi; tiền sách theo ưu đãi                                                |
 | `eduNopSach`           | `lark:tongdeal-sach:<rec>`                    | ngày, số tiền                                                                      |
 | `eduSachHoc`           | `lark:sachhoc:<học viên>:<sách>`              | trạng thái                                                                         |
 
 ### Quy tắc
 
-- Ô trống trên Lark không xoá giá trị đang có. Cấp mặc định (`CAP_MAC_DINH`) không ghi đè cấp đang có.
+- Ô trống trên Lark giữ giá trị đang có, ở mọi trường: tên và giá sách, ưu đãi, lớp của dòng điểm danh, cấp hiện tại, "Làm BTVN". Lớp mặc định "Lớp kèm / Học bù" không kéo học viên ra khỏi lớp đang học. Riêng ngày có hai cột dự phòng (ví dụ ngày nộp học phí rồi ngày bắt đầu) vẫn lấy cột còn lại.
+- Sách đã phát giữ giá tại lúc phát: đổi giá trên Lark chỉ áp cho lượt phát sau. Chỉ ưu đãi đổi mới làm đổi tiền sách của lượt cũ.
+- Cuối lượt `--update`, trong cùng giao dịch, lệnh chạy luôn bước cộng học phí của `app edu nap-hoc-phi` (xem mục tương ứng); báo cáo, kể cả chạy thử, có phần "Bước cộng học phí". Học viên ghép với hồ sơ nhập tay (giữ số dư cũ) không được cộng.
+- Điểm danh bị dời ngày được chuyển sang buổi mới; dòng bị xoá rồi gõ lại trên Lark (cùng học viên, cùng buổi) giữ dòng cũ dưới mã mới, không trừ buổi hai lần.
+- Phụ huynh nhập bằng khoá cũ `lark:ph:<SĐT>` được cập nhật tại chỗ, kể cả khi đổi SĐT (khớp theo con và họ tên). Có hai hồ sơ cùng khớp thì bỏ qua và báo `PH_CU_KHONG_RO`.
+- Từ 00:00 ngày 01/01/2027 (giờ Việt Nam) lệnh từ chối `--update` (`LARK_UPDATE_DA_DONG`, mã thoát 2).
 - Sửa tay trong NocoEdu trên các trường ở bảng trên, của dòng đã nhập, sẽ bị Lark ghi đè.
 - Số dư buổi đổi theo gói và điểm danh đã cập nhật; mỗi thay đổi có một dòng trong `eduSoDuNhatKy`.
 - Dòng mất trên Lark chỉ được **liệt kê**, không xoá và không trừ lại số dư. Deal không còn cho buổi nào cũng giữ nguyên gói và báo `DEAL_DA_DOI`.

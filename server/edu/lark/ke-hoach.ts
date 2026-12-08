@@ -97,7 +97,7 @@ export interface ExistingState {
   >;
   readonly parentsByPhone: ReadonlyMap<
     string,
-    { id: number; externalId: string | null }
+    { id: number; externalId: string | null; hoTen?: string }
   >;
   readonly students: readonly ExistingStudent[];
   /** NocoEdu user ids by lower-case email, to match "GV Phụ trách". */
@@ -117,7 +117,10 @@ export interface ExistingState {
     { soBuoi: number; ngayMua: string; hocVienId: number; trangThai?: string }
   >;
   /** The attendance rows written by an earlier run, by Lark record id, with the status that was written. */
-  readonly attendance?: ReadonlyMap<string, { trangThai: string }>;
+  readonly attendance?: ReadonlyMap<
+    string,
+    { trangThai: string; lopKey?: string }
+  >;
 }
 
 export const EMPTY_STATE: ExistingState = {
@@ -185,6 +188,8 @@ export interface HocVienRow {
   readonly coSoKey: string;
   readonly lopKey: string | null;
   readonly levelKey: LevelKey;
+  /** `Trình độ hiện tại` is empty: `levelKey` is a stand-in that `--update` never writes over a stored level. */
+  readonly levelTrong?: boolean;
   readonly trangThai: string;
   readonly parents: readonly {
     key: string;
@@ -235,6 +240,8 @@ export interface DiemDanhRow {
   readonly hocVienKey: string;
   readonly trangThai: AttendanceStatus;
   readonly daLamBtvn: boolean;
+  /** `Làm BTVN` is empty: `--update` keeps the stored value. */
+  readonly daLamBtvnTrong?: boolean;
   readonly nhanXet: string | null;
   readonly yThucDiem: number | null;
   readonly tinhVaoSoDu: boolean;
@@ -318,6 +325,9 @@ function phoneOf(raw: string | number | boolean): string | null {
   const converted = toVnMobile(digits);
   return converted.ok ? converted.value : null;
 }
+
+/** The key an earlier run gave a parent: `lark:ph:<phone>`. */
+const LEGACY_PARENT = 'lark:ph:';
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/u;
 
@@ -459,6 +469,11 @@ export function lapKeHoach(
       else fail('diemDanh', id, 'HOC_VIEN_KHONG_RO');
       continue;
     }
+    // `--update`: an empty `Lớp` on a row already written says nothing; the row keeps the class it was written with.
+    if (!lopKey && options.update === true)
+      lopKey = existing.attendance?.get(id)?.lopKey ?? '';
+    if (lopKey === 'lark:lop:kem-kl' || lopKey === 'lark:lop:kem-vp')
+      fallbackClassesNeeded.add(lopKey);
     if (!lopKey) {
       const sBranch = studentBranch.get(studentKey) ?? '';
       const isVp = sBranch.includes('vĩnh phúc') || sBranch.includes('vp');
@@ -538,6 +553,38 @@ export function lapKeHoach(
   }
   const contactLinks = new Map<string, ContactLink[]>();
   const phuHuynhByPhone = new Map<string, PhuHuynhRow>();
+  const contactPhones = new Set(
+    data.contact.flatMap((record) => {
+      const cell = flatValues(record.fields['Số đt'])[0];
+      const phone = cell === undefined ? null : phoneOf(cell);
+      return phone ? [phone] : [];
+    }),
+  );
+  /**
+   * The `lark:ph:<phone>` parents of these children with this name whose phone no Contact holds any more: the same
+   * person after a change of number.
+   */
+  const legacyParentsOf = (
+    children: readonly string[],
+    name: string,
+  ): string[] => {
+    const found = new Set<string>();
+    for (const student of existing.students) {
+      if (!student.externalId || !children.includes(student.externalId))
+        continue;
+      for (const phone of student.phones) {
+        const parent = existing.parentsByPhone.get(phone);
+        if (
+          parent?.externalId?.startsWith(LEGACY_PARENT) &&
+          parent.hoTen === name &&
+          !contactPhones.has(phone) &&
+          !phuHuynh.has(parent.externalId)
+        )
+          found.add(parent.externalId);
+      }
+    }
+    return [...found];
+  };
   for (const [order, record] of data.contact.entries()) {
     const id = record.recordId;
     const f = record.fields;
@@ -573,8 +620,22 @@ export function lapKeHoach(
 
     let row = phuHuynhByPhone.get(phone);
     if (!row) {
-      const key = `lark:contact:${id}`;
+      let key = `lark:contact:${id}`;
       const known = existing.parentsByPhone.get(phone);
+      // `--update`: a parent an earlier run keyed by phone keeps that key, so it is edited and never written twice.
+      if (options.update === true && !existing.externalIds.phuHuynh.has(key)) {
+        const legacy = known?.externalId?.startsWith(LEGACY_PARENT)
+          ? [known.externalId]
+          : known
+            ? []
+            : legacyParentsOf([...first, ...second], name);
+        if (legacy.length > 1) {
+          // Two stored parents fit: neither is guessed and no third one is made.
+          fail('phuHuynh', id, 'PH_CU_KHONG_RO');
+          continue;
+        }
+        key = legacy[0] ?? key;
+      }
       row = {
         externalId: key,
         hoTen: name,
@@ -748,6 +809,7 @@ export function lapKeHoach(
       coSoKey,
       lopKey,
       levelKey: level.value,
+      ...(levelText ? {} : { levelTrong: true }),
       trangThai: status.value,
       parents,
       boSungPhuHuynh,
@@ -1153,6 +1215,9 @@ export function lapKeHoach(
         hocVienKey: student.externalId,
         trangThai: status,
         daLamBtvn: numberOf(f2['Làm BTVN']) === 1,
+        ...(textOf(f2['Làm BTVN']) === '' && numberOf(f2['Làm BTVN']) === null
+          ? { daLamBtvnTrong: true }
+          : {}),
         nhanXet: comment ? comment.slice(0, 500) : null,
         yThucDiem: mindfulnessScore(textOf(f2['Ý thức'])),
         tinhVaoSoDu: outcome.tinhVaoSoDu,

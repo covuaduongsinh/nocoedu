@@ -5,8 +5,11 @@ import { levelOrder } from '../levels.js';
 import { ensureDefaultGroups } from '../nhom.js';
 import { asText, codeFromId } from '../names.js';
 import {
+  chuyenDiemDanh,
   ghiCapNhat,
+  KHONG_CHUYEN,
   timDongMatTrenLark,
+  type DiemDanhDaChuyen,
   type CapNhatKetQua,
   type DongBoQua,
 } from './cap-nhat.js';
@@ -16,6 +19,7 @@ import type {
   Plan,
   PlanTable,
 } from './ke-hoach.js';
+import { napHocPhiTrongGiaoDich } from './nap-hoc-phi.js';
 import { EMPTY_STATE } from './ke-hoach.js';
 import type { LarkData } from './nguon.js';
 import {
@@ -81,12 +85,16 @@ export async function docTrangThaiHienCo(
   }
   const parents = await query
     .selectFrom('eduPhuHuynh')
-    .select(['id', 'soDienThoai', 'externalId'])
+    .select(['id', 'soDienThoai', 'externalId', 'hoTen'])
     .execute();
   const parentsByPhone = new Map(
     parents.map((row) => [
       asText(row.soDienThoai),
-      { id: Number(row.id), externalId: externalIdOrNull(row.externalId) },
+      {
+        id: Number(row.id),
+        externalId: externalIdOrNull(row.externalId),
+        hoTen: asText(row.hoTen),
+      },
     ]),
   );
   const phoneOf = new Map(
@@ -129,15 +137,6 @@ export async function docTrangThaiHienCo(
     });
     if (key.startsWith('lark:deal:')) withDeal.add(Number(row.hocVienId));
   }
-  const attendance = new Map<string, { trangThai: string }>();
-  for (const row of await query
-    .selectFrom('eduDiemDanh')
-    .select(['externalId', 'trangThai'])
-    .where('externalId', 'is not', null)
-    .execute()) {
-    const key = externalIdOrNull(row.externalId);
-    if (key !== null) attendance.set(key, { trangThai: asText(row.trangThai) });
-  }
   const withPackage = new Set(
     (await query.selectFrom('eduGoiHoc').select('hocVienId').execute()).map(
       (row) => Number(row.hocVienId),
@@ -171,6 +170,24 @@ export async function docTrangThaiHienCo(
         .execute()
     ).map((row) => [Number(row.id), asText(row.externalId)]),
   );
+  const sessionClass = new Map(
+    (
+      await query.selectFrom('eduBuoiHoc').select(['id', 'lopId']).execute()
+    ).map((row) => [Number(row.id), importedClasses.get(Number(row.lopId))]),
+  );
+  const attendance = new Map<string, { trangThai: string; lopKey?: string }>();
+  for (const row of await query
+    .selectFrom('eduDiemDanh')
+    .select(['externalId', 'trangThai', 'buoiHocId'])
+    .where('externalId', 'is not', null)
+    .execute()) {
+    const key = externalIdOrNull(row.externalId);
+    if (key !== null)
+      attendance.set(key, {
+        trangThai: asText(row.trangThai),
+        lopKey: sessionClass.get(Number(row.buoiHocId)),
+      });
+  }
   const sessions = new Set<string>();
   for (const row of await query
     .selectFrom('eduBuoiHoc')
@@ -333,6 +350,7 @@ export async function ghiTrongGiaoDich(
   let ledgerRows = 0;
   let boSung: number;
   const skipped: DongBoQua[] = [];
+  let replaced: DiemDanhDaChuyen = KHONG_CHUYEN;
   // The balances before anything is written, for the table of balance changes of `--update`.
   const balancesNow = async () =>
     new Map(
@@ -600,6 +618,15 @@ export async function ghiTrongGiaoDich(
     );
     written.buoiHoc = newSessions.length;
     const sessionIds = await idsByExternalId(q, 'eduBuoiHoc');
+    // `--update`: rows already written move (or take their new Lark id) first, so a new row can use the place left.
+    if (options.capNhat)
+      replaced = await chuyenDiemDanh(
+        q,
+        plan,
+        options.capNhat,
+        sessionIds,
+        studentIds,
+      );
     // One mark per student and session: a row re-created on Lark does not get a second one.
     const marked = new Set(
       (
@@ -610,7 +637,8 @@ export async function ghiTrongGiaoDich(
       ).map((row) => `${Number(row.buoiHocId)}|${Number(row.hocVienId)}`),
     );
     const newAttendance = plan.diemDanh.filter((row) => {
-      if (row.action !== 'tao') return false;
+      if (row.action !== 'tao' || replaced.adopted.has(row.externalId))
+        return false;
       const pair = `${sessionIds.get(row.buoiKey)}|${studentIds.get(row.hocVienKey)}`;
       if (!marked.has(pair)) return true;
       skipped.push({
@@ -709,7 +737,7 @@ export async function ghiTrongGiaoDich(
   }
   // Rows an earlier run wrote are edited after the new ones exist (a mark may move to a new session).
   const updated = options.capNhat
-    ? await ghiCapNhat(connection.query, plan, options)
+    ? await ghiCapNhat(connection.query, plan, { ...options, replaced })
     : undefined;
   // 7. The tuition payments of `Tổng Deal`: after the packages they point to, in the same transaction.
   const thanhToan = options.thanhToan
@@ -718,11 +746,26 @@ export async function ghiTrongGiaoDich(
   const sach = options.sach
     ? await ghiSach(connection.query, options.sach)
     : KHONG_GHI_SACH;
+  // `--update` ends with the tuition correction of `nap-hoc-phi`, in the same transaction.
+  const hocPhi = options.capNhat
+    ? await napHocPhiTrongGiaoDich(
+        connection.query,
+        options.capNhat,
+        options.userId,
+        // A merged student keeps the balance he had: nothing of Lark is added on top of it.
+        new Set(
+          plan.balances
+            .filter((row) => row.giuSoDuCu)
+            .map((row) => row.hocVienKey),
+        ),
+      )
+    : undefined;
   let capNhat: CapNhatKetQua | undefined;
   if (options.capNhat && updated && before) {
     const after = await balancesNow();
     capNhat = {
       rows: updated.rows,
+      hocPhi,
       skipped: [...skipped, ...updated.skipped],
       missing: await timDongMatTrenLark(connection.query, options.capNhat),
       balances: [...before]

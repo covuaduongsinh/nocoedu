@@ -9,6 +9,7 @@ import {
   userExists,
 } from './ghi.js';
 import type { CapNhatKetQua } from './cap-nhat.js';
+import { inBaoCaoHocPhi } from './nap-hoc-phi.js';
 import {
   lapKeHoach,
   nhomLoi,
@@ -48,17 +49,23 @@ export interface ImportOptions {
   readonly update?: boolean;
 }
 
+/** 01/01/2027 00:00 in Vietnam (UTC+7): from then on NocoEdu holds the attendance and `--update` is refused. */
+const UPDATE_CLOSED_AT = Date.parse('2027-01-01T00:00:00+07:00');
+
 /**
  * The flags of `edu import-lark`. `--dry-run` is the default; `--dry-run` and `--commit` together are refused, and
  * `--commit` needs `--user` (the person who runs it, written on every row as the creator). Exit code 2 for all of them.
  */
-export function parseImportOptions(flags: {
-  readonly dryRun?: boolean;
-  readonly commit?: boolean;
-  readonly user?: string;
-  readonly delayMs?: number;
-  readonly update?: boolean;
-}): ImportOptions {
+export function parseImportOptions(
+  flags: {
+    readonly dryRun?: boolean;
+    readonly commit?: boolean;
+    readonly user?: string;
+    readonly delayMs?: number;
+    readonly update?: boolean;
+  },
+  now: Date = new Date(),
+): ImportOptions {
   if (flags.dryRun && flags.commit)
     throw new LarkImportError(
       'LARK_HAI_CHE_DO',
@@ -68,6 +75,11 @@ export function parseImportOptions(flags: {
     throw new LarkImportError(
       'LARK_THIEU_USER',
       '--commit needs --user <id>: the user who runs the import.',
+    );
+  if (flags.update && now.getTime() >= UPDATE_CLOSED_AT)
+    throw new LarkImportError(
+      'LARK_UPDATE_DA_DONG',
+      '--update is closed since 2027-01-01 (Vietnam time): attendance is marked in NocoEdu and Lark must not overwrite it.',
     );
   const delayMs = flags.delayMs ?? 1200;
   if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > 60_000)
@@ -405,7 +417,7 @@ export function inBaoCao(report: ImportReport, maxBalanceRows = 200): string[] {
         g.code === 'GOI_CU_LARK_SODU' || g.code === 'DIEM_DANH_CU_KHONG_TRU',
     )
     .reduce((sum, g) => sum + g.count, 0);
-  if (kept > 0)
+  if (kept > 0 && !report.capNhat)
     lines.push(
       '',
       `Học viên đã nhập trước giai đoạn 3 và GIỮ số dư cũ (bỏ qua Deal HP của họ, xem docs/lark/nhap-production.md): ${kept}.`,
@@ -452,6 +464,15 @@ export function inBaoCao(report: ImportReport, maxBalanceRows = 200): string[] {
       );
   }
   if (report.capNhat) lines.push(...inCapNhat(report, maxBalanceRows));
+  if (report.capNhat?.hocPhi)
+    lines.push(
+      '',
+      'Bước cộng học phí (như `edu nap-hoc-phi`, cùng giao dịch):',
+      ...inBaoCaoHocPhi(
+        { ...report.capNhat.hocPhi, mode: report.mode },
+        maxBalanceRows,
+      ),
+    );
   if (report.sach) lines.push(...inSach(report.sach));
   if (report.thanhToan) lines.push(...inThanhToan(report.thanhToan));
   if (report.written && report.mode === 'commit')

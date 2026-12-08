@@ -11,6 +11,7 @@ import { levelOrder } from '../levels.js';
 import { asText } from '../names.js';
 import { asBoolean, sessionsToDeduct } from '../so-du.js';
 import type { Plan } from './ke-hoach.js';
+import type { BaoCaoHocPhi } from './nap-hoc-phi.js';
 import type { LarkData } from './nguon.js';
 import type { SachPlan } from './sach.js';
 import type { ThanhToanPlan } from './thanh-toan.js';
@@ -32,7 +33,21 @@ export interface DongBoQua {
   readonly code: string;
 }
 
+/** Attendance rows `chuyenDiemDanh` moved or re-keyed before the new rows were written. */
+export interface DiemDanhDaChuyen {
+  /** Lark id → the columns changed. */
+  readonly rows: ReadonlyMap<string, readonly string[]>;
+  /** The new Lark ids that took over a stored row: not to be inserted. */
+  readonly adopted: ReadonlySet<string>;
+}
+export const KHONG_CHUYEN: DiemDanhDaChuyen = {
+  rows: new Map(),
+  adopted: new Set(),
+};
+
 export interface CapNhatKetQua {
+  /** The tuition correction run at the end (see `nap-hoc-phi.ts`). */
+  readonly hocPhi?: BaoCaoHocPhi;
   readonly rows: readonly DongCapNhat[];
   readonly skipped: readonly DongBoQua[];
   /** Rows of NocoEdu whose Lark record is gone: listed only. */
@@ -71,6 +86,82 @@ async function byKey(q: Query, table: string): Promise<Map<string, Row>> {
   return new Map(rows.map((row) => [asText(row.externalId), row]));
 }
 
+/**
+ * Before new attendance is inserted: a row whose day or class changed on Lark moves to its session, and a row deleted
+ * and typed again on Lark (the old id gone, a new id for the same student and session) keeps its stored row under the
+ * new id, so the session is never counted twice. Moves are repeated while one frees the place another waits for.
+ */
+export async function chuyenDiemDanh(
+  q: Query,
+  plan: Plan,
+  data: LarkData,
+  sessionIds: ReadonlyMap<string, number>,
+  studentIds: ReadonlyMap<string, number>,
+): Promise<DiemDanhDaChuyen> {
+  const rows = new Map<string, string[]>();
+  const adopted = new Set<string>();
+  const stored = await q.selectFrom('eduDiemDanh').selectAll().execute();
+  const pairOf = (buoi: number, hocVien: number) => `${buoi}|${hocVien}`;
+  const holder = new Map(
+    stored.map((row) => [
+      pairOf(Number(row.buoiHocId), Number(row.hocVienId)),
+      row,
+    ]),
+  );
+  const byExternal = new Map(
+    stored
+      .filter((row) => row.externalId !== null)
+      .map((row) => [asText(row.externalId), row]),
+  );
+  let waiting = plan.diemDanh.filter((row) => row.action === 'trung');
+  for (let moved = true; moved;) {
+    moved = false;
+    const next: typeof waiting = [];
+    for (const row of waiting) {
+      const old = byExternal.get(row.externalId);
+      const target = sessionIds.get(row.buoiKey);
+      const hocVienId = studentIds.get(row.hocVienKey);
+      if (!old || target === undefined || Number(old.hocVienId) !== hocVienId)
+        continue;
+      const from = Number(old.buoiHocId);
+      if (from === target) continue;
+      if (holder.has(pairOf(target, hocVienId))) {
+        next.push(row);
+        continue;
+      }
+      await q
+        .updateTable('eduDiemDanh')
+        .set({ buoiHocId: target })
+        .where('id', '=', Number(old.id))
+        .execute();
+      holder.delete(pairOf(from, hocVienId));
+      holder.set(pairOf(target, hocVienId), { ...old, buoiHocId: target });
+      rows.set(row.externalId, ['buoiHocId']);
+      moved = true;
+    }
+    waiting = next;
+  }
+  const onLark = new Set(data.nhanXet.map((record) => record.recordId));
+  for (const row of plan.diemDanh) {
+    if (row.action !== 'tao') continue;
+    const target = sessionIds.get(row.buoiKey);
+    const hocVienId = studentIds.get(row.hocVienKey);
+    if (target === undefined || hocVienId === undefined) continue;
+    const old = holder.get(pairOf(target, hocVienId));
+    const oldKey = old?.externalId == null ? '' : asText(old.externalId);
+    if (!old || !oldKey || oldKey.startsWith('lark:') || onLark.has(oldKey))
+      continue;
+    await q
+      .updateTable('eduDiemDanh')
+      .set({ externalId: row.externalId })
+      .where('id', '=', Number(old.id))
+      .execute();
+    rows.set(row.externalId, ['externalId']);
+    adopted.add(row.externalId);
+  }
+  return { rows, adopted };
+}
+
 export async function ghiCapNhat(
   q: Query,
   plan: Plan,
@@ -78,11 +169,13 @@ export async function ghiCapNhat(
     userId: string;
     thanhToan?: ThanhToanPlan;
     sach?: SachPlan;
+    replaced?: DiemDanhDaChuyen;
   },
 ): Promise<{ rows: DongCapNhat[]; skipped: DongBoQua[] }> {
   const rows: DongCapNhat[] = [];
   const skipped: DongBoQua[] = [];
 
+  const replaced = options.replaced ?? KHONG_CHUYEN;
   /** Writes the columns that differ and records their names. */
   const apply = async (
     table: string,
@@ -183,9 +276,17 @@ export async function ghiCapNhat(
   for (const row of plan.hocVien) {
     const stored = students.get(row.externalId);
     if (row.action !== 'trung' || !stored) continue;
-    const klass = row.lopKey ? classesNow.get(row.lopKey) : undefined;
+    // A class the import made up for an empty `Lớp` cell never takes a student out of the class he is in.
+    const klass =
+      row.lopKey &&
+      !(row.lopKey.startsWith('lark:lop:') && stored.lopId != null)
+        ? classesNow.get(row.lopKey)
+        : undefined;
     const lopId = klass ? Number(klass.id) : undefined;
-    const level = defaultLevel.has(row.externalId) ? undefined : row.levelKey;
+    const level =
+      row.levelTrong || defaultLevel.has(row.externalId)
+        ? undefined
+        : row.levelKey;
     const moved = lopId !== undefined && !same(stored.lopId, lopId);
     await apply(
       'hocVien',
@@ -305,7 +406,12 @@ export async function ghiCapNhat(
   );
   for (const row of plan.diemDanh) {
     const stored = attendance.get(row.externalId);
-    if (row.action !== 'trung' || !stored) continue;
+    const done = replaced.rows.get(row.externalId);
+    if (
+      (row.action !== 'trung' && !replaced.adopted.has(row.externalId)) ||
+      !stored
+    )
+      continue;
     const hocVienId = Number(stored.hocVienId);
     const student = students.get(row.hocVienKey);
     if (!student || Number(student.id) !== hocVienId) {
@@ -344,19 +450,65 @@ export async function ghiCapNhat(
             asBoolean(session?.truVangCoPhep),
             asBoolean(session?.truVangKhongPhep),
           );
-    await apply('diemDanh', 'eduDiemDanh', row.externalId, stored, {
-      buoiHocId,
-      trangThai: row.trangThai,
-      daLamBtvn: row.daLamBtvn,
-      nhanXet: row.nhanXet ?? undefined,
-      yThucDiem: row.yThucDiem ?? undefined,
-      tinhVaoSoDu: counted,
-      soBuoiDaTru: deducted,
-    });
+    const edited = await apply(
+      'diemDanh',
+      'eduDiemDanh',
+      row.externalId,
+      stored,
+      {
+        buoiHocId,
+        trangThai: row.trangThai,
+        daLamBtvn: row.daLamBtvnTrong ? undefined : row.daLamBtvn,
+        nhanXet: row.nhanXet ?? undefined,
+        yThucDiem: row.yThucDiem ?? undefined,
+        tinhVaoSoDu: counted,
+        soBuoiDaTru: deducted,
+      },
+    );
+    if (done) {
+      // One line per row in the report, with what the earlier step changed too.
+      const last = edited ? rows.pop() : undefined;
+      rows.push({
+        table: 'diemDanh',
+        id: row.externalId,
+        fields: [...done, ...(last?.fields ?? [])],
+      });
+    }
     const change = Number(stored.soBuoiDaTru) - deducted;
     move(hocVienId, change, change < 0 ? 'diem_danh' : 'diem_danh_sua', {
       diemDanhId: Number(stored.id),
     });
+  }
+
+  // A stored row Lark no longer gives (deleted or unreadable) on or before the new cut-off day is inside the new
+  // opening balance: it stops counting.
+  const planned = new Set(plan.diemDanh.map((row) => row.externalId));
+  const dayOf = new Map(
+    (await q.selectFrom('eduBuoiHoc').select(['id', 'ngay']).execute()).map(
+      (row) => [Number(row.id), asText(row.ngay)],
+    ),
+  );
+  for (const pack of plan.goiHoc) {
+    if (pack.loai !== 'chuyen_so_du') continue;
+    const student = students.get(pack.hocVienKey);
+    if (!student) continue;
+    for (const [key, stored] of attendance) {
+      if (
+        key.startsWith('lark:') ||
+        planned.has(key) ||
+        Number(stored.hocVienId) !== Number(student.id) ||
+        !asBoolean(stored.tinhVaoSoDu) ||
+        (dayOf.get(Number(stored.buoiHocId)) ?? '9999') > pack.ngayChot
+      )
+        continue;
+      await apply('diemDanh', 'eduDiemDanh', key, stored, {
+        tinhVaoSoDu: false,
+        soBuoiDaTru: 0,
+      });
+      move(Number(student.id), Number(stored.soBuoiDaTru), 'diem_danh_sua', {
+        diemDanhId: Number(stored.id),
+      });
+    }
   }
 
   // The balance moves with one ledger row per change, guarded by the balance it started from.
@@ -426,20 +578,29 @@ export async function ghiCapNhat(
       });
     await apply('sach', 'eduSach', row.externalId, stored, {
       kyHieu: taken ? undefined : row.kyHieu,
-      ten: row.ten,
-      giaBia: row.giaBia,
-      giaBan: row.giaBan,
+      ten: row.tenTrong ? undefined : row.ten,
+      giaBia: row.giaBiaTrong ? undefined : row.giaBia,
+      giaBan: row.giaBanTrong ? undefined : row.giaBan,
     });
   }
   const handouts = await byKey(q, 'eduPhatSach');
   for (const row of options.sach?.phat ?? []) {
     const stored = handouts.get(row.externalId);
-    if (stored)
-      await apply('phatSach', 'eduPhatSach', row.externalId, stored, {
-        ngay: row.ngay,
-        uuDai: row.uuDai,
-        tienSach: row.tienSach,
+    if (!stored) continue;
+    // The price is the one of the day the book was handed out: only a new discount changes the amount.
+    const price = Number(stored.tienSach) + Number(stored.uuDai);
+    const uuDai = row.uuDaiTrong ? Number(stored.uuDai) : row.uuDai;
+    const tooMuch = uuDai > price;
+    if (tooMuch)
+      skipped.push({
+        table: 'phatSach',
+        id: row.externalId,
+        code: 'PHAT_SACH_UU_DAI_SAI',
       });
+    await apply('phatSach', 'eduPhatSach', row.externalId, stored, {
+      ngay: row.ngay,
+      ...(tooMuch ? {} : { uuDai, tienSach: price - uuDai }),
+    });
   }
   const bookMoney = await byKey(q, 'eduNopSach');
   for (const row of options.sach?.nop ?? []) {
