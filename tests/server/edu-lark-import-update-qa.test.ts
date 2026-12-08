@@ -1,11 +1,10 @@
 // The QA scenarios of PR #69 (DUO-81): what `--update` must keep true. Made-up data only.
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import {
   chayNhap,
   inBaoCao,
   parseImportOptions,
-  USAGE_ERROR_CODES,
 } from '../../server/edu/lark/nhap.js';
 import { test } from '../helpers/edu.js';
 import {
@@ -793,6 +792,138 @@ test('I3 handouts recorded without a price are listed and not filled in', async 
   expect(Number(row.tienSach)).toBe(0);
 });
 
-test('I4 refusing --update after the cut-off is a usage error (exit code 2)', () => {
-  expect(USAGE_ERROR_CODES).toContain('LARK_UPDATE_DA_DONG');
+test('I4 refusing --update after the cut-off is a usage error (exit code 2)', async () => {
+  vi.useFakeTimers({
+    toFake: ['Date'],
+    now: new Date('2027-01-01T00:00:00+07:00'),
+  });
+  const nguon = await import('../../server/edu/lark/nguon.js');
+  const source = vi
+    .spyOn(nguon, 'createLarkCliSource')
+    .mockResolvedValue(fixtureSource(full()) as never);
+  try {
+    const { default: ImportLark } =
+      await import('../../cli/commands/edu/import-lark.js');
+    const command = Object.assign(Object.create(ImportLark.prototype), {
+      parse: async () => ({
+        flags: { 'dry-run': true, commit: false, update: true, 'delay-ms': 0 },
+      }),
+      log: () => {},
+      // The refusal comes from `chayNhap` before it touches the database.
+      withApp: async () =>
+        chayNhap(undefined as never, fixtureSource(full()), dry),
+    }) as InstanceType<typeof ImportLark>;
+    await expect(command.run()).rejects.toMatchObject({
+      code: 'LARK_UPDATE_DA_DONG',
+      oclif: { exit: 2 },
+    });
+  } finally {
+    source.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+const paidTwice = () => {
+  const t = full();
+  const deal = (id: string, student: string, n: number, day: string) => ({
+    recordId: id,
+    fields: {
+      'Học viên': link(student),
+      'Đã nộp': 1,
+      'Số buổi nộp': n,
+      'Ngày nộp HP': ms(day),
+    },
+  });
+  t.dealHp.push(deal('recDealA', IDS.s4, 5, '2025-03-12'));
+  t.tongDeal.push({
+    recordId: 'recTD9',
+    fields: {
+      'Tên HS link': link(IDS.s4),
+      'Ngày nộp': ms('2025-03-12'),
+      'Số buổi nộp': 5,
+      'Học phí': 600000,
+      'Tiền sách': 70000,
+    },
+  });
+  return { t, deal };
+};
+
+test('J1 a payment moved to another student on Lark is left alone and reported', async ({
+  database,
+  connection,
+}) => {
+  const userId = await first(database, connection, paidTwice().t);
+  const money = async () => ({
+    hocPhi: await one(connection, 'eduThanhToan', 'lark:tongdeal:recTD9'),
+    sach: await one(connection, 'eduNopSach', 'lark:tongdeal-sach:recTD9'),
+  });
+  const before = await money();
+  const { t, deal } = paidTwice();
+  t.dealHp.push(deal('recDealS5', IDS.s5, 5, '2025-03-12'));
+  Object.assign(fields(t, 'tongDeal', 'recTD9'), {
+    'Tên HS link': link(IDS.s5),
+    'Học phí': 900000,
+    'Tiền sách': 80000,
+  });
+  for (const options of [dry, commit(userId), commit(userId)]) {
+    const report = await chayNhap(database, fixtureSource(t), options);
+    const text = inBaoCao(report).join('\n');
+    expect(text).toContain(
+      'thanhToan lark:tongdeal:recTD9: TONG_DEAL_DOI_HOC_VIEN',
+    );
+    expect(text).toContain(
+      'nopSach lark:tongdeal-sach:recTD9: TONG_DEAL_DOI_HOC_VIEN',
+    );
+    expect(report.capNhat?.hocPhi?.vanDe.TONG_DEAL_DOI_HOC_VIEN?.ids).toEqual([
+      'recTD9',
+    ]);
+    expect(report.capNhat?.hocPhi?.ganLai).toBe(0);
+  }
+  expect(await money()).toEqual(before);
+  // The other student's new term neither holds the payment nor takes its price.
+  const term = await one(connection, 'eduGoiHoc', 'lark:deal:recDealS5');
+  expect(Number(term.thanhTien)).toBe(0);
+});
+
+const toSecondBook = () => {
+  const t = full();
+  t.sach.push({
+    recordId: 'recSach2',
+    fields: {
+      'Ký hiệu sách': 'MAU2',
+      'Tên sách': 'Sách Mẫu 2',
+      'Giá bìa': 60000,
+      'Giá bán cho PH': 50000,
+    },
+  });
+  fields(t, 'phatSach', 'recPhat1')['Sách dùng'] = link('recSach2');
+  return t;
+};
+const DOI_SACH = 'phatSach lark:phatsach:recPhat1: PHAT_SACH_DOI_SACH';
+
+test('J2 a handout moved to a book added in the same run is reported', async ({
+  database,
+  connection,
+}) => {
+  await first(database, connection);
+  const report = await chayNhap(database, fixtureSource(toSecondBook()), dry);
+  expect(inBaoCao(report).join('\n')).toContain(DOI_SACH);
+});
+
+test('J3 a handout moved to a book typed by hand is reported', async ({
+  database,
+  connection,
+}) => {
+  await first(database, connection);
+  const {
+    id: _id,
+    externalId: _externalId,
+    ...rest
+  } = await one(connection, 'eduSach', 'lark:sach:recSach1');
+  await connection.query
+    .insertInto('eduSach')
+    .values({ ...rest, kyHieu: 'MAU2', ten: 'Sách Mẫu 2' })
+    .execute();
+  const report = await chayNhap(database, fixtureSource(toSecondBook()), dry);
+  expect(inBaoCao(report).join('\n')).toContain(DOI_SACH);
 });
