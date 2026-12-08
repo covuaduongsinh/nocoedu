@@ -97,7 +97,7 @@ export interface ExistingState {
   >;
   readonly parentsByPhone: ReadonlyMap<
     string,
-    { id: number; externalId: string | null }
+    { id: number; externalId: string | null; hoTen?: string }
   >;
   readonly students: readonly ExistingStudent[];
   /** NocoEdu user ids by lower-case email, to match "GV Phụ trách". */
@@ -114,10 +114,13 @@ export interface ExistingState {
    */
   readonly packages?: ReadonlyMap<
     string,
-    { soBuoi: number; ngayMua: string; hocVienId: number }
+    { soBuoi: number; ngayMua: string; hocVienId: number; trangThai?: string }
   >;
   /** The attendance rows written by an earlier run, by Lark record id, with the status that was written. */
-  readonly attendance?: ReadonlyMap<string, { trangThai: string }>;
+  readonly attendance?: ReadonlyMap<
+    string,
+    { trangThai: string; lopKey?: string }
+  >;
 }
 
 export const EMPTY_STATE: ExistingState = {
@@ -140,6 +143,8 @@ export const EMPTY_STATE: ExistingState = {
 export interface PlanOptions {
   /** `EDU_TRU_BUOI_VANG_KHONG_PHEP` at the time of the import; fixed on every imported session. */
   readonly unexcusedAbsenceDeducts: boolean;
+  /** `--update`: the packages of the plan carry what Lark says now, not what an earlier run wrote. */
+  readonly update?: boolean;
 }
 
 export interface CoSoRow {
@@ -183,6 +188,8 @@ export interface HocVienRow {
   readonly coSoKey: string;
   readonly lopKey: string | null;
   readonly levelKey: LevelKey;
+  /** `Trình độ hiện tại` is empty: `levelKey` is a stand-in that `--update` never writes over a stored level. */
+  readonly levelTrong?: boolean;
   readonly trangThai: string;
   readonly parents: readonly {
     key: string;
@@ -233,6 +240,8 @@ export interface DiemDanhRow {
   readonly hocVienKey: string;
   readonly trangThai: AttendanceStatus;
   readonly daLamBtvn: boolean;
+  /** `Làm BTVN` is empty: `--update` keeps the stored value. */
+  readonly daLamBtvnTrong?: boolean;
   readonly nhanXet: string | null;
   readonly yThucDiem: number | null;
   readonly tinhVaoSoDu: boolean;
@@ -316,6 +325,9 @@ function phoneOf(raw: string | number | boolean): string | null {
   const converted = toVnMobile(digits);
   return converted.ok ? converted.value : null;
 }
+
+/** The key an earlier run gave a parent: `lark:ph:<phone>`. */
+const LEGACY_PARENT = 'lark:ph:';
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/u;
 
@@ -457,6 +469,11 @@ export function lapKeHoach(
       else fail('diemDanh', id, 'HOC_VIEN_KHONG_RO');
       continue;
     }
+    // `--update`: an empty `Lớp` on a row already written says nothing; the row keeps the class it was written with.
+    if (!lopKey && options.update === true)
+      lopKey = existing.attendance?.get(id)?.lopKey ?? '';
+    if (lopKey === 'lark:lop:kem-kl' || lopKey === 'lark:lop:kem-vp')
+      fallbackClassesNeeded.add(lopKey);
     if (!lopKey) {
       const sBranch = studentBranch.get(studentKey) ?? '';
       const isVp = sBranch.includes('vĩnh phúc') || sBranch.includes('vp');
@@ -536,6 +553,38 @@ export function lapKeHoach(
   }
   const contactLinks = new Map<string, ContactLink[]>();
   const phuHuynhByPhone = new Map<string, PhuHuynhRow>();
+  const contactPhones = new Set(
+    data.contact.flatMap((record) => {
+      const cell = flatValues(record.fields['Số đt'])[0];
+      const phone = cell === undefined ? null : phoneOf(cell);
+      return phone ? [phone] : [];
+    }),
+  );
+  /**
+   * The `lark:ph:<phone>` parents of these children with this name whose phone no Contact holds any more: the same
+   * person after a change of number.
+   */
+  const legacyParentsOf = (
+    children: readonly string[],
+    name: string,
+  ): string[] => {
+    const found = new Set<string>();
+    for (const student of existing.students) {
+      if (!student.externalId || !children.includes(student.externalId))
+        continue;
+      for (const phone of student.phones) {
+        const parent = existing.parentsByPhone.get(phone);
+        if (
+          parent?.externalId?.startsWith(LEGACY_PARENT) &&
+          parent.hoTen === name &&
+          !contactPhones.has(phone) &&
+          !phuHuynh.has(parent.externalId)
+        )
+          found.add(parent.externalId);
+      }
+    }
+    return [...found];
+  };
   for (const [order, record] of data.contact.entries()) {
     const id = record.recordId;
     const f = record.fields;
@@ -571,8 +620,22 @@ export function lapKeHoach(
 
     let row = phuHuynhByPhone.get(phone);
     if (!row) {
-      const key = `lark:contact:${id}`;
+      let key = `lark:contact:${id}`;
       const known = existing.parentsByPhone.get(phone);
+      // `--update`: a parent an earlier run keyed by phone keeps that key, so it is edited and never written twice.
+      if (options.update === true && !existing.externalIds.phuHuynh.has(key)) {
+        const legacy = known?.externalId?.startsWith(LEGACY_PARENT)
+          ? [known.externalId]
+          : known
+            ? []
+            : legacyParentsOf([...first, ...second], name);
+        if (legacy.length > 1) {
+          // Two stored parents fit: neither is guessed and no third one is made.
+          fail('phuHuynh', id, 'PH_CU_KHONG_RO');
+          continue;
+        }
+        key = legacy[0] ?? key;
+      }
       row = {
         externalId: key,
         hoTen: name,
@@ -746,6 +809,7 @@ export function lapKeHoach(
       coSoKey,
       lopKey,
       levelKey: level.value,
+      ...(levelText ? {} : { levelTrong: true }),
       trangThai: status.value,
       parents,
       boSungPhuHuynh,
@@ -841,17 +905,26 @@ export function lapKeHoach(
         warn('goiHoc', id, 'DEAL_DOI_HOC_VIEN');
         continue;
       }
-      // Written by an earlier run: a package is never edited, so the plan keeps what was written. If Lark says
-      // something else now (edited, no longer paid), the dry run says so and the balance stays the one in the database.
-      if (sessionsNow() !== writtenDeal.soBuoi)
+      // Written by an earlier run: without `--update` a package is never edited, so the plan keeps what was written. If
+      // Lark says something else now (edited, no longer paid), the dry run says so and the balance stays the one in the
+      // database. With `--update` the plan takes the sessions and day Lark has now, as long as it still gives sessions.
+      const now = sessionsNow();
+      const paidOn = dateVn(f['Ngày nộp HP']) ?? dateVn(f['Ngày bắt đầu']);
+      const take =
+        options.update === true &&
+        writtenDeal.trangThai !== 'da_huy' &&
+        now !== null &&
+        now > 0 &&
+        paidOn !== null;
+      if (!take && now !== writtenDeal.soBuoi)
         warn('goiHoc', id, 'DEAL_DA_DOI');
       dealsOfStudent.set(studentKey, [
         ...(dealsOfStudent.get(studentKey) ?? []),
         {
           externalId: `lark:deal:${id}`,
           hocVienKey: studentKey,
-          soBuoi: writtenDeal.soBuoi,
-          ngayChot: writtenDeal.ngayMua,
+          soBuoi: take ? now : writtenDeal.soBuoi,
+          ngayChot: take ? paidOn : writtenDeal.ngayMua,
           loai: 'mua',
           action: 'trung',
         },
@@ -939,9 +1012,22 @@ export function lapKeHoach(
       dateVn(f['Ngày update gần nhất về HP']),
     );
     let deals = dealsOfStudent.get(student.externalId) ?? [];
+    const soduKey = `lark:sodu:${student.externalId}`;
+    const writtenSodu = existing.packages?.get(soduKey);
+    // `nap-hoc-phi` replaced his opening package by Deal packages and cancelled it: it is not used again.
+    const converted = writtenSodu?.trangThai === 'da_huy';
+    // He is already in NocoEdu with a balance that did not come from Lark (a merge, also on the runs after it): Lark's
+    // sessions are never added on top of it.
+    const ownBalance =
+      existingStudent?.coSoDu === true &&
+      (student.action === 'ghep' ||
+        (student.action === 'trung' &&
+          !existing.externalIds.goiHoc.has(soduKey) &&
+          existingStudent.coGoiDeal !== true));
     if (
       deals.length > 0 &&
-      existing.externalIds.goiHoc.has(`lark:sodu:${student.externalId}`)
+      !converted &&
+      existing.externalIds.goiHoc.has(soduKey)
     ) {
       // An earlier run already wrote an opening package for him: adding the Deal packages would count his sessions twice.
       warn('goiHoc', student.externalId, 'GOI_CU_LARK_SODU');
@@ -959,31 +1045,21 @@ export function lapKeHoach(
       deals = [];
     }
     let skipWarned = false;
-    if (
-      deals.length > 0 &&
-      student.action === 'ghep' &&
-      existingStudent?.coSoDu
-    ) {
+    if (deals.length > 0 && ownBalance) {
       warn('goiHoc', student.externalId, 'GHEP_BO_QUA_SO_DU');
       skipWarned = true;
       deals = [];
     }
     const usesDeals = deals.length > 0;
     let packageToUse = !usesDeals && opening.ok ? opening.value : null;
-    const soduKey = `lark:sodu:${student.externalId}`;
-    const writtenSodu = existing.packages?.get(soduKey);
+    if (converted) packageToUse = null;
     if (!usesDeals && !opening.ok && !writtenSodu)
       fail('goiHoc', student.externalId, opening.code);
-    if (
-      !usesDeals &&
-      packageToUse &&
-      student.action === 'ghep' &&
-      existingStudent?.coSoDu
-    ) {
+    if (!usesDeals && packageToUse && ownBalance) {
       // A student already in NocoEdu with a package or a balance: Lark's balance is not added on top of it.
       if (!skipWarned) warn('goiHoc', student.externalId, 'GHEP_BO_QUA_SO_DU');
       packageToUse = null;
-    } else if (!usesDeals && !packageToUse && opening.ok) {
+    } else if (!usesDeals && !packageToUse && !converted && opening.ok) {
       warn('goiHoc', student.externalId, 'KHONG_CO_SO_DU');
     }
     if (
@@ -997,19 +1073,21 @@ export function lapKeHoach(
       warn('goiHoc', student.externalId, 'SO_DU_BO_QUA_DA_CO_DEAL');
       packageToUse = null;
     }
-    if (!usesDeals && writtenSodu) {
-      // The opening package an earlier run wrote is never edited: if Lark changed the balance or its date since,
+    if (!usesDeals && writtenSodu && !converted) {
+      // Without `--update` the opening package an earlier run wrote is never edited: if Lark changed the balance or its date since,
       // the plan keeps the written values (what the database holds) and says so.
-      if (
-        !packageToUse ||
-        packageToUse.soBuoi !== writtenSodu.soBuoi ||
-        packageToUse.ngayChot !== writtenSodu.ngayMua
-      )
-        warn('goiHoc', student.externalId, 'SO_DU_LARK_DA_DOI');
-      packageToUse = {
-        soBuoi: writtenSodu.soBuoi,
-        ngayChot: writtenSodu.ngayMua,
-      };
+      if (options.update !== true || !packageToUse) {
+        if (
+          !packageToUse ||
+          packageToUse.soBuoi !== writtenSodu.soBuoi ||
+          packageToUse.ngayChot !== writtenSodu.ngayMua
+        )
+          warn('goiHoc', student.externalId, 'SO_DU_LARK_DA_DOI');
+        packageToUse = {
+          soBuoi: writtenSodu.soBuoi,
+          ngayChot: writtenSodu.ngayMua,
+        };
+      }
     }
     if (usesDeals) {
       goiHoc.push(
@@ -1087,7 +1165,12 @@ export function lapKeHoach(
       ngay: row.ngay,
       trangThai: status,
     }));
-    const recomputed = usesDeals
+    // All his sessions count when he is on Deal packages (also one whose Deal rows are gone from Lark).
+    const allCounted =
+      usesDeals ||
+      converted ||
+      (!packageToUse && existingStudent?.coGoiDeal === true);
+    const recomputed = allCounted
       ? recomputeFromPackages(
           deals.reduce((sum, deal) => sum + deal.soBuoi, 0),
           attendanceInput,
@@ -1132,6 +1215,9 @@ export function lapKeHoach(
         hocVienKey: student.externalId,
         trangThai: status,
         daLamBtvn: numberOf(f2['Làm BTVN']) === 1,
+        ...(textOf(f2['Làm BTVN']) === '' && numberOf(f2['Làm BTVN']) === null
+          ? { daLamBtvnTrong: true }
+          : {}),
         nhanXet: comment ? comment.slice(0, 500) : null,
         yThucDiem: mindfulnessScore(textOf(f2['Ý thức'])),
         tinhVaoSoDu: outcome.tinhVaoSoDu,
@@ -1153,8 +1239,7 @@ export function lapKeHoach(
         : null;
     // A student merged with one that already had a package or a balance keeps it (no package, no deduction is added):
     // the comparison shows the balance he has in NocoEdu, not a 0 that nothing computed.
-    const keepsOldBalance =
-      student.action === 'ghep' && existingStudent?.coSoDu === true;
+    const keepsOldBalance = ownBalance;
     const shown = keepsOldBalance
       ? (existingStudent?.soBuoiConLai ?? 0)
       : recomputed.soBuoiConLai;

@@ -84,6 +84,9 @@ jobs:
           tests/server/edu-nhom-dong-thoi.test.ts
           tests/server/edu-crm-backup.test.ts
           tests/server/edu-lark-import-commit.test.ts
+          tests/server/edu-lark-import-update.test.ts
+          tests/server/edu-lark-import-update-qa.test.ts
+          tests/server/edu-nap-hoc-phi.test.ts
           tests/server/edu-permission-sets.test.ts
           tests/server/authorization-assignment-safety.test.ts
           tests/server/edu-phieu-bao.test.ts

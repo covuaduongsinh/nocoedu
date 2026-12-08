@@ -8,6 +8,8 @@ import {
   ghiNhatKy,
   userExists,
 } from './ghi.js';
+import type { CapNhatKetQua } from './cap-nhat.js';
+import { inBaoCaoHocPhi } from './nap-hoc-phi.js';
 import {
   lapKeHoach,
   nhomLoi,
@@ -43,18 +45,27 @@ export interface ImportOptions {
   readonly commit: boolean;
   readonly userId: string | null;
   readonly delayMs: number;
+  /** `--update`: also edit the rows an earlier run imported. */
+  readonly update?: boolean;
 }
+
+/** 01/01/2027 00:00 in Vietnam (UTC+7): from then on NocoEdu holds the attendance and `--update` is refused. */
+const UPDATE_CLOSED_AT = Date.parse('2027-01-01T00:00:00+07:00');
 
 /**
  * The flags of `edu import-lark`. `--dry-run` is the default; `--dry-run` and `--commit` together are refused, and
  * `--commit` needs `--user` (the person who runs it, written on every row as the creator). Exit code 2 for all of them.
  */
-export function parseImportOptions(flags: {
-  readonly dryRun?: boolean;
-  readonly commit?: boolean;
-  readonly user?: string;
-  readonly delayMs?: number;
-}): ImportOptions {
+export function parseImportOptions(
+  flags: {
+    readonly dryRun?: boolean;
+    readonly commit?: boolean;
+    readonly user?: string;
+    readonly delayMs?: number;
+    readonly update?: boolean;
+  },
+  now: Date = new Date(),
+): ImportOptions {
   if (flags.dryRun && flags.commit)
     throw new LarkImportError(
       'LARK_HAI_CHE_DO',
@@ -64,6 +75,11 @@ export function parseImportOptions(flags: {
     throw new LarkImportError(
       'LARK_THIEU_USER',
       '--commit needs --user <id>: the user who runs the import.',
+    );
+  if (flags.update && now.getTime() >= UPDATE_CLOSED_AT)
+    throw new LarkImportError(
+      'LARK_UPDATE_DA_DONG',
+      '--update is closed since 2027-01-01 (Vietnam time): attendance is marked in NocoEdu and Lark must not overwrite it.',
     );
   const delayMs = flags.delayMs ?? 1200;
   if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > 60_000)
@@ -75,6 +91,7 @@ export function parseImportOptions(flags: {
     commit: flags.commit === true,
     userId: flags.commit ? (flags.user as string).trim() : null,
     delayMs,
+    ...(flags.update ? { update: true } : {}),
   };
 }
 
@@ -294,6 +311,8 @@ export interface ImportReport {
   readonly written?: Readonly<Record<PlanTable, number>>;
   readonly ledgerRows?: number;
   readonly boSung?: number;
+  /** `--update` only: rows edited, left alone, gone from Lark, and the balances moved. */
+  readonly capNhat?: CapNhatKetQua;
 }
 
 export function taoBaoCao(
@@ -398,7 +417,7 @@ export function inBaoCao(report: ImportReport, maxBalanceRows = 200): string[] {
         g.code === 'GOI_CU_LARK_SODU' || g.code === 'DIEM_DANH_CU_KHONG_TRU',
     )
     .reduce((sum, g) => sum + g.count, 0);
-  if (kept > 0)
+  if (kept > 0 && !report.capNhat)
     lines.push(
       '',
       `Học viên đã nhập trước giai đoạn 3 và GIỮ số dư cũ (bỏ qua Deal HP của họ, xem docs/lark/nhap-production.md): ${kept}.`,
@@ -409,7 +428,7 @@ export function inBaoCao(report: ImportReport, maxBalanceRows = 200): string[] {
   if (changed > 0)
     lines.push(
       '',
-      `Deal hoặc số dư trên Lark đã đổi từ lần nhập trước; gói đã ghi KHÔNG được sửa, số dư tính theo giá trị đã ghi: ${changed}.`,
+      `Deal hoặc số dư trên Lark đã đổi từ lần nhập trước; gói đã ghi KHÔNG được sửa${report.capNhat ? ' (Deal không còn cho buổi nào, hoặc thiếu số dư/ngày)' : ''}, số dư tính theo giá trị đã ghi: ${changed}.`,
     );
   lines.push(
     '',
@@ -444,13 +463,101 @@ export function inBaoCao(report: ImportReport, maxBalanceRows = 200): string[] {
         `  … còn ${differing.length - maxBalanceRows} dòng (dùng --json)`,
       );
   }
+  if (report.capNhat) lines.push(...inCapNhat(report, maxBalanceRows));
+  if (report.capNhat?.hocPhi)
+    lines.push(
+      '',
+      'Bước cộng học phí (như `edu nap-hoc-phi`, cùng giao dịch):',
+      ...inBaoCaoHocPhi(
+        { ...report.capNhat.hocPhi, mode: report.mode },
+        maxBalanceRows,
+      ),
+    );
   if (report.sach) lines.push(...inSach(report.sach));
   if (report.thanhToan) lines.push(...inThanhToan(report.thanhToan));
-  if (report.written)
+  if (report.written && report.mode === 'commit')
     lines.push(
       '',
       `Đã ghi: ${PLAN_TABLES.map((t) => `${t} ${report.written?.[t] ?? 0}`).join(', ')}; sổ số dư ${report.ledgerRows ?? 0} dòng; liên kết phụ huynh bổ sung ${report.boSung ?? 0}.`,
     );
+  return lines;
+}
+
+/** The tables of `--update` that are not tables of the plan. */
+const OTHER_TABLES = [
+  'hocVienPhuHuynh',
+  'thanhToan',
+  'sach',
+  'phatSach',
+  'nopSach',
+  'sachHoc',
+] as const;
+
+/** `--update`: new, edited, unchanged and skipped per table; the columns edited; balances; rows gone from Lark. */
+function inCapNhat(report: ImportReport, max: number): string[] {
+  const capNhat = report.capNhat as CapNhatKetQua;
+  const created: Record<string, number> = {
+    ...report.written,
+    thanhToan: report.thanhToan?.ghi?.tao ?? 0,
+    sach: report.sach?.ghi?.tao ?? 0,
+    phatSach: report.sach?.ghi?.phatTao ?? 0,
+    nopSach: report.sach?.ghi?.nopTao ?? 0,
+    sachHoc: report.sach?.ghi?.hocTao ?? 0,
+    hocVienPhuHuynh: report.boSung ?? 0,
+  };
+  const existed: Record<string, number> = {
+    thanhToan: report.thanhToan?.ghi?.trung ?? 0,
+    sach: report.sach?.ghi?.trung ?? 0,
+    phatSach: report.sach?.ghi?.phatTrung ?? 0,
+    nopSach: report.sach?.ghi?.nopTrung ?? 0,
+    sachHoc: report.sach?.ghi?.hocTrung ?? 0,
+  };
+  for (const table of PLAN_TABLES)
+    existed[table] = report.tables[table].trung + report.tables[table].ghep;
+  const lines = [
+    '',
+    'Chế độ cập nhật (--update), bảng: thêm mới | cập nhật | giữ nguyên | bỏ qua',
+  ];
+  for (const table of [...PLAN_TABLES, ...OTHER_TABLES]) {
+    const updated = capNhat.rows.filter((row) => row.table === table).length;
+    const skipped =
+      capNhat.skipped.filter((row) => row.table === table).length +
+      ((report.tables as Record<string, TableTotals>)[table]?.loi ?? 0);
+    lines.push(
+      `  ${table}: ${created[table] ?? 0} | ${updated} | ${Math.max(0, (existed[table] ?? 0) - updated)} | ${skipped}`,
+    );
+  }
+  if (capNhat.rows.length > 0) {
+    lines.push('', 'Dòng được cập nhật (bảng, mã Lark: các trường đổi):');
+    for (const row of capNhat.rows.slice(0, max))
+      lines.push(`  ${row.table} ${row.id}: ${row.fields.join(', ')}`);
+    if (capNhat.rows.length > max)
+      lines.push(`  … còn ${capNhat.rows.length - max} dòng (dùng --json)`);
+  }
+  if (capNhat.skipped.length > 0) {
+    lines.push('', 'Thay đổi KHÔNG áp dụng:');
+    for (const row of capNhat.skipped.slice(0, max))
+      lines.push(`  ${row.table} ${row.id}: ${row.code}`);
+    if (capNhat.skipped.length > max)
+      lines.push(`  … còn ${capNhat.skipped.length - max} dòng (dùng --json)`);
+  }
+  if (capNhat.balances.length > 0) {
+    lines.push('', 'Số dư buổi thay đổi trong lượt này (mã | trước → sau):');
+    for (const row of capNhat.balances.slice(0, max))
+      lines.push(`  ${row.externalCode} | ${row.truoc} → ${row.sau}`);
+    if (capNhat.balances.length > max)
+      lines.push(`  … còn ${capNhat.balances.length - max} dòng (dùng --json)`);
+  }
+  if (capNhat.missing.length > 0) {
+    lines.push(
+      '',
+      'Không còn trên Lark (giữ nguyên trong NocoEdu, KHÔNG xóa):',
+    );
+    for (const group of capNhat.missing)
+      lines.push(
+        `  ${group.table}: ${group.ids.length} dòng: ${group.ids.slice(0, 20).join(', ')}${group.ids.length > 20 ? ' …' : ''}`,
+      );
+  }
   return lines;
 }
 
@@ -553,7 +660,9 @@ export async function chayNhap(
   const existing = await docTrangThaiHienCo(database);
   const plan = lapKeHoach(data, existing, {
     unexcusedAbsenceDeducts: unexcusedAbsenceDeducts(process.env),
+    update: options.update,
   });
+  const capNhat = options.update ? data : undefined;
   // The students the plan holds, new or already in NocoEdu: a payment or a book of anybody else cannot be placed.
   const students = new Set(plan.hocVien.map((row) => row.externalId));
   const sach = lapSach(data, students);
@@ -562,13 +671,16 @@ export async function chayNhap(
     // The dry run runs the write of `--commit` inside a transaction and rolls it back, so "số dư sau nhập" is the
     // balance the commit leaves. Nothing stays, not even the log row. A plan with structural errors is not written.
     let simulation: Simulation = null;
+    let simulated: Awaited<ReturnType<typeof ghiKeHoach>> | undefined;
     if (plan.structural.length === 0) {
       try {
         const result = await moPhongGhi(database, plan, {
           userId: 'dry-run',
           thanhToan,
           sach,
+          capNhat,
         });
+        simulated = result.totals;
         simulation = {
           ok: true,
           soDu: result.soDu,
@@ -579,7 +691,18 @@ export async function chayNhap(
         simulation = { ok: false, hint: identifiersOf(error) };
       }
     }
-    return taoBaoCao(plan, 'dry-run', simulation, thanhToan, sach);
+    const report = taoBaoCao(plan, 'dry-run', simulation, thanhToan, sach);
+    return {
+      ...report,
+      ...(simulated?.capNhat
+        ? {
+            // What the commit would add and edit.
+            written: simulated.written,
+            boSung: simulated.boSung,
+            capNhat: simulated.capNhat,
+          }
+        : {}),
+    };
   }
   const report = taoBaoCao(plan, 'commit', null, thanhToan, sach);
   if (plan.structural.length > 0)
@@ -592,7 +715,12 @@ export async function chayNhap(
   const userId = options.userId as string;
   let result: Awaited<ReturnType<typeof ghiKeHoach>>;
   try {
-    result = await ghiKeHoach(database, plan, { userId, thanhToan, sach });
+    result = await ghiKeHoach(database, plan, {
+      userId,
+      thanhToan,
+      sach,
+      capNhat,
+    });
   } catch (error) {
     // The transaction rolled back. The failure is kept in its own row as codes and identifiers only (no message that
     // could hold a value), and the command names the table or constraint that refused the write.
@@ -630,6 +758,7 @@ export async function chayNhap(
     written: result.written,
     ledgerRows: result.ledgerRows,
     boSung: result.boSung,
+    ...(result.capNhat ? { capNhat: result.capNhat } : {}),
   };
   try {
     await ghiNhatKy(database, {
