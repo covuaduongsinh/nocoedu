@@ -550,10 +550,27 @@ export async function ghiCapNhat(
   }
 
   // Money and books: amounts and days. The package a payment points to is never changed.
+  const holders = await byKey(q, 'eduHocVien');
+  /** True (and reported) when Lark now gives the money to another student than the one it is written for. */
+  const movedMoney = (
+    table: string,
+    id: string,
+    stored: Row,
+    hocVienKey: string,
+  ): boolean => {
+    const student = holders.get(hocVienKey);
+    if (!student || Number(student.id) === Number(stored.hocVienId))
+      return false;
+    skipped.push({ table, id, code: 'TONG_DEAL_DOI_HOC_VIEN' });
+    return true;
+  };
   const payments = await byKey(q, 'eduThanhToan');
   for (const row of options.thanhToan?.rows ?? []) {
     const stored = payments.get(row.externalId);
-    if (stored)
+    if (
+      stored &&
+      !movedMoney('thanhToan', row.externalId, stored, row.hocVienKey)
+    )
       await apply('thanhToan', 'eduThanhToan', row.externalId, stored, {
         soTien: row.soTien,
         ngay: row.ngay,
@@ -585,19 +602,10 @@ export async function ghiCapNhat(
       giaBan: row.giaBanTrong ? undefined : row.giaBan,
     });
   }
-  const bookIds = await byKey(q, 'eduSach');
   const handouts = await byKey(q, 'eduPhatSach');
   for (const row of options.sach?.phat ?? []) {
     const stored = handouts.get(row.externalId);
     if (!stored) continue;
-    // Another book on Lark is not applied (the amount was taken at the old book's price): say so.
-    const book = bookIds.get(`lark:sach:${row.sachKey}`);
-    if (book && Number(book.id) !== Number(stored.sachId))
-      skipped.push({
-        table: 'phatSach',
-        id: row.externalId,
-        code: 'PHAT_SACH_DOI_SACH',
-      });
     // The price is the one of the day the book was handed out: only a new discount changes the amount.
     const price = Number(stored.tienSach) + Number(stored.uuDai);
     const uuDai = row.uuDaiTrong ? Number(stored.uuDai) : row.uuDai;
@@ -616,7 +624,10 @@ export async function ghiCapNhat(
   const bookMoney = await byKey(q, 'eduNopSach');
   for (const row of options.sach?.nop ?? []) {
     const stored = bookMoney.get(row.externalId);
-    if (stored)
+    if (
+      stored &&
+      !movedMoney('nopSach', row.externalId, stored, row.hocVienKey)
+    )
       await apply('nopSach', 'eduNopSach', row.externalId, stored, {
         ngay: row.ngay,
         soTien: row.soTien,
@@ -632,6 +643,39 @@ export async function ghiCapNhat(
   }
 
   return { rows, skipped };
+}
+
+/**
+ * Another book on Lark is not applied to a handout (the amount was taken at the old book's price): say so. Runs after
+ * the books of this run are written, and finds a book as the import does: by record id, else by symbol.
+ */
+export async function timPhatSachDoiSach(
+  q: Query,
+  plan: SachPlan,
+): Promise<DongBoQua[]> {
+  const byRecord = await byKey(q, 'eduSach');
+  const bySymbol = new Map(
+    (await q.selectFrom('eduSach').select(['id', 'kyHieu']).execute()).map(
+      (row) => [asText(row.kyHieu).toLowerCase(), Number(row.id)],
+    ),
+  );
+  const handouts = await byKey(q, 'eduPhatSach');
+  return plan.phat.flatMap((row) => {
+    const stored = handouts.get(row.externalId);
+    const record = byRecord.get(`lark:sach:${row.sachKey}`);
+    const book = record
+      ? Number(record.id)
+      : bySymbol.get(row.kyHieu.toLowerCase());
+    return stored && book !== undefined && book !== Number(stored.sachId)
+      ? [
+          {
+            table: 'phatSach',
+            id: row.externalId,
+            code: 'PHAT_SACH_DOI_SACH',
+          },
+        ]
+      : [];
+  });
 }
 
 /** Price at handout is `tienSach + uuDai`; 0 means the book had none. */

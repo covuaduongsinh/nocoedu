@@ -13,6 +13,7 @@ import {
   type CapNhatKetQua,
   type DongBoQua,
   timPhatSachChuaCoGia,
+  timPhatSachDoiSach,
 } from './cap-nhat.js';
 import type {
   ExistingState,
@@ -768,7 +769,13 @@ export async function ghiTrongGiaoDich(
       rows: updated.rows,
       hocPhi,
       phatSachChuaCoGia: await timPhatSachChuaCoGia(connection.query),
-      skipped: [...skipped, ...updated.skipped],
+      skipped: [
+        ...skipped,
+        ...updated.skipped,
+        ...(options.sach
+          ? await timPhatSachDoiSach(connection.query, options.sach)
+          : []),
+      ],
       missing: await timDongMatTrenLark(connection.query, options.capNhat),
       balances: [...before]
         .flatMap(([key, old]) => {

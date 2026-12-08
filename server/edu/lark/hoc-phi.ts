@@ -389,7 +389,26 @@ export function lapKeHoachHocPhi(
       term,
     ]);
   }
-  const ghepMap = ghepTienVaoKy([...termsOf.values()].flat(), lark.tien);
+  // A payment written for one student that Lark now gives to another is left as it is: it takes no part in matching, so
+  // the other student's term neither holds it nor takes its price.
+  const paymentByKey = new Map(
+    hienCo.thanhToan
+      .filter((row) => row.externalId !== null)
+      .map((row) => [row.externalId as string, row]),
+  );
+  const moved = new Set(
+    lark.tien
+      .filter((payment) => {
+        const written = paymentByKey.get(`lark:tongdeal:${payment.rec}`);
+        const student = hienCo.hocVien.get(payment.hocVienKey ?? '');
+        return written && student && written.hocVienId !== student.id;
+      })
+      .map((payment) => payment.rec),
+  );
+  const ghepMap = ghepTienVaoKy(
+    [...termsOf.values()].flat(),
+    lark.tien.filter((payment) => !moved.has(payment.rec)),
+  );
   const tienOfKy = new Map<string, number>();
   for (const payment of lark.tien) {
     const match = ghepMap.get(payment.rec);
@@ -484,11 +503,6 @@ export function lapKeHoachHocPhi(
 
   // Payments: write the missing ones, and point the written ones of a student with terms at the right term.
   const studentsWithTerms = new Set(termsOf.keys());
-  const paymentByKey = new Map(
-    hienCo.thanhToan
-      .filter((row) => row.externalId !== null)
-      .map((row) => [row.externalId as string, row]),
-  );
   const goiIdOf = (key: string | null): number | null =>
     key === null ? null : (goiByKey.get(key)?.id ?? null);
   const thanhToanMoi: ThanhToanMoi[] = [];
@@ -516,6 +530,14 @@ export function lapKeHoachHocPhi(
 
   for (const payment of lark.tien) {
     addYear(payment.ngay, 'lark', payment.soTien);
+    if (moved.has(payment.rec)) {
+      vanDe.push({
+        id: payment.rec,
+        code: 'TONG_DEAL_DOI_HOC_VIEN',
+        soTien: payment.soTien,
+      });
+      continue;
+    }
     if (payment.hocVienKey === null) {
       vanDe.push({
         id: payment.rec,
