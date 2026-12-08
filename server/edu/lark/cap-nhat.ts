@@ -50,6 +50,8 @@ export interface CapNhatKetQua {
   readonly hocPhi?: BaoCaoHocPhi;
   readonly rows: readonly DongCapNhat[];
   readonly skipped: readonly DongBoQua[];
+  /** Lark handouts holding 0 because the book had no price then: listed for a decision, never filled in. */
+  readonly phatSachChuaCoGia: readonly string[];
   /** Rows of NocoEdu whose Lark record is gone: listed only. */
   readonly missing: readonly { table: string; ids: readonly string[] }[];
   /** Students already in NocoEdu whose balance this run moves. */
@@ -583,10 +585,19 @@ export async function ghiCapNhat(
       giaBan: row.giaBanTrong ? undefined : row.giaBan,
     });
   }
+  const bookIds = await byKey(q, 'eduSach');
   const handouts = await byKey(q, 'eduPhatSach');
   for (const row of options.sach?.phat ?? []) {
     const stored = handouts.get(row.externalId);
     if (!stored) continue;
+    // Another book on Lark is not applied (the amount was taken at the old book's price): say so.
+    const book = bookIds.get(`lark:sach:${row.sachKey}`);
+    if (book && Number(book.id) !== Number(stored.sachId))
+      skipped.push({
+        table: 'phatSach',
+        id: row.externalId,
+        code: 'PHAT_SACH_DOI_SACH',
+      });
     // The price is the one of the day the book was handed out: only a new discount changes the amount.
     const price = Number(stored.tienSach) + Number(stored.uuDai);
     const uuDai = row.uuDaiTrong ? Number(stored.uuDai) : row.uuDai;
@@ -621,6 +632,18 @@ export async function ghiCapNhat(
   }
 
   return { rows, skipped };
+}
+
+/** Price at handout is `tienSach + uuDai`; 0 means the book had none. */
+export async function timPhatSachChuaCoGia(q: Query): Promise<string[]> {
+  return [...(await byKey(q, 'eduPhatSach'))]
+    .filter(
+      ([key, row]) =>
+        key.startsWith('lark:phatsach:') &&
+        Number(row.tienSach) + Number(row.uuDai) === 0,
+    )
+    .map(([key]) => key)
+    .sort();
 }
 
 /**

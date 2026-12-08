@@ -187,28 +187,31 @@ Chạy thử: `node dist/cli/index.js app edu import-lark --update --dry-run`. G
 
 ### Cách khớp dòng
 
-| Bảng NocoEdu           | Khoá                                          | Trường được cập nhật                                                               |
-| ---------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `eduCoSo`              | `lark:coSo:<tên>`                             | không (khoá chính là tên)                                                          |
-| `eduLop`               | mã bản ghi `rec…`                             | tên, cơ sở, HLV                                                                    |
-| `eduLopLich`           | `<rec lớp>:lich`                              | thứ, giờ                                                                           |
-| `eduPhuHuynh`          | `lark:contact:<rec>`                          | họ tên, SĐT, email, Zalo                                                           |
-| `eduHocVien`           | `rec…`                                        | họ tên, ngày và năm sinh, mã cũ, cơ sở, lớp (bỏ nhóm khi đổi lớp), cấp, trạng thái |
-| liên kết học viên – PH | **không có `externalId`**: cặp (học viên, PH) | quan hệ                                                                            |
-| `eduGoiHoc`            | `lark:deal:<rec>`, `lark:sodu:<rec HV>`       | số buổi, ngày mua (chỉ gói còn hiệu lực)                                           |
-| `eduBuoiHoc`           | `lark:buoi:<rec lớp>:<ngày>`                  | bốn trường nội dung buổi                                                           |
-| `eduDiemDanh`          | `rec…`                                        | buổi, trạng thái, BTVN, nhận xét, điểm ý thức, số buổi trừ                         |
-| `eduThanhToan`         | `lark:tongdeal:<rec>`                         | số tiền, ngày, tháng (không đổi gói đã gắn)                                        |
-| `eduSach`              | `lark:sach:<rec>`                             | ký hiệu, tên, giá bìa, giá bán                                                     |
-| `eduPhatSach`          | `lark:phatsach:<rec>`                         | ngày, ưu đãi; tiền sách theo ưu đãi                                                |
-| `eduNopSach`           | `lark:tongdeal-sach:<rec>`                    | ngày, số tiền                                                                      |
-| `eduSachHoc`           | `lark:sachhoc:<học viên>:<sách>`              | trạng thái                                                                         |
+| Bảng NocoEdu           | Khoá                                          | Trường được cập nhật                                                                 |
+| ---------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `eduCoSo`              | `lark:coSo:<tên>`                             | không (khoá chính là tên)                                                            |
+| `eduLop`               | mã bản ghi `rec…`                             | tên, cơ sở, HLV                                                                      |
+| `eduLopLich`           | `<rec lớp>:lich`                              | thứ, giờ                                                                             |
+| `eduPhuHuynh`          | `lark:contact:<rec>`                          | họ tên, SĐT, email, Zalo                                                             |
+| `eduHocVien`           | `rec…`                                        | họ tên, ngày và năm sinh, mã cũ, cơ sở, lớp (bỏ nhóm khi đổi lớp), cấp, trạng thái   |
+| liên kết học viên – PH | **không có `externalId`**: cặp (học viên, PH) | quan hệ                                                                              |
+| `eduGoiHoc`            | `lark:deal:<rec>`, `lark:sodu:<rec HV>`       | số buổi, ngày mua (chỉ gói còn hiệu lực)                                             |
+| `eduBuoiHoc`           | `lark:buoi:<rec lớp>:<ngày>`                  | bốn trường nội dung buổi                                                             |
+| `eduDiemDanh`          | `rec…`                                        | buổi, trạng thái, BTVN, nhận xét, điểm ý thức, số buổi trừ                           |
+| `eduThanhToan`         | `lark:tongdeal:<rec>`                         | số tiền, ngày, tháng (bước cập nhật không đổi gói; bước cộng học phí có thể gắn lại) |
+| `eduSach`              | `lark:sach:<rec>`                             | ký hiệu, tên, giá bìa, giá bán                                                       |
+| `eduPhatSach`          | `lark:phatsach:<rec>`                         | ngày, ưu đãi; tiền sách theo ưu đãi                                                  |
+| `eduNopSach`           | `lark:tongdeal-sach:<rec>`                    | ngày, số tiền                                                                        |
+| `eduSachHoc`           | `lark:sachhoc:<học viên>:<sách>`              | trạng thái                                                                           |
 
 ### Quy tắc
 
 - Ô trống trên Lark giữ giá trị đang có, ở mọi trường: tên và giá sách, ưu đãi, lớp của dòng điểm danh, cấp hiện tại, "Làm BTVN". Lớp mặc định "Lớp kèm / Học bù" không kéo học viên ra khỏi lớp đang học. Riêng ngày có hai cột dự phòng (ví dụ ngày nộp học phí rồi ngày bắt đầu) vẫn lấy cột còn lại.
 - Sách đã phát giữ giá tại lúc phát: đổi giá trên Lark chỉ áp cho lượt phát sau. Chỉ ưu đãi đổi mới làm đổi tiền sách của lượt cũ.
-- Cuối lượt `--update`, trong cùng giao dịch, lệnh chạy luôn bước cộng học phí của `app edu nap-hoc-phi` (xem mục tương ứng); báo cáo, kể cả chạy thử, có phần "Bước cộng học phí". Học viên ghép với hồ sơ nhập tay (giữ số dư cũ) không được cộng.
+- Cuối lượt `--update`, trong cùng giao dịch, lệnh chạy luôn bước cộng học phí của `app edu nap-hoc-phi` (xem mục tương ứng); báo cáo, kể cả chạy thử, có phần "Bước cộng học phí". Chỉ học viên có trong kế hoạch nhập của lượt đó mới được cộng: học viên có dòng bị bỏ (trống tên, trống cơ sở, tình trạng lạ…) hoặc ghép với hồ sơ nhập tay (giữ số dư cũ) không bị đổi số dư, gói hay liên kết thanh toán.
+- Bước cộng học phí **có thể gắn lại** khoản `lark:tongdeal:*` đã ghi sang đúng gói Deal của nó (không đổi số tiền, ngày); số khoản gắn lại hiện ở dòng "Khoản đã có gắn lại kỳ".
+- Đổi "Sách dùng" của một lượt phát sang cuốn khác trên Lark **không** được áp dụng, báo `PHAT_SACH_DOI_SACH`; cần thì sửa tay trong ứng dụng.
+- Lượt phát lúc sách chưa có giá vẫn ghi 0 đồng, không tự điền bù khi Lark có giá; báo cáo liệt kê số lượt và mã Lark để Thầy Tường quyết.
 - Điểm danh bị dời ngày được chuyển sang buổi mới; dòng bị xoá rồi gõ lại trên Lark (cùng học viên, cùng buổi) giữ dòng cũ dưới mã mới, không trừ buổi hai lần.
 - Phụ huynh nhập bằng khoá cũ `lark:ph:<SĐT>` được cập nhật tại chỗ, kể cả khi đổi SĐT (khớp theo con và họ tên). Có hai hồ sơ cùng khớp thì bỏ qua và báo `PH_CU_KHONG_RO`.
 - Từ 00:00 ngày 01/01/2027 (giờ Việt Nam) lệnh từ chối `--update` (`LARK_UPDATE_DA_DONG`, mã thoát 2).

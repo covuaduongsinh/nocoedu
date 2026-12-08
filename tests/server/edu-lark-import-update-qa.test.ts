@@ -5,6 +5,7 @@ import {
   chayNhap,
   inBaoCao,
   parseImportOptions,
+  USAGE_ERROR_CODES,
 } from '../../server/edu/lark/nhap.js';
 import { test } from '../helpers/edu.js';
 import {
@@ -702,4 +703,96 @@ test('H4 two old parents that both fit are neither guessed nor copied', async ({
   const report = await chayNhap(database, fixtureSource(t), commit(userId));
   expect(await count()).toBe(before);
   expect(JSON.stringify(report)).toContain('PH_CU_KHONG_RO');
+});
+
+// QA round 2: the tuition step only touches students the import planned and whose balance it owns.
+for (const [name, column, value] of [
+  ['name cell emptied', 'Học viên', undefined],
+  ['branch cell emptied', 'cơ sở', undefined],
+  ['status not recognised', 'Tình trạng học', 'Giá trị lạ'],
+] as const)
+  test(`I1 merged student left out of the plan (${name}) keeps the manual balance`, async ({
+    database,
+    connection,
+  }) => {
+    const userId = await first(database, connection);
+    const id = Number((await one(connection, 'eduHocVien', IDS.s6)).id);
+    for (const table of [
+      'eduSoDuNhatKy',
+      'eduThanhToan',
+      'eduDiemDanh',
+      'eduGoiHoc',
+    ] as const)
+      await connection.query
+        .deleteFrom(table)
+        .where('hocVienId', '=', id)
+        .execute();
+    await connection.query
+      .updateTable('eduHocVien')
+      .set({ externalId: null, soBuoiConLai: 7 })
+      .where('id', '=', id)
+      .execute();
+    await chayNhap(database, fixtureSource(full()), commit(userId));
+    const t = full();
+    if (value === undefined) delete fields(t, 'hocVien', IDS.s6)[column];
+    else fields(t, 'hocVien', IDS.s6)[column] = value;
+    const report = await chayNhap(database, fixtureSource(t), commit(userId));
+    expect(
+      Number((await one(connection, 'eduHocVien', IDS.s6)).soBuoiConLai),
+    ).toBe(7);
+    expect(report.capNhat?.hocPhi?.ganLai).toBe(0);
+  });
+
+test('I2 a handout moved to another book on Lark is reported, not silently skipped', async ({
+  database,
+  connection,
+}) => {
+  const base = full();
+  base.sach.push({
+    recordId: 'recSach2',
+    fields: {
+      'Ký hiệu sách': 'MAU2',
+      'Tên sách': 'Sách Mẫu 2',
+      'Giá bìa': 60000,
+      'Giá bán cho PH': 50000,
+    },
+  });
+  const userId = await first(database, connection, base);
+  const t = structuredClone(base);
+  fields(t, 'phatSach', 'recPhat1')['Sách dùng'] = link('recSach2');
+  const report = await chayNhap(database, fixtureSource(t), dry);
+  expect(report.capNhat?.skipped).toContainEqual({
+    table: 'phatSach',
+    id: 'lark:phatsach:recPhat1',
+    code: 'PHAT_SACH_DOI_SACH',
+  });
+  expect(inBaoCao(report).join('\n')).toContain(
+    'lark:phatsach:recPhat1: PHAT_SACH_DOI_SACH',
+  );
+  await chayNhap(database, fixtureSource(t), commit(userId));
+  const row = await one(connection, 'eduPhatSach', 'lark:phatsach:recPhat1');
+  const old = await one(connection, 'eduSach', 'lark:sach:recSach1');
+  expect(Number(row.sachId)).toBe(Number(old.id));
+});
+
+test('I3 handouts recorded without a price are listed and not filled in', async ({
+  database,
+  connection,
+}) => {
+  const noPrice = full();
+  delete fields(noPrice, 'sach', 'recSach1')['Giá bán cho PH'];
+  delete fields(noPrice, 'phatSach', 'recPhat1')['Ưu đãi'];
+  const userId = await first(database, connection, noPrice);
+  const report = await chayNhap(database, fixtureSource(full()), dry);
+  expect(report.capNhat?.phatSachChuaCoGia).toEqual(['lark:phatsach:recPhat1']);
+  expect(inBaoCao(report).join('\n')).toContain(
+    'Lượt phát sách đang ghi 0 đồng vì sách chưa có giá (KHÔNG tự điền bù): 1',
+  );
+  await chayNhap(database, fixtureSource(full()), commit(userId));
+  const row = await one(connection, 'eduPhatSach', 'lark:phatsach:recPhat1');
+  expect(Number(row.tienSach)).toBe(0);
+});
+
+test('I4 refusing --update after the cut-off is a usage error (exit code 2)', () => {
+  expect(USAGE_ERROR_CODES).toContain('LARK_UPDATE_DA_DONG');
 });

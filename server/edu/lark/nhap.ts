@@ -39,6 +39,7 @@ export const USAGE_ERROR_CODES: readonly string[] = [
   'LARK_DELAY_SAI',
   'LARK_THIEU_BIEN',
   'LARK_USER_KHONG_TON_TAI',
+  'LARK_UPDATE_DA_DONG',
 ];
 
 export interface ImportOptions {
@@ -540,6 +541,14 @@ function inCapNhat(report: ImportReport, max: number): string[] {
       lines.push(`  ${row.table} ${row.id}: ${row.code}`);
     if (capNhat.skipped.length > max)
       lines.push(`  … còn ${capNhat.skipped.length - max} dòng (dùng --json)`);
+  }
+  if (capNhat.phatSachChuaCoGia.length > 0) {
+    const ids = capNhat.phatSachChuaCoGia;
+    lines.push(
+      '',
+      `Lượt phát sách đang ghi 0 đồng vì sách chưa có giá (KHÔNG tự điền bù): ${ids.length}`,
+      `  ${ids.slice(0, max).join(', ')}${ids.length > max ? ' …' : ''}`,
+    );
   }
   if (capNhat.balances.length > 0) {
     lines.push('', 'Số dư buổi thay đổi trong lượt này (mã | trước → sau):');
