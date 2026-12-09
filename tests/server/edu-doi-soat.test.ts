@@ -502,3 +502,55 @@ test('the session history and the review suggestion check the student first', as
   });
   expect(suggestion.data.goiY).toContain('2026-11');
 });
+
+test('a trial or a gift session counts as attended in the comment hint and the history, never as an absence', async ({
+  testApp,
+  connection,
+}) => {
+  const { hlvA, ids } = await setup(testApp, connection);
+  const q = connection.query;
+  let day = 1;
+  for (const trangThai of ['co_mat', 'hoc_thu', 'tang', 'vang_khong_phep']) {
+    const ngay = `2026-10-${String(day++).padStart(2, '0')}`;
+    await q
+      .insertInto('eduBuoiHoc')
+      .values({
+        lopId: ids.lopA,
+        ngay,
+        gioBatDau: '17:30',
+        gioKetThuc: '19:00',
+        trangThai: 'da_diem_danh',
+      })
+      .execute();
+    const buoi = await q
+      .selectFrom('eduBuoiHoc')
+      .select('id')
+      .where('lopId', '=', ids.lopA)
+      .where('ngay', '=', ngay)
+      .executeTakeFirstOrThrow();
+    await q
+      .insertInto('eduDiemDanh')
+      .values({
+        buoiHocId: Number(buoi.id),
+        hocVienId: ids.hocVienA,
+        trangThai,
+        soBuoiDaTru: trangThai === 'co_mat' ? 1 : 0,
+      })
+      .execute();
+  }
+  const body = { hocVienId: ids.hocVienA, thang: '2026-10' };
+
+  const suggestion = await json(await post(hlvA.session, AI_GOI_Y, body));
+  expect(suggestion.data.thongKe).toMatchObject({
+    tongBuoi: 4,
+    coMat: 3,
+    vang: 1,
+  });
+
+  const history = await json(await post(hlvA.session, LICH_SU, body));
+  expect(history.data.thongKe).toMatchObject({
+    tongBuoi: 4,
+    soBuoiCoMat: 3,
+    soBuoiVang: 1,
+  });
+});
