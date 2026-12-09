@@ -125,10 +125,20 @@ async function sessionScope(query: Query, userId: string) {
     .where('ngay', '>=', addDays(today, -SUBSTITUTE_WINDOW_DAYS))
     .where('ngay', '<=', addDays(today, SUBSTITUTE_WINDOW_DAYS))
     .execute();
+  // An assistant or co-teacher (D3-01b) opens the same sessions in the same window, and nothing else of the class.
+  const assisting = await query
+    .selectFrom('eduBuoiHocGiaoVien')
+    .select(['buoiHocId', 'lopId'])
+    .where('userId', '=', userId)
+    .where('ngay', '>=', addDays(today, -SUBSTITUTE_WINDOW_DAYS))
+    .where('ngay', '<=', addDays(today, SUBSTITUTE_WINDOW_DAYS))
+    .execute();
   return {
     ...own,
-    buoiHocIds: ids(given),
-    givenLopIds: [...new Set(ids(given, 'lopId'))],
+    buoiHocIds: [...new Set([...ids(given), ...ids(assisting, 'buoiHocId')])],
+    givenLopIds: [
+      ...new Set([...ids(given, 'lopId'), ...ids(assisting, 'lopId')]),
+    ],
   };
 }
 
