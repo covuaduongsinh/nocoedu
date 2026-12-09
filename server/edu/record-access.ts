@@ -61,6 +61,7 @@ const SCOPED_COLLECTIONS = [
   'eduXuatDuLieuNhatKy',
   'eduQuy',
   'eduSoQuy',
+  'eduTuongTac',
 ] as const;
 
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -184,8 +185,10 @@ export function registerEduRecordAccess(
         return mode === 'branches' && scope.coSoIds.length
           ? anyOf('coSoId', scope.coSoIds)
           : false;
+      case 'eduTuongTac':
       case 'eduLienHe':
-        // Admissions belong to a branch; a coach (class scope) has no business with a family that has not enrolled.
+        // Admissions and the care log belong to a branch (a column of the row itself, so a row made in this request is
+        // in scope); a coach (class scope) has no business with a family that has not enrolled.
         return mode === 'branches' && scope.coSoIds.length
           ? anyOf('coSoId', scope.coSoIds)
           : false;

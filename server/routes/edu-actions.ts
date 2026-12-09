@@ -650,6 +650,11 @@ export default [
               'The parent is still linked to a student or has a consent on record.',
             );
           }
+          // The care log of the parent goes with it (a foreign key points at the parent).
+          await connection.query
+            .deleteFrom('eduTuongTac')
+            .where('phuHuynhId', '=', id)
+            .execute();
           await connection.query
             .deleteFrom('eduPhuHuynh')
             .where('id', '=', id)

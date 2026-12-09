@@ -1185,6 +1185,35 @@ describeMigration('202612110001_create_edu_buoi_hoc_giao_vien', {
   },
 });
 
+describeMigration('202612110001_create_edu_tuong_tac', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduTuongTac').toExist();
+    // The branch is a column of the row (the data scope filters on it); the person it is about may be any of three.
+    await expectCollection('eduTuongTac').toHaveField('coSoId', {
+      nullable: false,
+    });
+    for (const field of ['lienHeId', 'phuHuynhId', 'hocVienId', 'externalId'])
+      await expectCollection('eduTuongTac').toHaveField(field, {
+        nullable: true,
+      });
+    await expectCollection('eduTuongTac').toHaveIndex(['externalId'], {
+      unique: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduTuongTac').not.toExist();
+  },
+});
+
 describeMigration('202612110002_edu_so_du_dieu_chinh', {
   sources: [
     {

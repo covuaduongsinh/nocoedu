@@ -36,7 +36,6 @@ import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { GenericImportDialog } from './generic-import-dialog.js';
 import {
   createOne,
-  deleteOne,
   post,
   text,
   todayVn,
@@ -46,6 +45,7 @@ import {
   useRows,
 } from './kit.js';
 import { ListPage } from './list-page.js';
+import { CareLogButton } from './tuong-tac/cham-soc.js';
 import { useLienHeCounts } from './tuyen-sinh-counts.js';
 
 const STATUSES = LIEN_HE_STATUSES;
@@ -513,6 +513,11 @@ export default function TuyenSinhPage(): ReactElement {
                               </p>
                             ) : null}
 
+                            <CareLogButton
+                              subject={{ lienHeId: Number(row.id) }}
+                              name={text(row.hoTen)}
+                            />
+
                             {/* Quick pipeline move & action buttons */}
                             {canManage ? (
                               <div className='flex items-center justify-between border-t pt-2.5'>
@@ -697,7 +702,7 @@ export default function TuyenSinhPage(): ReactElement {
           description={t('edu.tuyenSinh.confirmDelete')}
           onClose={() => setRemoving(undefined)}
           onSubmit={async () => {
-            await deleteOne(api, 'lienHe', removing);
+            await post(api, '/lienHe/xoa', { id: removing });
             reload();
           }}
         >
