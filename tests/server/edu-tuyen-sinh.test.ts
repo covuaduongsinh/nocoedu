@@ -110,8 +110,8 @@ test('admissions belong to a branch: its manager works there, nobody else sees t
     values: { trangThai: 'da_chot' },
   });
   expect(edit.status).toBe(200);
-  const del = await post(managerA.session, '/lienHe/deleteOne', {
-    filter: { id: mine?.id },
+  const del = await post(managerA.session, '/lienHe/xoa', {
+    id: mine?.id,
   });
   expect(del.status).toBe(200);
   expect(await count(managerA.session)).toBe(0);

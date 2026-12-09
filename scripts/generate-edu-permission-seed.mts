@@ -60,6 +60,7 @@ const withoutSach = (grants: readonly unknown[]): unknown[] =>
       g.resource.id !== 'edu.kiemTra' &&
       g.resource.id !== 'edu.soQuy' &&
       g.resource.id !== 'edu.bangGia' &&
+      g.resource.id !== 'edu.chamSoc' &&
       g.resource.id !== 'edu.thanhToanHuy'
     );
   });
