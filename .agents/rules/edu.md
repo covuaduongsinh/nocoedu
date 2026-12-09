@@ -189,3 +189,10 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - The substitute reads that session through the scope `edu.mySessions` (`server/edu/record-access.ts`): the coach's classes plus the sessions given to the coach from yesterday to tomorrow (`SUBSTITUTE_WINDOW_DAYS`). Only the coach grants on `edu.buoiHoc` view, `edu.diemDanh` view and record, and `edu.hocVien` view use it; every other coach grant (notes, groups, tests, levels, balances) stays on `edu.myClasses`, so a substitute sees nothing else of the class.
 - The seed `202612100001_edu_my_sessions_grant` applies the change to an existing database; the frozen seed `202611090002` is not regenerated with it (`scripts/generate-edu-permission-seed.mts` strips the scope and actions back out).
 - `/diemDanh/giaoVien?ungVien=1` lists every coach for a person who holds `assignTeacher` (the choices of the dialog).
+
+## Data to complete (`server/edu/du-lieu-thieu.ts`, D1-12)
+
+- `POST /baoCao/duLieuThieu {coSoId?}` returns eight groups with a count and at most 50 sample rows each; `/trangChu/homNay` carries the total as `duLieuThieu` for people who hold `edu.lop` `manage`. It is not a `/baoCao/xem` report: those answer columns and rows, this answers groups.
+- Every group reads through the policy of its own table (students, parents, links, packages, payments); a group whose source the caller may not read is absent from the answer, not zero, and no readable source at all is a 403. Samples carry an id and a label, never a full phone number: the shared-phone group shows the last three digits.
+- Nothing is stored, so a group that needs a date the schema lacks cannot be filtered by it: `cho_xep_lop` counts every waiting student because no column says when the status began.
+- A new group: add it to `GROUPS`, `missingData`, and the `duLieuThieu.*` and `duLieuThieu.hint.*` copy in `client/locales/edu-copy-du-lieu-thieu.ts`.
