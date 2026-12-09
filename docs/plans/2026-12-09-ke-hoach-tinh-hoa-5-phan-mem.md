@@ -1,8 +1,8 @@
 # Kế hoạch bổ sung tinh hoa từ 5 phần mềm vào NocoEdu (09/12/2026)
 
-Mã: COS Công nghệ cấp (đề xuất `PLAN-DSC-EDU-TINHHOA`) · Người viết: Trợ lý · Ngày: 2026-12-09 · Trạng thái: **BẢN NHÁP – chờ Thầy duyệt**.
+Mã: COS Công nghệ cấp (đề xuất `PLAN-DSC-EDU-TINHHOA`) · Người viết: Trợ lý · Ngày: 2026-12-09 · Trạng thái: **Đã chỉnh theo 3 quyết định của chủ nhân (09/12/2026); chờ Thầy duyệt các câu còn mở (mục 10.2)**.
 
-Gốc đối chiếu: nocoedu `main` `4404a94` (09/12/2026). Năm phần mềm để học, chỉ đọc, bản sao nông đã xoá sau khi đọc: covuaduongsinh `b09ea05`, dsc.edu.vn `f3dc444` cùng mã plugin dsc-club trên máy `2b65d8f`, nocofin `976be2d`, nococoach `b58c9cf`, erpchess `bc34654`. Nội dung tính năng lấy từ 4 báo cáo nghiên cứu (mỗi đợt một báo cáo) đã qua 4 phiếu phản biện; mọi điểm phản biện đã được áp vào bản này. Trợ lý đọc thêm bản nocoedu trên máy (`D:/code/nocoedu`, cũ hơn `4404a94`) để theo giọng văn và phát hiện kế hoạch PLAN-DSC-EDU-LOPONE-12 trùng phạm vi (mục 5.5).
+Gốc đối chiếu: nocoedu `main` `4404a94` (09/12/2026). Năm phần mềm để học, chỉ đọc, bản sao nông đã xoá sau khi đọc: covuaduongsinh `b09ea05`, dsc.edu.vn `f3dc444` cùng mã plugin dsc-club trên máy `2b65d8f`, nocofin `976be2d`, nococoach `b58c9cf`, erpchess `bc34654`. Nội dung tính năng lấy từ 4 báo cáo nghiên cứu (mỗi đợt một báo cáo) đã qua 4 phiếu phản biện; mọi điểm phản biện đã được áp vào bản này. Trợ lý đọc kế hoạch PLAN-DSC-EDU-LOPONE-12 và kế hoạch code L1 trên nhánh `origin/feat/lopone-l1` (chỉ đọc, trạng thái `a126022`, 14 commit, chưa có PR). Theo quyết định của chủ nhân ngày 09/12, LOPONE-12 là **gốc**; kế hoạch này chỉ bổ sung phần LOPONE-12 chưa có (mục 5.5).
 
 Tài liệu gồm 10 mục và 2 phụ lục. Phụ lục A là bảng so sánh tính năng × nền tảng kèm tiêu chí chấm; Phụ lục B là tham chiếu nguồn theo từng tính năng.
 
@@ -11,15 +11,27 @@ Tài liệu gồm 10 mục và 2 phụ lục. Phụ lục A là bảng so sánh 
 ## Tóm tắt
 
 - **Mục đích:** NocoEdu tự đứng được khi Thầy so sánh 6 nền tảng rồi chốt một. Học ý tưởng của 5 app, viết lại theo quy ước NocoEdu. Không chuyển dữ liệu, không tắt app nào.
-- **Cách làm:** Cách A, tuần tự 4 đợt: Quản lý–học phí–báo cáo → Tuyển sinh–chăm sóc → HLV hằng ngày → Phụ huynh. Mỗi tính năng là một PR nhỏ có test. Trước Đợt 1 có **Đợt 0**: 4 PR nền và sửa lỗi nhỏ, nên làm ngay.
-- **Quy mô:** 48 tính năng ở 4 đợt chính, cộng 4 PR nền của Đợt 0; tổng 65 PR. Trong đó 18 PR có điều kiện, chỉ làm khi Thầy trả lời câu hỏi mở tương ứng (D4-12 tính là có điều kiện vì đi cùng D4-04). Bỏ 2 tính năng: đồng bộ Lichess và rating Glicko-2.
-- **Hai điểm phải chốt trước khi viết dòng mã đầu tiên của Đợt 1** (CH1, CH2):
-  - PLAN-DSC-EDU-LOPONE-12 (Thầy duyệt 07/12) đặt sổ quỹ và lương HLV trong NocoEdu. Kế hoạch này thì để nocofin lo hai việc đó.
-  - L1 và L3 của LOPONE-12 trùng với hủy phiếu, biên nhận, bảng gói, lịch nghỉ và hộp "hôm nay" ở đây.
+- **Ba quyết định của chủ nhân (09/12/2026) đã áp vào bản này:**
+  1. **LOPONE-12 là gốc.** Kế hoạch này chỉ bổ sung phần LOPONE-12 chưa có. Các mục trùng đã bỏ hoặc gộp (bảng ở mục 5.5): D3-10 và D1-13 vào L1; D1-02 và D1-05a vào L3; D3-02 vào L7. Các tính năng còn lại dựng trên kết quả của L1 (route `POST /trangChu/homNay`, bảng `eduNgayNghi`, buổi hoãn/hủy) và theo các quyết định U1–U5 của LOPONE-12: cộng buổi theo đợt thu, không hoàn tiền khi nghỉ giữa gói, số phiếu theo bộ đếm của LOPONE.
+  2. **Sổ quỹ và lương HLV làm trong NocoEdu** (L2, L5; U5 ngày 07/12). Không còn chỗ nào ghi "để nocofin lo". Giữ ghi chú rủi ro: nocofin nhập `thanhToan` không lọc trạng thái (mục 5.1).
+  3. **Lên production:** mọi PR ghi tiền hoặc ghi buổi (kể cả migration đổi `eduThanhToan`, `eduGoiHoc`, `eduDiemDanh`) chỉ **gộp vào `main` sau lượt nhập Lark ngày 31/12/2026**. PR khác gộp bình thường. Mỗi PR có cột "Gộp khi" (ngay / sau 31/12) ở mục 6; quy tắc đầy đủ ở mục 5.6.
+- **Điều kiện tiên quyết:** nhánh `feat/lopone-l1` (L1 của LOPONE-12, 14 commit, **chưa có PR**) phải được mở PR và **gộp vào `main` trước Đợt 0**. Lý do ở mục 5.5.
+- **Cách làm:** Cách A, tuần tự 4 đợt: Quản lý–học phí–báo cáo → Tuyển sinh–chăm sóc → HLV hằng ngày → Phụ huynh. Mỗi tính năng là một PR nhỏ có test. Trước Đợt 1 có **Đợt 0**: 4 PR nền và sửa lỗi nhỏ.
+- **Quy mô sau khi gộp:** 44 tính năng (tính theo mã gốc, cặp a/b tính một) và 58 PR: 42 PR chắc chắn, 16 PR có điều kiện (chỉ làm khi Thầy trả lời câu hỏi mở tương ứng; D4-12 tính là có điều kiện vì đi cùng D4-04). So với bản nháp đầu (48 tính năng, 65 PR) bớt 7 PR: D1-02a, D1-02b, D1-05a, D1-13, D3-02, D3-10 (gộp vào LOPONE-12) và D1-06b (bỏ vì không hoàn tiền). Bỏ 2 tính năng: đồng bộ Lichess và rating Glicko-2.
+
+| Đợt                         | PR chắc chắn | PR có điều kiện | Cộng   |
+| --------------------------- | ------------ | --------------- | ------ |
+| 0 (nền)                     | 4            | 0               | 4      |
+| 1 Quản lý, học phí, báo cáo | 10           | 3               | 13     |
+| 2 Tuyển sinh, chăm sóc      | 14           | 2               | 16     |
+| 3 HLV dùng hằng ngày        | 6            | 5               | 11     |
+| 4 Trải nghiệm phụ huynh     | 8            | 6               | 14     |
+| **Tổng**                    | **42**       | **16**          | **58** |
+
 - **Không làm chậm DUO-80:**
-  - PR chỉ đọc lên production bất cứ lúc nào.
-  - PR ghi tiền hoặc ghi buổi chỉ lên production sau lượt nhập Lark cuối ngày 31/12/2026.
-  - Không sửa `import-lark` trong đợt 1a (16–31/12).
+  - PR chỉ đọc và PR không ghi tiền hay buổi gộp bình thường.
+  - PR ghi tiền hoặc ghi buổi để mở, chưa gộp, tới hết lượt nhập Lark cuối ngày 31/12/2026.
+  - Không sửa `server/edu/lark/*` trong 16–31/12.
 - **So sánh sau mỗi đợt:** chạy 2 tuần trên bản thật, chấm 9 tiêu chí ở Phụ lục A.2, ghi biên bản `docs/plans/YYYY-MM-DD-ket-qua-so-sanh-dot-<n>.md`.
 
 ---
@@ -28,14 +40,14 @@ Tài liệu gồm 10 mục và 2 phụ lục. Phụ lục A là bảng so sánh 
 
 CLB đang chạy song song nhiều nền tảng quản lý để **so sánh rồi chốt một nền tảng duy nhất**:
 
-| Nền tảng                                    | Vai trò hiện tại                                                                                                  |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| nocoedu (NocoBase template `2.0.0-beta.11`) | App học vụ chính. Đang nhận dữ liệu Lark theo DUO-80; HLV điểm danh trên đó từ 01/01/2027                         |
-| covuaduongsinh (Next.js 15 + Payload 3)     | Monorepo ops/crm/lms/pair/sale/knowledge/fen2pdf. Phủ rộng nhất, nhưng Lark vẫn là gốc, dữ liệu ops chỉ tới 30/05 |
-| dsc.edu.vn (EzyPlatform) + plugin dsc-club  | Gần NocoEdu nhất về nghiệp vụ (FIFO, học bù, bảo lưu, báo cáo nháp rồi công bố)                                   |
-| nocofin (NocoBase 3)                        | Tài chính: sổ quỹ, thu học phí, outbox sang nocoedu. Đã chốt: thù lao HLV về nocofin                              |
-| nococoach (NocoBase 3)                      | Học liệu HLV: FEN/PGN, puzzle, link chấm trên máy chủ, in A4, AI nháp                                             |
-| erpchess (Vite/React + Supabase)            | Thiết kế học phí và tuyển sinh tốt: hoá đơn `/pay/token`, giảm giá, nhắc chống trùng, lead đặt học thử            |
+| Nền tảng                                    | Vai trò hiện tại                                                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| nocoedu (NocoBase template `2.0.0-beta.11`) | App học vụ chính. Đang nhận dữ liệu Lark theo DUO-80; HLV điểm danh trên đó từ 01/01/2027                                                  |
+| covuaduongsinh (Next.js 15 + Payload 3)     | Monorepo ops/crm/lms/pair/sale/knowledge/fen2pdf. Phủ rộng nhất, nhưng Lark vẫn là gốc, dữ liệu ops chỉ tới 30/05                          |
+| dsc.edu.vn (EzyPlatform) + plugin dsc-club  | Gần NocoEdu nhất về nghiệp vụ (FIFO, học bù, bảo lưu, báo cáo nháp rồi công bố)                                                            |
+| nocofin (NocoBase 3)                        | Tài chính: sổ quỹ, thu học phí, outbox sang nocoedu. Sổ quỹ và lương HLV hiện cũng làm trong NocoEdu (LOPONE-12 U5); hai nơi thử song song |
+| nococoach (NocoBase 3)                      | Học liệu HLV: FEN/PGN, puzzle, link chấm trên máy chủ, in A4, AI nháp                                                                      |
+| erpchess (Vite/React + Supabase)            | Thiết kế học phí và tuyển sinh tốt: hoá đơn `/pay/token`, giảm giá, nhắc chống trùng, lead đặt học thử                                     |
 
 NocoEdu đã vững ở lõi học vụ và số buổi:
 
@@ -64,23 +76,26 @@ NocoEdu còn yếu ở bốn chỗ:
 
 ### 2.1 Mục tiêu (đo được)
 
-| #   | Mục tiêu                                                                                                    | Cách đo                                                                                                             |
-| --- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| M1  | Lấp các ô ❌/🟡 của NocoEdu ở Phụ lục A theo đợt (danh sách ở A.4)                                          | Sau mỗi đợt, đếm lại các hàng A–D có bằng chứng (PR, ảnh, test)                                                     |
-| M2  | Mỗi tính năng là một PR nhỏ có test, CI `pnpm check` xanh, chạy cả job Postgres 16 khi chạm phạm vi dữ liệu | 100% PR đã gộp; số PR phải hoàn tác bằng 0                                                                          |
-| M3  | Không làm lệch DUO-80                                                                                       | Lượt nhập Lark cuối 31/12 chạy không lỗi, bảng lệch số dư không phát sinh dòng mới do tính năng của kế hoạch này    |
-| M4  | Không lộ dữ liệu trẻ em                                                                                     | Bộ test cách ly và phạm vi (theo vai, theo gia đình) xanh; log, web push, MCP, AI không có tên hay SĐT (test riêng) |
-| M5  | Có biên bản so sánh sau mỗi đợt                                                                             | 4 biên bản, mỗi biên bản chấm đủ 9 tiêu chí của Phụ lục A.2                                                         |
+| #   | Mục tiêu                                                                                                    | Cách đo                                                                                                                                                                             |
+| --- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | Lấp các ô ❌/🟡 của NocoEdu ở Phụ lục A theo đợt (danh sách ở A.4)                                          | Sau mỗi đợt, đếm lại các hàng A–D có bằng chứng (PR, ảnh, test)                                                                                                                     |
+| M2  | Mỗi tính năng là một PR nhỏ có test, CI `pnpm check` xanh, chạy cả job Postgres 16 khi chạm phạm vi dữ liệu | 100% PR đã gộp; số PR phải hoàn tác bằng 0                                                                                                                                          |
+| M3  | Không làm lệch DUO-80                                                                                       | Không PR nào ghi tiền hoặc ghi buổi nằm trên `main` trước lượt nhập Lark cuối 31/12; lượt đó chạy không lỗi, bảng lệch số dư không phát sinh dòng mới do tính năng của kế hoạch này |
+| M4  | Không lộ dữ liệu trẻ em                                                                                     | Bộ test cách ly và phạm vi (theo vai, theo gia đình) xanh; log, web push, MCP, AI không có tên hay SĐT (test riêng)                                                                 |
+| M5  | Có biên bản so sánh sau mỗi đợt                                                                             | 4 biên bản, mỗi biên bản chấm đủ 9 tiêu chí của Phụ lục A.2                                                                                                                         |
 
 ### 2.2 Không làm
 
 - **Chuyển dữ liệu** giữa các app, hoặc tắt app nào.
-- **Phía quỹ (nocofin lo):** sổ quỹ, phiếu chi, chuyển quỹ, chi phí vận hành, báo cáo lãi lỗ, dòng tiền ròng, **tính thù lao HLV bằng tiền**, tài chính giải đấu. Lưu ý xung đột với LOPONE-12 (CH1).
-- **Tích hợp:** endpoint `tichHop/ghiNhanHocPhi`, `huyHocPhi`, `timHocVien` cho nocofin. Đây là tích hợp, không phải tinh hoa; khi đã chốt nền tảng mới làm, dùng lại service của D1-02a và D1-06a.
+- **Do LOPONE-12 làm, không làm lại ở đây:** sổ quỹ, phiếu chi, chuyển quỹ (L2); lương HLV theo buổi cộng thưởng sĩ số (L5); thu học phí nhiều đợt, bảng gói, quà theo gói, biên nhận, hủy phiếu thu (L3); lịch nghỉ, hoãn/hủy buổi, hộp "hôm nay" (L1); bảo lưu, nghỉ hẳn, danh sách chờ (L4); "Hôm nay của tôi" cho HLV (L7). Bảng đối chiếu ở mục 5.5.
+- **Ngoài phạm vi cả hai kế hoạch:** báo cáo lãi lỗ, dòng tiền ròng, tài chính giải đấu (hiện ở nocofin `finTournaments`).
+- **Tích hợp:** endpoint `tichHop/ghiNhanHocPhi`, `huyHocPhi`, `timHocVien` cho nocofin. Đây là tích hợp, không phải tinh hoa; khi đã chốt nền tảng mới làm, dùng lại service thu đợt của L3 và D1-06a.
 - **Học phí, đã có quy tắc hoặc có kế hoạch khác:**
   - chu kỳ học phí có hạn theo ngày;
   - ghim buổi vào kỳ bằng tay;
   - bảo lưu theo khoảng ngày (đã nằm trong LOPONE-12 L4);
+  - hoàn tiền khi nghỉ giữa gói (LOPONE-12 mục 7 #2 chốt không hoàn tiền; D1-06b đã bỏ);
+  - bảng gói, hủy phiếu, biên nhận, số phiếu (LOPONE-12 L3);
   - trang xem nhật ký kiểm toán;
   - xuất XLSX;
   - ảnh bill đính kèm phiếu thu;
@@ -109,6 +124,7 @@ NocoEdu còn yếu ở bốn chỗ:
   - chia sẻ phiên đăng nhập giữa các app;
   - tài khoản cho học viên;
   - web push cho phụ huynh.
+- **Bỏ theo quyết định 09/12:** D1-06b (không hoàn tiền).
 - **Bỏ sau phản biện:** D3-08 (đồng bộ Lichess, thi đua) và D3-09 (rating Glicko-2). Lý do ở mục 6.4.
 
 ### 2.3 Chống mục tiêu: những điều khiến kế hoạch thất bại dù phần mềm vẫn chạy
@@ -119,7 +135,7 @@ NocoEdu còn yếu ở bốn chỗ:
 | C2  | **Bê mã** của 5 app, kể cả mã MIT, hoặc chép chuỗi giao diện và bố cục đặc trưng                                                          | Diff có khối giống hệt nguồn; thiếu NOTICE                                 |
 | C3  | **Kéo vào giấy phép copyleft:** chessground, chessops, stockfish, `@lichess-org/pgn-viewer`, tournament-pairings, asset Lichess (AGPL)    | CI chặn license đỏ; `pnpm-lock.yaml` có tên bị cấm                         |
 | C4  | **Lộ dữ liệu trẻ em:** HLV thấy lớp khác; phụ huynh thấy con nhà khác; tên hay SĐT trong log, web push, MCP, AI, `/api/ext`               | Test phạm vi thiếu ca "đổi id"; web push có `names`                        |
-| C5  | **Làm chậm hoặc hỏng DUO-80:** sửa `import-lark` trong 16–31/12; ghi tiền hoặc buổi lên production trước lượt nhập cuối, gây lệch hai lần | PR chạm `server/edu/lark/*` trước 01/01                                    |
+| C5  | **Làm chậm hoặc hỏng DUO-80:** sửa `import-lark` trong 16–31/12; ghi tiền hoặc buổi gộp vào `main` trước lượt nhập cuối, gây lệch hai lần | PR chạm `server/edu/lark/*` trước 01/01                                    |
 | C6  | **Hai cách tính cho cùng một con số:** FIFO, "Cần thu", danh sách trạng thái có mặt hoặc vắng                                             | `<= 2` hoặc `['co_mat','hoc_bu']` viết tay; hàm tính kỳ thứ hai            |
 | C7  | **Làm hai lần** với LOPONE-12, PR #61, nocofin                                                                                            | Hai bảng gói, hai sổ hủy phiếu, hai hàng đợi gửi phụ huynh                 |
 | C8  | **Sửa số dư ngoài `moveBalance`; sửa hoặc xoá dòng sổ tiền**                                                                              | `updateOne` trên cột tiền hoặc số buổi                                     |
@@ -167,6 +183,9 @@ Các mục dưới đây là **mặc định cho mọi PR**. Phần tính năng 
 **Tiền và số buổi**
 
 - Số dư chỉ đổi qua `moveBalance`.
+- **Cộng buổi theo đợt thu (LOPONE-12 U1):** buổi của một gói được cộng theo từng đợt thu; mỗi học viên có hai số, "đang học" (`soBuoiConLai`) và "chờ cộng". Mọi tính năng đọc hoặc ghi số buổi dùng service của L3, không viết cách tính thứ hai.
+- **Không hoàn tiền khi nghỉ giữa gói** (LOPONE-12 mục 7 #2).
+- **Số chứng từ** (phiếu thu, chi, chuyển quỹ, đề nghị thu) cấp bằng bộ đếm an toàn trong transaction của L3 (mục 9.1 #4).
 - Quy tắc phân bổ FIFO chỉ nằm ở `server/edu/phan-bo-goi.ts`.
 - "Cần thu" một nguồn: `can-thu.ts`, `balanceBand`, `LOW_BALANCE_THRESHOLD`.
 - Trạng thái có mặt, vắng, miễn trừ chỉ lấy từ `PRESENT_STATUSES`, `ABSENT_STATUSES`, `FREE_STATUSES` hoặc helper của chúng; không viết danh sách tay.
@@ -236,14 +255,18 @@ Các mục dưới đây là **mặc định cho mọi PR**. Phần tính năng 
 
 ## 5. Ranh giới và phối hợp
 
-### 5.1 nocofin
+### 5.1 Sổ quỹ, lương HLV và nocofin
 
-- **nocofin lo:** sổ quỹ, phiếu chi, chuyển quỹ, thù lao HLV bằng tiền (đã chốt), tài chính giải đấu, chi phí marketing thật, đối chiếu số dư tài khoản.
-- **NocoEdu chỉ giữ phía học viên:** gói, phiếu thu có số, hủy phiếu, hủy gói, đề nghị thu, đối soát giao dịch với học viên (nếu CH7 chọn NocoEdu), doanh thu ghi nhận theo buổi.
+- **NocoEdu lo (quyết định 2, theo U5 của LOPONE-12 ngày 07/12):** sổ quỹ, phiếu chi, chuyển quỹ (L2); lương HLV theo buổi cộng thưởng sĩ số, kỳ lương, chi lương thành phiếu chi (L5). Kế hoạch này không làm lại và không đẩy sang nocofin.
+- **EzyERP thử song song** (PLAN-DSC-ERP-13): sổ quỹ và bảng lương NocoEdu có nút xuất CSV theo tháng để đối chiếu; sau thời gian thử Thầy chọn một nơi làm sổ gốc (LOPONE-12 U5).
+- **Phần học viên của kế hoạch này dựng trên L2 và L3:**
+  - đề nghị thu (D1-09a) thu qua service thu đợt của L3 nên tự vào sổ quỹ;
+  - đối soát sao kê (D1-08) khớp giao dịch với học viên rồi ghi phiếu thu của L3;
+  - doanh thu ghi nhận theo buổi (D1-04b) là báo cáo, không phải căn cứ tính lương (lương do L5 tính từ công).
 - **Hợp đồng đọc hiện có:** nocofin đọc `thanhToan`, `goiHoc`, `hocVien`, `coSo`, `lop` qua record API bằng khoá của vai `edu_ke_toan` (nocofin `server/nocoedu/client.ts`, `server/finance/tuition-import.ts`). Vì vậy:
   - Mỗi PR thêm trạng thái hoặc đổi nghĩa cột tiền phải có mục "Tác động lên nocofin" trong mô tả PR.
   - **Không sửa nocofin** trong các PR này, chỉ ghi chú cho lần so sánh.
-  - Hai tác động đã biết: phiếu hủy (D1-02a) và gói hủy (D1-06a) phải được nocofin lọc; `thanhTien` giữ nghĩa "số phải thu sau giảm" (D1-05).
+  - **Rủi ro đã biết, giữ nguyên:** nocofin nhập `thanhToan` **không lọc trạng thái**. Phiếu đã hủy (L3) và gói đã hủy (D1-06a) vì thế vẫn lọt vào báo cáo thu của nocofin cho tới khi nocofin lọc `trangThai='hieu_luc'` và bỏ gói `da_huy`. Thu theo đợt (U1) cũng làm một gói có nhiều dòng `thanhToan`. `thanhTien` giữ nghĩa "số phải thu sau giảm".
 - **Endpoint chưa có:** `tichHop/ghiNhanHocPhi`, `huyHocPhi` theo `nocofin/docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md` **chưa có** trên `main`, nên luồng thu học phí giữa hai app chưa thông. Không làm trong kế hoạch này.
 - **Cần Ops xác nhận:** nocofin có đang chạy không. EDU-14 §2 ghi "không chạy (chỉ còn mã)", còn Phụ lục A hàng E10 ghi "production từ 21/11". Phải rõ điểm này trước khi chấm tiêu chí 4.
 - **Zalo OA:** kế hoạch nocofin (dòng 102) cũng định "nhắc phụ huynh qua Zalo/SMS". Chỉ **một** app được giữ OA (CH19).
@@ -255,19 +278,20 @@ Các mục dưới đây là **mặc định cho mọi PR**. Phần tính năng 
 - Không đồng bộ dữ liệu sang NocoCRM.
 - PR #61 §2 ghi NocoCRM hiện không chạy, nhưng bối cảnh của Thầy nói NocoCRM đang gửi lead: cần Ops xác nhận. Dù thế nào cũng giữ alias.
 - Trùng chức năng với ds-crm (Hôm nay, phản ánh, gộp trùng) và EzyCRM: chấp nhận chạy song song để so sánh.
+- **L6 của LOPONE-12** (lead chốt ở NocoCRM → danh sách chờ) đi qua cùng cổng tiếp nhận D2-03a, không dựng webhook thứ hai.
 
 ### 5.3 DUO-80 (chuyển Larkbase sang NocoEdu)
 
-| Mốc DUO-80                                                                                    | Ràng buộc cho kế hoạch này                                                                                            |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Đợt 1: 10–15/12 nhập Lark                                                                     | Chỉ làm Đợt 0 và PR chỉ đọc                                                                                           |
-| Đợt 1a: 16–31/12, cập nhật Lark hằng tuần đến 31/12                                           | **Không sửa** `server/edu/lark/*`. Nếu cần quy tắc "bỏ qua dòng đã hủy hoặc đã gộp" thì phối hợp DUO-81, không tự sửa |
-| COS Đào tạo hướng dẫn HLV trước 25/12                                                         | N-03 (sửa ngưỡng, đếm có mặt) nên lên production trước 25/12; D3-02 nếu chưa xong thì HLV dùng tab Điểm danh hiện có  |
-| 31/12: lượt nhập cuối                                                                         | Sau mốc này mới lên production: D1-01 loại `khop_lark`, D1-02a, D1-05a, D1-06a, D1-09a, D1-08, D2-05                  |
-| 01/01/2027: HLV điểm danh trên NocoEdu                                                        | D3-01a nên có trước mốc này (CH3); nếu chưa có thì QLCS điểm danh hộ                                                  |
-| Từ 15/01/2027                                                                                 | D1-10 (ghi danh nhiều lớp), nếu có nhu cầu                                                                            |
-| DUO-80 đợt 2: thay 6 tự động hoá Lark bằng bot báo tin                                        | Gộp với D2-08 thành **một** cơ chế nhắc                                                                               |
-| Nhóm C và D của DUO-80 (Tương tác PH, Interaction Lead, Trial lesson, Bài học, Nick Lichess…) | Chỉ xuất lưu trữ. Bảng mới có `externalId` để nhập sau nếu Thầy muốn (CH13)                                           |
+| Mốc DUO-80                                                                                    | Ràng buộc cho kế hoạch này                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Đợt 1: 10–15/12 nhập Lark                                                                     | L1 đã gộp trước Đợt 0; chỉ làm Đợt 0 và PR không ghi tiền hay buổi                                                                                                                                                       |
+| Đợt 1a: 16–31/12, cập nhật Lark hằng tuần đến 31/12                                           | **Không sửa** `server/edu/lark/*`. Nếu cần quy tắc "bỏ qua dòng đã hủy hoặc đã gộp" thì phối hợp DUO-81, không tự sửa                                                                                                    |
+| COS Đào tạo hướng dẫn HLV trước 25/12                                                         | N-03 (sửa ngưỡng, đếm có mặt) nên lên production trước 25/12; màn "Hôm nay của tôi" (L7, gồm phần D3-02) làm sau MVP nên HLV dùng tab Điểm danh hiện có (đã cập nhật bởi L1)                                             |
+| 31/12: lượt nhập cuối                                                                         | Sau mốc này mới **gộp vào `main`** mọi PR ghi tiền hoặc ghi buổi: D1-01, D1-06a, D1-09a, D2-02a, D2-06, D2-05 và các PR phụ thuộc chúng (danh sách đầy đủ ở mục 5.6); L3 của LOPONE-12 theo lịch riêng (từ khoảng 04/01) |
+| 01/01/2027: HLV điểm danh trên NocoEdu                                                        | D3-01a nên có trước mốc này (CH3); nếu chưa có thì QLCS điểm danh hộ                                                                                                                                                     |
+| Từ 15/01/2027                                                                                 | D1-10 (ghi danh nhiều lớp), nếu có nhu cầu                                                                                                                                                                               |
+| DUO-80 đợt 2: thay 6 tự động hoá Lark bằng bot báo tin                                        | Gộp với D2-08 thành **một** cơ chế nhắc                                                                                                                                                                                  |
+| Nhóm C và D của DUO-80 (Tương tác PH, Interaction Lead, Trial lesson, Bài học, Nick Lichess…) | Chỉ xuất lưu trữ. Bảng mới có `externalId` để nhập sau nếu Thầy muốn (CH13)                                                                                                                                              |
 
 ### 5.4 PR #61 (PLAN-DSC-EDU-14)
 
@@ -280,24 +304,80 @@ Các mục dưới đây là **mặc định cho mọi PR**. Phần tính năng 
 - **Phần B (gộp nococoach, ds-knowledge, nocotour vào NocoEdu)** đang hoãn. D3-03, D3-05, D3-06, D3-07 và D2-10b chồng lên đợt 3 của Phần B, nên cần cập nhật PR #61 để không làm hai lần. Bảng Phần B ghi ds-lms "giữ riêng" làm app học viên; điều này đụng D3-06 (CH8).
 - EDU-14 đề xuất dồn các mục L chưa làm của ds-ops về NocoEdu. L04, L06, L08 tương ứng D1-01, D1-02, D1-08.
 
-### 5.5 PLAN-DSC-EDU-LOPONE-12 và PR #42 (phát hiện khi đọc bản trên máy)
+### 5.5 PLAN-DSC-EDU-LOPONE-12 là gốc (quyết định 1, 09/12/2026)
 
-`docs/plans/2026-12-07-ke-hoach-hoc-tu-lopone-dua-vao-nocoedu.md` (Thầy duyệt 07/12, "duyệt luôn và triển khai ngay") và phụ lục `2026-12-08-mau-so-quy-tam-thang-1-2027.md` có trong bản `D:/code/nocoedu`. Trên máy còn thấy nhánh `feat/lopone-l1`. **Chưa đối chiếu được** hai tệp này đã có trên `main` `4404a94` hay chưa. Chỗ trùng:
+`docs/plans/2026-12-07-ke-hoach-hoc-tu-lopone-dua-vao-nocoedu.md` (Thầy duyệt 07/12, "duyệt luôn và triển khai ngay") và `2026-12-07-ke-hoach-code-lopone12-l1.md` nằm trên nhánh `feat/lopone-l1` (chỉ đọc, không sửa). Phụ lục `2026-12-08-mau-so-quy-tam-thang-1-2027.md` chưa thấy trên nhánh này.
 
-| LOPONE-12                                                                                                                                            | Trùng với                                | Cách xử lý đề xuất                                                                                                                                      |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| L1: 4 ô "hôm nay", lịch nghỉ, hoãn/hủy buổi, khoá điểm danh tương lai (bắt đầu 17/12)                                                                | D1-13, D3-10 (bổ sung sau kiểm tra)      | Không làm riêng. D1-13 chỉ thêm các đếm L1 chưa có; D3-10 chỉ làm nếu L1 bị hủy (CH2)                                                                   |
-| L2: sổ quỹ trong NocoEdu, bắt đầu 01/01/2027; L5: lương HLV                                                                                          | Ranh giới "nocofin lo sổ quỹ và thù lao" | **Mâu thuẫn**, Thầy chọn (CH1)                                                                                                                          |
-| L3: thu nhiều đợt, cộng buổi theo đợt (U1), quà gắn gói (U2), biên nhận 80 mm/A5 (U3), hủy phiếu thu gần nhất, bảng gói có ngày hiệu lực (từ ~04/01) | D1-02a/b, D1-05a/b                       | Gộp thành một thiết kế trước khi làm (CH2). Trong khi chờ, D1-02 và D1-05 dùng các quyết định U2, U3 và mặc định "chỉ Quản trị hủy phiếu" của LOPONE-12 |
-| Mục 7 #2: "nghỉ hẳn còn buổi chỉ bảo lưu hoặc không hoàn; không hoàn tiền"                                                                           | D1-06                                    | D1-06 thu hẹp thành hủy gói bán nhầm (D1-06a); D1-06b chỉ làm nếu Thầy đổi quyết định (CH4)                                                             |
-| L4: bảo lưu, nghỉ hẳn, danh sách chờ                                                                                                                 | Đã ngoài phạm vi kế hoạch này            | Không làm ở đây                                                                                                                                         |
-| L7: "Hôm nay của tôi" cho HLV                                                                                                                        | D3-02                                    | Một màn duy nhất (D3-02)                                                                                                                                |
-| §6: số phiếu "không lấy số lớn nhất rồi cộng 1"                                                                                                      | D1-02a                                   | Kế hoạch này chọn khác (mục 9.1) vì bộ đếm lệch sau khôi phục; Dev và COS chốt                                                                          |
+**Nguyên tắc:** LOPONE-12 là gốc. Kế hoạch này chỉ bổ sung phần LOPONE-12 chưa có, dựng trên L1 đã gộp, và theo các quyết định đã chốt của nó:
 
-Thêm hai điểm:
+- U1: cộng buổi theo đợt thu (đợt 1 sau buổi học thử, đợt sau khi số buổi của đợt trước về 0);
+- U2: quà gắn gói, người thu không chọn ưu đãi, không ưu đãi thêm trong MVP;
+- U3: nội dung biên nhận;
+- U4: bảo lưu tối đa 6 tháng, tính cho đợt nộp gần nhất;
+- U5: sổ quỹ và lương HLV làm trong NocoEdu, EzyERP thử song song;
+- U6: sổ quỹ bắt đầu 01/01/2027;
+- mục 7 #2: không hoàn tiền khi nghỉ giữa gói.
 
-- Trên máy có nhánh `feat/edu14-goi-mac-dinh` và `feat/edu14-trang-thai-hoc-vien` (chỉ thấy tên nhánh). Kiểm trùng với D1-05a và D2-06 trước khi làm.
-- **PR #42** (cổng phụ huynh cũ, migration `202611160005`, bảng `eduCongPhuHuynh`) còn mở, lệch xa `main`, và trả cả nhận xét nháp. D4-01 thay thế nó; đề xuất đóng PR #42 (CH22).
+#### Điều kiện tiên quyết: L1 gộp trước Đợt 0
+
+- Nhánh `feat/lopone-l1` (14 commit, `a126022`, **chưa có PR**) phải được **mở PR và gộp vào `main` trước Đợt 0**. Nhánh tách từ `main` cũ (`bdbf829`), cần cập nhật theo `main` hiện tại (`4404a94`, đã có DUO-81, PR #69–#73) và rà xung đột, nhất là `server/edu/lark/ghi.ts` và các test điểm danh.
+- **Lý do:** L1 viết lại các tệp mà Đợt 0 và các PR sau cùng chạm: `client/pages/edu/home.tsx` (N-04), `client/pages/edu/diem-danh/` (N-03, D2-02a), `server/edu/balance.ts` (D1-01). Mọi đợt sau dựng trên `POST /trangChu/homNay`, bảng `eduNgayNghi`, trạng thái buổi `hoan` và `huy`, bảng `eduDiemDanhNhatKy` của L1.
+- **L1 là ngoại lệ có chủ đích của quy tắc "sau 31/12" (mục 5.6):** L1 có 3 migration (`eduDiemDanhNhatKy` mới, cột hoãn/hủy của `eduBuoiHoc`, `eduNgayNghi` mới), không đổi cấu trúc `eduThanhToan`, `eduGoiHoc`, `eduDiemDanh` và không đổi số dư. Lịch gộp L1 theo bản thử Thầy duyệt của LOPONE-12; hai kế hoạch của LOPONE ghi hai mốc khác nhau (22/12 và 29–30/12), COS chốt.
+
+#### Bảng mục trùng → mục LOPONE-12 tương ứng
+
+| Mục của kế hoạch này                            | Mục LOPONE-12 tương ứng                                     | Xử lý                                            | Phần còn lại chuyển cho LOPONE hoặc tính năng khác                                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| D3-10 Lịch nghỉ lễ, hủy/dời buổi                | L1: `eduNgayNghi`, hoãn/hủy buổi, buổi bù                   | **Bỏ**                                           | Dev L1 và QA kiểm đủ các điểm ghi ở mục D3-10                                                                                            |
+| D1-13 Hộp việc cần làm                          | L1: 4 ô "hôm nay", `POST /trangChu/homNay`, checklist cơ sở | **Gộp vào L1**                                   | Ô "dữ liệu cần hoàn thiện" (D1-12) và "đề nghị thu quá hạn" (D1-09a) do PR của hai tính năng đó thêm một dòng đếm vào `/trangChu/homNay` |
+| D1-02a Số phiếu, hủy phiếu                      | L3: hủy phiếu thu gần nhất, số phiếu theo bộ đếm (§6)       | **Gộp vào L3**                                   | Danh sách mọi chỗ cộng tiền phải lọc phiếu hủy, lark `ganLai` và `cap-nhat` bỏ qua phiếu hủy, test khôi phục sao lưu (xem mục D1-02a)    |
+| D1-02b Biên lai, tiền bằng chữ                  | L3: biên nhận 80 mm và A5, nội dung theo U3                 | **Gộp vào L3**                                   | Bộ test đọc số tiền tiếng Việt (xem mục D1-02b)                                                                                          |
+| D1-05a Bảng giá, bán theo bảng giá              | L3: bảng gói có ngày hiệu lực (§6, §7c)                     | **Gộp vào L3**                                   | Tên bảng, chặn nhập giá tự do, chặn ở nhập CSV đa năng (xem mục D1-05a)                                                                  |
+| D3-02 "Buổi hôm nay" trên điện thoại            | L7: "Hôm nay của tôi" cho HLV                               | **Gộp vào L7**                                   | Phần bổ sung (lưu một lần, soạn nhanh, nhận xét) ghi ở mục D3-02                                                                         |
+| D1-06 Hủy gói, hoàn tiền                        | Mục 7 #2 (không hoàn tiền), L4 (nghỉ hẳn)                   | D1-06a **giữ và sửa** cho khớp U1; D1-06b **bỏ** | Hủy gói chỉ trừ phần buổi đã cộng, bỏ các đợt "chờ cộng"                                                                                 |
+| D1-09a, D1-04b, D1-07                           | L3, U1: thu theo đợt, buổi "chờ cộng"                       | **Giữ, sửa cho khớp**                            | D1-09a thu qua service thu đợt của L3; D1-04b tính giá buổi theo đợt; D1-07 tính cả đợt "chờ cộng"                                       |
+| D1-08 Đối soát sao kê, D2-09 chi phí chiến dịch | L2: sổ quỹ, phiếu chi                                       | **Giữ, dựng trên L2/L3**                         | D1-08 ghi phiếu thu qua L3 vào quỹ ngân hàng của L2; D2-09 tham chiếu phiếu chi của L2, không dựng bảng chi phí riêng                    |
+| D3-01a, D3-01b Đổi GV, giờ dạy                  | L5: công HLV tính từ buổi đã dạy                            | **Giữ, nối với L5**                              | `hlvId` thực dạy là đầu vào của công; đổi GV sau khi kỳ lương khóa bị chặn theo quy tắc của L5                                           |
+| D2-03a, D2-02a Cổng tiếp nhận, hẹn học thử      | L4: danh sách chờ; L6: lead chốt → danh sách chờ            | **Phối hợp, không trùng**                        | Một cổng tiếp nhận cho L6 và D2-03a; D2-02a chỉ lo liên hệ đã có lớp để hẹn học thử, danh sách chờ (chưa có lớp) thuộc L4                |
+| A6 Bảo lưu                                      | L4                                                          | Ngoài kế hoạch này                               | —                                                                                                                                        |
+| Số chứng từ (9.1 #4)                            | §6: bộ đếm an toàn trong transaction                        | **Theo LOPONE**                                  | Ghi chú cho Dev L3 về bộ đếm sau khôi phục (mục 9.1 #4)                                                                                  |
+
+**Hai điều Dev L3 cần biết, phát hiện khi đối chiếu:**
+
+1. LOPONE-12 §6 gọi danh mục gói có ngày hiệu lực là `eduGoiHoc`, nhưng `eduGoiHoc` trong `main` hiện là bảng gói **đã bán** của từng học viên (nocofin đọc, `thanhTien` = "số phải thu sau giảm"). Nên đặt tên khác (gợi ý `eduBangGia`) hoặc ghi rõ nếu mở rộng bảng cũ. Kế hoạch này gọi chung là "bảng gói của L3".
+2. Lệnh khôi phục sao lưu không ghi đè dòng trùng id, nên bộ đếm số phiếu có thể thấp hơn số đã khôi phục. Cần một test "khôi phục rồi ghi tiếp vẫn ra đúng số kế tiếp". Quyết định cách đếm theo LOPONE.
+
+**PR #42** (cổng phụ huynh cũ, migration `202611160005`, bảng `eduCongPhuHuynh`) còn mở, lệch xa `main`, và trả cả nhận xét nháp. D4-01 thay thế nó; đề xuất đóng PR #42 (CH22).
+
+Trên máy còn thấy nhánh `feat/edu14-goi-mac-dinh` và `feat/edu14-trang-thai-hoc-vien` (chỉ thấy tên nhánh). Kiểm trùng với L3 (bảng gói) và D2-06 trước khi làm.
+
+### 5.6 Khi nào gộp vào `main` (quyết định 3, 09/12/2026)
+
+- **Ghi tiền:** tạo, sửa, hủy dữ liệu của `eduThanhToan`, `eduGoiHoc`, `eduNopSach`, phiếu thu từ đề nghị thu, sổ quỹ.
+- **Ghi buổi:** đổi `soBuoiConLai`, `eduSoDuNhatKy`, `eduDiemDanh` hoặc trạng thái buổi, qua `moveBalance` hoặc `saveAttendanceRow`.
+- **Migration đổi cấu trúc** các bảng trên cũng tính là ghi tiền hoặc ghi buổi.
+- **PR ghi tiền hoặc ghi buổi chỉ gộp vào `main` sau lượt nhập Lark cuối ngày 31/12/2026.** Trước đó giữ PR mở (có thể ở trạng thái draft), CI xanh, rebase theo `main`; số migration và `BACKUP_VERSION` lấy lúc gộp.
+- **PR khác gộp khi xong QA.** PR phụ thuộc một PR "sau 31/12" cũng chờ; cột "Gộp khi" ghi rõ.
+- **Chạm `server/edu/lark/*`:** không gộp trước 01/01 (C5), nên các PR đó cũng nằm trong nhóm "sau 31/12".
+- **L1 là ngoại lệ có chủ đích** (mục 5.5). L2–L7 của LOPONE-12 theo lịch riêng đã nằm sau 31/12.
+
+| PR chờ tới sau 31/12   | Lý do                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| D1-01                  | ghi buổi (`eduSoDuNhatKy`, `moveBalance`)                                                 |
+| D1-06a                 | ghi tiền và buổi (gói `da_huy`, `moveBalance`); sau L3                                    |
+| D1-09a                 | ghi tiền và buổi qua service thu đợt của L3; sau L3                                       |
+| D1-09b                 | phụ thuộc D1-09a                                                                          |
+| D2-06                  | đổi trạng thái học viên, chạm `lark/cap-nhat.ts` và import                                |
+| D2-02a, D2-02b         | tạo học viên học thử, sổ điểm danh nhận học viên học thử (`eduDiemDanh`); phụ thuộc D2-06 |
+| D2-09                  | phụ thuộc D2-02b                                                                          |
+| D2-05                  | chạm `lark/ghi.ts`                                                                        |
+| D1-05b, D1-08a, D1-08b | có điều kiện; ghi tiền; sau L3 (D1-08 sau cả L2)                                          |
+| D1-06b                 | đã bỏ                                                                                     |
+| D1-10                  | có điều kiện; ghi buổi; chỉ sau 15/01/2027                                                |
+
+Thứ tự gộp gợi ý sau 31/12: L3 của LOPONE-12 trước (nền cho phần học phí) → D1-01 → D1-06a → D1-09a (và D1-09b nếu làm) → D2-06 → D2-02a → D2-02b → D2-09 → D2-05, rồi tới các PR có điều kiện.
+
+PR "ngay" nhưng đáng chú ý: D3-01a đổi `eduBuoiHoc.hlvId` (không đổi số buổi, điểm danh hay tiền, không có migration trên các bảng ở trên); D3-03 ghi `eduBuoiHoc.khungBaiId` của buổi dự kiến. Nếu khi làm hai PR này đụng vào số buổi hoặc điểm danh thì chuyển sang "sau 31/12".
 
 ---
 
@@ -310,11 +390,13 @@ Thêm hai điểm:
   - **[bổ sung sau kiểm tra]**: mục do phản biện phát hiện là còn thiếu;
   - **[chuyển từ Đợt X]**: giữ mã gốc để tra ngược;
   - **[có điều kiện: CHn]**: chỉ làm khi Thầy trả lời câu hỏi mở số n.
+  - **[gộp vào Ln]**: mục trùng với LOPONE-12, đã bỏ PR riêng (mục 5.5); giữ mã gốc để tra ngược.
+- **Gộp khi.** `ngay`: gộp khi xong QA. `sau 31/12`: ghi tiền hoặc ghi buổi, chỉ gộp vào `main` sau lượt nhập Lark cuối (mục 5.6). `sau Ln`: chờ PR của LOPONE-12 (mục 5.5).
 - **Nguồn học** ghi đường dẫn chính; danh sách đủ ở Phụ lục B. Nguồn chỉ để học ý tưởng, viết lại theo quy ước NocoEdu.
 
 ### 6.0 Đợt 0 — PR nền và sửa lỗi (làm ngay, song song DUO-80)
 
-Thứ tự PR: **N-04 → N-03 → N-01 → N-02**.
+**Điều kiện tiên quyết:** `feat/lopone-l1` đã gộp vào `main` (mục 5.5). Thứ tự PR: **N-04 → N-03 → N-01 → N-02**. Cả bốn PR **gộp ngay** (không ghi tiền hay buổi).
 
 #### N-01 · Test chặn: bảng sao lưu, thứ tự FK, dọn liên hệ — S
 
@@ -343,6 +425,7 @@ Thứ tự PR: **N-04 → N-03 → N-01 → N-02**.
   3. `/nhanXet/lichSuBuoiHoc` (khoảng dòng 397) viết cứng hai trạng thái vắng → dùng `ABSENT_STATUSES`.
 - **Test:** `tests/server/edu-nhan-xet.test.ts` (`hoc_thu`, `tang` tính là có mặt); test client của điểm danh dùng ngưỡng chung.
 - **Xong khi:** hai tệp không còn ngưỡng hay danh sách trạng thái viết tay; lên production trước 25/12.
+- **Phụ thuộc:** L1 đã gộp. L1 sửa `diem-danh-tab.tsx`, nên số dòng ở trên là của bản trước L1 và phải tra lại.
 
 #### N-04 · Sửa lỗi tuyển sinh và nhắc việc đang chạy — S
 
@@ -352,30 +435,28 @@ Thứ tự PR: **N-04 → N-03 → N-01 → N-02**.
   3. Web push nhắc học phí gửi tên HV (`names`), nhắc tuyển sinh gửi tên phụ huynh; tên hiện cả trên màn hình khoá → **chỉ gửi số đếm** (`server/edu/reminders.ts`).
 - **Test:** 150 liên hệ đến hạn vẫn hiện đủ; webhook với ghi chú 1.000 ký tự chạy trên Postgres; nội dung web push không có tên (`tests/server/edu-reminders.test.ts`).
 - **Xong khi:** ba lỗi có test tái hiện, chuyển đỏ sang xanh.
+- **Phụ thuộc:** L1 đã gộp. L1 viết lại `home.tsx`; nếu `CallBacks` không còn thì bỏ mục 1.
 
 ### 6.1 Đợt 1 — Quản lý, học phí, báo cáo
 
-Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi tiền lên production sau 31/12):
+Dựng trên L1 (đã gộp) và, với phần học phí, trên L3 của LOPONE-12. Thứ tự PR: PR không ghi tiền hay buổi trước, PR ghi tiền hoặc buổi sau (cột "Gộp khi"; quy tắc ở mục 5.6).
 
-| #   | PR                                          | Cỡ       | Loại                                   | Lên production                         |
-| --- | ------------------------------------------- | -------- | -------------------------------------- | -------------------------------------- |
-| 1   | D1-12 Dữ liệu cần hoàn thiện                | S–M      | chỉ đọc                                | ngay                                   |
-| 2   | D1-03a KPI giữ chân                         | M        | chỉ đọc                                | ngay                                   |
-| 3   | D1-01 Điều chỉnh số buổi                    | M        | ghi buổi                               | ngay; riêng loại `khop_lark` sau 31/12 |
-| 4   | D1-04a Phân bổ FIFO theo lô (nền)           | M        | chỉ đọc                                | ngay                                   |
-| 5   | D1-04b Doanh thu ghi nhận, học phí chưa dạy | M        | chỉ đọc                                | ngay                                   |
-| 6   | D1-03b Tái tục                              | S–M      | chỉ đọc                                | ngay                                   |
-| 7   | D1-07 Dự báo thu                            | M        | chỉ đọc                                | ngay                                   |
-| 8   | D1-13 Hộp việc cần làm                      | S        | chỉ đọc                                | sau khi biết LOPONE L1 (CH2)           |
-| 9   | D1-11 Phiếu báo hàng loạt                   | S–M      | ghi dấu "đã báo"                       | ngay                                   |
-| 10  | D1-02a Số phiếu thu, hủy phiếu              | M–L      | ghi tiền                               | sau 31/12                              |
-| 11  | D1-02b Biên lai và tiền bằng chữ            | M        | chỉ đọc                                | sau D1-02a                             |
-| 12  | D1-05a Bảng giá, bán theo bảng giá          | M        | ghi tiền                               | sau 31/12                              |
-| 13  | D1-06a Hủy gói bán nhầm                     | S–M      | ghi tiền, buổi                         | sau 31/12                              |
-| 14  | D1-09a Đề nghị thu nội bộ                   | M        | ghi tiền                               | sau 31/12                              |
-| —   | D1-05b Mã ưu đãi                            | M        | có điều kiện: CH5                      |                                        |
-| —   | D1-08a, D1-08b Đối soát sao kê              | L (2 PR) | có điều kiện: CH7, CH1                 |                                        |
-| —   | D1-06b Trả buổi, khoản hoàn                 | M        | có điều kiện: CH4 (mặc định không làm) |                                        |
+| #   | PR                                          | Cỡ       | Loại                                           | Gộp khi                 |
+| --- | ------------------------------------------- | -------- | ---------------------------------------------- | ----------------------- |
+| 1   | D1-12 Dữ liệu cần hoàn thiện                | S–M      | chỉ đọc                                        | ngay                    |
+| 2   | D1-03a KPI giữ chân                         | M        | chỉ đọc                                        | ngay                    |
+| 3   | D1-04a Phân bổ FIFO theo lô (nền)           | M        | chỉ đọc                                        | ngay                    |
+| 4   | D1-04b Doanh thu ghi nhận, học phí chưa dạy | M        | chỉ đọc; đọc đợt thu qua `dotThuCuaGoi`        | ngay                    |
+| 5   | D1-03b Tái tục                              | S–M      | chỉ đọc                                        | ngay                    |
+| 6   | D1-07 Dự báo thu                            | M        | chỉ đọc; dùng lịch nghỉ L1, bảng gói L3 khi có | ngay                    |
+| 7   | D1-11 Phiếu báo hàng loạt                   | S–M      | ghi dấu "đã báo" (`eduPhieuBao`)               | ngay                    |
+| 8   | D1-01 Điều chỉnh số buổi                    | M        | ghi buổi                                       | sau 31/12               |
+| 9   | D1-06a Hủy gói bán nhầm                     | S–M      | ghi tiền, buổi                                 | sau 31/12 và sau L3     |
+| 10  | D1-09a Đề nghị thu nội bộ                   | M        | ghi tiền, buổi (qua L3)                        | sau 31/12 và sau L3     |
+| —   | D1-05b Mã ưu đãi                            | M        | có điều kiện: CH5 (mặc định không làm)         | sau 31/12 và sau L3     |
+| —   | D1-08a, D1-08b Đối soát sao kê              | L (2 PR) | có điều kiện: CH7                              | sau 31/12, sau L2 và L3 |
+
+**Đã gộp vào LOPONE-12 (không còn PR riêng):** D1-13 → L1; D1-02a, D1-02b, D1-05a → L3. **Đã bỏ:** D1-06b (không hoàn tiền, CH4 đã trả lời). Chi tiết ở mục 5.5.
 
 Đã chuyển: D1-10 (ghi danh nhiều lớp) sang Đợt 3; phần link công khai của D1-09 (D1-09b) sang Đợt 4.
 
@@ -395,6 +476,8 @@ Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi ti�
   - phụ huynh chưa liên kết HV.
 
   Mỗi nhóm đọc qua policy của bảng nguồn.
+
+  Tổng số đếm của các nhóm cũng hiện thành một ô trên `POST /trangChu/homNay` (L1), qua một dòng đếm thêm vào route đó (D1-13 đã gộp vào L1).
 
 - **Client:** tab trong `/bao-cao`; mỗi dòng có liên kết mở đúng màn sửa.
 - **Quyền:** không thêm. Nhóm nào cần dữ liệu người xem không có quyền đọc (ví dụ nhóm SĐT cần `edu.phuHuynh` view) thì bị ẩn.
@@ -451,7 +534,8 @@ Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi ti�
     - `POST /soDu/daoNguoc {id, lyDo}`: chỉ đảo dòng có `lyDo='dieu_chinh'` và `goiHocId` null. Đảo lần hai trả 409 `EDU_ALREADY_REVERSED`.
     - `POST /soDu/nhatKy {hocVienId}`: đầu ra mới cho bảng sổ (loại, người làm, lúc làm); lý do chỉ trả cho người có `adjust`.
   - Sửa `fromLedger` (`phan-bo-goi.ts:89–105`), vẫn là nơi duy nhất giữ quy tắc: **cặp dòng có `daoNguocId` khử nhau**, không vào phân bổ. Thêm `daoNguocId` vào `LedgerRowInput`, `FIELDS.soDuNhatKy.read` và `loadAllocation`.
-  - Loại `khop_lark` bị tắt bằng cờ tới sau lượt nhập Lark cuối.
+  - Điều chỉnh chỉ đổi số buổi "đang học"; hàng "chờ cộng" của L3 (U1) không bị đụng.
+  - Cả PR **gộp sau 31/12** (ghi buổi, mục 5.6) nên không cần cờ riêng cho loại `khop_lark`.
 - **Client:**
   - Hồ sơ 360°, tab học phí: nút "Điều chỉnh số buổi" (`FormDialog` + `useSubmission`); bảng sổ có nút "Đảo".
   - Báo cáo `soDuAm` thêm liên kết "Mở hồ sơ để điều chỉnh".
@@ -470,7 +554,7 @@ Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi ti�
   - một điều chỉnh mất ≤ 4 chạm từ báo cáo `soDuAm`;
   - sau cặp điều chỉnh–đảo, số dư, phiếu báo và `/goiHoc/chiTiet` không đổi;
   - test xanh trên SQLite và Postgres 16.
-- **Phụ thuộc:** không.
+- **Phụ thuộc:** L1 đã gộp (cùng chạm `balance.ts`). **Gộp khi: sau 31/12.**
 
 #### D1-04a · Phân bổ FIFO theo lô cho toàn CLB (nền) — M
 
@@ -493,27 +577,27 @@ Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi ti�
 
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/operations/teaching-stats.ts`, `apps/ops/src/lib/kpi/compute.ts` (`computeCashflowByLocation`); dsc-club `DscBotReports.java` (`revenueByPackage`).
 - **Server:** `server/edu/doanh-thu-ghi-nhan.ts` (thuần).
-  - **Giá một buổi** = `thanhTien / soBuoi`, chia nguyên; phần dư dồn vào các buổi đầu để tổng khớp đúng `thanhTien`.
+  - **Giá một buổi tính theo từng đợt thu (U1):** phần **học phí** của đợt (không gồm tiền sách; quà và miễn sách không phải tiền thu) chia số buổi của đợt, chia nguyên; phần dư dồn vào các buổi đầu của đợt. Gói chưa có đợt (dữ liệu cũ, trước L3) coi là một đợt duy nhất bằng `thanhTien` toàn gói. Vì thế gói 40 buổi nộp hai đợt có giá buổi khác nhau giữa đợt 1 (3.000.000 / 20) và đợt 2 (2.500.000 / 20). Đọc đợt qua hàm `dotThuCuaGoi` để L3 thêm đợt mà không phải sửa lại.
   - Gói giá 0 (Lark "chưa rõ") gom vào nhóm "chưa rõ giá", chỉ đếm buổi. Dòng `dieu_chinh` dương tính giá 0.
-  - **Nghĩa vụ theo từng gói** = max(0, đã thu − giá trị các buổi đã dạy theo FIFO). Tính trên tiền đã thu, không trên giá bán.
+  - **Nghĩa vụ theo từng gói** = max(0, học phí đã thu − giá trị các buổi đã dạy theo FIFO). Tính trên tiền đã thu, không trên giá bán. **Tiền của các đợt "chờ cộng" tính vào nghĩa vụ** (đã thu, chưa dạy).
   - Hai báo cáo mới: `doanhThuGhiNhan {tuThang, denThang, nhom: coSo|lop|hlv}` và `hocPhiChuaDay {ngay}`. `doanhThu` thêm cột "Ghi nhận".
   - Vượt `MAX_REPORT_ROWS` thì trả `EDU_REPORT_TOO_LARGE`.
-  - Loại phiếu đã hủy khi D1-02a đã có.
-- **Client:** hai loại báo cáo trong `bao-cao.tsx`; cột chồng Thu/Ghi nhận theo tháng; bảng theo lớp hoặc HLV. Trang ghi rõ: **"không phải căn cứ tính thù lao (thù lao thuộc nocofin)"**.
+  - Loại phiếu đã hủy khi L3 đã có (hủy phiếu thu gần nhất).
+- **Client:** hai loại báo cáo trong `bao-cao.tsx`; cột chồng Thu/Ghi nhận theo tháng; bảng theo lớp hoặc HLV. Trang ghi rõ: **"không phải căn cứ tính lương HLV (lương do L5 tính từ công)"**.
 - **Quyền:** gate `edu.thanhToan`, cần thêm `goiHoc`, `soDu`, `diemDanh`, `buoiHoc` view. Quản trị và Kế toán xem tất cả. QLCS xem cơ sở mình, **không có chiều HLV**. HLV nhận 403.
 - **Test:**
-  - Thuần: chia nguyên khớp tổng; gói giá 0; điều chỉnh; gói thu thiếu thì nghĩa vụ ≤ đã thu.
+  - Thuần: chia nguyên khớp tổng; gói giá 0; điều chỉnh; gói thu thiếu thì nghĩa vụ ≤ đã thu; gói 40 nộp hai đợt (3.000.000 + 2.500.000) ghi nhận đúng tổng 5.500.000; đợt "chờ cộng" tính vào nghĩa vụ.
   - Route: phạm vi, xuất CSV có ghi log.
   - Hiệu năng.
 - **Xong khi:**
   - mỗi gói dùng hết có tổng ghi nhận = `thanhTien`;
   - nghĩa vụ không bao giờ vượt số đã thu;
   - Kế toán đối chiếu một tháng thật, ghi kết quả vào biên bản.
-- **Phụ thuộc:** D1-04a.
+- **Phụ thuộc:** D1-04a; khớp với L3 khi L3 thêm đợt thu (test của L3 giữ test của D1-04b xanh). **Gộp khi: ngay.**
 
 #### D1-03b · Tỉ lệ tái tục — S–M
 
-- **Định nghĩa:** tái tục = số gói dùng hết trong kỳ (theo phân bổ theo lô) có gói mua tiếp trong ≤ 30 ngày / số gói dùng hết.
+- **Định nghĩa:** tái tục = số gói dùng hết trong kỳ (theo phân bổ theo lô) có gói mua tiếp trong ≤ 30 ngày / số gói dùng hết. Các đợt thu của cùng một gói (U1) là một gói, không phải gói mua tiếp.
 - **Server:** thêm loại `taiTuc` vào `REPORTS`, gate `edu.goiHoc` + `edu.soDu` view; chia theo tháng và cơ sở.
 - **Quyền:** Quản trị, QLCS, Kế toán. HLV nhận 403.
 - **Test:** thuần (gói Lark `chuyen_so_du`, gói đã hủy, biên 30 ngày) và route.
@@ -528,35 +612,29 @@ Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi ti�
 - **Server:** `server/edu/du-bao-thu.ts` (thuần). **Dùng lại**, không viết cách tính thứ hai:
   - lô-gic sinh buổi của `/buoiHoc/taoTheoLich` (`datesBetween`/`weekdayOf`);
   - quy tắc giá của `/phieuBao/vietQr`: giá của gói gần nhất có giá; gói Lark giá 0 thì không gợi ý tiền;
-  - `DEFAULT_PACKAGE` ở `shared/edu-goi-chuan.ts`, hoặc bảng giá D1-05a khi đã có;
-  - ngày nghỉ nếu LOPONE-12 L1 hoặc D3-10 đã có.
+  - `DEFAULT_PACKAGE` ở `shared/edu-goi-chuan.ts`, hoặc **bảng gói của L3** khi đã có;
+  - **ngày nghỉ của L1** (`eduNgayNghi`; L1 là điều kiện tiên quyết) và buổi `hoan`/`huy`;
+  - **số buổi gồm cả đợt "chờ cộng"** (U1): học viên còn đợt chờ cộng thì ngày hết buổi tính tới hết đợt đó, và số tiền dự kiến là tiền của **đợt kế tiếp chưa thu**.
 
   Route và đầu ra:
   - `POST /hocPhi/duBao {soTuan 1..12, coSoId?, lopId?, trang, limit}`.
   - `/soDu/canhBao` trả thêm `ngayHetBuoi`. HLV xem được ngày; số tiền dự kiến chỉ trả cho người có `edu.goiHoc` + `edu.thanhToan` view.
 
-- **Client:** `/hoc-phi?tab=du-bao` có biểu đồ theo tuần và bảng chi tiết liên kết sang Phiếu báo. Tab Cần thu thêm cột "Dự kiến hết buổi". Trang ghi chú "chưa tính ngày nghỉ" khi chưa có lịch nghỉ.
+- **Client:** `/hoc-phi?tab=du-bao` có biểu đồ theo tuần và bảng chi tiết liên kết sang Phiếu báo. Tab Cần thu thêm cột "Dự kiến hết buổi". Trang ghi chú "chưa tính ngày nghỉ" khi cơ sở chưa nhập lịch nghỉ.
 - **Quyền:** không seed mới.
 - **Test:**
   - Thuần: tuần bắt đầu thứ Hai; lớp không lịch thì ra `null`; lớp 2 buổi/tuần; âm buổi là "quá hạn"; buổi đã sinh sẵn; tháng có 5 tuần.
   - Route: HLV thấy ngày, không thấy tiền.
 - **Xong khi:** sau 4 tuần chạy thật, so dự báo tuần 1 với thực tế và ghi tỉ lệ đúng vào biên bản Đợt 1.
-- **Phụ thuộc:** không (dùng D1-05a nếu đã có).
+- **Phụ thuộc:** L1 (ngày nghỉ); bảng gói của L3 khi đã có. **Gộp khi: ngay.**
 
-#### D1-13 · Hộp "việc cần làm" theo vai trên trang chủ — S [bổ sung sau kiểm tra]
+#### D1-13 · Hộp "việc cần làm" theo vai trên trang chủ — **đã gộp vào LOPONE-12 L1** [bổ sung sau kiểm tra]
 
-- **Mục đích:** một khối đếm việc theo vai:
-  - sắp hết buổi chưa báo;
-  - số dư âm;
-  - buổi chưa điểm danh;
-  - dữ liệu thiếu (D1-12);
-  - đề nghị thu quá hạn (khi có D1-09a).
+- **Không còn PR riêng.** L1 đã có `POST /trangChu/homNay` (4 ô "hôm nay", lịch hôm nay, checklist cơ sở); làm khối thứ hai sẽ thành hai khối (mục 5.5).
+- **Phần còn thiếu ở L1** thêm bằng PR của tính năng nguồn, mỗi lần một dòng đếm vào `/trangChu/homNay`, chỉ trả số đếm, mỗi ô chỉ hiện khi người xem đọc được nguồn:
+  - dữ liệu cần hoàn thiện (D1-12);
+  - đề nghị thu quá hạn (D1-09a).
 - **Học từ:** covuaduongsinh ops `lib/staff-queues.ts` (chỉ trả số đếm, đọc qua quyền của từng bảng).
-- **Phối hợp:** LOPONE-12 L1 đã có "4 ô hôm nay" (CH2). Gộp vào cùng khối; không làm hai khối.
-- **Server:** mở rộng `/trangChu/tomTat`, không thêm route. Chỉ trả số đếm.
-- **Quyền:** mỗi ô chỉ hiện khi người xem đọc được nguồn. HLV chỉ thấy ô buổi chưa điểm danh.
-- **Test:** đếm theo vai; ô bấm ra danh sách đã lọc sẵn.
-- **Xong khi:** mỗi ô dẫn tới đúng danh sách lọc sẵn; không có tên trong số liệu trả về.
 
 #### D1-11 · Phiếu báo hàng loạt từ tab Cần thu — S–M [bổ sung sau kiểm tra]
 
@@ -569,96 +647,33 @@ Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi ti�
 - **Test:** chọn nhiều; không đánh dấu trùng trong cùng ngày và kỳ; HLV không thấy nút.
 - **Xong khi:** báo 30 HV mất ≤ 5 phút (đo khi dùng thử); không HV nào bị đánh dấu hai lần.
 
-#### D1-02a · Số phiếu thu và hủy phiếu có lý do — M–L
+#### D1-02a · Số phiếu thu và hủy phiếu có lý do — **đã gộp vào LOPONE-12 L3** (M–L)
 
-- **Mục đích:** `eduThanhToan` không có số phiếu và không hủy được; ghi nhầm hiện chỉ sửa bằng DB. Đây là nền cho D1-06a, D1-08 và D1-09a. Trùng LOPONE-12 L3 nên phải gộp thiết kế (CH2).
-- **Học từ:**
-  - covuaduongsinh `apps/ops/src/collections/Payments.ts`, `apps/ops/src/lib/payments/void.ts`, `apps/ops/src/lib/codes/field.ts`;
-  - erpchess `supabase/migrations/20261026000021_billing.sql`;
-  - nocofin `database/main/migrations/202611220003_create_tuition.ts`.
-- **Dữ liệu:** migration `<ngày>_edu_thanh_toan_phieu` thêm vào `eduThanhToan`:
-  - `soPhieu` string(20) null, unique;
-  - `trangThai` string(16) not null, mặc định `hieu_luc` (`hieu_luc|da_huy`);
-  - `lyDoHuy`, `huyBoiId`, `huyLuc`;
-  - `goiSnapshot` json;
-  - index `trangThai`.
+- **Không còn PR riêng** (mục 5.5). L3 làm hủy **phiếu thu gần nhất của học viên** có lý do, số phiếu bằng bộ đếm an toàn trong transaction, trả lại số buổi đã cộng qua `moveBalance`. Chỉ Quản trị hủy phiếu (LOPONE-12 §7c).
+- **Yêu cầu chuyển cho Dev L3** (rút từ thiết kế cũ của D1-02a, còn đúng):
+  - Cột mới của `eduThanhToan`: trạng thái `hieu_luc` hoặc `da_huy`, lý do hủy, người hủy, lúc hủy, ảnh chụp gói lúc bán. Khoản cũ và khoản nhập từ Lark để số phiếu null, hiển thị `#id`.
+  - Một helper `ACTIVE_PAYMENT` dùng cho **mọi** chỗ cộng tiền, kèm một test liệt kê mọi nơi cộng `eduThanhToan` để không sót: `paidFor` (`edu-hoc-phi.ts`), `doanhThu` (`bao-cao.ts`), `tongDaThanhToan` (`edu-doi-soat.ts`), `cacLanNop` của `hoSo360`, `thanhToanTableSource` (`edu-table-views.ts`), tool AI `edu_can_thu_hoc_phi`, `/hocPhi/xuatCsv`.
+  - Hủy đúng một lần: một `UPDATE` có điều kiện, bên thua trả 409; không có "bỏ hủy".
+  - `lark/nap-hoc-phi.ts` (`ganLai`) và `lark/cap-nhat.ts` phải bỏ qua dòng `da_huy`: phối hợp DUO-81; chỉ cho hủy khoản có `externalId` sau 31/12.
+  - Số phiếu đúng sau khi **khôi phục bản sao lưu** (mục 5.5, điều 2); hai khoản ghi đồng thời không trùng số, trên SQLite và Postgres.
+  - Mục "Tác động lên nocofin" trong mô tả PR (mục 5.1).
+- **Học từ:** covuaduongsinh `apps/ops/src/collections/Payments.ts`, `apps/ops/src/lib/payments/void.ts`, `apps/ops/src/lib/codes/field.ts`; erpchess `supabase/migrations/20261026000021_billing.sql`; nocofin `database/main/migrations/202611220003_create_tuition.ts`.
 
-  **Không dùng bảng bộ đếm.** Số `BL-YYYY-NNNNN` cấp dưới khoá `edu:chung-tu` theo số lớn nhất trong năm + 1, có unique chặn trùng. Như vậy vẫn đúng sau khi khôi phục bản sao lưu (mục 9.1). Tiền tố `BL` để không trùng `PT-YYYY-NNNN` của nocofin. Khoản cũ và khoản nhập từ Lark để `soPhieu` null, hiển thị `#id`.
+#### D1-02b · Biên lai in và số tiền bằng chữ — **đã gộp vào LOPONE-12 L3** (M)
 
-- **Server:**
-  - Cấp số ở mọi đường tạo `eduThanhToan`:
-    - `/thanhToan/ghiNhan`;
-    - nhập CSV đa năng (`edu-import-universal.ts:694`): cấp số, hoặc ghi rõ để null.
-  - Phía Lark: `lark/nap-hoc-phi.ts:385–391` (`ganLai`) và `lark/cap-nhat.ts` (`--update`, khoảng dòng 567–580) phải bỏ qua dòng `da_huy`. Phối hợp DUO-81, **không tự sửa trước 01/01**. Vì vậy chỉ cho hủy khoản có `externalId` sau 31/12.
-  - `POST /thanhToan/huy {id, lyDo 5..500}`: một `UPDATE` có điều kiện `trangThai='hieu_luc'`; bên thua trả 409 `EDU_ALREADY_VOIDED`. Không có "bỏ hủy". Mặc định của LOPONE-12 là chỉ hủy phiếu hiệu lực gần nhất của HV; giữ quy tắc này trừ khi CH2 đổi.
-  - Helper `ACTIVE_PAYMENT` ở `server/edu/thanh-toan.ts`, áp cho **mọi** chỗ cộng tiền:
-    - `paidFor` (`edu-hoc-phi.ts`);
-    - `doanhThu` (`bao-cao.ts:171`);
-    - `tongDaThanhToan` (`edu-doi-soat.ts`);
-    - `cacLanNop` của `hoSo360` (hiện gạch ngang phiếu hủy);
-    - `thanhToanTableSource` (`edu-table-views.ts`);
-    - tool AI `edu_can_thu_hoc_phi`;
-    - `/hocPhi/xuatCsv`.
-  - Nếu LOPONE-12 U1 (cộng buổi theo đợt thu) được làm, quy tắc "hủy phiếu thì trừ lại buổi của đợt" thuộc L3, không thuộc PR này.
-- **Client:** tab Sổ thu chi (`hoc-phi.tsx`) và hồ sơ 360° thêm cột Số phiếu, nhãn "Đã hủy", nút "Hủy phiếu" (dialog bắt buộc lý do). Chuỗi trong `edu-copy-phieu-thu.ts`.
-- **Quyền:** action `void` trên `edu.thanhToan` (scope data). Mặc định chỉ Quản trị, theo mặc định LOPONE-12 đã duyệt. Kế toán và QLCS chờ CH6.
-- **Tích hợp:** tác động lên nocofin: cột mới tương thích ngược, nhưng nocofin phải lọc `trangThai='hieu_luc'`, nếu không phiếu hủy vẫn nằm trong báo cáo thu của nocofin.
-- **Test:** `tests/server/edu-phieu-thu.test.ts`:
-  - số phiếu liên tiếp, không trùng khi hai khoản ghi đồng thời, trên cả SQLite và Postgres;
-  - **khôi phục bản sao lưu rồi ghi tiếp vẫn đúng số kế tiếp**;
-  - hủy đúng một lần; 401/403/404;
-  - phiếu hủy không vào `doanhThu`, `/doiSoat/tongQuan`, `paidFor`, CSV, tool AI;
-  - ghi lại khoản đúng sau khi hủy không dính `EDU_OVERPAYMENT`;
-  - một test liệt kê mọi nơi cộng `eduThanhToan` để không sót.
-- **Xong khi:** không còn chỗ cộng `eduThanhToan` mà không qua `ACTIVE_PAYMENT` (test liệt kê xanh); test xanh trên hai CSDL.
-- **Phụ thuộc:** không.
-
-#### D1-02b · Biên lai in và số tiền bằng chữ — M
-
-- **Mục đích:** phụ huynh xin biên lai. Một lần nộp thường gồm cả học phí và tiền sách (gói 10/20 buổi kèm 200.000đ sách, ghi ở `eduNopSach`).
-- **Nội dung in:**
-  - theo LOPONE-12 U3: họ tên HV, họ tên phụ huynh, SĐT;
-  - tên CLB, số phiếu, ngày thu, gói, số tiền bằng số và bằng chữ, hình thức thu, người thu;
-  - **gộp dòng `eduNopSach` cùng ngày, cùng HV**;
-  - dấu "ĐÃ HỦY" khi phiếu đã hủy;
-  - khổ A5 và 80 mm.
+- **Không còn PR riêng.** L3 làm biên nhận khổ 80 mm và A5, nội dung theo U3: họ tên học viên, họ tên phụ huynh, số điện thoại; tên CLB, số phiếu, ngày thu, gói và đợt, số tiền bằng số và bằng chữ, hình thức thu, người thu; dấu "ĐÃ HỦY" khi phiếu đã hủy.
+- **Chuyển cho Dev L3:** bộ test đọc số tiền tiếng Việt `server/edu/doc-so-tien.ts` (0; 1.500.000; 5.500.000; số có "linh", "mốt", "lăm"; hàng tỷ); in từng dòng học phí, tiền sách, quà (thành tiền 0 đ) theo LOPONE-12 §7c; gộp dòng tiền sách cùng ngày, cùng học viên.
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/payments/receipt-html.ts`, `money-words.ts`, `apps/ops/src/app/phieu-thu/[id]/in/route.ts`.
-- **Server:** `POST /thanhToan/bienLai {id}` trả dữ liệu in. `server/edu/doc-so-tien.ts` (thuần) đọc số tiền tiếng Việt.
-- **Client:** `PrintSheet` (`data-print-sheet`, `BodyPortal`), màu cố định; nút "In biên lai" ở Sổ thu chi và hồ sơ 360°. Tiền bằng chữ chỉ có ở bản tiếng Việt.
-- **Quyền:** `edu.thanhToan` view (Quản trị, QLCS theo cơ sở, Kế toán).
-- **Test:** `tests/server/edu-doc-so-tien.test.ts` (0; 1.500.000; 5.500.000; số có "linh", "mốt", "lăm"; hàng tỷ); route; Playwright bản in A5 (tuỳ chọn).
-- **Xong khi:** Kế toán in thử 10 biên lai thật và xác nhận đủ nội dung; bộ ca đọc số tiền xanh.
-- **Phụ thuộc:** D1-02a.
 
-#### D1-05a · Bảng giá gói và bán gói theo bảng giá — M
+#### D1-05a · Bảng giá gói và bán gói theo bảng giá — **đã gộp vào LOPONE-12 L3** (M)
 
-- **Mục đích:** giá gói đang viết cứng (`STANDARD_PACKAGES` trong `shared/edu-goi-chuan.ts`, **chỉ** dùng ở `client/pages/edu/hoc-phi.tsx` cho nút chọn sẵn và gợi ý tiền sách); đổi giá phải deploy. `/goiHoc/taoMoi` nhận số buổi và đơn giá tự do.
-- **Phối hợp:** LOPONE-12 §7c (bảng gói có ngày hiệu lực, quà gắn gói, gói 40 nộp hai đợt) và nhánh `feat/edu14-goi-mac-dinh`. Chỉ được có **một** danh mục gói (CH2).
-- **Học từ:**
-  - erpchess `20261026000021_billing.sql` (`plans`, `plan_prices`), `apps/web/src/routes/a.$slug.billing.plans.tsx`;
-  - covuaduongsinh `apps/ops/src/collections/TuitionPackages.ts`;
-  - nocofin `202611220003_create_tuition.ts`;
-  - dsc-club `DscTuitionPackage.java`.
-- **Dữ liệu:** migration `<ngày>_create_edu_bang_gia`:
-  - bảng `eduBangGia` (id, `ma` unique, `ten`, `soBuoi`, `donGia`, `tienSachGoiY`, `coSoId` null, `trangThai hoat_dong|an`, `thuTu`). Nếu gộp với LOPONE-12 thì thêm `hieuLucTu`, quà, số ngày hạn;
-  - `eduGoiHoc` thêm `bangGiaId`, `tenGoi`, `tamTinh`, `giamGia` (mặc định 0);
-  - **`thanhTien` giữ nghĩa "số phải thu sau giảm"**;
-  - seed `GOI-10/20/40` theo `STANDARD_PACKAGES` nếu chưa có;
-  - `eduBangGia` đặt trước `eduGoiHoc` trong `BACKUP_TABLES`.
-- **Server:**
-  - Record API `bangGia` qua exposure trong `edu-data.ts`. Composite `edu.bangGia` (view/manage) là danh mục toàn cục, dùng `allRecords` như `eduSach`.
-  - `/goiHoc/taoMoi` nhận `bangGiaId`; máy chủ tự tính đơn giá và thành tiền.
-  - Nhập số buổi hay giá tự do chỉ dành cho action `edu.goiHoc customPrice` (CH5). **Nhập CSV đa năng** (`edu-import-universal.ts:640–691`) cũng phải theo bảng giá hoặc cần `customPrice`.
-- **Client:** trang `/bang-gia` (nhóm Danh mục, `DataTable`). Dialog bán gói chọn từ bảng giá, không sửa tại ô. Hồ sơ 360° hiện tên gói. Phiếu báo và VietQR không dùng `STANDARD_PACKAGES` nên không đổi.
-- **Quyền:** view cho Quản trị, QLCS, Kế toán (tất cả); manage cho Quản trị, Kế toán. HLV không có.
-- **Tích hợp:** nocofin đọc `eduGoiHoc`; cột mới tương thích ngược, nghĩa `thanhTien` không đổi.
-- **Test:**
-  - Máy chủ bỏ qua tiền do client gửi;
-  - chặn `customPrice` ở cả dialog lẫn nhập CSV;
-  - trùng mã trả 409;
-  - seed quyền, migration, sao lưu round-trip, test client dialog bán gói.
-- **Xong khi:** đổi giá không cần deploy; gói đã bán không đổi khi đổi giá; người không có `customPrice` không gõ được giá.
-- **Phụ thuộc:** không.
+- **Không còn PR riêng, và kế hoạch này không tạo `eduBangGia`:** L3 có bảng gói có ngày hiệu lực (LOPONE-12 §6 và §7c: số buổi, học phí, tiền sách, quà, hạn nộp đợt).
+- **Chuyển cho Dev L3:**
+  - **Tên bảng:** LOPONE-12 §6 gọi danh mục là `eduGoiHoc`, nhưng `eduGoiHoc` hiện là bảng gói **đã bán** của từng học viên (nocofin đọc). Chọn tên khác (gợi ý `eduBangGia`) hoặc ghi rõ nếu mở rộng bảng cũ; giữ nghĩa `thanhTien` = "số phải thu sau giảm".
+  - Máy chủ tự tính đơn giá và thành tiền theo bảng gói, bỏ qua tiền do client gửi. Nhập số buổi hay giá tự do chỉ dành cho action riêng `customPrice` (CH5; mặc định không cấp). **Nhập CSV đa năng** (`edu-import-universal.ts`) cũng phải theo bảng gói hoặc cần `customPrice`.
+  - Trang `/bang-gia` (nhóm Danh mục, `DataTable`): đề xuất xem cho Quản trị, QLCS, Kế toán; sửa cho Quản trị, Kế toán; HLV không có.
+  - Test: gói đã bán không đổi khi đổi bảng giá; người không có `customPrice` không gõ được giá.
+- **Học từ:** erpchess `20261026000021_billing.sql` (`plans`, `plan_prices`), `apps/web/src/routes/a.$slug.billing.plans.tsx`; covuaduongsinh `apps/ops/src/collections/TuitionPackages.ts`; nocofin `202611220003_create_tuition.ts`; dsc-club `DscTuitionPackage.java`.
 
 #### D1-06a · Hủy gói bán nhầm — S–M
 
@@ -667,15 +682,15 @@ Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi ti�
 - **Học từ:** covuaduongsinh `apps/ops/src/collections/Refunds.ts`; erpchess `billing.sql` (`void_invoice` chỉ khi hoá đơn đang mở).
 - **Server:**
   - `POST /goiHoc/huy {goiHocId, lyDo}`.
-  - Điều kiện: gói chưa bị trừ buổi nào (theo phân bổ) **và** mọi phiếu thu của gói đã hủy (D1-02a).
-  - Trong một transaction, có mutex theo HV: đặt `da_huy` và gọi `moveBalance(−soBuoi, 'huy_goi')`. `BalanceReason` thêm `huy_goi`.
+  - Điều kiện: gói chưa bị trừ buổi nào (theo phân bổ) **và** mọi phiếu thu của gói đã hủy (L3).
+  - Trong một transaction, có mutex theo HV: đặt `da_huy`, gọi `moveBalance(−(số buổi đã cộng của gói), 'huy_goi')` và **bỏ khỏi hàng "chờ cộng"** các đợt chưa cộng (U1). `BalanceReason` thêm `huy_goi`.
   - Chặn gói `lark:*` trước 31/12.
 - **Client:** nút "Hủy gói" trên từng kỳ ở hồ sơ 360°, chỉ hiện khi đủ điều kiện.
 - **Quyền:** action `void` trên `edu.goiHoc`: Quản trị; Kế toán và QLCS chờ CH6.
 - **Tích hợp:** nocofin phải bỏ gói `da_huy` (ghi chú).
 - **Test:** gói đã trừ buổi trả 400; còn phiếu hiệu lực trả 400; trạng thái, số dư và dòng sổ ghi cùng transaction; hồi quy phân bổ, phiếu báo, `/goiHoc/chiTiet`.
 - **Xong khi:** hủy một gói bán nhầm ≤ 3 chạm sau khi đã hủy phiếu; số dư trở về như trước khi bán.
-- **Phụ thuộc:** D1-02a.
+- **Phụ thuộc:** L3 (hủy phiếu thu, đợt thu). **Gộp khi: sau 31/12 và sau L3.**
 
 #### D1-09a · Phiếu đề nghị thu nội bộ — M
 
@@ -685,9 +700,9 @@ Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi ti�
   - covuaduongsinh `apps/ops/src/collections/TuitionNotices.ts`, `apps/ops/src/lib/payments/notice-idempotency.ts`;
   - nocoedu `client/pages/edu/hoc-vien-chi-tiet/phieu-bao/`.
 - **Dữ liệu:** bảng `eduDeNghiThu`:
-  - `ma` `DN-YYYY-NNNNN` unique, cấp như D1-02a;
-  - `hocVienId`, `coSoId`, `bangGiaId` null;
-  - `tenGoi`, `soBuoi`, `donGia`, `giamGia`, `soTien`, `tienSach`, `hanNop` null;
+  - `ma` `DN-YYYY-NNNNN` unique, cấp bằng cùng bộ đếm an toàn của L3 (mục 9.1 #4);
+  - `hocVienId`, `coSoId`, `bangGoiId` null (bảng gói của L3), `dotThu` (đợt thứ mấy của gói);
+  - `tenGoi`, `soBuoi` (số buổi của đợt), `donGia`, `giamGia`, `soTien` (tiền của đợt), `tienSach`, `hanNop` null (gói 40, đợt 2: ngày nộp đợt 1 cộng 7 ngày, theo L3);
   - `noiDungCk` unique, dạng `HP <maHV> <maDN>`;
   - `trangThai mo|da_thu|da_huy|het_han`;
   - `goiHocId` null, `thanhToanId` null, `nguoiTaoId`, `createdAt`.
@@ -695,19 +710,19 @@ Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi ti�
   **Không có token** (token thuộc D1-09b). Bảng vào `BACKUP_TABLES`.
 
 - **Server:**
-  - `/deNghiThu/tao`: tính tiền theo bảng giá (D1-05a), hoặc theo quy tắc `/phieuBao/vietQr`. Dùng lại `model.ts` của phiếu báo để không có hai cách tính.
+  - `/deNghiThu/tao`: tính tiền **một đợt thu** theo bảng gói của L3 (tiền sách trừ trước ở đợt 1; gói 40 đợt 1 đúng 3.000.000), hoặc theo quy tắc `/phieuBao/vietQr` khi gói chưa có trong bảng gói. Dùng lại `model.ts` của phiếu báo để không có hai cách tính.
   - `/deNghiThu/danhSach`, `/deNghiThu/huy`.
-  - `/deNghiThu/xacNhanDaThu {id, hinhThuc, ngay}`: trong một transaction tạo `eduGoiHoc`, gọi `moveBalance(mua_goi)`, tạo `eduThanhToan` (có số BL) và **`eduNopSach` cho `tienSach`**. Chỉ chạy từ trạng thái `mo`; gọi lại không tạo thêm gì.
+  - `/deNghiThu/xacNhanDaThu {id, hinhThuc, ngay}`: gọi **service thu đợt của L3** trong một transaction (phiếu thu có số, ghi đợt, tiền sách, buổi vào "chờ cộng" hoặc cộng ngay theo U1, vào sổ quỹ L2). **Không tự gọi `moveBalance(mua_goi)`** và không tạo gói riêng nếu đợt này thuộc gói đã có. Chỉ chạy từ trạng thái `mo`; gọi lại không tạo thêm gì.
   - **Thống nhất nội dung chuyển khoản** bắt đầu bằng `HP <maHV>`. Hiện có ba dạng: `/thanhToan/vietQr` dùng `<ma> G<goiHocId>`, `/phieuBao/vietQr` dùng `HP <ma>`, `hoc-phi.tsx:613` gợi ý `HP <ma> <soBuoi>B`. Ghi quy ước vào edu.md để nocofin dùng chung khi so sánh.
 - **Client:** tab "Đề nghị thu" ở `/hoc-phi`; nút "Tạo đề nghị thu" trong dialog phiếu báo; ảnh phiếu báo in mã DN cùng VietQR với nội dung chuẩn.
 - **Quyền:** composite `edu.deNghiThu` (view/manage): Quản trị và Kế toán xem tất cả, QLCS xem cơ sở mình. Xác nhận đã thu cần thêm `edu.goiHoc` manage + `edu.thanhToan` manage. HLV không có.
-- **Test:** xác nhận hai lần chỉ tạo một gói; hủy; phạm vi; tiền sách vào `eduNopSach`; migration; sao lưu.
-- **Xong khi:** mọi đề nghị có trạng thái; xác nhận tạo đúng 1 gói, 1 phiếu, 1 dòng sách; D1-13 đếm được đề nghị quá hạn.
-- **Phụ thuộc:** D1-02a; D1-05a nếu tính theo bảng giá.
+- **Test:** xác nhận hai lần chỉ tạo một phiếu thu và một đợt; đợt 1 cộng buổi sau buổi học thử, đợt 2 vào "chờ cộng" (U1); hủy; phạm vi; tiền sách; migration; sao lưu.
+- **Xong khi:** mọi đề nghị có trạng thái; xác nhận tạo đúng 1 phiếu thu, 1 đợt (và 1 dòng sách ở đợt 1); `/trangChu/homNay` đếm được đề nghị quá hạn.
+- **Phụ thuộc:** L3 (phiếu thu có số, thu theo đợt, bảng gói). **Gộp khi: sau 31/12 và sau L3** (ghi tiền và buổi).
 
 #### D1-05b · Mã ưu đãi có kiểm soát và báo cáo ưu đãi — M [có điều kiện: CH5]
 
-- **Lý do chờ:** LOPONE-12 U2 (07/12): quà gắn gói, người thu không chọn ưu đãi, không có ưu đãi thêm trong MVP.
+- **Lý do chờ:** LOPONE-12 U2 (07/12): quà gắn gói, người thu không chọn ưu đãi, không có ưu đãi thêm trong MVP. **Mặc định: không làm** (CH5).
 - **Học từ:** erpchess `20261026000021_billing.sql` (`discounts`, `max_uses`, `discount_plans`, `discount_stats`, `private.discount_amount`), `apps/web/src/routes/a.$slug.billing.discounts.tsx`. covuaduongsinh có collection `SaleDiscounts` nhưng chỉ ở mảng bán hàng.
 - **Dữ liệu:**
   - `eduUuDai` (`ma` unique null, `ten`, `kieu phan_tram|so_tien`, `giaTri`, `tuNgay`, `denNgay`, `soLanToiDa`, `coSoId` null, `trangThai`);
@@ -716,11 +731,11 @@ Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi ti�
 - **Server:** `server/edu/uu-dai.ts` (thuần): phần trăm làm tròn xuống tới đồng, số tiền giảm không vượt tạm tính. Kiểm hạn theo giờ VN, cơ sở, gói và số lượt (đếm gói chưa hủy) dưới mutex `edu:uu-dai`. Không dùng được thì trả 400 `EDU_DISCOUNT_NOT_USABLE`. Thêm báo cáo `uuDai`.
 - **Test:** hai yêu cầu đồng thời ở lượt cuối thì chỉ một thành công; hết hạn; sai gói; sai cơ sở.
 - **Xong khi:** mọi khoản giảm có tên ưu đãi; báo cáo tổng giảm theo tháng khớp tổng `giamGia`.
-- **Phụ thuộc:** D1-05a.
+- **Phụ thuộc:** bảng gói của L3. **Gộp khi: sau 31/12 và sau L3.**
 
-#### D1-08a, D1-08b · Đối soát sao kê chuyển khoản với học viên — L (2 PR) [có điều kiện: CH7, CH1]
+#### D1-08a, D1-08b · Đối soát sao kê chuyển khoản với học viên — L (2 PR) [có điều kiện: CH7]
 
-- **Mục đích:** người thu đang xem thông báo ngân hàng rồi gõ tay, dễ sót, trùng hoặc nhầm HV. Chỉ bắt đầu khi Thầy chốt đối soát nằm ở NocoEdu.
+- **Mục đích:** người thu đang xem thông báo ngân hàng rồi gõ tay, dễ sót, trùng hoặc nhầm HV. Sổ quỹ nằm ở NocoEdu (L2) nên đối soát sao kê khớp với học viên đặt ở đây; chỉ bắt đầu khi Thầy cung cấp định dạng sao kê (CH7).
 - **Học từ:** covuaduongsinh `apps/ops/src/collections/BankTransactions.ts`, `apps/ops/src/lib/bank/reconcile-rules.ts`, `apps/ops/src/lib/bank/reconcile.ts`, `apps/ops/src/lib/imports/bank-transactions.ts`.
 - **Dữ liệu:** bảng `eduGiaoDichNganHang`:
   - `taiKhoan`: khoá tài khoản nhận, lấy từ env; **không lưu số tài khoản người gửi**;
@@ -739,51 +754,44 @@ Thứ tự PR (PR chỉ đọc trước để an toàn với DUO-80; PR ghi ti�
     - `/saoKe/nhap/xacNhan`: bỏ dòng trùng; ghi một dòng `eduNhapLarkNhatKy` với `nguon='sao_ke'`, chỉ có số đếm.
     - `/saoKe/danhSach`.
   - **D1-08b (khớp và xác nhận):**
-    - `/saoKe/xacNhan {giaoDichId, goiHocId, tachSach?}`: tạo `eduThanhToan`. Khi tổng khớp thì tạo thêm `eduNopSach`, để lần chuyển gồm học phí và tiền sách không rơi vào `lech_tien`.
+    - `/saoKe/xacNhan {giaoDichId, goiHocId, tachSach?}`: gọi service thu đợt của L3 (phiếu thu có số, vào quỹ ngân hàng của L2). Khi tổng khớp thì tách thêm tiền sách, để lần chuyển gồm học phí và tiền sách không rơi vào `lech_tien`.
     - `/saoKe/khopCoSan`.
     - `/saoKe/boQua`, `/saoKe/boKhop`: bắt lý do 5..500 ký tự.
     - Thứ tự khoá cố định: gói rồi giao dịch.
-    - `/thanhToan/huy` nhả khớp trong cùng transaction.
+    - Hủy phiếu thu (L3) nhả khớp trong cùng transaction.
 - **Client:** trang `/doi-soat-ngan-hang` (`DataTable`, tab theo trạng thái), nhập qua `generic-import-dialog`, xác nhận hàng loạt ≤ 100 dòng loại `exact`.
 - **Quyền:** composite `edu.saoKe` (view/import/match): chỉ Quản trị và Kế toán, vì một sao kê chứa giao dịch của mọi cơ sở.
 - **Tích hợp:** chỉ nhận CSV. **Không** dùng gói `xlsx` (bản 0.18.5 trên npm có lỗ hổng đã biết). **Không** gọi API ngân hàng, Casso hay SePay.
 - **Test:** nhập lại không tạo trùng; hai lần xác nhận đồng thời chỉ một thắng; lệch tiền cần lý do; hủy phiếu nhả khớp; QLCS và HLV nhận 403; tách học phí + sách đúng tổng.
 - **Xong khi:** trên một tháng sao kê thật, đo tỉ lệ gợi ý `exact` và thời gian đối soát so với gõ tay, ghi vào biên bản.
-- **Phụ thuộc:** D1-02a; D1-09a (mã DN).
+- **Phụ thuộc:** L2 (sổ quỹ), L3 (phiếu thu, đợt); D1-09a (mã DN). **Gộp khi: sau 31/12.**
 
-#### D1-06b · Trả buổi chưa học và ghi khoản hoàn (phía học viên) — M [có điều kiện: CH4, mặc định không làm]
+#### D1-06b · Trả buổi chưa học và ghi khoản hoàn — **đã bỏ** [CH4 đã trả lời]
 
-Chỉ làm nếu Thầy đổi quyết định "không hoàn tiền". Thiết kế đã sửa theo phản biện:
-
-- chỉ ghi phía học viên: `eduGoiHoc.soBuoiDaHoan`, dòng sổ `hoan_goi` và số tiền phải hoàn, để tính doanh thu thuần;
-- **không** có hình thức chi, **không** in phiếu hoàn (chi tiền là việc của nocofin);
-- chặn n ≤ min(`conLai` của gói, `soBuoiConLai`);
-- `phan-bo-goi.ts` đổi sức chứa gói thành `soBuoi − soBuoiDaHoan`.
-
-**Học từ:** covuaduongsinh `apps/ops/src/lib/kpi/compute.ts` (`computeRefunds`). **Phụ thuộc:** D1-02a, D1-06a.
+Chủ nhân chốt (quyết định 1, theo LOPONE-12 mục 7 #2): **không hoàn tiền khi nghỉ giữa gói**; nghỉ hẳn còn buổi chỉ có bảo lưu hoặc không hoàn (L4). Không làm PR này. Nếu sau này đổi quyết định thì làm như một phần của L4, không ở kế hoạch này.
 
 ### 6.2 Đợt 2 — Tuyển sinh, chăm sóc
 
 Thứ tự PR:
 
-| #   | PR                                             | Cỡ  | Ghi chú                                     |
-| --- | ---------------------------------------------- | --- | ------------------------------------------- |
-| 1   | D2-00 Dọn nền tuyển sinh                       | S   | bổ sung sau kiểm tra                        |
-| 2   | D2-01 Nhật ký tương tác                        | M   | nền của cả đợt                              |
-| 3   | D2-03a Cổng tiếp nhận cho máy chủ gọi          | M   |                                             |
-| 4   | D2-06 Lý do nghỉ, lịch sử trạng thái, win-back | M+  | trước D2-02 vì dùng chung helper trạng thái |
-| 5   | D2-02a Hẹn học thử và chuyển liên hệ thành HV  | M–L |                                             |
-| 6   | D2-02b Lịch học thử và báo cáo phễu            | M   |                                             |
-| 7   | D2-04 Hàng đợi chăm sóc "Hôm nay"              | L   |                                             |
-| 8   | D2-07 Phản ánh, khiếu nại                      | M   |                                             |
-| 9   | D2-08 Luật nhắc cấu hình được                  | S–M | gộp với bot của DUO-80 đợt 2                |
-| 10  | D2-12 Hồ sơ phụ huynh 360° và điểm rủi ro      | M   | bổ sung sau kiểm tra                        |
-| 11  | D2-13 KPI chăm sóc 8 tuần                      | S–M | bổ sung sau kiểm tra                        |
-| 12  | D2-05 Gộp trùng phụ huynh                      | M–L | sau 31/12                                   |
-| 13  | D2-09 Quy kết nguồn marketing                  | M   |                                             |
-| 14  | D2-10a Sự kiện, đăng ký, danh sách chờ         | M   |                                             |
-| —   | D2-03b Trang đăng ký công khai                 | S–M | có điều kiện: CH8                           |
-| —   | D2-11 Nhắc sinh nhật nội bộ (chuyển từ D4-08)  | S   | có điều kiện: CH12                          |
+| #   | PR                                             | Cỡ  | Gộp khi   | Ghi chú                                                              |
+| --- | ---------------------------------------------- | --- | --------- | -------------------------------------------------------------------- |
+| 1   | D2-00 Dọn nền tuyển sinh                       | S   | ngay      | bổ sung sau kiểm tra                                                 |
+| 2   | D2-01 Nhật ký tương tác                        | M   | ngay      | nền của cả đợt                                                       |
+| 3   | D2-03a Cổng tiếp nhận cho máy chủ gọi          | M   | ngay      | L6 của LOPONE-12 dùng chung cổng này                                 |
+| 4   | D2-06 Lý do nghỉ, lịch sử trạng thái, win-back | M+  | sau 31/12 | trước D2-02 vì dùng chung helper trạng thái; chạm `lark/cap-nhat.ts` |
+| 5   | D2-02a Hẹn học thử và chuyển liên hệ thành HV  | M–L | sau 31/12 | tạo HV học thử, sổ điểm danh; phụ thuộc D2-06 và L1                  |
+| 6   | D2-02b Lịch học thử và báo cáo phễu            | M   | sau 31/12 | phụ thuộc D2-02a                                                     |
+| 7   | D2-04 Hàng đợi chăm sóc "Hôm nay"              | L   | ngay      | tín hiệu của D2-06, D2-07 thêm khi các PR đó gộp                     |
+| 8   | D2-07 Phản ánh, khiếu nại                      | M   | ngay      |                                                                      |
+| 9   | D2-08 Luật nhắc cấu hình được                  | S–M | ngay      | gộp với bot của DUO-80 đợt 2                                         |
+| 10  | D2-12 Hồ sơ phụ huynh 360° và điểm rủi ro      | M   | ngay      | bổ sung sau kiểm tra                                                 |
+| 11  | D2-13 KPI chăm sóc 8 tuần                      | S–M | ngay      | bổ sung sau kiểm tra; số liệu phần học thử chỉ đủ sau D2-02b         |
+| 12  | D2-05 Gộp trùng phụ huynh                      | M–L | sau 31/12 | chạm `lark/ghi.ts`                                                   |
+| 13  | D2-09 Quy kết nguồn marketing                  | M   | sau 31/12 | phụ thuộc D2-02b                                                     |
+| 14  | D2-10a Sự kiện, đăng ký, danh sách chờ         | M   | ngay      | danh sách chờ của sự kiện, không phải danh sách chờ lớp của L4       |
+| —   | D2-03b Trang đăng ký công khai                 | S–M | ngay      | có điều kiện: CH8 (cờ tắt)                                           |
+| —   | D2-11 Nhắc sinh nhật nội bộ (chuyển từ D4-08)  | S   | ngay      | có điều kiện: CH12                                                   |
 
 Đã chuyển: D2-10b (bốc thăm, xếp hạng, TRF) sang Đợt 3.
 
@@ -865,6 +873,7 @@ Thứ tự PR:
   - Chuỗi trong `edu-copy-tuyen-sinh.ts`.
 - **Quyền:** endpoint bảo vệ bằng token trong cấu hình triển khai (không để trong repo, không có giá trị mặc định). Xem liên hệ vẫn qua `edu.tuyenSinh` view.
 - **Tích hợp:** dsc.edu.vn, landing, NocoCRM gọi bằng token. Gắn form vào dsc.edu.vn là việc của repo EzyPlatform, ngoài phạm vi; ở đây chỉ có hướng dẫn. Không gửi dữ liệu cho Meta hay Google.
+- **Phối hợp L6:** L6 của LOPONE-12 (lead chốt → danh sách chờ của L4) dùng chính cổng này và alias `lead-sync`; không dựng webhook thứ hai.
 - **Test:** chưa cấu hình 403; token sai 401; honeypot 200 không ghi; thiếu đồng ý hoặc SĐT sai 400; gửi lặp ra 1 liên hệ + 1 tương tác; idempotent theo `khoaTiepNhan`; 429; webhook cũ vẫn chạy; log không có SĐT.
 - **Xong khi:** gửi 100 yêu cầu cùng SĐT chỉ tạo 1 liên hệ; vượt ngưỡng nhận 429; alias cũ không hồi quy.
 - **Phụ thuộc:** D2-01.
@@ -938,7 +947,8 @@ Thứ tự PR:
   - **điểm danh học thử thì thành "đã đến"**;
   - HLV không thấy SĐT; mã tạm ≤ 32 ký tự trên Postgres.
 - **Xong khi:** từ liên hệ tới HV có lịch học thử ≤ 1 phút, không gõ lại tên và SĐT; HV học thử có trong sổ điểm danh đúng ngày.
-- **Phụ thuộc:** D2-00, D2-01, D2-06. Chính sách hồ sơ trẻ học thử không đăng ký: CH10.
+- **Phối hợp L4:** danh sách chờ lớp (`eduDanhSachCho`) thuộc L4. D2-02a chỉ lo liên hệ đã có lớp để hẹn học thử.
+- **Phụ thuộc:** D2-00, D2-01, D2-06; L1 (sổ điểm danh, buổi hoãn/hủy). Chính sách hồ sơ trẻ học thử không đăng ký: CH10.
 
 #### D2-02b · Lịch học thử và báo cáo phễu tuyển sinh — M
 
@@ -963,9 +973,9 @@ Thứ tự PR:
   - `lead_moi` (SLA 24 giờ);
   - `lead_den_hen`;
   - `hoc_thu_chua_ket_qua` (khi có D2-02);
-  - **vắng:** dùng lại logic báo cáo `nghiDai` cùng chuỗi vắng tính bằng `ABSENT_STATUSES`; `vang_co_phep` không phá chuỗi;
+  - **vắng:** dùng lại logic báo cáo `nghiDai` cùng chuỗi vắng tính bằng `ABSENT_STATUSES`; `vang_co_phep` không phá chuỗi; không tính buổi bảo lưu, nghỉ lễ, buổi hoãn/hủy (L1), và dùng cùng ngưỡng với ô "nghỉ nhiều" của L1 (vắng ≥ 3 buổi trong 30 ngày) từ một helper chung;
   - `hv_moi` (14 ngày đầu);
-  - `sap_het_buoi`: `needsCollection`, bỏ nếu đã có phiếu báo hoặc tương tác trong 7 ngày;
+  - `sap_het_buoi`: `needsCollection`, bỏ nếu đã có phiếu báo hoặc tương tác trong 7 ngày; học viên còn đợt "chờ cộng" (U1) không bị tính là sắp hết;
   - **`goi_sau_nhan_xet`** [bổ sung sau kiểm tra]: 14 ngày sau nhận xét tháng, SLA 72 giờ, từ `eduNhanXetThang`;
   - `win_back` (D2-06);
   - `phan_anh_qua_han` (thêm khi D2-07 xong).
@@ -1084,15 +1094,15 @@ Thứ tự PR:
   - **quét FK thật** (SQLite, Postgres): đỏ khi có FK mới trỏ tới `eduPhuHuynh` chưa khai trong danh mục;
   - lỗi giữa chừng thì không có gì thay đổi; khôi phục bản sao lưu có bia mộ chạy được trên Postgres.
 - **Xong khi:** gộp một cặp ≤ 2 phút, có hai bước xác nhận; ext trả mã bản giữ khi hỏi mã cũ.
-- **Phụ thuộc:** D2-01, N-01. **Chỉ bật sau lượt cập nhật Lark cuối 31/12.**
+- **Phụ thuộc:** D2-01, N-01. **Gộp vào `main` sau lượt nhập Lark cuối 31/12.**
 
 #### D2-09 · Quy kết nguồn marketing: chiến dịch theo UTM, phễu và chi phí ước tính — M
 
 - **Học từ:** covuaduongsinh `apps/ops/src/collections/MarketingCampaigns.ts`, `apps/ops/src/lib/marketing/performance.ts`, `link-lead.ts`, `attribution.ts`.
 - **Dữ liệu:**
   - Bảng `eduChienDich` (`ma`, `ten`, `utmCampaign` unique chữ thường, `kenh`, `coSoId` null, `batDau`, `ketThuc`, `trangThai`).
-  - **Một ô `chiPhiUocTinh`** ghi rõ "ước tính để đo", và **`maTaiChinh`**: chuỗi tham chiếu sang nocofin, không FK.
-  - **Bỏ bảng chi phí theo kỳ**, vì đó là sổ chi thứ hai, giẫm ranh giới nocofin.
+  - **Một ô `chiPhiUocTinh`** ghi rõ "ước tính để đo", và **`maPhieuChi`**: chuỗi tham chiếu tới phiếu chi trong sổ quỹ của L2 (không FK). Khi L2 có, chi phí thực của chiến dịch lấy từ phiếu chi đó.
+  - **Bỏ bảng chi phí theo kỳ**, vì đó là sổ chi thứ hai, trùng sổ quỹ của L2.
   - `eduLienHe.chienDichId`.
 - **Server:**
   - `server/edu/marketing.ts` (thuần): phễu theo cửa sổ ngày; chia cho 0 ra `null`; nhóm "chưa quy kết".
@@ -1130,21 +1140,21 @@ Thứ tự PR:
 
 Thứ tự PR:
 
-| #   | PR                                                         | Cỡ  | Ghi chú                                |
-| --- | ---------------------------------------------------------- | --- | -------------------------------------- |
-| 1   | D3-01a Đổi GV chính và quyền dạy thay hẹp                  | S–M | đề xuất kéo lên trước 01/01 (CH3)      |
-| 2   | D3-02 "Buổi hôm nay" trên điện thoại                       | M   | gộp L7 của LOPONE-12                   |
-| 3   | D3-01b Trợ giảng, đồng dạy, tra cứu giờ dạy                | M   |                                        |
-| 4   | D3-05a Gói `edu-chess` và kho bài tập (máy chủ)            | M   |                                        |
-| 5   | D3-05b Trình soạn thế cờ, bộ bài, nhập CSV/Lichess         | M   |                                        |
-| 6   | D3-07 In phiếu bài tập A4                                  | S   |                                        |
-| 7   | D3-04a Quy ước kỳ nhận xét và ngữ cảnh đã lọc              | S   |                                        |
-| —   | D3-10 Lịch nghỉ lễ, hủy/dời buổi                           | M   | có điều kiện: CH2 (thuộc LOPONE-12 L1) |
-| —   | D3-03 Khung giáo án theo cấp                               | M   | có điều kiện: CH16                     |
-| —   | D3-04b AI soạn nháp nhận xét                               | L   | có điều kiện: CH17                     |
-| —   | D3-06 BTVN qua link, chấm trên máy chủ                     | L   | có điều kiện: CH8                      |
-| —   | D1-10 Ghi danh nhiều lớp (chuyển từ Đợt 1)                 | L   | có điều kiện: CH9; sau 15/01/2027      |
-| —   | D2-10b Bốc thăm vòng tròn, xếp hạng, TRF (chuyển từ Đợt 2) | M–L | có điều kiện: CH14                     |
+| #   | PR                                                  | Cỡ  | Gộp khi        | Ghi chú                                   |
+| --- | --------------------------------------------------- | --- | -------------- | ----------------------------------------- |
+| 1   | D3-01a Đổi GV chính và quyền dạy thay hẹp           | S–M | ngay           | đề xuất kéo lên trước 01/01 (CH3); sau L1 |
+| 2   | D3-01b Trợ giảng, đồng dạy, tra cứu giờ dạy         | M   | ngay           | sau D3-01a; nối với công HLV của L5       |
+| 3   | D3-05a Gói `edu-chess` và kho bài tập (máy chủ)     | M   | ngay           |                                           |
+| 4   | D3-05b Trình soạn thế cờ, bộ bài, nhập CSV/Lichess  | M   | ngay           |                                           |
+| 5   | D3-07 In phiếu bài tập A4                           | S   | ngay           |                                           |
+| 6   | D3-04a Quy ước kỳ nhận xét và ngữ cảnh đã lọc       | S   | ngay           |                                           |
+| —   | D3-03 Khung giáo án theo cấp                        | M   | ngay           | có điều kiện: CH16                        |
+| —   | D3-04b AI soạn nháp nhận xét                        | L   | ngay           | có điều kiện: CH17                        |
+| —   | D3-06 BTVN qua link, chấm trên máy chủ              | L   | ngay (cờ tắt)  | có điều kiện: CH8                         |
+| —   | D1-10 Ghi danh nhiều lớp (chuyển từ Đợt 1)          | L   | sau 15/01/2027 | có điều kiện: CH9; ghi buổi               |
+| —   | D2-10b Bốc thăm vòng tròn, xếp hạng, TRF (từ Đợt 2) | M–L | ngay           | có điều kiện: CH14                        |
+
+**Đã gộp vào LOPONE-12 (không còn PR riêng):** D3-02 → L7; D3-10 → L1 (mục 5.5).
 
 **Bỏ sau phản biện:**
 
@@ -1173,35 +1183,19 @@ Cả hai chỉ giữ một dòng trong Phụ lục A (hàng C9).
   - `edu-scope.test.ts`; job Postgres.
 - **Xong khi:** QLCS gán dạy thay ≤ 3 chạm; GV dạy thay điểm danh được trên điện thoại; test chặn quyền thừa xanh.
 - **Cách tạm nếu chưa xong trước 01/01:** QLCS điểm danh hộ (scope `edu.myBranches` đã cho phép).
-- **Phụ thuộc:** không.
+- **Tích hợp với L5:** `hlvId` thực dạy là đầu vào công HLV của L5 (L5 tính công từ buổi đã dạy). Buổi hoãn/hủy (L1) không đổi được GV; đổi GV sau khi kỳ lương đã khóa bị chặn theo quy tắc khóa kỳ của L5.
+- **Phụ thuộc:** L1 đã gộp.
 
-#### D3-02 · "Buổi hôm nay" trên điện thoại: điểm danh, nhận xét, nội dung buổi, lưu một lần — M
+#### D3-02 · "Buổi hôm nay" trên điện thoại — **đã gộp vào LOPONE-12 L7** (M)
 
-- **Mục đích:** màn điểm danh hiện là bảng 6 cột cho máy tính, phải bấm lưu ba lần, mạng chập chờn dễ lưu dở. Gộp một màn có gợi ý từ buổi trước. Đây cũng là "Hôm nay của tôi" (L7) của LOPONE-12: chỉ làm một màn.
+- **Không còn PR riêng.** L7 là trang "Hôm nay của tôi" gọn trên điện thoại cho HLV (lớp hôm nay, điểm danh, công tháng này); D3-02 là cùng một màn (mục 5.5). L7 nằm sau MVP (Thầy xem lại sau L1–L3), nên **từ 01/01/2027 HLV dùng tab Điểm danh hiện có** (đã cập nhật bởi L1 và N-03). Màn lưu một lần trên điện thoại chưa có trước L7.
+- **Phần bổ sung đề nghị cho L7** (LOPONE-12 chưa nêu; Dev L7 quyết):
+  - **Lưu một lần:** `POST /buoiHoc/luuTron` gộp điểm danh, nội dung buổi, kỹ năng trong một transaction; tách phần thân của `/diemDanh/luu`, `/buoiHoc/noiDung/luu`, `/buoiHoc/kyNang/luu` thành hàm dùng chung; gọi `lockSessionRule`, `saveAttendanceRow`, `refreshTaughtKnowledge`; số dư chỉ đổi qua `moveBalance`; phân giải mọi policy trước; `Idempotency-Key` là tuỳ chọn.
+  - **Soạn nhanh:** `POST /buoiHoc/soanGhi {buoiHocId}` gợi ý `keHoachDay` từ `keHoachBuoiSau` của buổi trước cùng lớp và nhận xét gần nhất của từng học viên (đọc theo id mà policy trả về).
+  - **Giao diện:** thẻ từng học viên với nút lớn cho 6 trạng thái, công tắc BTVN, ý thức 0–10, thẻ nhận xét nhanh; thanh "Lưu buổi" dính đáy; bản nháp trong `localStorage` theo CH15 (bọc try/catch, xoá khi lưu xong); buổi hoãn/hủy và ngày nghỉ (L1) không hiện để điểm danh; Playwright ở 375, 390, 412 px, hai theme.
+  - **Test:** `luuTron` cho cùng số dư và nhật ký với ba route cũ; gửi lại không trừ buổi hai lần; học viên ngoài phạm vi thì 404 cả lô.
+- **Xong khi (cho biên bản Đợt 3):** điểm danh và nhận xét một lớp 12 học viên trên 390 px, đo thời gian và số chạm (tiêu chí 5, Phụ lục A.2) và so với tab Điểm danh hiện tại; không tràn ngang.
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/operations/session-entry.ts`, `today-classes.ts`, `quick-attendance.ts`, `apps/ops/src/app/actions/buoiHoc.ts`.
-- **Dữ liệu:** không bảng mới.
-- **Server:**
-  - **Mở rộng `/trangChu/tomTat`** (thêm số HV, cờ đã điểm danh, giờ) thay vì thêm route đọc buổi hôm nay thứ hai.
-  - `POST /buoiHoc/soanGhi {buoiHocId}`: gợi ý `keHoachDay` lấy từ `keHoachBuoiSau` của buổi trước cùng lớp; nhận xét gần nhất của từng HV, đọc theo id HV mà policy trả về.
-  - `POST /buoiHoc/luuTron` chạy một transaction:
-    - **tách phần thân của `/diemDanh/luu`, `/buoiHoc/noiDung/luu`, `/buoiHoc/kyNang/luu` thành hàm dùng chung**;
-    - gọi `lockSessionRule`, `saveAttendanceRow`, `refreshTaughtKnowledge`; số dư chỉ đổi qua `moveBalance`;
-    - phân giải mọi policy trước;
-    - `Idempotency-Key` là tuỳ chọn, vì việc lưu sổ vốn idempotent theo trạng thái.
-- **Client:**
-  - Trang `/hom-nay`, dùng lại quyền trang `edu.diemDanh`, đặt đầu nhóm Hằng ngày; trang chủ của HLV trỏ tới đây.
-  - Thẻ từng HV: nút lớn cho 6 trạng thái, công tắc BTVN, ý thức 0–10, thẻ nhận xét nhanh, nhận xét buổi trước in mờ. Thanh "Lưu buổi" dính đáy màn.
-  - Bản nháp trong `localStorage` theo lựa chọn ở CH15, bọc try/catch, xoá ngay khi lưu xong.
-- **Quyền:** không thêm action. Kế toán chỉ xem; phần kỹ năng chỉ hiện với `edu.kienThuc record`.
-- **Test:**
-  - `luuTron` cho cùng số dư và nhật ký với ba route cũ;
-  - gửi lại cùng nội dung (có hoặc không có key) không trừ buổi hai lần;
-  - một HV ngoài phạm vi thì 404 cả lô;
-  - Playwright ở 375/390/412 px, hai theme.
-- **Xong khi:**
-  - điểm danh và nhận xét một lớp 12 HV trên 390 px: đo thời gian và số chạm (tiêu chí 5 ở Phụ lục A.2), **ít hơn** tab Điểm danh hiện tại;
-  - không tràn ngang.
-- **Phụ thuộc:** N-03. Tự hưởng D3-01a khi có, không phụ thuộc cứng.
 
 #### D3-01b · Trợ giảng, đồng dạy và tra cứu giờ dạy theo vai — M
 
@@ -1210,9 +1204,9 @@ Cả hai chỉ giữ một dòng trong Phụ lục A (hàng C9).
   - Composite mới `edu.giangDay`, chỉ dùng với `needs()`; **không** gắn thêm collection vào `edu.buoiHoc` (composite này đang mở qua record API).
   - Trợ giảng dùng cùng scope hẹp với dạy thay.
   - **Mở rộng `/diemDanh/traCuu` chế độ `giaoVien`** để đọc thêm bảng mới và tách số theo vai. Không thêm báo cáo `soBuoiDay`.
-  - `/hoSoGv/chiTietBuoiDay` ghi rõ "chỉ để tham khảo" (thù lao thuộc nocofin).
+  - `/hoSoGv/chiTietBuoiDay` ghi rõ "chỉ để tham khảo" (lương HLV do L5 tính từ công).
   - Ánh xạ "GV phụ trách (nhiều)" của Lark làm sau 01/01.
-- **Tích hợp:** nocofin sau này đọc sổ giờ dạy; chưa mở `/api/ext` mới.
+- **Tích hợp:** L5 (công HLV) đọc vai trò từ bảng này khi cần tách chính và trợ giảng; chưa mở `/api/ext` mới.
 - **Test:** trợ giảng thấy đúng buổi; tra cứu tách theo vai; QLCS gán ngoài cơ sở thì 404.
 - **Xong khi:** tra cứu giờ dạy theo GV khớp danh sách buổi đã điểm danh có vai trò.
 - **Phụ thuộc:** D3-01a.
@@ -1271,22 +1265,17 @@ Cả hai chỉ giữ một dòng trong Phụ lục A (hàng C9).
 - **Xong khi:** nhận xét K10 trở lên lưu được; lịch sử theo kỳ đúng khoảng buổi.
 - **Phụ thuộc:** N-03.
 
-#### D3-10 · Lịch nghỉ lễ và hủy/dời buổi — M [bổ sung sau kiểm tra; có điều kiện: CH2]
+#### D3-10 · Lịch nghỉ lễ và hủy/dời buổi — **đã gộp vào LOPONE-12 L1** [bổ sung sau kiểm tra]
 
-- **Mục đích:**
-  - `eduBuoiHoc` chỉ có `du_kien` hoặc `da_diem_danh`. Không hủy hay dời được buổi.
-  - Sinh buổi theo lịch không bỏ ngày nghỉ.
-  - `/trangChu/tomTat` liệt kê mãi các buổi `du_kien` đã qua là "chưa điểm danh".
-  - Tết 2027 (đầu tháng 2) đến ngay sau khi HLV bắt đầu dùng NocoEdu.
-- **Phối hợp:** đây là phạm vi của **LOPONE-12 L1** (lịch nghỉ, hoãn/hủy buổi, bắt đầu 17/12). Nếu L1 làm thì D3-10 **không** làm; chỉ kiểm L1 đã phủ đủ:
-  - trạng thái nghỉ hoặc hủy kèm lý do;
+- **Không còn PR riêng.** L1 làm đúng phạm vi này: bảng `eduNgayNghi` (toàn trung tâm hoặc theo cơ sở), buổi hoãn/hủy có lý do và buổi bù; "nghỉ lễ" suy ra khi đọc, không trừ buổi, không điểm danh ngày nghỉ.
+- **Dev L1 và QA kiểm đủ các điểm này** (rút từ D3-10):
   - chỉ QLCS và Quản trị được thao tác;
   - không chạm số dư;
-  - sinh buổi bỏ ngày nghỉ;
-  - trang chủ không coi buổi hủy là "chưa điểm danh";
-  - D1-07 đọc được lịch nghỉ.
+  - ngày nghỉ được xử lý nhất quán ở `/buoiHoc/taoTheoLich` và khi đọc (buổi đã sinh sẵn thành "nghỉ lễ");
+  - `/trangChu/tomTat` và `/trangChu/homNay` không coi buổi hủy hoặc nghỉ lễ là "chưa điểm danh";
+  - D1-07 đọc được lịch nghỉ;
+  - trước Tết 2027, buổi rơi vào ngày nghỉ hiện là "nghỉ lễ", không điểm danh và không học viên nào bị trừ buổi vì ngày nghỉ.
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/operations/holidays.ts`, `sessions-bulk.ts`, `session-planning.ts`, `apps/ops/src/collections/Holidays.ts`.
-- **Xong khi:** trước Tết 2027, buổi rơi vào ngày nghỉ không được sinh ra, và không có HV nào bị trừ buổi vì ngày nghỉ.
 
 #### D3-03 · Khung giáo án theo cấp, áp vào các buổi dự kiến — M [có điều kiện: CH16]
 
@@ -1296,7 +1285,7 @@ Cả hai chỉ giữ một dòng trong Phụ lục A (hàng C9).
   - Bảng `eduKhungGiaoAn`, `eduKhungBai`, `eduKhungBaiKyNang`; `eduBuoiHoc.khungBaiId` không đặt FK.
   - **v1 không có nhập CSV** (10 bài gõ tay được).
   - Áp khung chỉ vào buổi `du_kien`. HLV chỉ dùng chế độ "điền chỗ trống"; QLCS và Quản trị được ghi đè.
-  - Không ghi `eduBuoiHocKyNang` lúc áp: kỹ năng chỉ là "dự kiến", HLV xác nhận ở D3-02.
+  - Không ghi `eduBuoiHocKyNang` lúc áp: kỹ năng chỉ là "dự kiến", HLV xác nhận ở L7 (phần D3-02) hoặc ở tab Điểm danh hiện có.
   - Action `plan` grant trên `eduBuoiHoc` với scope data duy nhất.
   - Chồng lên "Chuyên môn (giáo án)" của PR #61 Phần B: chốt đây là chỗ giáo án theo lớp.
 - **Xong khi:** áp một khung cho một lớp 3 tháng ≤ 2 phút, xem trước đúng; không dòng điểm danh hay số dư nào đổi.
@@ -1357,22 +1346,22 @@ Cả hai chỉ giữ một dòng trong Phụ lục A (hàng C9).
 
 Thứ tự PR:
 
-| #   | PR                                                         | Cỡ  | Ghi chú                     |
-| --- | ---------------------------------------------------------- | --- | --------------------------- |
-| 1   | D4-02 Phát hành nhận xét tháng                             | S   | độc lập, được phép làm sớm  |
-| 2   | D4-01a Cổng phụ huynh nền: máy chủ và test                 | M   |                             |
-| 3   | D4-01b Cổng phụ huynh nền: giao diện                       | M   |                             |
-| 4   | D4-03a Tách dựng hồ sơ và phân bổ thành service dùng chung | M   | nền                         |
-| 5   | D4-03b Nội dung cổng phụ huynh                             | M   |                             |
-| 6   | D4-07 Đồng ý trực tuyến                                    | S–M |                             |
-| 7   | D4-05 Yêu cầu gia hạn                                      | M   |                             |
-| 8   | D4-06 Chứng nhận lên cấp và tra cứu công khai              | M–L |                             |
-| —   | D1-09b Link thanh toán công khai (chuyển từ Đợt 1)         | M   | có điều kiện: CH8           |
-| —   | D4-09 Kênh Zalo ZNS                                        | M   | có điều kiện: CH19          |
-| —   | D4-10 OTP qua plugin verification                          | S–M | có điều kiện: CH19          |
-| —   | D4-04 Hàng đợi thông báo có duyệt (kênh tự động)           | M–L | có điều kiện: CH19          |
-| —   | D4-11 Tự tạo dòng chờ gửi khi sắp hết buổi                 | S   | có điều kiện: CH19          |
-| —   | D4-12 Dọn lịch sử gửi tin và dữ liệu đăng nhập             | S   | có điều kiện: đi cùng D4-04 |
+| #   | PR                                                         | Cỡ  | Gộp khi                | Ghi chú                                     |
+| --- | ---------------------------------------------------------- | --- | ---------------------- | ------------------------------------------- |
+| 1   | D4-02 Phát hành nhận xét tháng                             | S   | ngay                   | độc lập, được phép làm sớm                  |
+| 2   | D4-01a Cổng phụ huynh nền: máy chủ và test                 | M   | ngay (cờ tắt)          |                                             |
+| 3   | D4-01b Cổng phụ huynh nền: giao diện                       | M   | ngay (cờ tắt)          |                                             |
+| 4   | D4-03a Tách dựng hồ sơ và phân bổ thành service dùng chung | M   | ngay                   | nền; phải tính cả "chờ cộng"                |
+| 5   | D4-03b Nội dung cổng phụ huynh                             | M   | ngay (cờ tắt)          |                                             |
+| 6   | D4-07 Đồng ý trực tuyến                                    | S–M | ngay                   |                                             |
+| 7   | D4-05 Yêu cầu gia hạn                                      | M   | ngay                   | chỉ ghi yêu cầu, không tạo gói hay thu tiền |
+| 8   | D4-06 Chứng nhận lên cấp và tra cứu công khai              | M–L | ngay (cờ tắt)          |                                             |
+| —   | D1-09b Link thanh toán công khai (chuyển từ Đợt 1)         | M   | sau D1-09a (sau 31/12) | có điều kiện: CH8                           |
+| —   | D4-09 Kênh Zalo ZNS                                        | M   | ngay                   | có điều kiện: CH19                          |
+| —   | D4-10 OTP qua plugin verification                          | S–M | ngay                   | có điều kiện: CH19                          |
+| —   | D4-04 Hàng đợi thông báo có duyệt (kênh tự động)           | M–L | ngay                   | có điều kiện: CH19                          |
+| —   | D4-11 Tự tạo dòng chờ gửi khi sắp hết buổi                 | S   | ngay                   | có điều kiện: CH19                          |
+| —   | D4-12 Dọn lịch sử gửi tin và dữ liệu đăng nhập             | S   | ngay                   | có điều kiện: đi cùng D4-04                 |
 
 Đã chuyển: D4-08 (sinh nhật) sang Đợt 2 thành D2-11. Phần "phiếu báo hàng loạt" của D4-04 đã làm ở D1-11.
 
@@ -1453,12 +1442,12 @@ Thứ tự PR:
 - **Server:** `POST /congPhuHuynh/hocVien {hocVienId}` qua `requireChild`, trả các khối:
   - **hồ sơ:** tên gọi ngắn (không trả `hoTen`), cấp và lộ trình 6 cấp, lớp và lịch;
   - **tiến độ:** % kỹ năng đã học của cấp hiện tại, chỉ con số;
-  - **học phí:** kỳ hiện tại qua service D4-03a, **không có số tiền**;
+  - **học phí:** kỳ hiện tại qua service D4-03a, **không có số tiền**; số buổi hiện hai số "đang học" và "chờ cộng" (U1);
   - **buổi gần đây:** 20 buổi; bỏ `keHoachDay`, `keHoachBuoiSau` và buổi đã hủy. **Điểm ý thức và nhận xét từng buổi ẩn mặc định** (CH20);
   - **nhận xét tháng:** chỉ bản `da_phat_hanh`, mọi bản của tháng;
   - **kiểm tra:** chỉ bài `da_chot`;
   - **lên cấp:** lịch sử, kèm chứng nhận khi có D4-06;
-  - **lịch học sắp tới và buổi bị hủy hoặc dời** [bổ sung sau kiểm tra], từ `eduBuoiHoc` và `eduLopLich`, khi đã có D3-10 hoặc L1.
+  - **lịch học sắp tới và buổi bị hủy hoặc dời** [bổ sung sau kiểm tra], từ `eduBuoiHoc`, `eduNgayNghi` và `eduLopLich` (L1 đã gộp theo điều kiện tiên quyết).
 - **VietQR trên cổng:** chỉ số tài khoản và nội dung `HP <mã>`, **không có số tiền**; hoặc tắt mặc định cho tới khi Thầy và nocofin thống nhất quy ước nội dung chuyển khoản.
 - **Client:** `/ph/hoc-vien/:id` gồm các khối Lộ trình, Học phí, Điểm danh gần đây, Nhận xét, Kiểm tra & lên cấp, Lịch sắp tới.
 - **Test:** mỗi khối có một test đổi id; nhận xét và bài kiểm tra `nhap` không được trả; quét JSON không có `keHoachDay`, `ghiChuHlv`, `ngaySinh`, `soTien`, `soDienThoai`; số liệu kỳ khớp `hoSo360` (so chéo).
@@ -1485,7 +1474,7 @@ Thứ tự PR:
 - **Thiết kế:**
   - Bảng `eduYeuCauGiaHan`, vào `BACKUP_TABLES`.
   - Route cổng `/congPhuHuynh/giaHan`: điều kiện "đến hạn" dùng `needsCollection` và `balanceBand`, không viết ngưỡng mới. Đang có yêu cầu mở thì 409. Kiểm và ghi trong mutex.
-  - Route nhân viên `/giaHan/xuLy`: duyệt chỉ là ghi nhận, **không tạo gói hay thanh toán**. Gói vẫn tạo qua `/goiHoc/taoMoi`; endpoint tích hợp của nocofin chưa có trên `main`.
+  - Route nhân viên `/giaHan/xuLy`: duyệt chỉ là ghi nhận, **không tạo gói hay thanh toán**. Gói và đợt thu vẫn tạo qua màn thu học phí của L3.
   - Thêm `record-access` (`coSoId`), `describeAudit`; `/phuHuynh/xoa` từ chối khi còn yêu cầu.
   - Thông báo trong app cho nhân viên chỉ có mã HS và tên gọi.
 - **Quyền:** `edu.giaHan` (view, process): Quản trị, QLCS (cơ sở mình), Kế toán.
@@ -1578,13 +1567,13 @@ Thứ tự PR:
 
 ## 7. Cách dùng thử và so sánh sau mỗi đợt
 
-**Nhịp:** mỗi đợt xong thì QA, rồi lên production, rồi **dùng thử 2 tuần** trên dữ liệu thật, rồi viết biên bản. Thầy quyết: đi tiếp, sửa, hay dừng mảng đó vì nền tảng khác tốt hơn rõ.
+**Nhịp:** PR "ngay" xong QA thì gộp và lên production; PR "sau 31/12" để mở tới hết lượt nhập Lark cuối (mục 5.6). Mỗi đợt **dùng thử 2 tuần** trên dữ liệu thật tính từ khi PR cuối của đợt lên production, rồi viết biên bản. Vì thế biên bản Đợt 1 chỉ chấm các PR ghi tiền và buổi sau khi chúng lên production (từ tháng 01/2027); PR chỉ đọc có thể thử sớm hơn. Thầy quyết: đi tiếp, sửa, hay dừng mảng đó vì nền tảng khác tốt hơn rõ.
 
 | Đợt     | Ai thử                                                        | Kịch bản đo chính                                                                                                                                                                                                                                                                              | Tiêu chí (Phụ lục A.2) |
 | ------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | 0 + 1   | Thầy, Kế toán, 1 QLCS                                         | (1) Bảng lệch số dư buổi của DUO-80 đợt 1: tỉ lệ HV khớp số buổi còn và tổng thu theo tháng. (2) Thời gian việc cuối tháng: báo phí 30 HV (D1-11), đối chiếu doanh thu thu/ghi nhận (D1-04b). (3) Đối chiếu KPI với dashboard Lark (D1-03a). (4) Tỉ lệ dự báo hết buổi đúng sau 4 tuần (D1-07) | 1 (hàng A), 2, 4, 7    |
 | 2       | QLCS 1–2 cơ sở (và CSKH nếu CH11 có)                          | 20 lead thật qua form: thời gian tới cuộc gọi đầu, % việc trong SLA (D2-13), tỉ lệ hẹn → đến → đăng ký (D2-02b), số liên hệ trùng sinh ra (phải bằng 0)                                                                                                                                        | 1 (hàng B), 3, 5       |
-| 3       | 2–3 HLV (trong đó 1 lần dạy thay), COS Đào tạo                | Điểm danh và nhận xét một lớp 12 HV trên điện thoại 390 px: thời gian, số chạm, có tràn ngang không. Một buổi dạy thay không cần QLCS điểm danh hộ. In một phiếu bài tập                                                                                                                       | 1 (hàng C), 5          |
+| 3       | 2–3 HLV (trong đó 1 lần dạy thay), COS Đào tạo                | Điểm danh và nhận xét một lớp 12 HV trên điện thoại 390 px: thời gian, số chạm, có tràn ngang không (màn lưu một lần là L7; chưa có L7 thì đo tab Điểm danh hiện có làm mốc). Một buổi dạy thay không cần QLCS điểm danh hộ. In một phiếu bài tập                                              | 1 (hàng C), 5          |
 | 4       | Thầy, 3–5 phụ huynh tình nguyện (có đồng ý), Ops kiểm bảo mật | Phụ huynh xem số buổi ≤ 3 chạm; tỉ lệ phụ huynh mở link; checklist 8 mục bảo vệ dữ liệu; thử tay đổi id, dùng token hết hạn, gửi dồn                                                                                                                                                           | 1 (hàng D), 3, 5       |
 | Mọi đợt | Dev, Ops                                                      | CI xanh; thời gian làm một PR nhỏ có test; sự cố trong 30 ngày; RAM/CPU VPS; số commit                                                                                                                                                                                                         | 4, 6, 7, 8, 9          |
 
@@ -1610,22 +1599,24 @@ Thứ tự PR:
 
 ## 8. Rủi ro và cách giảm
 
-| #   | Rủi ro                                                                                                     | Cách giảm                                                                                                                                                  |
-| --- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | Trùng và mâu thuẫn với LOPONE-12 (sổ quỹ, lương, hủy phiếu, bảng gói, lịch nghỉ) → làm hai lần hoặc hai sổ | Hỏi CH1, CH2 trước Đợt 1; D1-02, D1-05, D1-13, D3-10 chờ gộp thiết kế                                                                                      |
-| R2  | Sửa `record-access` (dạy thay, ghi danh nhiều lớp, cổng) làm lộ HV cho người khác                          | Scope hẹp riêng, không mở rộng `MY_CLASSES`; test "quyền thừa" bắt buộc; chạy Postgres; D1-10 để sau cùng                                                  |
-| R3  | Bề mặt công khai đầu tiên (cổng, chứng nhận, link thanh toán, BTVN, form) bị dò token hay spam             | Token băm, hạn ngắn, thu hồi, 404 đồng nhất, giới hạn tần suất qua IP thật, `noindex`, `no-store`; bật bằng cờ, mặc định tắt; Thầy duyệt từng bề mặt (CH8) |
-| R4  | Thay đổi cắt ngang mọi chỗ cộng tiền (D1-02a) bị sót                                                       | Helper `ACTIVE_PAYMENT` + test liệt kê nguồn; hồi quy báo cáo, đối soát, CSV, AI                                                                           |
-| R5  | Đụng DUO-80 (`import-lark` chế độ cập nhật sửa tiền và ngày của khoản Lark; ghép phụ huynh theo SĐT)       | Không sửa `server/edu/lark/*` trước 01/01; PR ghi tiền lên production sau 31/12; `khop_lark` và gộp trùng chỉ bật sau lượt nhập cuối                       |
-| R6  | Xung đột số `BACKUP_VERSION` và seed giữa nhiều PR song song                                               | Gộp tuần tự theo thứ tự ở mục 6; nâng số lúc gộp; N-01 bắt thứ tự                                                                                          |
-| R7  | Lệch ranh giới nocofin (phiếu hủy, gói hủy, nghĩa `thanhTien`) làm báo cáo nocofin sai khi so sánh         | Mục "Tác động lên nocofin" trong mỗi PR; giữ nghĩa cột; chỉ thêm cột                                                                                       |
-| R8  | Hiệu năng báo cáo toàn CLB (phân bổ theo lô, KPI, hàng đợi) trên VPS                                       | Test hiệu năng 2.000 HV × 208.000 điểm danh; đọc theo lô id; giới hạn số dòng                                                                              |
-| R9  | Phụ thuộc ngoài (Zalo OA, LLM, lichess.org) không sẵn sàng hoặc tốn phí                                    | Tất cả là tính năng có điều kiện; có đường thủ công thay thế (copy lời nhắn, gợi ý theo mẫu, nhập CSV)                                                     |
-| R10 | Văn bản tự do (lý do, ghi chú chăm sóc, phản ánh, nhận xét) chứa thông tin nhạy cảm về trẻ                 | Giới hạn độ dài, nhắc trên form, che trong audit, chặn MCP, không ext/AI; AI chỉ nhận ngữ cảnh đã lọc                                                      |
-| R11 | Hai thông tin trái nhau về app khác đang chạy hay không (nocofin, NocoCRM) làm sai tiêu chí 4              | Ops xác nhận trước biên bản Đợt 1                                                                                                                          |
-| R12 | Mã chứng nhận đã in không tra được nếu cuối cùng không chốt NocoEdu                                        | URL QR qua cấu hình, domain trung lập chuyển hướng (CH21)                                                                                                  |
-| R13 | Thêm việc cho QLCS (phát hành nhận xét, duyệt gửi, hàng đợi)                                               | Thao tác hàng loạt, ≤ 3 chạm; đo trong biên bản; Thầy cân nhắc vai mới (CH11)                                                                              |
-| R14 | Giấy phép: vô tình kéo GPL qua phụ thuộc bắc cầu                                                           | CI chặn license; ghim phiên bản; chỉ dùng danh sách đã kiểm ở D3-05 và thư viện QR MIT                                                                     |
+| #   | Rủi ro                                                                                                                                                                                                      | Cách giảm                                                                                                                                                        |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Lệch với LOPONE-12 (gốc): L1 gộp trễ, hoặc L3 đổi thiết kế (bảng gói, đợt thu) kéo theo D1-09a, D1-04b, D1-07, D1-06a                                                                                       | Bảng mục trùng ở 5.5; mọi PR phụ thuộc ghi rõ "sau Ln"; D1-04b đọc đợt qua một hàm để L3 thêm đợt không phải sửa lại; Dev L3 rà tên bảng `eduGoiHoc`             |
+| R2  | Sửa `record-access` (dạy thay, ghi danh nhiều lớp, cổng) làm lộ HV cho người khác                                                                                                                           | Scope hẹp riêng, không mở rộng `MY_CLASSES`; test "quyền thừa" bắt buộc; chạy Postgres; D1-10 để sau cùng                                                        |
+| R3  | Bề mặt công khai đầu tiên (cổng, chứng nhận, link thanh toán, BTVN, form) bị dò token hay spam                                                                                                              | Token băm, hạn ngắn, thu hồi, 404 đồng nhất, giới hạn tần suất qua IP thật, `noindex`, `no-store`; bật bằng cờ, mặc định tắt; Thầy duyệt từng bề mặt (CH8)       |
+| R4  | Thay đổi cắt ngang mọi chỗ cộng tiền (hủy phiếu ở L3) bị sót                                                                                                                                                | Helper `ACTIVE_PAYMENT` + test liệt kê nguồn; hồi quy báo cáo, đối soát, CSV, AI                                                                                 |
+| R5  | Đụng DUO-80 (`import-lark` chế độ cập nhật sửa tiền và ngày của khoản Lark; ghép phụ huynh theo SĐT)                                                                                                        | Không sửa `server/edu/lark/*` trước 01/01; PR ghi tiền hoặc buổi **chưa gộp vào `main`** trước lượt nhập cuối 31/12 (mục 5.6)                                    |
+| R6  | Xung đột số `BACKUP_VERSION` và seed giữa nhiều PR song song                                                                                                                                                | Gộp tuần tự theo thứ tự ở mục 6; nâng số lúc gộp; N-01 bắt thứ tự                                                                                                |
+| R7  | nocofin nhập `thanhToan` **không lọc trạng thái**: phiếu hủy (L3), gói hủy (D1-06a) và nhiều dòng thu của cùng một gói (thu theo đợt) làm báo cáo nocofin sai khi so sánh                                   | Mục "Tác động lên nocofin" trong mỗi PR; giữ nghĩa cột; chỉ thêm cột                                                                                             |
+| R8  | Hiệu năng báo cáo toàn CLB (phân bổ theo lô, KPI, hàng đợi) trên VPS                                                                                                                                        | Test hiệu năng 2.000 HV × 208.000 điểm danh; đọc theo lô id; giới hạn số dòng                                                                                    |
+| R9  | Phụ thuộc ngoài (Zalo OA, LLM, lichess.org) không sẵn sàng hoặc tốn phí                                                                                                                                     | Tất cả là tính năng có điều kiện; có đường thủ công thay thế (copy lời nhắn, gợi ý theo mẫu, nhập CSV)                                                           |
+| R10 | Văn bản tự do (lý do, ghi chú chăm sóc, phản ánh, nhận xét) chứa thông tin nhạy cảm về trẻ                                                                                                                  | Giới hạn độ dài, nhắc trên form, che trong audit, chặn MCP, không ext/AI; AI chỉ nhận ngữ cảnh đã lọc                                                            |
+| R11 | Hai thông tin trái nhau về app khác đang chạy hay không (nocofin, NocoCRM) làm sai tiêu chí 4                                                                                                               | Ops xác nhận trước biên bản Đợt 1                                                                                                                                |
+| R12 | Mã chứng nhận đã in không tra được nếu cuối cùng không chốt NocoEdu                                                                                                                                         | URL QR qua cấu hình, domain trung lập chuyển hướng (CH21)                                                                                                        |
+| R13 | Thêm việc cho QLCS (phát hành nhận xét, duyệt gửi, hàng đợi)                                                                                                                                                | Thao tác hàng loạt, ≤ 3 chạm; đo trong biên bản; Thầy cân nhắc vai mới (CH11)                                                                                    |
+| R14 | Giấy phép: vô tình kéo GPL qua phụ thuộc bắc cầu                                                                                                                                                            | CI chặn license; ghim phiên bản; chỉ dùng danh sách đã kiểm ở D3-05 và thư viện QR MIT                                                                           |
+| R15 | Nhiều PR "sau 31/12" (khoảng 10) cùng chờ gộp sau lượt nhập cuối, đúng lúc HLV bắt đầu điểm danh trên NocoEdu (01/01) và L2–L3 của LOPONE-12 chạy (từ khoảng 04/01): xung đột rebase, migration, seed quyền | Giữ PR nhỏ, rebase hằng tuần; số migration và `BACKUP_VERSION` lấy lúc gộp; gộp tuần tự theo thứ tự ở mục 5.6, L3 trước; mỗi PR chạy lại job Postgres sau rebase |
+| R16 | L1 chưa có PR và tách từ `main` cũ; điều kiện tiên quyết bị trễ làm trễ cả Đợt 0                                                                                                                            | Mở PR L1 sớm, cập nhật theo `main` (`4404a94`), COS chốt mốc bản thử (22/12 hay 29–30/12)                                                                        |
 
 ---
 
@@ -1640,12 +1631,14 @@ Thứ tự PR:
    - D2-10b sang Đợt 3 (quản lý giải);
    - D4-08 sang Đợt 2 thành D2-11 (nhắc nội bộ, thuộc chăm sóc).
 3. **Bỏ** D3-08 (Lichess) và D3-09 (Glicko-2), chỉ giữ dòng so sánh.
-4. **Số chứng từ (BL, DN) cấp theo số lớn nhất trong năm + 1, dưới khoá, có unique làm chốt chặn.** Không dùng bảng đếm, vì lệnh khôi phục không ghi đè dòng trùng id nên bộ đếm có thể thấp hơn số đã khôi phục. Điểm này khác gợi ý §6 của LOPONE-12; Dev và COS chốt cuối. Tiền tố `BL`/`DN` để không trùng `PT` của nocofin.
-5. **Theo các quyết định đã duyệt của LOPONE-12** cho tới khi Thầy nói khác:
+4. **Số chứng từ cấp theo bộ đếm an toàn trong transaction của LOPONE-12 (§6, L3)**, theo quyết định 1 của chủ nhân; kế hoạch này không dùng cách "số lớn nhất + 1" đã đề xuất ở bản nháp đầu. Mã đề nghị thu `DN-YYYY-NNNNN` dùng cùng cơ chế. Ghi chú cho Dev L3: lệnh khôi phục sao lưu không ghi đè dòng trùng id nên bộ đếm có thể thấp hơn số đã khôi phục, cần test "khôi phục rồi ghi tiếp vẫn đúng số kế tiếp". Tiền tố do L3 chốt, lưu ý không trùng `PT-YYYY-NNNN` của nocofin.
+5. **LOPONE-12 là gốc (quyết định 1)**; kế hoạch này theo các quyết định đã duyệt của nó:
    - D1-06 chỉ hủy gói bán nhầm (không hoàn tiền);
-   - biên lai theo U3;
-   - mã ưu đãi chờ, vì U2;
-   - chỉ Quản trị hủy phiếu.
+   - biên nhận theo U3, do L3 làm;
+   - mã ưu đãi chờ, vì U2 (mặc định không làm);
+   - chỉ Quản trị hủy phiếu;
+   - cộng buổi theo đợt thu (U1);
+   - sổ quỹ và lương HLV trong NocoEdu (U5).
 6. **Một helper giới hạn tần suất dùng chung** cho mọi route công khai (gợi ý `server/edu/gioi-han.ts`), đặt trên cache của app (`@nocobase/caching`), IP lấy qua `Auth.clientAddress` + `trustedProxies`. Người làm kiểm adapter cache có bền và dùng chung giữa nhiều tiến trình không; nếu không thì chuyển sang bảng DB, và bảng này không vào `BACKUP_TABLES`.
 7. **Mọi bề mặt công khai bật bằng biến môi trường, mặc định tắt**, chờ CH8.
 8. **Cổng phụ huynh mặc định:** không hiện tiền; không hiện điểm ý thức và nhận xét từng buổi; chỉ hiện nhận xét tháng đã phát hành (mọi bản của tháng); tên gọi ngắn. Thầy đổi ở CH20.
@@ -1655,7 +1648,9 @@ Thứ tự PR:
 12. **Dạy thay:** cửa sổ mặc định từ hôm qua tới ngày mai; đổi GV buổi đã điểm danh thì chặn, trừ Quản trị có lý do.
 13. **Gộp trùng:** chỉ phụ huynh, chỉ Quản trị, chỉ sau 31/12.
 14. **Giữ nghĩa `thanhTien`** là "số phải thu sau giảm"; mọi thay đổi cột tiền chỉ thêm cột.
-15. **Thứ tự PR trong mỗi đợt** như các bảng ở mục 6 (chỉ đọc trước, ghi tiền sau 31/12).
+15. **Thứ tự PR trong mỗi đợt** như các bảng ở mục 6 (PR không ghi tiền hay buổi trước; PR ghi tiền hoặc buổi gộp sau 31/12).
+16. **Gộp vào `main` theo mục 5.6** (quyết định 3, 09/12/2026).
+17. **Mục trùng với LOPONE-12** đã bỏ hoặc gộp như bảng ở mục 5.5; đề nghị Thầy duyệt bảng đó cùng bản kế hoạch này.
 
 ### 9.2 Để người triển khai tự quyết
 
@@ -1672,34 +1667,43 @@ Thứ tự PR:
 
 ---
 
-## 10. Câu hỏi còn mở cho Thầy
+## 10. Câu hỏi cho Thầy
 
-Chỉ gồm câu làm thay đổi thứ sẽ xây. Đã gộp và khử trùng từ 4 đợt.
+Chỉ gồm câu làm thay đổi thứ sẽ xây. Đã gộp và khử trùng từ 4 đợt. Ba quyết định ngày 09/12/2026 đã trả lời CH1, CH2, CH4 và một phần CH5, CH6, CH7.
 
-| #    | Câu hỏi                                                                                                                                                                                                                                  | Đổi gì                                                                   |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| CH1  | LOPONE-12 (duyệt 07/12) đặt **sổ quỹ (L2) và lương HLV (L5) trong NocoEdu**, còn kế hoạch này để nocofin lo. Thầy giữ bên nào?                                                                                                           | Ranh giới mục 5.1; D1-02, D1-06, D1-08, D2-09                            |
-| CH2  | LOPONE-12 **L1** (lịch nghỉ, hoãn/hủy buổi, 4 ô hôm nay, từ 17/12) và **L3** (thu nhiều đợt, quà theo gói, biên nhận, hủy phiếu, từ ~04/01) còn chạy theo lịch không?                                                                    | Nếu còn: D3-10, D1-13 không làm riêng; D1-02, D1-05a gộp vào thiết kế L3 |
-| CH3  | Cho kéo **N-03 và D3-01a (đổi GV, dạy thay) lên trước 01/01/2027** (ngoại lệ của Cách A) không? Ai được đổi GV của buổi? GV dạy thay xem lớp trong bao lâu (chỉ ngày dạy, hay từ hôm trước đến hôm sau)?                                 | Lịch Đợt 3; scope dạy thay                                               |
-| CH4  | Giữ quyết định 07/12 **"không hoàn tiền khi nghỉ giữa gói"** không?                                                                                                                                                                      | Giữ: D1-06 chỉ hủy gói bán nhầm. Đổi: làm D1-06b                         |
-| CH5  | Có cần **mã ưu đãi** (D1-05b) khi 07/12 đã chốt quà gắn gói, không ưu đãi thêm? Người bán có được gõ **giá hoặc số buổi ngoài bảng giá** (quyền `customPrice`) không?                                                                    | D1-05a khoá ô giá hay không; làm D1-05b hay không                        |
-| CH6  | **Quản lý cơ sở** có được (a) điều chỉnh số buổi, (b) hủy phiếu thu, (c) hủy gói, (d) gộp trùng phụ huynh trong cơ sở mình không? **Kế toán** có được hủy phiếu và hủy gói không?                                                        | Seed quyền D1-01, D1-02a, D1-06a, D2-05                                  |
-| CH7  | **Đối soát sao kê** làm ở NocoEdu (khớp với học viên) hay ở nocofin? Nếu NocoEdu: tài khoản nào nhận học phí, sao kê xuất dạng gì (CSV, những cột nào)?                                                                                  | Làm D1-08 hay không, và bộ đọc cột                                       |
-| CH8  | Thầy cho phép **bề mặt công khai** nào (mỗi mục có/không): link cổng phụ huynh (D4-01), tra cứu chứng nhận (D4-06), link thanh toán (D1-09b), trang đăng ký trên NocoEdu (D2-03b), link làm BTVN cho học viên (D3-06, hay đặt ở ds-lms)? | Bật hay bỏ 5 tính năng; kiến trúc D3-06                                  |
-| CH9  | Hiện có học viên **học hai lớp cùng lúc** không, khoảng bao nhiêu em?                                                                                                                                                                    | Không có thì bỏ D1-10                                                    |
-| CH10 | Trẻ **học thử mà không đăng ký**: giữ hồ sơ (tên, năm sinh) mãi ở "Đã nghỉ", hay ẩn danh hoặc xoá sau N ngày (ví dụ 365)?                                                                                                                | Thêm lệnh dọn và ngoại lệ xoá cứng ở D2-02a                              |
-| CH11 | Có cần **vai mới**: (a) CSKH/lễ tân dùng chăm sóc, phản ánh, tuyển sinh; (b) HLV trưởng duyệt nhận xét và thông báo? Người duyệt có bắt buộc **khác người tạo** không?                                                                   | Seed quyền D2-01, D2-04, D2-07, D4-02, D4-04                             |
-| CH12 | Có cho dùng **ngày-tháng sinh** để nhắc sinh nhật nội bộ (D2-11), khi DS-60 chỉ cho đọc ngày sinh qua `/hocVien/ngaySinh`? Nhắc cả sinh nhật HLV không?                                                                                  | Làm D2-11 hay không                                                      |
-| CH13 | Bảng Lark **"Tương tác PH", "Interaction Lead", "Trial lesson"** chỉ lưu trữ (như DUO-80) hay nhập lịch sử vào bảng mới?                                                                                                                 | Thêm lệnh nhập cho D2-01, D2-02                                          |
-| CH14 | **Giải đấu:** NocoEdu chỉ cần đăng ký sự kiện và xuất TRF, hay tự bốc thăm vòng tròn (D2-10b), thậm chí Thụy Sĩ?                                                                                                                         | Làm D2-10b hay không; cỡ                                                 |
-| CH15 | **Bản nháp điểm danh trên điện thoại** (D3-02): giữ cả nhận xét trong máy HLV tối đa 24 giờ (ghi vào chính sách), hay chấp nhận mất nhận xét khi rớt mạng?                                                                               | Thiết kế `localStorage` của D3-02                                        |
-| CH16 | **Phòng Đào tạo** có cần khung giáo án theo cấp (D3-03) không?                                                                                                                                                                           | Làm D3-03 hay không                                                      |
-| CH17 | **AI soạn nháp nhận xét:** chạy qua runner gói thuê bao trên một máy, hay `OnlineAgent` + API key trên VPS? CLB có đồng ý gửi nhận xét đã ẩn tên ra dịch vụ AI không?                                                                    | Làm D3-04b hay không, và kiến trúc                                       |
-| CH18 | Bài HLV soạn trong **thư viện bài tập** là của chung toàn CLB ngay khi lưu, hay riêng của HLV tới khi chia sẻ?                                                                                                                           | Phạm vi dữ liệu D3-05                                                    |
-| CH19 | CLB đã có **Zalo OA** xác thực doanh nghiệp chưa, và **app nào** (NocoEdu, nocofin hay covuaduongsinh) được giữ OA?                                                                                                                      | Chưa có OA hoặc không giao cho NocoEdu: bỏ D4-09, D4-10, D4-04, D4-11    |
-| CH20 | Cổng phụ huynh có hiện **số tiền học phí**, **nhận xét từng buổi chưa duyệt**, **điểm ý thức** không? HLV có thật sự viết **nhận xét tháng** không?                                                                                      | Nội dung D4-03b; mức ưu tiên D4-02                                       |
-| CH21 | **Chứng nhận:** tên đầy đủ cần mục đích đồng ý mới `cong_khai_ten`, hay dùng `xep_hang_cong_khai` hiện có? Ai ký? Tiền tố mã (covuaduongsinh đã dùng `DSC-<CAP>-<NĂM>-…`)? Domain cho QR (đề xuất `dsc.edu.vn/xac-thuc` chuyển hướng)?   | D4-06, D4-07                                                             |
-| CH22 | **Đóng PR #42** để D4-01 thay thế không?                                                                                                                                                                                                 | Tránh hai thiết kế cổng                                                  |
+### 10.1 Đã được trả lời
+
+| #   | Câu hỏi (rút gọn)                                                      | Trả lời                                                                                                                                                                     | Áp vào                              |
+| --- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| CH1 | Sổ quỹ và lương HLV: NocoEdu (LOPONE-12) hay nocofin?                  | **NocoEdu** (quyết định 2; U5 ngày 07/12): L2 và L5. EzyERP thử song song, Thầy chọn sổ gốc sau. Không còn "để nocofin lo"; giữ ghi chú rủi ro nocofin không lọc trạng thái | 2.2, 5.1, D1-04b, D1-08, D2-09, A.4 |
+| CH2 | L1 và L3 của LOPONE-12 còn chạy không, trùng với kế hoạch này thì sao? | **LOPONE-12 là gốc** (quyết định 1). L1 gộp trước Đợt 0. D3-10 và D1-13 vào L1; D1-02, D1-05a vào L3; D3-02 vào L7; phần còn lại dựng trên L1 và theo U1–U5                 | 5.5, 6.1, 6.3                       |
+| CH4 | Giữ quyết định 07/12 "không hoàn tiền khi nghỉ giữa gói" không?        | **Giữ** (LOPONE-12 mục 7 #2, theo quyết định 1). D1-06 chỉ còn hủy gói bán nhầm; D1-06b bỏ                                                                                  | D1-06a, D1-06b                      |
+
+### 10.2 Còn mở, kèm mặc định an toàn
+
+Nếu Thầy chưa trả lời, người triển khai dùng cột "Mặc định an toàn".
+
+| #    | Câu hỏi                                                                                                                                                                                                                                        | Đổi gì                                                                | Mặc định an toàn                                                                                     |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| CH3  | Cho kéo **N-03 và D3-01a (đổi GV, dạy thay) lên trước 01/01/2027** (ngoại lệ của Cách A) không? Ai được đổi GV của buổi? GV dạy thay xem lớp trong bao lâu (chỉ ngày dạy, hay từ hôm trước đến hôm sau)?                                       | Lịch Đợt 3; scope dạy thay                                            | Kéo lên; QLCS và Quản trị đổi GV; cửa sổ từ hôm qua tới ngày mai. Nếu chưa kịp thì QLCS điểm danh hộ |
+| CH5  | **Đã trả lời một phần:** U2 (07/12) chốt quà gắn gói, không ưu đãi thêm, nên mã ưu đãi (D1-05b) mặc định không làm. **Còn mở:** người bán có được gõ giá hoặc số buổi ngoài bảng gói của L3 (quyền `customPrice`) không?                       | Mở khóa ô giá ở L3; làm D1-05b hay không                              | Không cấp `customPrice`; không làm D1-05b                                                            |
+| CH6  | **Đã trả lời một phần:** LOPONE-12 §7c chốt chỉ Quản trị hủy phiếu thu và khóa kỳ lương. **Còn mở:** Quản lý cơ sở có được (a) điều chỉnh số buổi, (c) hủy gói, (d) gộp trùng phụ huynh trong cơ sở mình không? Kế toán có được hủy gói không? | Seed quyền D1-01, D1-06a, D2-05                                       | Chỉ Quản trị                                                                                         |
+| CH7  | **Đã trả lời một phần:** sổ quỹ ở NocoEdu (L2) nên đối soát sao kê khớp với học viên đặt ở NocoEdu, không ở nocofin. **Còn mở:** tài khoản nào nhận học phí, sao kê xuất dạng gì (CSV, những cột nào)?                                         | Bộ đọc cột của D1-08                                                  | Chưa làm D1-08 cho tới khi có mẫu sao kê                                                             |
+| CH8  | Thầy cho phép **bề mặt công khai** nào (mỗi mục có/không): link cổng phụ huynh (D4-01), tra cứu chứng nhận (D4-06), link thanh toán (D1-09b), trang đăng ký trên NocoEdu (D2-03b), link làm BTVN cho học viên (D3-06, hay đặt ở ds-lms)?       | Bật hay bỏ 5 tính năng; kiến trúc D3-06                               | Làm D4-01 và D4-06 nhưng cờ tắt, chưa bật cho người ngoài; không làm D2-03b, D1-09b, D3-06           |
+| CH9  | Hiện có học viên **học hai lớp cùng lúc** không, khoảng bao nhiêu em?                                                                                                                                                                          | Không có thì bỏ D1-10                                                 | Không làm D1-10                                                                                      |
+| CH10 | Trẻ **học thử mà không đăng ký**: giữ hồ sơ (tên, năm sinh) mãi ở "Đã nghỉ", hay ẩn danh hoặc xoá sau N ngày (ví dụ 365)?                                                                                                                      | Thêm lệnh dọn và ngoại lệ xoá cứng ở D2-02a                           | Ẩn danh hoặc xoá sau 365 ngày, như liên hệ tuyển sinh                                                |
+| CH11 | Có cần **vai mới**: (a) CSKH/lễ tân dùng chăm sóc, phản ánh, tuyển sinh; (b) HLV trưởng duyệt nhận xét và thông báo? Người duyệt có bắt buộc **khác người tạo** không?                                                                         | Seed quyền D2-01, D2-04, D2-07, D4-02, D4-04                          | Không tạo vai mới; QLCS đảm nhiệm; người duyệt có thể trùng người tạo                                |
+| CH12 | Có cho dùng **ngày-tháng sinh** để nhắc sinh nhật nội bộ (D2-11), khi DS-60 chỉ cho đọc ngày sinh qua `/hocVien/ngaySinh`? Nhắc cả sinh nhật HLV không?                                                                                        | Làm D2-11 hay không                                                   | Không làm D2-11                                                                                      |
+| CH13 | Bảng Lark **"Tương tác PH", "Interaction Lead", "Trial lesson"** chỉ lưu trữ (như DUO-80) hay nhập lịch sử vào bảng mới?                                                                                                                       | Thêm lệnh nhập cho D2-01, D2-02                                       | Chỉ lưu trữ                                                                                          |
+| CH14 | **Giải đấu:** NocoEdu chỉ cần đăng ký sự kiện và xuất TRF, hay tự bốc thăm vòng tròn (D2-10b), thậm chí Thụy Sĩ?                                                                                                                               | Làm D2-10b hay không; cỡ                                              | Không làm D2-10b; chỉ đăng ký sự kiện (D2-10a) và xuất CSV                                           |
+| CH15 | **Bản nháp điểm danh trên điện thoại** (phần D3-02 của L7): giữ cả nhận xét trong máy HLV tối đa 24 giờ (ghi vào chính sách), hay chấp nhận mất nhận xét khi rớt mạng?                                                                         | Thiết kế `localStorage` của L7                                        | Chỉ giữ trạng thái điểm danh, không giữ nhận xét; xoá ngay khi lưu xong                              |
+| CH16 | **Phòng Đào tạo** có cần khung giáo án theo cấp (D3-03) không?                                                                                                                                                                                 | Làm D3-03 hay không                                                   | Không làm D3-03                                                                                      |
+| CH17 | **AI soạn nháp nhận xét:** chạy qua runner gói thuê bao trên một máy, hay `OnlineAgent` + API key trên VPS? CLB có đồng ý gửi nhận xét đã ẩn tên ra dịch vụ AI không?                                                                          | Làm D3-04b hay không, và kiến trúc                                    | Không làm D3-04b; giữ nút "Gợi ý theo mẫu"                                                           |
+| CH18 | Bài HLV soạn trong **thư viện bài tập** là của chung toàn CLB ngay khi lưu, hay riêng của HLV tới khi chia sẻ?                                                                                                                                 | Phạm vi dữ liệu D3-05                                                 | Riêng của HLV tới khi chia sẻ                                                                        |
+| CH19 | CLB đã có **Zalo OA** xác thực doanh nghiệp chưa, và **app nào** (NocoEdu, nocofin hay covuaduongsinh) được giữ OA?                                                                                                                            | Chưa có OA hoặc không giao cho NocoEdu: bỏ D4-09, D4-10, D4-04, D4-11 | Không làm D4-09, D4-10, D4-04, D4-11; báo phụ huynh bằng gửi tay (D1-11)                             |
+| CH20 | Cổng phụ huynh có hiện **số tiền học phí**, **nhận xét từng buổi chưa duyệt**, **điểm ý thức** không? HLV có thật sự viết **nhận xét tháng** không?                                                                                            | Nội dung D4-03b; mức ưu tiên D4-02                                    | Không hiện tiền, điểm ý thức, nhận xét từng buổi; chỉ nhận xét tháng đã phát hành                    |
+| CH21 | **Chứng nhận:** tên đầy đủ cần mục đích đồng ý mới `cong_khai_ten`, hay dùng `xep_hang_cong_khai` hiện có? Ai ký? Tiền tố mã (covuaduongsinh đã dùng `DSC-<CAP>-<NĂM>-…`)? Domain cho QR (đề xuất `dsc.edu.vn/xac-thuc` chuyển hướng)?         | D4-06, D4-07                                                          | Tên viết tắt; tiền tố `DSC-<CAP>-<NĂM>-`; chưa in chứng nhận cho tới khi có domain QR                |
+| CH22 | **Đóng PR #42** để D4-01 thay thế không?                                                                                                                                                                                                       | Tránh hai thiết kế cổng                                               | Chưa đóng; D4-01 dựng mới, không dùng lại mã của PR #42                                              |
 
 ---
 
@@ -1805,8 +1809,8 @@ Thang 0–5 cho mỗi tiêu chí; tổng điểm = Σ (điểm × trọng số) 
 ### A.3 Nhận xét chính
 
 1. **nocoedu đã vững ở phần lõi học vụ và số buổi** (A1–A9, A15–A17, E1–E4, E8). Năm khoảng trống rõ nhất của Đợt 1:
-   - **bảo lưu** (đã có ở dsc-club);
-   - **ngày nghỉ lễ** (covua);
+   - **bảo lưu** (đã có ở dsc-club; LOPONE-12 L4 làm);
+   - **ngày nghỉ lễ** (covua; LOPONE-12 L1 làm);
    - **giảm giá và hoá đơn có link thanh toán** (erpchess);
    - **đối soát sao kê** (covua);
    - **báo cáo KPI theo vai trò** (covua).
@@ -1825,30 +1829,30 @@ Thang 0–5 cho mỗi tiêu chí; tổng điểm = Σ (điểm × trọng số) 
 
 ### A.4 Ô của NocoEdu mà kế hoạch này nhắm đổi
 
-| Hàng                         | Hiện tại | Sau đợt                                       | Bằng tính năng                | Ghi chú                        |
-| ---------------------------- | -------- | --------------------------------------------- | ----------------------------- | ------------------------------ |
-| A2 Ngày nghỉ lễ              | ❌       | ✅ (Đợt 3 hoặc sớm hơn)                       | LOPONE-12 L1 hoặc D3-10       | CH2                            |
-| A6 Bảo lưu                   | ❌       | —                                             | LOPONE-12 L4                  | Ngoài kế hoạch này             |
-| A9 Phiếu báo, hoá đơn VietQR | 🟡       | ✅ (Đợt 1)                                    | D1-09a, D1-11                 |                                |
-| A10 Bảng giá, giảm giá       | 🟡       | ✅ nếu có D1-05b; 🟡 nếu chỉ có D1-05a        | D1-05a/b                      | CH5                            |
-| A11 Đối soát sao kê          | ❌       | ✅ hoặc giữ ❌ (để nocofin)                   | D1-08                         | CH7                            |
-| A12, A13 Sổ quỹ, thù lao     | 🟡       | Giữ 🟡 (nocofin lo)                           | —                             | CH1                            |
-| A14 KPI theo vai             | ✅       | ✅ (thêm giữ chân, tái tục, ghi nhận, dự báo) | D1-03, D1-04, D1-07, D1-13    |                                |
-| B1, B3, B4, B5, B6           | 🟡/❌    | ✅ (Đợt 2)                                    | D2-00…D2-03, D2-09            |                                |
-| B7 Chăm sóc nâng cao         | ❌       | ✅ (Đợt 2)                                    | D2-04…D2-07, D2-12, D2-13     |                                |
-| B8 Sự kiện                   | ❌       | ✅ (Đợt 2)                                    | D2-10a                        |                                |
-| C1 Buổi hôm nay              | 🟡       | ✅ (Đợt 3)                                    | D3-01a, D3-02                 |                                |
-| C4 Giáo án                   | 🟡       | ✅ nếu có D3-03                               | D3-03                         | CH16                           |
-| C5 Chứng nhận                | 🟡       | ✅ (Đợt 4)                                    | D4-06                         | Duyệt hai người: ngoài phạm vi |
-| C6 Học liệu, in              | ❌       | 🟡 (FEN, in A4; không PGN, trình chiếu)       | D3-05, D3-07                  |                                |
-| C7 Bài tập chấm máy chủ      | ❌       | ✅ nếu có D3-06; 🟡 nếu chỉ thư viện          | D3-05, D3-06                  | CH8                            |
-| C9 Rating, Lichess           | ❌       | Giữ ❌                                        | —                             | Đã bỏ D3-08, D3-09             |
-| D1 Cổng phụ huynh            | ❌       | ✅ (Đợt 4)                                    | D4-01, D4-03, D4-05           | CH8                            |
-| D2 Báo cáo công bố           | 🟡       | ✅ (Đợt 4)                                    | D4-02                         |                                |
-| D4 Link thanh toán           | 🟡       | ✅ nếu có D1-09b                              | D1-09b                        | CH8                            |
-| D5 Thông báo phụ huynh       | ❌       | ✅ nếu có OA; 🟡 với gửi tay hàng loạt        | D1-11, D4-04, D4-09           | CH19                           |
-| D6 Làm bài qua link          | ❌       | ✅ nếu có D3-06                               | D3-06                         | CH8                            |
-| E7 Di động cho nhân viên     | 🟡       | ✅ (Đợt 3)                                    | D3-02 (Playwright 375–412 px) |                                |
+| Hàng                         | Hiện tại | Sau đợt                                                            | Bằng tính năng                                   | Ghi chú                                       |
+| ---------------------------- | -------- | ------------------------------------------------------------------ | ------------------------------------------------ | --------------------------------------------- |
+| A2 Ngày nghỉ lễ              | ❌       | ✅ (khi L1 gộp, trước Đợt 0)                                       | LOPONE-12 L1                                     | Điều kiện tiên quyết (mục 5.5)                |
+| A6 Bảo lưu                   | ❌       | —                                                                  | LOPONE-12 L4                                     | Ngoài kế hoạch này                            |
+| A9 Phiếu báo, hoá đơn VietQR | 🟡       | ✅ (Đợt 1)                                                         | D1-09a, D1-11; biên nhận: LOPONE-12 L3           |                                               |
+| A10 Bảng giá, giảm giá       | 🟡       | ✅ khi L3 có bảng gói (ưu đãi thêm: mặc định không làm)            | LOPONE-12 L3; D1-05b nếu có                      | CH5                                           |
+| A11 Đối soát sao kê          | ❌       | ✅ nếu làm D1-08 (sổ quỹ ở NocoEdu); giữ ❌ nếu chưa có mẫu sao kê | D1-08                                            | CH7                                           |
+| A12, A13 Sổ quỹ, thù lao     | 🟡       | ✅ khi L2 và L5 xong                                               | LOPONE-12 L2, L5                                 | Ngoài kế hoạch này; thử song song EzyERP (U5) |
+| A14 KPI theo vai             | ✅       | ✅ (thêm giữ chân, tái tục, ghi nhận, dự báo)                      | D1-03, D1-04, D1-07; 4 ô "hôm nay": LOPONE-12 L1 |                                               |
+| B1, B3, B4, B5, B6           | 🟡/❌    | ✅ (Đợt 2)                                                         | D2-00…D2-03, D2-09                               |                                               |
+| B7 Chăm sóc nâng cao         | ❌       | ✅ (Đợt 2)                                                         | D2-04…D2-07, D2-12, D2-13                        |                                               |
+| B8 Sự kiện                   | ❌       | ✅ (Đợt 2)                                                         | D2-10a                                           |                                               |
+| C1 Buổi hôm nay              | 🟡       | ✅ (L1, L7 và D3-01a)                                              | LOPONE-12 L1, L7; D3-01a                         |                                               |
+| C4 Giáo án                   | 🟡       | ✅ nếu có D3-03                                                    | D3-03                                            | CH16                                          |
+| C5 Chứng nhận                | 🟡       | ✅ (Đợt 4)                                                         | D4-06                                            | Duyệt hai người: ngoài phạm vi                |
+| C6 Học liệu, in              | ❌       | 🟡 (FEN, in A4; không PGN, trình chiếu)                            | D3-05, D3-07                                     |                                               |
+| C7 Bài tập chấm máy chủ      | ❌       | ✅ nếu có D3-06; 🟡 nếu chỉ thư viện                               | D3-05, D3-06                                     | CH8                                           |
+| C9 Rating, Lichess           | ❌       | Giữ ❌                                                             | —                                                | Đã bỏ D3-08, D3-09                            |
+| D1 Cổng phụ huynh            | ❌       | ✅ (Đợt 4)                                                         | D4-01, D4-03, D4-05                              | CH8                                           |
+| D2 Báo cáo công bố           | 🟡       | ✅ (Đợt 4)                                                         | D4-02                                            |                                               |
+| D4 Link thanh toán           | 🟡       | ✅ nếu có D1-09b                                                   | D1-09b                                           | CH8                                           |
+| D5 Thông báo phụ huynh       | ❌       | ✅ nếu có OA; 🟡 với gửi tay hàng loạt                             | D1-11, D4-04, D4-09                              | CH19                                          |
+| D6 Làm bài qua link          | ❌       | ✅ nếu có D3-06                                                    | D3-06                                            | CH8                                           |
+| E7 Di động cho nhân viên     | 🟡       | ✅ (L7)                                                            | LOPONE-12 L7 (Playwright 375–412 px)             |                                               |
 
 ### A.5 Ghi chú sau kiểm tra
 
@@ -1862,56 +1866,56 @@ Thang 0–5 cho mỗi tiêu chí; tổng điểm = Σ (điểm × trọng số) 
 
 Đường dẫn tương đối theo gốc từng repo. "ops" là `covuaduongsinh/apps/ops`. Tất cả chỉ để học ý tưởng.
 
-| Mã       | Nguồn học                                                                                                                                                                                                                                                                                                                                                                                  | Chỗ NocoEdu liên quan                                                                                                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| N-01     | covuaduongsinh `apps/ops/src/lib/dedupe/refs.ts`                                                                                                                                                                                                                                                                                                                                           | `tests/server/edu-crm-backup.test.ts`, `BACKUP_TABLES`, `/lienHe/donQuaHan`                                                                                            |
-| N-02     | —                                                                                                                                                                                                                                                                                                                                                                                          | `packages/app-plugin-mcp-server`, `mcp-generic-tools.ts`                                                                                                               |
-| N-03     | —                                                                                                                                                                                                                                                                                                                                                                                          | `client/pages/edu/diem-danh/diem-danh-tab.tsx`, `server/routes/edu-nhan-xet.ts`, `client/pages/edu/format.ts`, `edu-ui-parts.tsx`                                      |
-| N-04     | —                                                                                                                                                                                                                                                                                                                                                                                          | `client/pages/edu/home.tsx`, `server/routes/edu-crm-backup.ts`, `server/edu/reminders.ts`                                                                              |
-| D1-01    | ops `src/collections/SessionAdjustments.ts`, `src/access/index.ts`; dsc-club `docs/huong-dan-nhan-vien.md`                                                                                                                                                                                                                                                                                 | `server/edu/balance.ts`, `phan-bo-goi.ts`, `permissions.ts`, `bao-cao.ts`                                                                                              |
-| D1-02a   | ops `src/collections/Payments.ts`, `src/lib/payments/void.ts`, `src/lib/codes/field.ts`; erpchess `supabase/migrations/20261026000021_billing.sql`; nocofin `database/main/migrations/202611220003_create_tuition.ts`                                                                                                                                                                      | `server/routes/edu-hoc-phi.ts`, `bao-cao.ts`, `edu-doi-soat.ts`, `edu-table-views.ts`, `edu-import-universal.ts`, `server/edu/lark/nap-hoc-phi.ts`, `lark/cap-nhat.ts` |
-| D1-02b   | ops `src/lib/payments/receipt-html.ts`, `money-words.ts`, `src/app/phieu-thu/[id]/in/route.ts`                                                                                                                                                                                                                                                                                             | `client/pages/edu/hoc-vien-chi-tiet/in-phieu.tsx`                                                                                                                      |
-| D1-03a/b | ops `src/lib/kpi/compute.ts`, `forRole.ts`, `report.ts`; dsc-club `.../bot/DscBotReports.java`                                                                                                                                                                                                                                                                                             | `server/edu/bao-cao.ts`, `so-du.ts`, `client/pages/edu/bao-cao.tsx`, `home.tsx`                                                                                        |
-| D1-04a/b | ops `src/lib/operations/teaching-stats.ts`, `src/lib/kpi/compute.ts`; dsc-club `DscBotReports.java`, `.../domain/DscTuitionAllocation.java`                                                                                                                                                                                                                                                | `server/edu/phan-bo-goi.ts`, `phan-bo-doc.ts`, `bao-cao.ts`                                                                                                            |
-| D1-05a/b | erpchess `20261026000021_billing.sql`, `apps/web/src/routes/a.$slug.billing.plans.tsx`, `a.$slug.billing.discounts.tsx`; ops `src/collections/TuitionPackages.ts`; nocofin `202611220003_create_tuition.ts`, `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`; dsc-club `.../entity/DscTuitionPackage.java`                                                                               | `shared/edu-goi-chuan.ts`, `server/routes/edu-hoc-phi.ts`, `edu-data.ts`, `edu-import-universal.ts`                                                                    |
-| D1-06a/b | ops `src/collections/Refunds.ts`, `src/lib/kpi/compute.ts`; erpchess `20261026000021_billing.sql`; nocofin `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`                                                                                                                                                                                                                               | `server/edu/lark/nap-hoc-phi.ts`, `phan-bo-goi.ts`, `phan-bo-doc.ts`                                                                                                   |
-| D1-07    | ops `src/lib/operations/debt.ts`, `timetable.ts`, `src/collections/Holidays.ts`, `src/app/api/cron/notify-low-sessions`; dsc-club `DscBotReports.java`                                                                                                                                                                                                                                     | `server/edu/can-thu.ts`, `so-du.ts`, `reminders.ts`, `server/routes/edu-hoc-phi.ts`                                                                                    |
-| D1-08a/b | ops `src/collections/BankTransactions.ts`, `src/lib/bank/reconcile-rules.ts`, `reconcile.ts`, `src/lib/imports/bank-transactions.ts`; covuaduongsinh `docs/BanGiao_DotL08-L25_26-11-26.md`                                                                                                                                                                                                 | `server/edu/so-du.ts` (`vietQrUrl`), `client/pages/edu/hoc-phi.tsx`                                                                                                    |
-| D1-09a/b | erpchess `20261026000021_billing.sql`, `apps/site/src/app/pay/[token]/page.tsx`, `apps/site/src/lib/pay.ts`; ops `src/collections/TuitionNotices.ts`, `src/lib/payments/notice-idempotency.ts`                                                                                                                                                                                             | `client/pages/edu/hoc-vien-chi-tiet/phieu-bao/`, `server/routes/edu-phieu-bao.ts`                                                                                      |
-| D1-10    | ops `src/collections/Enrollments.ts`, `src/lib/operations/enrollment.ts`, `student-enrollment.ts`; nocofin `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`                                                                                                                                                                                                                               | `server/edu/record-access.ts`, `eduHocVien.lopId`                                                                                                                      |
-| D1-11    | ops `src/collections/TuitionNotices.ts`, `src/lib/payments/notice-idempotency.ts`                                                                                                                                                                                                                                                                                                          | `docs/plans/2026-11-19-ke-hoach-phieu-bao-ky-hoc-phi.md` mục I, `phieu-bao/model.ts`, `svg.ts`                                                                         |
-| D1-12    | ops `lib/operations/hygiene.ts`                                                                                                                                                                                                                                                                                                                                                            | `server/edu/bao-cao.ts`                                                                                                                                                |
-| D1-13    | ops `lib/staff-queues.ts`                                                                                                                                                                                                                                                                                                                                                                  | `/trangChu/tomTat` (`server/routes/edu-bao-cao.ts`)                                                                                                                    |
-| D2-00    | —                                                                                                                                                                                                                                                                                                                                                                                          | `edu-data.ts`, `edu-import-universal.ts`, `client/pages/edu/tuyen-sinh.tsx`                                                                                            |
-| D2-01    | ops `src/collections/CareInteractions.ts`, `src/lib/crm/interactions.ts`, `src/collections/Leads.ts`, `src/collections/SurveyResponses.ts`; covuaduongsinh `apps/crm/src/app/actions/ghiNhanCham.ts`; erpchess `supabase/migrations/20261026000023_leads_chat.sql`                                                                                                                         | `server/routes/edu-lien-he.ts`, `tuyen-sinh.tsx`, `hoc-vien-chi-tiet/`                                                                                                 |
-| D2-02a/b | ops `src/lib/leads/convert.ts`, `src/app/api/crm/leads/[id]/convert/route.ts`, `…/class-options/route.ts`, `…/stage/route.ts`, `src/lib/crm/leads.ts`; erpchess `20261026000023_leads_chat.sql`                                                                                                                                                                                            | `shared/edu-hoc-vien-status.ts`, `diem-danh-tab.tsx`, `edu-actions.ts`                                                                                                 |
-| D2-03a/b | ops `src/lib/leads/web-submit.ts`, `src/lib/marketing/attribution.ts`, `src/lib/rate-limit.ts`; dsc-club `dsc-club-web-plugin/.../web/service/WebDscEventService.java`                                                                                                                                                                                                                     | `server/routes/edu-crm-backup.ts`, `server/config/api.ts`                                                                                                              |
-| D2-04    | ops `src/lib/crm/care-queues.ts`, `risk.ts`, `onboarding.ts`; covuaduongsinh `apps/crm/src/lib/care-sla.ts`, `queue-priority.ts`, `playbooks.ts`, `apps/crm/src/app/hom-nay`                                                                                                                                                                                                               | `server/edu/reminders.ts`, `can-thu.ts`, `bao-cao.ts` (`nghiDai`), `home.tsx`                                                                                          |
-| D2-05    | ops `src/lib/dedupe/keys.ts`, `refs.ts`, `service.ts`, `scope.ts`, `src/collections/DedupeDecisions.ts`; covuaduongsinh `apps/crm/src/app/nghi-trung/gop`                                                                                                                                                                                                                                  | `server/routes/edu-actions.ts`, `server/edu/import-web.ts`, `server/edu/lark/ghi.ts`                                                                                   |
-| D2-06    | ops `src/collections/Students.ts`, `src/lib/students/churn.ts`, `src/lib/crm/care-queues.ts`, `kpi.ts`, `update-student-churn.ts`                                                                                                                                                                                                                                                          | `server/edu/sua-ban-ghi.ts`, `edu-data.ts`, `edu-import-universal.ts`, `import-web.ts`, `lark/cap-nhat.ts`                                                             |
-| D2-07    | ops `src/collections/Complaints.ts`, `src/lib/crm/complaints.ts`, `src/collections/SurveyResponses.ts`, `src/lib/crm/surveys.ts`, `kpi.ts`; covuaduongsinh `apps/crm/src/app/phan-anh`                                                                                                                                                                                                     | —                                                                                                                                                                      |
-| D2-08    | erpchess `supabase/migrations/20261026000022_notifications.sql`; ops `src/lib/crm/notifications.ts`                                                                                                                                                                                                                                                                                        | `server/edu/reminders.ts`, `server/providers/edu-reminders.ts`                                                                                                         |
-| D2-09    | ops `src/collections/MarketingCampaigns.ts`, `src/collections/Leads.ts`, `src/lib/marketing/performance.ts`, `link-lead.ts`, `attribution.ts`; covuaduongsinh `apps/crm/src/app/bao-cao/marketing`                                                                                                                                                                                         | `tuyen-sinh.tsx`                                                                                                                                                       |
-| D2-10a/b | dsc-club `dsc-club-sdk/.../domain/DscRegistrationRules.java`, `.../entity/DscEventSetting.java`, `WebDscEventService.java`; ops `src/lib/events/registration.ts`, `lead-from-registration.ts`, `src/collections/TournamentRegistrations.ts`; covuaduongsinh `apps/pair/README.md`; erpchess `packages/chess-core/src/tournament.ts`                                                        | `server/routes/edu-actions.ts` (`DongYInput`)                                                                                                                          |
-| D2-11    | ops `src/lib/crm/care-queues.ts`, `src/collections/Notifications.ts`                                                                                                                                                                                                                                                                                                                       | `server/edu/reminders.ts`, `server/providers/edu-reminders.ts`                                                                                                         |
-| D2-12    | ops `src/lib/crm/lifecycle.ts`, `risk.ts`                                                                                                                                                                                                                                                                                                                                                  | —                                                                                                                                                                      |
-| D2-13    | ops `src/lib/crm/kpi.ts`                                                                                                                                                                                                                                                                                                                                                                   | `server/edu/bao-cao.ts`                                                                                                                                                |
-| D3-01a/b | ops `src/collections/ClassSessions.ts`, `Classes.ts`, `src/lib/operations/teaching-stats.ts`; nocoedu `docs/lark/schema.md`                                                                                                                                                                                                                                                                | `server/edu/record-access.ts`, `permissions.ts`, `edu-doi-soat.ts`, `edu-ho-so-gv.ts`, `server/edu/lark/ghi.ts`                                                        |
-| D3-02    | ops `src/lib/operations/session-entry.ts`, `today-classes.ts`, `quick-attendance.ts`, `src/app/actions/buoiHoc.ts`                                                                                                                                                                                                                                                                         | `diem-danh-tab.tsx`, `edu-hoc-phi.ts`, `edu-noi-dung-buoi.ts`, `edu-bao-cao.ts`                                                                                        |
-| D3-03    | ops `src/collections/CurriculumTemplates.ts`, `src/lib/operations/curriculum-templates.ts`, `session-planning.ts`; nococoach `packages/chess-core/src/lesson-plan.ts`                                                                                                                                                                                                                      | migration `202611180004_create_edu_kien_thuc.ts`                                                                                                                       |
-| D3-04a/b | nococoach `server/coach/ai-drafts.ts`, `ai-draft-content.ts`, `server/routes/ai-drafts.ts`, `.agents/rules/nococoach.md`                                                                                                                                                                                                                                                                   | `server/routes/edu-nhan-xet.ts`, `server/edu/nhan-xet.ts`, `server/providers/edu-agent.ts`                                                                             |
-| D3-05a/b | nococoach `packages/chess-core/src/fen.ts`, `puzzle.ts`, `svg.ts`, `content.ts`, `NOTICE`, `client/components/chess/chess-board.tsx`, `database/main/migrations/202611200001_create_library_items.ts`; erpchess `supabase/migrations/20261023000002_assignments_puzzles.sql`; ops `src/collections/Puzzles.ts`, `PuzzleSets.ts`, `PuzzleSetItems.ts`, `src/lib/imports/puzzles-lichess.ts` | `.github/workflows/ds-check.yml`                                                                                                                                       |
-| D3-06    | nococoach `server/coach/share-service.ts`, `server/routes/public-shares.ts`, `server/coach/rate-limit.ts`, `database/main/migrations/202611200004_create_share_links.ts`, `client/pages/student/attempt.tsx`; erpchess `20261023000002_assignments_puzzles.sql`; ops `src/lib/operations/puzzle-grading.ts`, `src/collections/PuzzleProgress.ts`                                           | `eduBuoiHoc.giaoBtvn`, `eduDiemDanh.daLamBtvn`                                                                                                                         |
-| D3-07    | nococoach `client/components/print/model.ts`, `print-sheet.tsx`, `client/pages/library/print.tsx`; covuaduongsinh `apps/fen2pdf/src/lib/layout.ts`, `print-model.ts`, `presets.ts`, `board-renderer.ts`                                                                                                                                                                                    | `client/pages/edu/hoc-vien-chi-tiet/in-phieu.tsx`                                                                                                                      |
-| D3-10    | ops `src/lib/operations/holidays.ts`, `sessions-bulk.ts`, `session-planning.ts`, `src/collections/Holidays.ts`                                                                                                                                                                                                                                                                             | LOPONE-12 L1                                                                                                                                                           |
-| D4-01a/b | nocoedu PR #42 (`server/routes/edu-cong-phu-huynh.ts`, `server/edu/cong-phu-huynh.ts`, `client/pages/ph/index.tsx`); ops `src/access/parents.ts`, `src/lib/parent-portal.ts`, `tests/int/parent-isolation-attack.int.spec.ts`; dsc-club `.../web/service/WebDscPortalService.java`; nococoach `server/routes/public-shares.ts`                                                             | `client/routes.ts`, `server/edu/record-access.ts`, `edu-actions.ts` (`/phuHuynh/xoa`)                                                                                  |
-| D4-02    | ops `src/lib/progress-reports/publish.ts`, `src/collections/ProgressReports.ts`, `src/components/admin/progress-reports/PublishQueueClient.tsx`; dsc-club `docs/API.md` mục 2                                                                                                                                                                                                              | `server/routes/edu-nhan-xet.ts`                                                                                                                                        |
-| D4-03a/b | covuaduongsinh `apps/web/src/app/[locale]/cong-phu-huynh/tien-do/[studentId]/page.tsx`; ops `src/lib/parent-portal.ts`, `parent-session-balance.ts`; dsc-club `docs/API.md` mục 2                                                                                                                                                                                                          | `server/routes/edu-ho-so.ts`, `phieu-bao/model.ts`, `server/edu/phan-bo-doc.ts`, `edu-kiem-tra.ts`, `edu-phieu-bao.ts`                                                 |
-| D4-04    | ops `src/collections/Notifications.ts`, `src/lib/notifications/send-core.ts`; Skill `@nocobase/app-plugin-notification` (`references/sending-notifications.md`)                                                                                                                                                                                                                            | `server/config/notification.ts`                                                                                                                                        |
-| D4-05    | ops `src/lib/renewals/submit.ts`, `process.ts`, `src/collections/RenewalRequests.ts`, `src/access/parents.ts`, `src/components/parent-portal/RenewalRequestButton.tsx`                                                                                                                                                                                                                     | `server/edu/can-thu.ts`                                                                                                                                                |
-| D4-06    | ops `src/collections/Certificates.ts`, `src/lib/promotions/certificate-code.ts`, `mask-name.ts`, `src/app/api/certificates/verify/route.ts`, `src/app/(payload)/admin/in-chung-nhan/[ma]/page.tsx`; erpchess `supabase/migrations/20261025000020_certificates.sql`, `apps/site/src/lib/verify.ts`, `apps/site/src/app/verify/[code]/page.tsx`                                              | `server/routes/edu-actions.ts` (`/hocVien/lenCap`), `edu-kiem-tra.ts`                                                                                                  |
-| D4-07    | ops `src/lib/promotions/mask-name.ts`, `src/app/api/certificates/verify/route.ts`; dsc-club `dsc-club-sdk/.../entity/DscEventRegistration.java`                                                                                                                                                                                                                                            | `server/routes/edu-actions.ts` (`/dongY/*`), `server/edu/bao-cao.ts`                                                                                                   |
-| D4-09    | ops `src/lib/notifications/zalo-provider.ts`, `token.ts`, `src/lib/otp/zalo-provider.ts`; Skill notification (`references/channel-and-provider-extensions.md`), notification-providers (`references/sms.md`)                                                                                                                                                                               | `server/config/notification.ts`, `server/config/secrets.ts`                                                                                                            |
-| D4-10    | ops `src/app/actions/parentAuth.ts`, `src/lib/otp/codes.ts`, `provider.ts`; dsc-club `docs/API.md` mục 1; `@nocobase/app-plugin-verification`                                                                                                                                                                                                                                              | `server/plugins.ts`, `server/config/auth.ts`                                                                                                                           |
-| D4-11    | erpchess `20261026000022_notifications.sql`; ops `src/collections/Notifications.ts`                                                                                                                                                                                                                                                                                                        | `eduLuatNhac` (D2-08)                                                                                                                                                  |
-| D4-12    | —                                                                                                                                                                                                                                                                                                                                                                                          | edu.md (quy tắc hạn lưu)                                                                                                                                               |
+| Mã                        | Nguồn học                                                                                                                                                                                                                                                                                                                                                                                  | Chỗ NocoEdu liên quan                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N-01                      | covuaduongsinh `apps/ops/src/lib/dedupe/refs.ts`                                                                                                                                                                                                                                                                                                                                           | `tests/server/edu-crm-backup.test.ts`, `BACKUP_TABLES`, `/lienHe/donQuaHan`                                                                                            |
+| N-02                      | —                                                                                                                                                                                                                                                                                                                                                                                          | `packages/app-plugin-mcp-server`, `mcp-generic-tools.ts`                                                                                                               |
+| N-03                      | —                                                                                                                                                                                                                                                                                                                                                                                          | `client/pages/edu/diem-danh/diem-danh-tab.tsx`, `server/routes/edu-nhan-xet.ts`, `client/pages/edu/format.ts`, `edu-ui-parts.tsx`                                      |
+| N-04                      | —                                                                                                                                                                                                                                                                                                                                                                                          | `client/pages/edu/home.tsx`, `server/routes/edu-crm-backup.ts`, `server/edu/reminders.ts`                                                                              |
+| D1-01                     | ops `src/collections/SessionAdjustments.ts`, `src/access/index.ts`; dsc-club `docs/huong-dan-nhan-vien.md`                                                                                                                                                                                                                                                                                 | `server/edu/balance.ts`, `phan-bo-goi.ts`, `permissions.ts`, `bao-cao.ts`                                                                                              |
+| D1-02a (gộp vào L3)       | ops `src/collections/Payments.ts`, `src/lib/payments/void.ts`, `src/lib/codes/field.ts`; erpchess `supabase/migrations/20261026000021_billing.sql`; nocofin `database/main/migrations/202611220003_create_tuition.ts`                                                                                                                                                                      | `server/routes/edu-hoc-phi.ts`, `bao-cao.ts`, `edu-doi-soat.ts`, `edu-table-views.ts`, `edu-import-universal.ts`, `server/edu/lark/nap-hoc-phi.ts`, `lark/cap-nhat.ts` |
+| D1-02b (gộp vào L3)       | ops `src/lib/payments/receipt-html.ts`, `money-words.ts`, `src/app/phieu-thu/[id]/in/route.ts`                                                                                                                                                                                                                                                                                             | `client/pages/edu/hoc-vien-chi-tiet/in-phieu.tsx`                                                                                                                      |
+| D1-03a/b                  | ops `src/lib/kpi/compute.ts`, `forRole.ts`, `report.ts`; dsc-club `.../bot/DscBotReports.java`                                                                                                                                                                                                                                                                                             | `server/edu/bao-cao.ts`, `so-du.ts`, `client/pages/edu/bao-cao.tsx`, `home.tsx`                                                                                        |
+| D1-04a/b                  | ops `src/lib/operations/teaching-stats.ts`, `src/lib/kpi/compute.ts`; dsc-club `DscBotReports.java`, `.../domain/DscTuitionAllocation.java`                                                                                                                                                                                                                                                | `server/edu/phan-bo-goi.ts`, `phan-bo-doc.ts`, `bao-cao.ts`                                                                                                            |
+| D1-05a/b (05a gộp vào L3) | erpchess `20261026000021_billing.sql`, `apps/web/src/routes/a.$slug.billing.plans.tsx`, `a.$slug.billing.discounts.tsx`; ops `src/collections/TuitionPackages.ts`; nocofin `202611220003_create_tuition.ts`, `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`; dsc-club `.../entity/DscTuitionPackage.java`                                                                               | `shared/edu-goi-chuan.ts`, `server/routes/edu-hoc-phi.ts`, `edu-data.ts`, `edu-import-universal.ts`                                                                    |
+| D1-06a/b (06b đã bỏ)      | ops `src/collections/Refunds.ts`, `src/lib/kpi/compute.ts`; erpchess `20261026000021_billing.sql`; nocofin `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`                                                                                                                                                                                                                               | `server/edu/lark/nap-hoc-phi.ts`, `phan-bo-goi.ts`, `phan-bo-doc.ts`                                                                                                   |
+| D1-07                     | ops `src/lib/operations/debt.ts`, `timetable.ts`, `src/collections/Holidays.ts`, `src/app/api/cron/notify-low-sessions`; dsc-club `DscBotReports.java`                                                                                                                                                                                                                                     | `server/edu/can-thu.ts`, `so-du.ts`, `reminders.ts`, `server/routes/edu-hoc-phi.ts`                                                                                    |
+| D1-08a/b                  | ops `src/collections/BankTransactions.ts`, `src/lib/bank/reconcile-rules.ts`, `reconcile.ts`, `src/lib/imports/bank-transactions.ts`; covuaduongsinh `docs/BanGiao_DotL08-L25_26-11-26.md`                                                                                                                                                                                                 | `server/edu/so-du.ts` (`vietQrUrl`), `client/pages/edu/hoc-phi.tsx`                                                                                                    |
+| D1-09a/b                  | erpchess `20261026000021_billing.sql`, `apps/site/src/app/pay/[token]/page.tsx`, `apps/site/src/lib/pay.ts`; ops `src/collections/TuitionNotices.ts`, `src/lib/payments/notice-idempotency.ts`                                                                                                                                                                                             | `client/pages/edu/hoc-vien-chi-tiet/phieu-bao/`, `server/routes/edu-phieu-bao.ts`                                                                                      |
+| D1-10                     | ops `src/collections/Enrollments.ts`, `src/lib/operations/enrollment.ts`, `student-enrollment.ts`; nocofin `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`                                                                                                                                                                                                                               | `server/edu/record-access.ts`, `eduHocVien.lopId`                                                                                                                      |
+| D1-11                     | ops `src/collections/TuitionNotices.ts`, `src/lib/payments/notice-idempotency.ts`                                                                                                                                                                                                                                                                                                          | `docs/plans/2026-11-19-ke-hoach-phieu-bao-ky-hoc-phi.md` mục I, `phieu-bao/model.ts`, `svg.ts`                                                                         |
+| D1-12                     | ops `lib/operations/hygiene.ts`                                                                                                                                                                                                                                                                                                                                                            | `server/edu/bao-cao.ts`                                                                                                                                                |
+| D1-13 (gộp vào L1)        | ops `lib/staff-queues.ts`                                                                                                                                                                                                                                                                                                                                                                  | `/trangChu/tomTat` (`server/routes/edu-bao-cao.ts`)                                                                                                                    |
+| D2-00                     | —                                                                                                                                                                                                                                                                                                                                                                                          | `edu-data.ts`, `edu-import-universal.ts`, `client/pages/edu/tuyen-sinh.tsx`                                                                                            |
+| D2-01                     | ops `src/collections/CareInteractions.ts`, `src/lib/crm/interactions.ts`, `src/collections/Leads.ts`, `src/collections/SurveyResponses.ts`; covuaduongsinh `apps/crm/src/app/actions/ghiNhanCham.ts`; erpchess `supabase/migrations/20261026000023_leads_chat.sql`                                                                                                                         | `server/routes/edu-lien-he.ts`, `tuyen-sinh.tsx`, `hoc-vien-chi-tiet/`                                                                                                 |
+| D2-02a/b                  | ops `src/lib/leads/convert.ts`, `src/app/api/crm/leads/[id]/convert/route.ts`, `…/class-options/route.ts`, `…/stage/route.ts`, `src/lib/crm/leads.ts`; erpchess `20261026000023_leads_chat.sql`                                                                                                                                                                                            | `shared/edu-hoc-vien-status.ts`, `diem-danh-tab.tsx`, `edu-actions.ts`                                                                                                 |
+| D2-03a/b                  | ops `src/lib/leads/web-submit.ts`, `src/lib/marketing/attribution.ts`, `src/lib/rate-limit.ts`; dsc-club `dsc-club-web-plugin/.../web/service/WebDscEventService.java`                                                                                                                                                                                                                     | `server/routes/edu-crm-backup.ts`, `server/config/api.ts`                                                                                                              |
+| D2-04                     | ops `src/lib/crm/care-queues.ts`, `risk.ts`, `onboarding.ts`; covuaduongsinh `apps/crm/src/lib/care-sla.ts`, `queue-priority.ts`, `playbooks.ts`, `apps/crm/src/app/hom-nay`                                                                                                                                                                                                               | `server/edu/reminders.ts`, `can-thu.ts`, `bao-cao.ts` (`nghiDai`), `home.tsx`                                                                                          |
+| D2-05                     | ops `src/lib/dedupe/keys.ts`, `refs.ts`, `service.ts`, `scope.ts`, `src/collections/DedupeDecisions.ts`; covuaduongsinh `apps/crm/src/app/nghi-trung/gop`                                                                                                                                                                                                                                  | `server/routes/edu-actions.ts`, `server/edu/import-web.ts`, `server/edu/lark/ghi.ts`                                                                                   |
+| D2-06                     | ops `src/collections/Students.ts`, `src/lib/students/churn.ts`, `src/lib/crm/care-queues.ts`, `kpi.ts`, `update-student-churn.ts`                                                                                                                                                                                                                                                          | `server/edu/sua-ban-ghi.ts`, `edu-data.ts`, `edu-import-universal.ts`, `import-web.ts`, `lark/cap-nhat.ts`                                                             |
+| D2-07                     | ops `src/collections/Complaints.ts`, `src/lib/crm/complaints.ts`, `src/collections/SurveyResponses.ts`, `src/lib/crm/surveys.ts`, `kpi.ts`; covuaduongsinh `apps/crm/src/app/phan-anh`                                                                                                                                                                                                     | —                                                                                                                                                                      |
+| D2-08                     | erpchess `supabase/migrations/20261026000022_notifications.sql`; ops `src/lib/crm/notifications.ts`                                                                                                                                                                                                                                                                                        | `server/edu/reminders.ts`, `server/providers/edu-reminders.ts`                                                                                                         |
+| D2-09                     | ops `src/collections/MarketingCampaigns.ts`, `src/collections/Leads.ts`, `src/lib/marketing/performance.ts`, `link-lead.ts`, `attribution.ts`; covuaduongsinh `apps/crm/src/app/bao-cao/marketing`                                                                                                                                                                                         | `tuyen-sinh.tsx`                                                                                                                                                       |
+| D2-10a/b                  | dsc-club `dsc-club-sdk/.../domain/DscRegistrationRules.java`, `.../entity/DscEventSetting.java`, `WebDscEventService.java`; ops `src/lib/events/registration.ts`, `lead-from-registration.ts`, `src/collections/TournamentRegistrations.ts`; covuaduongsinh `apps/pair/README.md`; erpchess `packages/chess-core/src/tournament.ts`                                                        | `server/routes/edu-actions.ts` (`DongYInput`)                                                                                                                          |
+| D2-11                     | ops `src/lib/crm/care-queues.ts`, `src/collections/Notifications.ts`                                                                                                                                                                                                                                                                                                                       | `server/edu/reminders.ts`, `server/providers/edu-reminders.ts`                                                                                                         |
+| D2-12                     | ops `src/lib/crm/lifecycle.ts`, `risk.ts`                                                                                                                                                                                                                                                                                                                                                  | —                                                                                                                                                                      |
+| D2-13                     | ops `src/lib/crm/kpi.ts`                                                                                                                                                                                                                                                                                                                                                                   | `server/edu/bao-cao.ts`                                                                                                                                                |
+| D3-01a/b                  | ops `src/collections/ClassSessions.ts`, `Classes.ts`, `src/lib/operations/teaching-stats.ts`; nocoedu `docs/lark/schema.md`                                                                                                                                                                                                                                                                | `server/edu/record-access.ts`, `permissions.ts`, `edu-doi-soat.ts`, `edu-ho-so-gv.ts`, `server/edu/lark/ghi.ts`                                                        |
+| D3-02 (gộp vào L7)        | ops `src/lib/operations/session-entry.ts`, `today-classes.ts`, `quick-attendance.ts`, `src/app/actions/buoiHoc.ts`                                                                                                                                                                                                                                                                         | `diem-danh-tab.tsx`, `edu-hoc-phi.ts`, `edu-noi-dung-buoi.ts`, `edu-bao-cao.ts`                                                                                        |
+| D3-03                     | ops `src/collections/CurriculumTemplates.ts`, `src/lib/operations/curriculum-templates.ts`, `session-planning.ts`; nococoach `packages/chess-core/src/lesson-plan.ts`                                                                                                                                                                                                                      | migration `202611180004_create_edu_kien_thuc.ts`                                                                                                                       |
+| D3-04a/b                  | nococoach `server/coach/ai-drafts.ts`, `ai-draft-content.ts`, `server/routes/ai-drafts.ts`, `.agents/rules/nococoach.md`                                                                                                                                                                                                                                                                   | `server/routes/edu-nhan-xet.ts`, `server/edu/nhan-xet.ts`, `server/providers/edu-agent.ts`                                                                             |
+| D3-05a/b                  | nococoach `packages/chess-core/src/fen.ts`, `puzzle.ts`, `svg.ts`, `content.ts`, `NOTICE`, `client/components/chess/chess-board.tsx`, `database/main/migrations/202611200001_create_library_items.ts`; erpchess `supabase/migrations/20261023000002_assignments_puzzles.sql`; ops `src/collections/Puzzles.ts`, `PuzzleSets.ts`, `PuzzleSetItems.ts`, `src/lib/imports/puzzles-lichess.ts` | `.github/workflows/ds-check.yml`                                                                                                                                       |
+| D3-06                     | nococoach `server/coach/share-service.ts`, `server/routes/public-shares.ts`, `server/coach/rate-limit.ts`, `database/main/migrations/202611200004_create_share_links.ts`, `client/pages/student/attempt.tsx`; erpchess `20261023000002_assignments_puzzles.sql`; ops `src/lib/operations/puzzle-grading.ts`, `src/collections/PuzzleProgress.ts`                                           | `eduBuoiHoc.giaoBtvn`, `eduDiemDanh.daLamBtvn`                                                                                                                         |
+| D3-07                     | nococoach `client/components/print/model.ts`, `print-sheet.tsx`, `client/pages/library/print.tsx`; covuaduongsinh `apps/fen2pdf/src/lib/layout.ts`, `print-model.ts`, `presets.ts`, `board-renderer.ts`                                                                                                                                                                                    | `client/pages/edu/hoc-vien-chi-tiet/in-phieu.tsx`                                                                                                                      |
+| D3-10 (gộp vào L1)        | ops `src/lib/operations/holidays.ts`, `sessions-bulk.ts`, `session-planning.ts`, `src/collections/Holidays.ts`                                                                                                                                                                                                                                                                             | LOPONE-12 L1                                                                                                                                                           |
+| D4-01a/b                  | nocoedu PR #42 (`server/routes/edu-cong-phu-huynh.ts`, `server/edu/cong-phu-huynh.ts`, `client/pages/ph/index.tsx`); ops `src/access/parents.ts`, `src/lib/parent-portal.ts`, `tests/int/parent-isolation-attack.int.spec.ts`; dsc-club `.../web/service/WebDscPortalService.java`; nococoach `server/routes/public-shares.ts`                                                             | `client/routes.ts`, `server/edu/record-access.ts`, `edu-actions.ts` (`/phuHuynh/xoa`)                                                                                  |
+| D4-02                     | ops `src/lib/progress-reports/publish.ts`, `src/collections/ProgressReports.ts`, `src/components/admin/progress-reports/PublishQueueClient.tsx`; dsc-club `docs/API.md` mục 2                                                                                                                                                                                                              | `server/routes/edu-nhan-xet.ts`                                                                                                                                        |
+| D4-03a/b                  | covuaduongsinh `apps/web/src/app/[locale]/cong-phu-huynh/tien-do/[studentId]/page.tsx`; ops `src/lib/parent-portal.ts`, `parent-session-balance.ts`; dsc-club `docs/API.md` mục 2                                                                                                                                                                                                          | `server/routes/edu-ho-so.ts`, `phieu-bao/model.ts`, `server/edu/phan-bo-doc.ts`, `edu-kiem-tra.ts`, `edu-phieu-bao.ts`                                                 |
+| D4-04                     | ops `src/collections/Notifications.ts`, `src/lib/notifications/send-core.ts`; Skill `@nocobase/app-plugin-notification` (`references/sending-notifications.md`)                                                                                                                                                                                                                            | `server/config/notification.ts`                                                                                                                                        |
+| D4-05                     | ops `src/lib/renewals/submit.ts`, `process.ts`, `src/collections/RenewalRequests.ts`, `src/access/parents.ts`, `src/components/parent-portal/RenewalRequestButton.tsx`                                                                                                                                                                                                                     | `server/edu/can-thu.ts`                                                                                                                                                |
+| D4-06                     | ops `src/collections/Certificates.ts`, `src/lib/promotions/certificate-code.ts`, `mask-name.ts`, `src/app/api/certificates/verify/route.ts`, `src/app/(payload)/admin/in-chung-nhan/[ma]/page.tsx`; erpchess `supabase/migrations/20261025000020_certificates.sql`, `apps/site/src/lib/verify.ts`, `apps/site/src/app/verify/[code]/page.tsx`                                              | `server/routes/edu-actions.ts` (`/hocVien/lenCap`), `edu-kiem-tra.ts`                                                                                                  |
+| D4-07                     | ops `src/lib/promotions/mask-name.ts`, `src/app/api/certificates/verify/route.ts`; dsc-club `dsc-club-sdk/.../entity/DscEventRegistration.java`                                                                                                                                                                                                                                            | `server/routes/edu-actions.ts` (`/dongY/*`), `server/edu/bao-cao.ts`                                                                                                   |
+| D4-09                     | ops `src/lib/notifications/zalo-provider.ts`, `token.ts`, `src/lib/otp/zalo-provider.ts`; Skill notification (`references/channel-and-provider-extensions.md`), notification-providers (`references/sms.md`)                                                                                                                                                                               | `server/config/notification.ts`, `server/config/secrets.ts`                                                                                                            |
+| D4-10                     | ops `src/app/actions/parentAuth.ts`, `src/lib/otp/codes.ts`, `provider.ts`; dsc-club `docs/API.md` mục 1; `@nocobase/app-plugin-verification`                                                                                                                                                                                                                                              | `server/plugins.ts`, `server/config/auth.ts`                                                                                                                           |
+| D4-11                     | erpchess `20261026000022_notifications.sql`; ops `src/collections/Notifications.ts`                                                                                                                                                                                                                                                                                                        | `eduLuatNhac` (D2-08)                                                                                                                                                  |
+| D4-12                     | —                                                                                                                                                                                                                                                                                                                                                                                          | edu.md (quy tắc hạn lưu)                                                                                                                                               |
