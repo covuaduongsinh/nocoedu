@@ -238,7 +238,11 @@ export default [
               ? readAllRows(database, 'eduCoSo', branchPolicy, undefined, 1000)
               : Promise.resolve<Row[]>([]),
             rowsForStudents('eduGoiHoc', ['soBuoi', 'thanhTien'], studentIds),
-            rowsForStudents('eduThanhToan', ['soTien', 'trangThai'], studentIds),
+            rowsForStudents(
+              'eduThanhToan',
+              ['soTien', 'trangThai'],
+              studentIds,
+            ),
             rowsForStudents('eduPhatSach', ['tienSach'], studentIds),
           ]);
         const deducted = await sumBy('eduDiemDanh', 'soBuoiDaTru', studentIds);
