@@ -1324,3 +1324,40 @@ describeMigration('202612110003_create_edu_hoc_vien_trang_thai', {
     await expectCollection('eduHocVienTrangThai').not.toExist();
   },
 });
+
+describeMigration('202612110005_edu_lien_he_nguon', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    for (const field of [
+      'nguon',
+      'utmSource',
+      'utmMedium',
+      'utmCampaign',
+      'utmContent',
+      'trangDich',
+      'chapNhanLienHeLuc',
+      'phienBanDieuKhoan',
+      'khoaTiepNhan',
+    ])
+      await expectCollection('eduLienHe').toHaveField(field, {
+        nullable: true,
+      });
+    // The sender's key is unique, so a resend cannot make a second contact.
+    await expectCollection('eduLienHe').toHaveIndex(['khoaTiepNhan'], {
+      unique: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduLienHe').toExist();
+    await expectCollection('eduLienHe').not.toHaveField('khoaTiepNhan');
+    await expectCollection('eduLienHe').not.toHaveField('nguon');
+  },
+});
