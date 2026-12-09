@@ -178,6 +178,13 @@ export default [
             'Say until when the sessions are frozen.',
             'hanCuoi',
           );
+        // Asked before the transaction: a branch manager's scope needs a second connection.
+        const studentPolicy = await requiredPolicy(
+          c,
+          'edu.hocVien',
+          'view',
+          'eduHocVien',
+        );
         const result = await executeIdempotentMutation<{
           hocVienId: number;
           lua: string;
@@ -193,12 +200,6 @@ export default [
             await requiredPolicy(c, 'edu.baoLuu', 'manage', 'eduBaoLuu');
           },
           authorizeReplay: async (data) => {
-            const studentPolicy = await requiredPolicy(
-              c,
-              'edu.hocVien',
-              'view',
-              'eduHocVien',
-            );
             const seen = await database
               .repository('eduHocVien')
               .withPolicy(studentPolicy)
@@ -206,12 +207,6 @@ export default [
             if (!seen) throw noStudent();
           },
           execute: async (transaction) => {
-            const studentPolicy = await requiredPolicy(
-              c,
-              'edu.hocVien',
-              'view',
-              'eduHocVien',
-            );
             const student = await transaction
               .repository('eduHocVien')
               .withPolicy(studentPolicy)
