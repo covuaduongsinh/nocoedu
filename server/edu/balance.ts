@@ -42,7 +42,9 @@ export type BalanceReason =
   // D1-01: a manual adjustment with a reason, or the row that reverses one.
   | 'dieu_chinh'
   // D1-06a: the sessions a voided package had credited are taken back.
-  | 'huy_goi';
+  | 'huy_goi'
+  // L4-1: the sessions of a freeze that ran out without the student coming back.
+  | 'het_han_bao_luu';
 
 /** What a manual adjustment adds to its ledger row (D1-01). The reason is kept apart from the readable `ghiChu`. */
 export interface BalanceAdjustment {
@@ -193,6 +195,20 @@ export async function creditNextInstalment(
   return true;
 }
 
+/** Whether the student is under a freeze that is still running (L4-1). */
+export async function isFrozen(
+  connection: Queryable,
+  hocVienId: number,
+): Promise<boolean> {
+  const row = await connection.query
+    .selectFrom('eduBaoLuu')
+    .select('id')
+    .where('hocVienId', '=', hocVienId)
+    .where('trangThai', '=', 'dang_bao_luu')
+    .executeTakeFirst();
+  return Boolean(row);
+}
+
 /**
  * Moves the balance by `-difference` sessions (a positive difference deducts) for one attendance row, writing the
  * ledger row. Nothing happens when the difference is 0. Returns the balance afterwards.
@@ -208,6 +224,9 @@ export async function applyDeductionDifference(
 ): Promise<number> {
   const before = await balanceOf(connection, change.hocVienId);
   if (change.difference === 0) return before;
+  // L4-1: nothing is deducted while the sessions of the student are frozen (a give-back of an earlier deduction still is).
+  if (change.difference > 0 && (await isFrozen(connection, change.hocVienId)))
+    return before;
   const after = before - change.difference;
   await moveBalance(connection, {
     hocVienId: change.hocVienId,

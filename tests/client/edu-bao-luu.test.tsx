@@ -1,0 +1,117 @@
+import { apiClientToken } from '@nocobase/app-client';
+import {
+  AuthenticationProvider,
+  authenticationClientToken,
+} from '@nocobase/app-plugin-authentication/client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+} from '@nocobase/app-plugin-authorization/client';
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import viVN from '../../client/locales/vi-VN.js';
+import { FreezeSection } from '../../client/pages/edu/bao-luu.js';
+import packageMetadata from '../../package.json' with { type: 'json' };
+
+// L4-1: the screen shows the freezes and the preview of the server, and sends the dates and the reason; the figures are
+// the server's.
+const getSession = vi.fn(async () => ({ data: null }));
+const list = {
+  tong: 1,
+  rows: [
+    {
+      id: 3,
+      hocVienId: 1,
+      ngayBatDau: '2027-02-01',
+      hanCuoi: '2027-04-01',
+      soBuoiDongBang: 15,
+      soBuoiMat: null,
+      trangThai: 'dang_bao_luu',
+      quaHan: false,
+    },
+  ],
+};
+const preview = {
+  soNgay: 59,
+  soBuoiConLai: 10,
+  soBuoiCho: 5,
+  soBuoiDongBang: 15,
+  ngayThuGanNhat: '2027-01-10',
+  toiDaNgay: 181,
+  daDungNgay: 0,
+  conLaiNgay: 181,
+  conNo: 750_000,
+  vanDe: null,
+};
+const api = vi.fn(({ method, path }: ApiCall) => {
+  if (method === 'GET' && path === 'authorization/permissions')
+    return { data: { unrestricted: true, permissions: [] } };
+  if (path === 'baoLuu/danhSach') return { data: list };
+  if (path === 'baoLuu/xemTruoc') return { data: preview };
+  if (path === 'baoLuu/tao') return { data: { id: 4, soBuoiDongBang: 15 } };
+  return new Response(null, { status: 404 });
+});
+const callsTo = (path: string) =>
+  api.mock.calls.map(([call]) => call).filter((call) => call.path === path);
+
+async function render(element: React.ReactElement): Promise<void> {
+  await renderWithApp(
+    <AuthenticationProvider>{element}</AuthenticationProvider>,
+    {
+      namespace: packageMetadata.name,
+      namespaces: { [packageMetadata.name]: viVN },
+      fetch: answerApi(api),
+      services: (app) => {
+        app.container.instance(authenticationClientToken, { getSession });
+        app.container.singleton(
+          authorizationClientToken,
+          (resolver) =>
+            new AuthorizationClient(resolver.resolve(apiClientToken)),
+        );
+      },
+    },
+  );
+}
+
+describe('the freezes of the sessions', () => {
+  beforeEach(() => {
+    api.mockClear();
+  });
+
+  it('lists the freezes, shows the preview with the frozen sessions and the debt, and sends the dates and the reason', async () => {
+    await render(
+      <FreezeSection studentId='1' reloadKey={0} onChanged={() => undefined} />,
+    );
+    expect(await screen.findByText('2027-02-01 → 2027-04-01')).toBeTruthy();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Bảo lưu học viên' }),
+    );
+    await userEvent.type(
+      await screen.findByLabelText('Hạn cuối'),
+      '2027-04-01',
+    );
+    expect(
+      await screen.findByText(
+        /Số buổi đóng băng: 15 \(còn lại 10, chờ cộng 5\)/,
+      ),
+    ).toBeTruthy();
+    expect(await screen.findByText(/Còn nợ/)).toBeTruthy();
+    const submit = await screen.findAllByRole('button', {
+      name: 'Bảo lưu học viên',
+    });
+    await userEvent.click(submit[submit.length - 1]!);
+    await waitFor(() => expect(callsTo('baoLuu/tao')).toHaveLength(1));
+    expect(callsTo('baoLuu/tao')[0]!.json).toMatchObject({
+      hocVienId: 1,
+      hanCuoi: '2027-04-01',
+      lyDo: 'hoc_phi',
+    });
+  });
+});

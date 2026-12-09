@@ -25,6 +25,8 @@ type Queryable = { readonly query: Query };
 export const INSTALMENT_WAITING = 'cho_cong';
 export const INSTALMENT_CREDITED = 'da_cong';
 export const INSTALMENT_VOIDED = 'da_huy';
+/** L4-1: the sessions of an instalment that was still waiting when a freeze ran out; they are never credited. */
+export const INSTALMENT_LOST = 'het_han';
 
 export interface InstalmentPackage {
   readonly soBuoi: number;

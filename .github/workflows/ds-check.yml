@@ -121,3 +121,4 @@ jobs:
           tests/server/edu-tiep-nhan.test.ts
           tests/server/edu-de-nghi-thu.test.ts
           tests/server/edu-ky-luong.test.ts
+          tests/server/edu-bao-luu.test.ts
