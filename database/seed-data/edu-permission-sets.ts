@@ -29,6 +29,7 @@ import {
   thanhToan,
   thanhToanHuy,
   goiHocChuyen,
+  soDuDieuChinh,
   tuyenSinh,
   hoSoGv,
   sachHoc,
@@ -236,6 +237,10 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(thanhToanHuy.reference().grant({ void: { data: ALL } }))
   // Turning an overdue 40 into a 20 (L3-4): `202612100002_edu_goi_hoc_chuyen_grant`.
   .grant(goiHocChuyen.reference().grant({ convert: { data: ALL } }))
+  // Adjusting the sessions of a student (D1-01): administrator and accountant, `202612110001_edu_so_du_dieu_chinh_grant`.
+  .grant(
+    soDuDieuChinh.reference().grant({ adjust: { data: ALL, students: ALL } }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -491,6 +496,9 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   // The price list (L3-1): the accountant reads it to sell a package.
   .grant(bangGiaPage)
   .grant(bangGia.reference().grant({ view: { bangGia: ALL } }))
+  .grant(
+    soDuDieuChinh.reference().grant({ adjust: { data: ALL, students: ALL } }),
+  )
   .build();
 
 export const eduApiDoc = definePermissionSet('edu_api_doc')

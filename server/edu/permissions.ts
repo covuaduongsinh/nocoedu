@@ -579,6 +579,10 @@ export const FIELDS = {
       'ghiChu',
       'nguoiThucHienId',
       'createdAt',
+      // D1-01: the kind of a manual adjustment and the row it reverses. The reason is NOT here: a coach reads this
+      // table by class, so the reason is read only through `/soDu/nhatKy` by a person who may adjust.
+      'loaiDieuChinh',
+      'daoNguocId',
     ],
     write: [],
   },
@@ -1081,6 +1085,20 @@ export const phatSach = defineCompositeResource('edu.phatSach', (r) =>
         .title('Phát sách cho học viên')
         .grant('data', phatSachRead.create([...FIELDS.phatSach.write])),
     ),
+);
+
+/**
+ * Adjusting the sessions of a student by hand, with a reason, and reversing such an adjustment (D1-01): the right of the
+ * administrator and the accountant, never of a branch manager or a coach. The writes are `/soDu/dieuChinh` and
+ * `/soDu/daoNguoc`, never a record API; the ledger slot reads the rows, the student slot checks the student is in scope.
+ */
+export const soDuDieuChinh = defineCompositeResource('edu.soDuDieuChinh', (r) =>
+  r.title('Điều chỉnh số buổi').action('adjust', (a) =>
+    a
+      .title('Điều chỉnh số buổi có lý do và đảo điều chỉnh')
+      .grant('data', soDuRead)
+      .grant('students', perm('hocVien', { read: ['id', 'coSoId', 'lopId'] })),
+  ),
 );
 
 /** The balance ledger of a student. Rows are written only by the services that change a balance. */

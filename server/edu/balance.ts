@@ -37,7 +37,17 @@ export type BalanceReason =
   | 'chuyen_tu_lark'
   // L3-3a: the sessions of an instalment are credited / taken back.
   | 'cong_dot'
-  | 'huy_dot';
+  | 'huy_dot'
+  // D1-01: a manual adjustment with a reason, or the row that reverses one.
+  | 'dieu_chinh';
+
+/** What a manual adjustment adds to its ledger row (D1-01). The reason is kept apart from the readable `ghiChu`. */
+export interface BalanceAdjustment {
+  readonly loai: string;
+  readonly lyDo: string;
+  /** On a reversing row: the id of the ledger row it reverses. */
+  readonly daoNguocId?: number;
+}
 
 export async function balanceOf(
   connection: Queryable,
@@ -66,6 +76,7 @@ export async function moveBalance(
     diemDanhId?: number;
     goiHocId?: number;
     userId: string;
+    adjustment?: BalanceAdjustment;
   },
 ): Promise<void> {
   const updated = await connection.query
@@ -86,6 +97,13 @@ export async function moveBalance(
       diemDanhId: change.diemDanhId ?? null,
       nguoiThucHienId: change.userId,
       createdAt: new Date(),
+      ...(change.adjustment
+        ? {
+            loaiDieuChinh: change.adjustment.loai,
+            lyDoDieuChinh: change.adjustment.lyDo,
+            daoNguocId: change.adjustment.daoNguocId ?? null,
+          }
+        : {}),
     })
     .execute();
   // L3-3a: when attendance runs the balance out, the next instalment that is waiting is credited (exactly once: the
