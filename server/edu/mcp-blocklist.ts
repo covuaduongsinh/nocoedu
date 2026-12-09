@@ -27,6 +27,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduDotThu',
   // Who teaches a session besides its teacher (D3-01b): the base of the pay of the coaches.
   'eduBuoiHocGiaoVien',
+  // The work record of the coaches (L5-1): pay, private to the administrator and the accountant.
+  'eduChamCong',
 ] as const;
 
 /** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */

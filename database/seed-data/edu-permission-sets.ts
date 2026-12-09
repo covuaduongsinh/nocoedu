@@ -36,6 +36,7 @@ import {
   sachHoc,
   chamSoc,
   trangThaiHv,
+  luong,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -252,6 +253,14 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(goiHocHuy.reference().grant({ void: { data: ALL } }))
   // The status history (D2-06): `202612110004_edu_trang_thai_hv_grant`. Seeds apply in the order of their names.
   .grant(trangThaiHv.reference().grant({ view: { data: ALL } }))
+  // The pay of the coaches (L5-1, L5-2): the administrator views, adjusts and closes: `202612110005_edu_luong_grant`.
+  .grant(
+    luong.reference().grant({
+      view: { data: ALL },
+      manage: { data: ALL },
+      finalize: { data: ALL },
+    }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -522,6 +531,8 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
     chamSoc.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
     trangThaiHv.reference().grant({ view: { data: ALL } }),
   )
+  // The pay of the coaches (L5-1): the accountant reads the work and the pay: `202612110005_edu_luong_grant`.
+  .grant(luong.reference().grant({ view: { data: ALL } }))
   .build();
 
 export const eduApiDoc = definePermissionSet('edu_api_doc')

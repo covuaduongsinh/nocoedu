@@ -22,6 +22,7 @@ import {
   TableRow,
 } from '#components/ui/table';
 
+import { WorkSection } from './cham-cong.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { GenericImportDialog } from './generic-import-dialog.js';
 import { formatMoney } from './format.js';
@@ -319,6 +320,7 @@ export default function HoSoGvPage(): ReactElement {
           },
         ]}
       />
+      <WorkSection />
       <Pay />
       {form ? (
         <FormDialog
