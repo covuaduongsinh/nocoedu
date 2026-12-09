@@ -78,6 +78,10 @@ export function splitInstalment(
   };
 }
 
+/** The key of the book-money row a payment wrote (`eduNopSach.externalId`); its reversal adds `:huy`. */
+export const bookPaymentKey = (paymentId: number, reversal = false): string =>
+  `thanhToan:${paymentId}${reversal ? ':huy' : ''}`;
+
 /** The instalments of a package, in order (voided ones included, marked): the only reader of the table. */
 export async function dotThuCuaGoi(
   connection: Queryable,
@@ -186,6 +190,27 @@ export async function writeInstalment(
       createdAt: new Date(),
     })
     .execute();
+  if (change.split.tienSach > 0) {
+    // The book money of the payment is the parent's book money (L3-3c): it goes to the book fund like the money paid
+    // through `/nopSach/ghi`. The key ties the row to the payment, so it is written once and its reversal is too.
+    const student = await connection.query
+      .selectFrom('eduHocVien')
+      .select('coSoId')
+      .where('id', '=', change.hocVienId)
+      .executeTakeFirstOrThrow();
+    await connection.query
+      .insertInto('eduNopSach')
+      .values({
+        hocVienId: change.hocVienId,
+        coSoId: Number(student.coSoId),
+        ngay: todayVn(),
+        soTien: change.split.tienSach,
+        nguoiTaoId: change.userId,
+        externalId: bookPaymentKey(change.thanhToanId),
+        createdAt: new Date(),
+      })
+      .execute();
+  }
   let after = before;
   if (creditNow && change.split.soBuoi > 0) {
     after = before + change.split.soBuoi;
@@ -225,7 +250,7 @@ export async function cancelInstalmentOfPayment(
 ): Promise<{ soDuAm: boolean } | 'none'> {
   const row = await connection.query
     .selectFrom('eduDotThu')
-    .select(['id', 'goiHocId', 'thuTu', 'soBuoi', 'trangThai'])
+    .select(['id', 'goiHocId', 'thuTu', 'soBuoi', 'tienSach', 'trangThai'])
     .where('thanhToanId', '=', paymentId)
     .executeTakeFirst();
   if (!row || asText(row.trangThai) === INSTALMENT_VOIDED) return 'none';
@@ -243,6 +268,26 @@ export async function cancelInstalmentOfPayment(
     .set({ trangThai: INSTALMENT_VOIDED })
     .where('id', '=', Number(row.id))
     .execute();
+  const bookRow = await connection.query
+    .selectFrom('eduNopSach')
+    .select(['hocVienId', 'coSoId', 'soTien'])
+    .where('externalId', '=', bookPaymentKey(paymentId))
+    .executeTakeFirst();
+  if (bookRow) {
+    // The ledger only grows: the book money is taken back by a row of the opposite sign, not by deleting the first.
+    await connection.query
+      .insertInto('eduNopSach')
+      .values({
+        hocVienId: Number(bookRow.hocVienId),
+        coSoId: Number(bookRow.coSoId),
+        ngay: todayVn(),
+        soTien: -Number(bookRow.soTien),
+        nguoiTaoId: userId,
+        externalId: bookPaymentKey(paymentId, true),
+        createdAt: new Date(),
+      })
+      .execute();
+  }
   const sessions = Number(row.soBuoi);
   if (!wasCredited || sessions === 0) return { soDuAm: false };
   const pack = await connection.query

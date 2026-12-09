@@ -50,6 +50,8 @@ export const CATEGORIES: Readonly<Record<EntryKind, readonly string[]>> = {
 
 /** What generated an entry, when it was not typed by a person. */
 export const SOURCE_PAYMENT = 'thanh_toan';
+/** The book-money part of a payment: its own receipt, so the cash book shows "Tiền sách" apart from tuition. */
+export const SOURCE_PAYMENT_BOOK = 'thanh_toan_sach';
 
 export const MAX_AMOUNT = 1_000_000_000;
 export const NOTE_MAX = 255;
@@ -332,6 +334,8 @@ export interface PaymentRef {
   readonly soTien: number;
   readonly hinhThuc: string;
   readonly ngay: string;
+  /** The part of `soTien` that is book money (L3-3c); it is a receipt of its own, in the category `sach`. */
+  readonly tienSach?: number;
 }
 
 /**
@@ -377,23 +381,35 @@ export async function recordPaymentReceipt(
   const existing = await query
     .selectFrom('eduSoQuy')
     .select('id')
-    .where('nguon', '=', SOURCE_PAYMENT)
+    .where('nguon', 'in', [SOURCE_PAYMENT, SOURCE_PAYMENT_BOOK])
     .where('nguonId', '=', payment.id)
     .executeTakeFirst();
   if (existing) return 'exists';
   const fund = await fundForPayment(query, payment);
   if (!fund) return 'skipped';
-  await insertEntry(query, {
-    quyId: fund.id,
-    coSoId: payment.coSoId,
-    loai: 'thu',
-    danhMuc: 'hoc_phi',
-    soTien: payment.soTien,
-    ngay: payment.ngay,
-    nguon: SOURCE_PAYMENT,
-    nguonId: payment.id,
-    nguoiTaoId: userId,
-  });
+  const book = Math.min(Math.max(0, payment.tienSach ?? 0), payment.soTien);
+  const parts = [
+    {
+      nguon: SOURCE_PAYMENT,
+      danhMuc: 'hoc_phi',
+      soTien: payment.soTien - book,
+    },
+    { nguon: SOURCE_PAYMENT_BOOK, danhMuc: 'sach', soTien: book },
+  ];
+  for (const part of parts) {
+    if (part.soTien <= 0) continue;
+    await insertEntry(query, {
+      quyId: fund.id,
+      coSoId: payment.coSoId,
+      loai: 'thu',
+      danhMuc: part.danhMuc,
+      soTien: part.soTien,
+      ngay: payment.ngay,
+      nguon: part.nguon,
+      nguonId: payment.id,
+      nguoiTaoId: userId,
+    });
+  }
   return 'created';
 }
 
@@ -406,7 +422,7 @@ export async function paymentsWithoutReceipt(
   if (coSoIds && !coSoIds.length) return [];
   let select = query
     .selectFrom('eduThanhToan')
-    .select(['id', 'coSoId', 'soTien', 'hinhThuc', 'ngay'])
+    .select(['id', 'coSoId', 'soTien', 'tienSach', 'hinhThuc', 'ngay'])
     .where('ngay', '>=', LEDGER_START);
   if (coSoIds) select = select.where('coSoId', 'in', [...coSoIds]);
   const payments = await select.orderBy('id').execute();
@@ -415,7 +431,7 @@ export async function paymentsWithoutReceipt(
   const receipts = await query
     .selectFrom('eduSoQuy')
     .select('nguonId')
-    .where('nguon', '=', SOURCE_PAYMENT)
+    .where('nguon', 'in', [SOURCE_PAYMENT, SOURCE_PAYMENT_BOOK])
     .execute();
   for (const row of receipts) done.add(num(row.nguonId));
   return payments
@@ -427,6 +443,7 @@ export async function paymentsWithoutReceipt(
       soTien: num(row.soTien),
       hinhThuc: text(row.hinhThuc),
       ngay: text(row.ngay),
+      tienSach: num(row.tienSach ?? 0),
     }));
 }
 
@@ -448,29 +465,32 @@ export async function cancelPaymentReceipt(
   reason: string,
   userId: string,
 ): Promise<'cancelled' | 'none'> {
-  const entry = await query
+  const entries = await query
     .selectFrom('eduSoQuy')
     .select(['id', 'quyId', 'thang', 'soTien'])
-    .where('nguon', '=', SOURCE_PAYMENT)
+    .where('nguon', 'in', [SOURCE_PAYMENT, SOURCE_PAYMENT_BOOK])
     .where('nguonId', '=', paymentId)
     .where('trangThai', '=', 'da_ghi')
-    .executeTakeFirst();
-  if (!entry) return 'none';
-  const fund = await lockFund(query, num(entry.quyId));
-  if (await isMonthLocked(query, String(entry.thang)))
-    throw new ReceiptRefusal('EDU_MONTH_LOCKED');
-  if (fund && num(entry.soTien) > (await balanceOf(query, fund)))
-    throw new ReceiptRefusal('EDU_CANCEL_WOULD_OVERDRAW');
-  await query
-    .updateTable('eduSoQuy')
-    .set({
-      trangThai: 'da_huy',
-      lyDoHuy: reason,
-      huyBoiId: userId,
-      huyLuc: new Date(),
-    })
-    .where('id', '=', num(entry.id))
-    .where('trangThai', '=', 'da_ghi')
     .execute();
+  if (!entries.length) return 'none';
+  // The tuition receipt and the book-money receipt of a payment are cancelled together or not at all.
+  for (const entry of entries) {
+    const fund = await lockFund(query, num(entry.quyId));
+    if (await isMonthLocked(query, String(entry.thang)))
+      throw new ReceiptRefusal('EDU_MONTH_LOCKED');
+    if (fund && num(entry.soTien) > (await balanceOf(query, fund)))
+      throw new ReceiptRefusal('EDU_CANCEL_WOULD_OVERDRAW');
+    await query
+      .updateTable('eduSoQuy')
+      .set({
+        trangThai: 'da_huy',
+        lyDoHuy: reason,
+        huyBoiId: userId,
+        huyLuc: new Date(),
+      })
+      .where('id', '=', num(entry.id))
+      .where('trangThai', '=', 'da_ghi')
+      .execute();
+  }
   return 'cancelled';
 }
