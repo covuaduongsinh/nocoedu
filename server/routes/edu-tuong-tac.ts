@@ -288,7 +288,7 @@ export default [
         }
         const repository = database
           .repository('eduTuongTac')
-          .withPolicy(policyOf(c, 'eduTuongTac')) as {
+          .withPolicy(policyOf(c, 'eduTuongTac')) as unknown as {
           findMany(arg: unknown): Promise<unknown>;
           count(arg: unknown): Promise<number>;
         };
