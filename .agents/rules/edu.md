@@ -182,6 +182,7 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 ## Postponing and holidays open on 2027-01-01 (`server/edu/ngay-nghi.ts`)
 
 `/buoiHoc/hoanHuy`, `/lichNghi/tao` and `/lichNghi/huy` answer 400 `EDU_SCHEDULE_CHANGES_NOT_OPEN` before `SCHEDULE_CHANGES_OPEN_FROM` (2027-01-01, Vietnam time; override `EDU_SCHEDULE_CHANGES_OPEN_FROM`), because the Lark import still writes attendance weekly until then. The client hides the buttons with `scheduleChangesOpen()` (`format.ts`; tests move it with `VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM`). Server tests set the variable to 2000-01-01 in `tests/helpers/edu.ts`.
+
 ## Substitute teacher (`server/routes/edu-buoi-giao-vien.ts`, D3-01a)
 
 - `POST /buoiHoc/doiGiaoVien` changes `hlvId` of ONE session. Actions of `edu.buoiHoc`: `assignTeacher` (administrator: all; branch manager: `edu.myBranches`) and `assignTeacherMarked` (administrator only: the session already has a register, a reason `lyDo` is required and is redacted from the audit trail). A called-off session has no teacher to change; the new teacher must hold the coach set (`server/edu/coach.ts`).
