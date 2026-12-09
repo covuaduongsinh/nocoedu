@@ -2,6 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -16,6 +17,7 @@ import {
   TableRow,
 } from '#components/ui/table';
 
+import { MissingDataReport } from './du-lieu-thieu.js';
 import { SelectField, TextField } from './form-parts.js';
 import { saveCsvStream } from './download.js';
 import { text, useRequest, useRows } from './kit.js';
@@ -138,6 +140,23 @@ function ReportChart(props: {
       />
     );
   }
+  if (props.kind === 'kpiGiuChan')
+    return (
+      <BarChart
+        title={t('edu.baoCao.kpiGiuChanChart')}
+        max={100}
+        bars={props.rows
+          .filter(
+            (row) => text(row.coSo) === 'Tất cả cơ sở' && row.giuChan != null,
+          )
+          .map((row) => ({
+            label: text(row.thang).slice(5),
+            value: Number(row.giuChan),
+            shown: `${Number(row.giuChan)}%`,
+            full: `${text(row.thang)} ${Number(row.giuChan)}%`,
+          }))}
+      />
+    );
   if (props.kind === 'siSo')
     return (
       <BarChart
@@ -189,6 +208,10 @@ export default function BaoCaoPage(): ReactElement {
     resource: { type: 'composite', id: 'edu.kienThuc' },
     action: 'view',
   });
+  const { can: canStudents } = useCan({
+    resource: { type: 'composite', id: 'edu.hocVien' },
+    action: 'view',
+  });
   const kinds = [
     'siSo',
     'sapHetBuoi',
@@ -196,10 +219,18 @@ export default function BaoCaoPage(): ReactElement {
     'thieuDongY',
     ...(canAttendance ? ['chuyenCan', 'nghiDai'] : []),
     ...(canRevenue ? ['doanhThu'] : []),
+    // Retention by month (D1-03a): the people who see the revenue, and only when they may read attendance.
+    ...(canRevenue && canAttendance ? ['kpiGiuChan'] : []),
     // The gaps to make up (GĐ 4): offered to whoever may view the knowledge of students.
     ...(canKnowledge && canAttendance ? ['loHongKienThuc'] : []),
+    // What the import left incomplete (D1-12): its own route, the server sends the groups the caller may read.
+    ...(canStudents ? ['duLieuThieu'] : []),
   ];
-  const [kind, setKind] = useState('siSo');
+  // The home page tile opens the data-gaps report with `?kind=duLieuThieu`.
+  const [params] = useSearchParams();
+  const [kind, setKind] = useState(
+    params.get('kind') === 'duLieuThieu' ? 'duLieuThieu' : 'siSo',
+  );
   const [coSoId, setCoSoId] = useState('');
   const [lopId, setLopId] = useState('');
   const [tuNgay, setTuNgay] = useState('');
@@ -236,17 +267,18 @@ export default function BaoCaoPage(): ReactElement {
     setSelectedBar(null);
   };
 
+  // Revenue and retention are asked by month; the other reports by day.
+  const byMonth = kind === 'doanhThu' || kind === 'kpiGiuChan';
   const hasFilters = Boolean(
-    coSoId ||
-    lopId ||
-    (kind === 'doanhThu' ? tuThang || denThang : tuNgay || denNgay),
+    coSoId || lopId || (byMonth ? tuThang || denThang : tuNgay || denNgay),
   );
 
+  // `duLieuThieu` is not a `/baoCao/xem` report: the data-gaps panel makes its own request.
   const requestParams = {
-    loai: kind,
+    loai: kind === 'duLieuThieu' ? 'siSo' : kind,
     ...(coSoId ? { coSoId: Number(coSoId) } : {}),
     ...(lopId ? { lopId: Number(lopId) } : {}),
-    ...(kind === 'doanhThu'
+    ...(byMonth
       ? {
           ...(tuThang ? { tuThang } : {}),
           ...(denThang ? { denThang } : {}),
@@ -321,7 +353,7 @@ export default function BaoCaoPage(): ReactElement {
         title={t('edu.baoCao.title')}
         description={t('edu.baoCao.description')}
         actions={
-          canExport ? (
+          canExport && kind !== 'duLieuThieu' ? (
             <Button variant='outline' onClick={() => void download()}>
               {t('edu.baoCao.csv')}
             </Button>
@@ -363,7 +395,10 @@ export default function BaoCaoPage(): ReactElement {
           </div>
         ) : null}
 
-        {availableClasses.length > 0 && kind !== 'doanhThu' ? (
+        {availableClasses.length > 0 &&
+        !byMonth &&
+        kind !== 'doanhThu' &&
+        kind !== 'duLieuThieu' ? (
           <div className='w-44'>
             <SelectField
               id='bc-lop'
@@ -381,7 +416,7 @@ export default function BaoCaoPage(): ReactElement {
           </div>
         ) : null}
 
-        {kind === 'doanhThu' ? (
+        {byMonth ? (
           <>
             <div className='w-36'>
               <TextField
@@ -432,12 +467,15 @@ export default function BaoCaoPage(): ReactElement {
         ) : null}
       </div>
 
+      {kind === 'duLieuThieu' ? (
+        <MissingDataReport coSoId={coSoId ? Number(coSoId) : undefined} />
+      ) : null}
       {failed ? (
         <p role='alert' className='text-sm text-destructive'>
           {t('edu.common.saveError')}
         </p>
       ) : null}
-      {result.state === 'loading' ? (
+      {kind === 'duLieuThieu' ? null : result.state === 'loading' ? (
         <p role='status' className='text-sm text-muted-foreground'>
           {t('edu.common.loading')}
         </p>
@@ -486,6 +524,11 @@ export default function BaoCaoPage(): ReactElement {
               </TableBody>
             </Table>
           </div>
+          {kind === 'kpiGiuChan' ? (
+            <p className='mt-3 text-xs text-muted-foreground'>
+              {t('edu.baoCao.kpiDefinitions')}
+            </p>
+          ) : null}
         </>
       )}
     </PageContainer>

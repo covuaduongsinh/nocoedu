@@ -945,3 +945,39 @@ describeMigration('202611180005_create_edu_kiem_tra', {
     await expectCollection('eduKyNang').toExist();
   },
 });
+
+describeMigration('202612080001_create_edu_diem_danh_nhat_ky', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduDiemDanhNhatKy').toExist();
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduDiemDanhNhatKy').not.toExist();
+  },
+});
+
+describeMigration('202612080003_create_edu_ngay_nghi', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduNgayNghi').toExist();
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduNgayNghi').not.toExist();
+  },
+});

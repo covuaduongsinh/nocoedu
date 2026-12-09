@@ -30,7 +30,11 @@ import {
   hoSoGv,
   sachHoc,
 } from '../../server/edu/permissions.js';
-import { MY_BRANCHES, MY_CLASSES } from '../../server/edu/record-access.js';
+import {
+  MY_BRANCHES,
+  MY_CLASSES,
+  MY_SESSIONS,
+} from '../../server/edu/record-access.js';
 
 /**
  * The five permission sets of NocoEdu. They are initial, editable configuration: an administrator may change them in
@@ -130,7 +134,13 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
     dongY.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
   )
   .grant(
-    buoiHoc.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
+    buoiHoc.reference().grant({
+      view: { data: ALL },
+      manage: { data: ALL },
+      nghi: { data: ALL },
+      assignTeacher: { data: ALL },
+      assignTeacherMarked: { data: ALL },
+    }),
   )
   .grant(
     diemDanh.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
@@ -263,9 +273,12 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       .grant({ view: { data: MY_BRANCHES }, record: { data: MY_BRANCHES } }),
   )
   .grant(
-    buoiHoc
-      .reference()
-      .grant({ view: { data: MY_BRANCHES }, manage: { data: MY_BRANCHES } }),
+    buoiHoc.reference().grant({
+      view: { data: MY_BRANCHES },
+      manage: { data: MY_BRANCHES },
+      nghi: { data: MY_BRANCHES },
+      assignTeacher: { data: MY_BRANCHES },
+    }),
   )
   .grant(
     diemDanh
@@ -357,7 +370,7 @@ export const eduHlv = definePermissionSet('edu_hlv')
   .grant(lopLich.reference().grant({ view: { data: MY_CLASSES } }))
   .grant(
     hocVien.reference().grant({
-      view: { data: MY_CLASSES },
+      view: { data: MY_SESSIONS },
       updateNote: { data: MY_CLASSES },
       levelUp: { data: MY_CLASSES, history: MY_CLASSES },
     }),
@@ -365,12 +378,12 @@ export const eduHlv = definePermissionSet('edu_hlv')
   .grant(
     buoiHoc
       .reference()
-      .grant({ view: { data: MY_CLASSES }, manage: { data: MY_CLASSES } }),
+      .grant({ view: { data: MY_SESSIONS }, manage: { data: MY_CLASSES } }),
   )
   .grant(
     diemDanh
       .reference()
-      .grant({ view: { data: MY_CLASSES }, record: { data: MY_CLASSES } }),
+      .grant({ view: { data: MY_SESSIONS }, record: { data: MY_SESSIONS } }),
   )
   .grant(soDu.reference().grant({ view: { data: MY_CLASSES } }))
   .grant(

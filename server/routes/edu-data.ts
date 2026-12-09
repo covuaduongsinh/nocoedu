@@ -39,6 +39,7 @@ import {
 } from '../edu/permissions.js';
 import { cleanGroupName, GROUP_LOCK, GROUP_STATUSES } from '../edu/nhom.js';
 import { checkUpdate } from '../edu/sua-ban-ghi.js';
+import { isCoach } from '../edu/coach.js';
 import { eduError, policiesOf, type EduEnv } from './edu-support.js';
 
 /**
@@ -474,16 +475,7 @@ export default [
         const hlvId = body?.values?.hlvId;
         if (hlvId !== undefined && hlvId !== null) {
           const assigned =
-            typeof hlvId === 'string' && hlvId.length > 0
-              ? await database
-                  .connection()
-                  .query.selectFrom('authorizationPermissionSetAssignments')
-                  .select('id')
-                  .where('subjectType', '=', 'user')
-                  .where('subjectId', '=', hlvId)
-                  .where('permissionSetKey', '=', 'edu_hlv')
-                  .executeTakeFirst()
-              : null;
+            typeof hlvId === 'string' && (await isCoach(database, hlvId));
           if (!assigned) {
             throw eduError(
               'INVALID_ARGUMENT',

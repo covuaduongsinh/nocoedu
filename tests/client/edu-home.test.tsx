@@ -22,11 +22,61 @@ import viVN from '../../client/locales/vi-VN.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
 let permissions: AuthorizationSnapshot;
+let canThu: { tong: number; chuaBao: number } | null;
+const today = () => ({
+  ngay: '2026-12-07',
+  coSo: [{ id: 1, ten: 'Cơ sở Mẫu' }],
+  lich: [
+    {
+      id: 5,
+      lopId: 1,
+      lop: 'Lớp Mẫu 1',
+      gioBatDau: '17:30',
+      gioKetThuc: '19:00',
+      siSo: 8,
+      daDiemDanh: 0,
+      trangThai: 'du_kien',
+      lyDo: null,
+    },
+    {
+      id: 6,
+      lopId: 2,
+      lop: 'Lớp Mẫu 2',
+      gioBatDau: '19:00',
+      gioKetThuc: '20:30',
+      siSo: 6,
+      daDiemDanh: 0,
+      trangThai: 'huy',
+      lyDo: 'HLV ốm',
+    },
+  ],
+  diemDanh: { daDiemDanh: 0, tong: 1 },
+  sapHet: { tong: 7, conIt: 5, vuotGoi: 2, nguong: 2 },
+  nghiNhieu: {
+    tong: 1,
+    hocVien: [{ id: 9, ma: 'HS9', hoTen: 'Học viên Vắng', soBuoiVang: 3 }],
+  },
+  canThu,
+  thietLap: [
+    {
+      coSoId: 1,
+      ten: 'Cơ sở Mẫu',
+      buoc: {
+        lop: true,
+        lich: false,
+        hlv: false,
+        hocVien: false,
+        buoiHoc: false,
+      },
+    },
+  ],
+});
 const getSession = vi.fn(async () => ({ data: null }));
 let many = false;
 const api = vi.fn(({ method, path, json }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: permissions };
+  if (path === 'trangChu/homNay') return { data: today() };
   if (path === 'trangChu/tomTat')
     return { data: { homNay: [], chuaDiemDanh: [] } };
   if (path === 'soDu/canhBao')
@@ -102,6 +152,30 @@ describe('home page', () => {
     api.mockClear();
     permissions = { unrestricted: true, permissions: [] };
     many = false;
+    canThu = { tong: 4, chuaBao: 3 };
+  });
+
+  it('shows the four tiles, the schedule of the day and the setup checklist', async () => {
+    await render(<EduHome />, '/', '/');
+    expect(await screen.findByText('0/1')).toBeInTheDocument();
+    expect(screen.getByText('Cần thu học phí')).toBeInTheDocument();
+    expect(screen.getByText(/chưa báo phụ huynh: 3/u)).toBeInTheDocument();
+    expect(
+      screen.getByText(/5 còn ≤ 2 buổi · 2 vượt gói/u),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Điểm danh' })).toHaveAttribute(
+      'href',
+      '/diem-danh?buoi=5',
+    );
+    expect(screen.getByText(/Đã hủy: HLV ốm/u)).toBeInTheDocument();
+    expect(screen.getByText(/Thiết lập Cơ sở Mẫu/u)).toBeInTheDocument();
+  });
+
+  it('shows no money tile when the server sends none', async () => {
+    canThu = null;
+    await render(<EduHome />, '/', '/');
+    expect(await screen.findByText('0/1')).toBeInTheDocument();
+    expect(screen.queryByText('Cần thu học phí')).not.toBeInTheDocument();
   });
 
   it('lists only the open admissions contacts whose call-back day has come', async () => {

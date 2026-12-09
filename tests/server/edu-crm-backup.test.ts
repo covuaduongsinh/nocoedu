@@ -821,6 +821,32 @@ async function everyTable(
     })
     .execute();
   await q
+    .insertInto('eduDiemDanhNhatKy')
+    .values({
+      diemDanhId: markId,
+      buoiHocId: 1,
+      hocVienId: ids.hocVienA,
+      trangThaiCu: 'co_mat',
+      trangThaiMoi: 'vang_co_phep',
+      daLamBtvnCu: false,
+      daLamBtvnMoi: false,
+      nguoiSuaId: hlvId,
+      luc: '2026-11-02T10:30:00.000Z',
+    })
+    .execute();
+  await q
+    .insertInto('eduNgayNghi')
+    .values({
+      tuNgay: '2026-11-09',
+      denNgay: '2026-11-10',
+      coSoId: ids.coSoA,
+      lyDo: 'Nghỉ mẫu',
+      trangThai: 'hieu_luc',
+      nguoiTaoId: hlvId,
+      taoLuc: '2026-11-02T10:30:00.000Z',
+    })
+    .execute();
+  await q
     .insertInto('eduNhanXetThang')
     .values({
       hocVienId: ids.hocVienA,
@@ -936,7 +962,7 @@ async function everyTable(
     .execute();
 }
 
-test('a snapshot holds all 33 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 35 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -944,8 +970,8 @@ test('a snapshot holds all 33 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.5');
-  expect(before.data.tongSoBang).toBe(33);
+  expect(before.data.phienBan).toBe('2.7');
+  expect(before.data.tongSoBang).toBe(35);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,

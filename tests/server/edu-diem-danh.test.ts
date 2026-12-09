@@ -1,5 +1,7 @@
 import { expect } from 'vitest';
 
+import { addDays, todayVn } from '../../server/edu/so-du.js';
+
 import {
   adminSession,
   idByMa,
@@ -727,4 +729,78 @@ test('a package total stays inside a 32-bit column, and two payments at once nev
   expect(paid.reduce((sum: number, r: any) => sum + Number(r.soTien), 0)).toBe(
     1_000_000_000,
   );
+});
+
+test('a session after today cannot be marked; today can', async ({
+  testApp,
+  connection,
+}) => {
+  const { hlvA, ids, sessionA } = await setup(testApp, connection);
+  await resetStudent(connection, ids.hocVienA, 10);
+  const moveTo = (ngay: string) =>
+    connection.query
+      .updateTable('eduBuoiHoc')
+      .set({ ngay })
+      .where('id', '=', sessionA)
+      .execute();
+  const save = () =>
+    post(hlvA.session, '/diemDanh/luu', {
+      buoiHocId: sessionA,
+      danhSach: [{ hocVienId: ids.hocVienA, trangThai: 'co_mat' }],
+    });
+
+  await moveTo(addDays(todayVn(), 1));
+  const refused = await save();
+  expect(refused.status).toBe(400);
+  expect(JSON.stringify(await refused.json())).toContain(
+    'EDU_SESSION_IN_FUTURE',
+  );
+  expect(await balance(connection, ids.hocVienA)).toBe(10);
+  expect(await ledger(connection)).toHaveLength(0);
+
+  await moveTo(todayVn());
+  expect((await save()).status).toBe(200);
+  expect(await balance(connection, ids.hocVienA)).toBe(9);
+});
+
+test('editing a saved register logs old and new values; an unchanged save logs nothing', async ({
+  testApp,
+  connection,
+}) => {
+  const { hlvA, hlvB, ids, sessionA } = await setup(testApp, connection);
+  await resetStudent(connection, ids.hocVienA, 10);
+  const save = (trangThai: string, nhanXet?: string) =>
+    post(hlvA.session, '/diemDanh/luu', {
+      buoiHocId: sessionA,
+      danhSach: [{ hocVienId: ids.hocVienA, trangThai, nhanXet }],
+    });
+  const history = (session: typeof hlvA.session) =>
+    post(session, '/diemDanh/nhatKy', { buoiHocId: sessionA });
+  const rows = async () =>
+    ((await (await history(hlvA.session)).json()) as { data: any[] }).data;
+
+  expect((await save('co_mat')).status).toBe(200);
+  expect((await save('co_mat')).status).toBe(200);
+  expect(await rows()).toEqual([]);
+
+  expect((await save('vang_co_phep', 'Ốm')).status).toBe(200);
+  expect(await rows()).toEqual([
+    expect.objectContaining({
+      hocVienId: ids.hocVienA,
+      trangThaiCu: 'co_mat',
+      trangThaiMoi: 'vang_co_phep',
+      daLamBtvnCu: false,
+      daLamBtvnMoi: false,
+      nhanXetCu: null,
+      nhanXetMoi: 'Ốm',
+      nguoiSuaId: hlvA.id,
+      luc: expect.any(String),
+    }),
+  ]);
+
+  // The coach of another class sees none of it.
+  const other = (await (await history(hlvB.session)).json()) as {
+    data: unknown[];
+  };
+  expect(other.data).toEqual([]);
 });

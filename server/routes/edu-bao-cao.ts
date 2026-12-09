@@ -20,12 +20,14 @@ import {
   ReportInput,
 } from '../edu/bao-cao.js';
 import { toCsv } from '../edu/csv.js';
+import { missingData } from '../edu/du-lieu-thieu.js';
 import { asText } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
 import {
   currentUserId,
   eduError,
   needs,
+  optionalPolicy,
   policiesOf,
   type EduEnv,
 } from './edu-support.js';
@@ -68,7 +70,12 @@ export default [
         'This report is not allowed.',
       );
 
-    for (const path of ['/baoCao/xem', '/baoCao/xuatCsv', '/trangChu/tomTat']) {
+    for (const path of [
+      '/baoCao/xem',
+      '/baoCao/xuatCsv',
+      '/baoCao/duLieuThieu',
+      '/trangChu/tomTat',
+    ]) {
       router.use(
         path,
         auth.required(),
@@ -85,6 +92,37 @@ export default [
         const input = c.req.valid('json');
         const report = await generateEduReport(database, c.get('authz'), input);
         return c.json({ data: report });
+      },
+    );
+
+    // What the import left incomplete (D1-12): counts and up to 50 sample rows per group. Each group is read through the
+    // policy of its own table; a group the caller may not read is left out. Nothing at all to read is a 403.
+    router.post(
+      '/baoCao/duLieuThieu',
+      declare('Data still to complete', 'missingDataReport'),
+      apiValidator(
+        'json',
+        z.object({ coSoId: z.coerce.number().int().positive().optional() }),
+      ),
+      async (c) => {
+        const { coSoId } = c.req.valid('json');
+        const [students, parents, links, packages, payments] =
+          await Promise.all([
+            optionalPolicy(c, 'edu.hocVien', 'view', 'eduHocVien'),
+            optionalPolicy(c, 'edu.phuHuynh', 'view', 'eduPhuHuynh'),
+            optionalPolicy(c, 'edu.lienKet', 'view', 'eduHocVienPhuHuynh'),
+            optionalPolicy(c, 'edu.goiHoc', 'view', 'eduGoiHoc'),
+            optionalPolicy(c, 'edu.thanhToan', 'view', 'eduThanhToan'),
+          ]);
+        if (!students && !parents && !links && !packages && !payments) {
+          throw denied();
+        }
+        const groups = await missingData(
+          database.connection(),
+          { students, parents, links, packages, payments },
+          coSoId,
+        );
+        return c.json({ data: { nhom: groups } });
       },
     );
 
@@ -172,11 +210,33 @@ export default [
           gioKetThuc: asText(s.gioKetThuc),
           daDiemDanh: s.trangThai === 'da_diem_danh',
         });
+        // A holiday session keeps its stored status, so it is left out here rather than waiting forever.
+        const { query } = database.connection();
+        const holidays = await query
+          .selectFrom('eduNgayNghi')
+          .select(['tuNgay', 'denNgay', 'coSoId'])
+          .where('trangThai', '=', 'hieu_luc')
+          .execute();
+        const lopBranches = await query
+          .selectFrom('eduLop')
+          .select(['id', 'coSoId'])
+          .execute();
+        const branchOf = new Map(
+          lopBranches.map((row) => [Number(row.id), Number(row.coSoId)]),
+        );
+        const closed = (s: (typeof pending)[number]): boolean =>
+          holidays.some(
+            (h) =>
+              asText(h.tuNgay) <= asText(s.ngay) &&
+              asText(s.ngay) <= asText(h.denNgay) &&
+              (h.coSoId === null ||
+                Number(h.coSoId) === branchOf.get(Number(s.lopId))),
+          );
         return c.json({
           data: {
             homNay: sessions.map(view),
             chuaDiemDanh: pending
-              .filter((s) => asText(s.ngay) <= today)
+              .filter((s) => asText(s.ngay) <= today && !closed(s))
               .sort((a, b) => asText(b.ngay).localeCompare(asText(a.ngay)))
               .slice(0, 50)
               .map(view),

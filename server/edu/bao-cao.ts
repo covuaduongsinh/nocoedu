@@ -6,6 +6,7 @@ import type { DatabaseManager, RepositoryPolicy } from '@nocobase/db';
 import { z } from 'zod';
 
 import { needsCollection } from './can-thu.js';
+import { kpiReport } from './kpi-bao-cao.js';
 import { activeSkills, readCatalog, readGaps } from './kien-thuc-doc.js';
 import { asText } from './names.js';
 import { addDays, PRESENT_STATUSES, todayVn } from './so-du.js';
@@ -20,6 +21,7 @@ export const REPORTS = [
   'nghiDai',
   'doanhThu',
   'loHongKienThuc',
+  'kpiGiuChan',
 ] as const;
 
 export type ReportKind = (typeof REPORTS)[number];
@@ -56,6 +58,8 @@ export const REPORT_GATE: Record<ReportKind, string> = {
   nghiDai: 'edu.diemDanh',
   doanhThu: 'edu.thanhToan',
   loHongKienThuc: 'edu.kienThuc',
+  // A management figure: the people who see the revenue (administrator, accountant, branch manager), never a coach.
+  kpiGiuChan: 'edu.thanhToan',
 };
 
 const PAGE = 100;
@@ -167,6 +171,11 @@ export async function generateEduReport(
 
   const gate = await policiesForAuthz(authz, REPORT_GATE[input.loai], 'view');
   const today = todayVn();
+
+  if (input.loai === 'kpiGiuChan') {
+    if (!gate.eduThanhToan) throw denied();
+    return kpiReport(database, authz, input);
+  }
 
   if (input.loai === 'doanhThu') {
     const policy = gate.eduThanhToan;
