@@ -189,7 +189,6 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Tests: `tests/server/edu-so-quy.test.ts` (in the Postgres job of `ds-check.yml`).
 - **Expense, transfer, cancel (L2-2, `server/routes/edu-so-quy-thu-chi.ts`)**: `/soQuy/ghi` (receipt other than tuition, expense `PC`, transfer `CQ`) and `/soQuy/huy`, both inside `executeIdempotentMutation` (an `Idempotency-Key` is required; a retry replays, a different body with the same key is refused). A fund never goes below zero: fund rows are locked in id order, then the balance is checked; cancelling a receipt or a transfer that would overdraw its fund is refused. Cancelling needs the separate `void` action and a reason of at least 3 characters; the entry stays, marked `da_huy`, and its number is never reused. Any day from `LEDGER_START` and the fund start is accepted, with no rule against a later day (so the tests do not depend on the clock); the month lock of L2-3 closes the past. Tests: `tests/server/edu-so-quy-thu-chi.test.ts`.
 
-
 ## Postponing and holidays open on 2027-01-01 (`server/edu/ngay-nghi.ts`)
 
 `/buoiHoc/hoanHuy`, `/lichNghi/tao` and `/lichNghi/huy` answer 400 `EDU_SCHEDULE_CHANGES_NOT_OPEN` before `SCHEDULE_CHANGES_OPEN_FROM` (2027-01-01, Vietnam time; override `EDU_SCHEDULE_CHANGES_OPEN_FROM`), because the Lark import still writes attendance weekly until then. The client hides the buttons with `scheduleChangesOpen()` (`format.ts`; tests move it with `VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM`). Server tests set the variable to 2000-01-01 in `tests/helpers/edu.ts`.
