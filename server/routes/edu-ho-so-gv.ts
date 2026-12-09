@@ -56,12 +56,12 @@ export default [
         const q = database.connection().query;
         const profiles = await q
           .selectFrom('eduHoSoGv')
-          .select(['userId', 'tenVietTat', 'thuLaoMotBuoi'])
+          .select(['userId', 'tenVietTat', 'thuLaoMotBuoi', 'thuLaoTroGiang'])
           .orderBy('id')
           .execute();
         const sessions = await q
           .selectFrom('eduBuoiHoc')
-          .select(['hlvId'])
+          .select(['id', 'hlvId'])
           .where('ngay', 'like', `${thang}-%`)
           .where('trangThai', '=', 'da_diem_danh')
           .where('hlvId', 'is not', null)
@@ -72,6 +72,22 @@ export default [
             asText(row.hlvId),
             (taught.get(asText(row.hlvId)) ?? 0) + 1,
           );
+        // Assistants and co-teachers (D3-01b) of the sessions whose register was taken: counted apart, paid at their own rate.
+        const takenIds = new Set(sessions.map((row) => Number(row.id)));
+        const assisting = new Map<string, number>();
+        const assistants = await q
+          .selectFrom('eduBuoiHocGiaoVien')
+          .select(['buoiHocId', 'userId'])
+          .where('ngay', 'like', `${thang}-%`)
+          .where('vaiTro', '=', 'tro_giang')
+          .execute();
+        for (const row of assistants) {
+          if (!takenIds.has(Number(row.buoiHocId))) continue;
+          assisting.set(
+            asText(row.userId),
+            (assisting.get(asText(row.userId)) ?? 0) + 1,
+          );
+        }
         const ids = profiles.map((p) => asText(p.userId));
         const users = ids.length
           ? await q
@@ -84,18 +100,27 @@ export default [
         const rows = profiles.map((p) => {
           const soBuoi = taught.get(asText(p.userId)) ?? 0;
           const thuLaoMotBuoi = Number(p.thuLaoMotBuoi);
+          const soBuoiTroGiang = assisting.get(asText(p.userId)) ?? 0;
+          const thuLaoTroGiang =
+            p.thuLaoTroGiang == null ? null : Number(p.thuLaoTroGiang);
           return {
             userId: asText(p.userId),
             ten: asText(p.tenVietTat) || (names.get(asText(p.userId)) ?? ''),
             soBuoi,
             thuLaoMotBuoi,
             tong: soBuoi * thuLaoMotBuoi,
+            soBuoiTroGiang,
+            thuLaoTroGiang,
+            tongTroGiang: soBuoiTroGiang * (thuLaoTroGiang ?? 0),
           };
         });
         return c.json({
           data: {
             rows,
             tong: rows.reduce((sum, row) => sum + row.tong, 0),
+            tongTroGiang: rows.reduce((sum, row) => sum + row.tongTroGiang, 0),
+            // The pay of the coaches is made by the pay periods (L5); this month view is for reference only.
+            thamKhao: true,
           },
         });
       },
@@ -137,8 +162,43 @@ export default [
           .where('hlvId', '=', userId)
           .orderBy('ngay', 'asc')
           .execute();
+        // Sessions where the coach assisted or co-taught (D3-01b), with the role.
+        const assisted = await q
+          .selectFrom('eduBuoiHocGiaoVien')
+          .select(['buoiHocId', 'vaiTro'])
+          .where('userId', '=', userId)
+          .where('ngay', 'like', `${thang}-%`)
+          .execute();
+        const roles = new Map(
+          assisted.map((row) => [Number(row.buoiHocId), asText(row.vaiTro)]),
+        );
+        const assistedSessions = roles.size
+          ? await q
+              .selectFrom('eduBuoiHoc')
+              .select([
+                'id',
+                'lopId',
+                'ngay',
+                'gioBatDau',
+                'gioKetThuc',
+                'trangThai',
+              ])
+              .where('id', 'in', [...roles.keys()])
+              .where('trangThai', '=', 'da_diem_danh')
+              .execute()
+          : [];
+        const shaped = (
+          s: Record<string, unknown>,
+          vaiTro: string,
+        ): Record<string, unknown> & { vaiTro: string } => ({ ...s, vaiTro });
+        const all = [
+          ...sessions.map((s) => shaped(s, 'chinh')),
+          ...assistedSessions.map((s) =>
+            shaped(s, roles.get(Number(s.id)) ?? 'tro_giang'),
+          ),
+        ].sort((a, b) => asText(a.ngay).localeCompare(asText(b.ngay)));
         const lopIds = [
-          ...new Set(sessions.map((s) => Number(s.lopId)).filter(Boolean)),
+          ...new Set(all.map((s) => Number(s.lopId)).filter(Boolean)),
         ];
         const lops = lopIds.length
           ? await q
@@ -148,7 +208,8 @@ export default [
               .execute()
           : [];
         const lopMap = new Map(lops.map((l) => [Number(l.id), asText(l.ten)]));
-        const rows = sessions.map((s) => ({
+        const rows = all.map((s) => ({
+          vaiTro: s.vaiTro,
           id: Number(s.id),
           lopId: Number(s.lopId),
           lopTen: lopMap.get(Number(s.lopId)) ?? '',
@@ -157,7 +218,7 @@ export default [
           gioKetThuc: asText(s.gioKetThuc),
           trangThai: asText(s.trangThai),
         }));
-        return c.json({ data: { rows } });
+        return c.json({ data: { rows, thamKhao: true } });
       },
     );
     return new Hono().route('/', router);

@@ -110,5 +110,6 @@ jobs:
           tests/server/edu-bien-nhan.test.ts
           tests/server/edu-phan-bo-lo.test.ts
           tests/server/edu-tai-tuc.test.ts
+          tests/server/edu-giang-day.test.ts
           tests/server/edu-lien-he-status.test.ts
           tests/server/edu-du-bao-thu.test.ts

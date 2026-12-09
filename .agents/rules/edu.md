@@ -288,6 +288,15 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Client: the report "Tái tục theo tháng" (chart of the rate, table, definitions) and, beside the retention report, one line with the renewal of the same period (`RenewalBeside`: renewed over settled, summed over the months, not an average of rates).
 - Tests: `tests/server/edu-tai-tuc-rules.test.ts`, `tests/server/edu-tai-tuc.test.ts`, `tests/client/edu-bao-cao.test.tsx`.
 
+## Assistants and co-teachers (`server/routes/edu-giang-day.ts`, D3-01b)
+
+- `eduBuoiHocGiaoVien` (`buoiHocId`, `lopId` and `ngay` copied from the session, `userId`, `vaiTro` `chinh`|`tro_giang`, `nguon`, `nguoiGhiId`; unique `buoiHocId`+`userId`) holds who teaches a session besides `eduBuoiHoc.hlvId`. No foreign keys; in `BACKUP_TABLES` after `eduDotThu`, and in the MCP block list. It is never opened through a record API: routes read it with raw queries AFTER the session was found through the caller's own `edu.buoiHoc` policy (a session out of scope is 404).
+- `/buoiHoc/troGiang/dat`, `/bo`, `/danhSach`: same rights as `doiGiaoVien` (`edu.buoiHoc` `assignTeacher`; a session whose register was taken needs `assignTeacherMarked` and a reason `lyDo`; a called-off session is refused). The person must hold the coach set; the main teacher cannot also be an assistant; one role per person per session (a second role is 409).
+- The assistant opens the session through `edu.mySessions` (`record-access.ts` reads `eduBuoiHocGiaoVien` in the same yesterday-to-tomorrow window) and nothing else of the class.
+- `/diemDanh/traCuu` mode `giaoVien` adds `soCaChinh` and `soCaTroGiang` per teacher; marks stay with the main teacher; a `hlvId` filter also matches the sessions that teacher assisted.
+- `eduHoSoGv.thuLaoTroGiang` (pay of one session of an assistant, dong, null = not set) is NOT in `FIELDS.hoSoGv`, so the record API and MCP never carry it. `POST /hoSoGv/thuLaoTroGiang {userId, thuLaoTroGiang}` sets it (`edu.hoSoGv` `manage`: the administrator only today; give the accountant a grant on `edu.hoSoGv` when the club wants that). `/hoSoGv/thuLao` returns `soBuoiTroGiang`, `thuLaoTroGiang`, `tongTroGiang` beside the main figures and `thamKhao: true`: the pay of the coaches is made by the pay periods of L5, these month views are for reference. L5-1 reads the roles from this table.
+- Tests: `tests/server/edu-giang-day.test.ts` (SQLite and Postgres).
+
 ## Admissions states and the board (D2-00)
 
 - The states of a contact (`moi`, `dang_cham_soc`, `da_chot`, `khong_chot`) are listed once, in `shared/edu-lien-he-status.ts` (`LIEN_HE_STATUSES`, `LIEN_HE_OPEN_STATUSES`, `isLienHeStatus`, `isOpenLienHe`). The record API (`edu-data.ts`), the universal import, the reminders (`reminders.ts`), the AI tool (`agent-tools.ts`) and the admissions page read it; `tests/server/edu-lien-he-status.test.ts` fails when another file spells the list. A new state is that file plus its words `edu.status.<state>` and `edu.tuyenSinh.board.<state>` in `client/locales/edu-copy-tuyen-sinh.ts`.

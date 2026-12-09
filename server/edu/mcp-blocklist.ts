@@ -25,6 +25,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduKhoaThang',
   // The instalments of a package (L3-3a): money, read only through the package routes.
   'eduDotThu',
+  // Who teaches a session besides its teacher (D3-01b): the base of the pay of the coaches.
+  'eduBuoiHocGiaoVien',
 ] as const;
 
 /** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */
