@@ -134,7 +134,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.12';
+export const BACKUP_VERSION = '2.13';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -150,6 +150,7 @@ const SUPPORTED_VERSIONS = [
   '2.10',
   '2.11',
   '2.12',
+  '2.13',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;
