@@ -182,3 +182,9 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 ## Postponing and holidays open on 2027-01-01 (`server/edu/ngay-nghi.ts`)
 
 `/buoiHoc/hoanHuy`, `/lichNghi/tao` and `/lichNghi/huy` answer 400 `EDU_SCHEDULE_CHANGES_NOT_OPEN` before `SCHEDULE_CHANGES_OPEN_FROM` (2027-01-01, Vietnam time; override `EDU_SCHEDULE_CHANGES_OPEN_FROM`), because the Lark import still writes attendance weekly until then. The client hides the buttons with `scheduleChangesOpen()` (`format.ts`; tests move it with `VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM`). Server tests set the variable to 2000-01-01 in `tests/helpers/edu.ts`.
+## Substitute teacher (`server/routes/edu-buoi-giao-vien.ts`, D3-01a)
+
+- `POST /buoiHoc/doiGiaoVien` changes `hlvId` of ONE session. Actions of `edu.buoiHoc`: `assignTeacher` (administrator: all; branch manager: `edu.myBranches`) and `assignTeacherMarked` (administrator only: the session already has a register, a reason `lyDo` is required and is redacted from the audit trail). A called-off session has no teacher to change; the new teacher must hold the coach set (`server/edu/coach.ts`).
+- The substitute reads that session through the scope `edu.mySessions` (`server/edu/record-access.ts`): the coach's classes plus the sessions given to the coach from yesterday to tomorrow (`SUBSTITUTE_WINDOW_DAYS`). Only the coach grants on `edu.buoiHoc` view, `edu.diemDanh` view and record, and `edu.hocVien` view use it; every other coach grant (notes, groups, tests, levels, balances) stays on `edu.myClasses`, so a substitute sees nothing else of the class.
+- The seed `202612100001_edu_my_sessions_grant` applies the change to an existing database; the frozen seed `202611090002` is not regenerated with it (`scripts/generate-edu-permission-seed.mts` strips the scope and actions back out).
+- `/diemDanh/giaoVien?ungVien=1` lists every coach for a person who holds `assignTeacher` (the choices of the dialog).
