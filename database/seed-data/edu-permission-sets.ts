@@ -30,6 +30,7 @@ import {
   thanhToanHuy,
   goiHocChuyen,
   soDuDieuChinh,
+  goiHocHuy,
   tuyenSinh,
   hoSoGv,
   sachHoc,
@@ -241,6 +242,8 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(
     soDuDieuChinh.reference().grant({ adjust: { data: ALL, students: ALL } }),
   )
+  // Voiding a package sold by mistake (D1-06a): the administrator alone, `202612110002_edu_goi_hoc_huy_grant`.
+  .grant(goiHocHuy.reference().grant({ void: { data: ALL } }))
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')

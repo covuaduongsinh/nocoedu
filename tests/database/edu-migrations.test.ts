@@ -1186,3 +1186,26 @@ describeMigration('202612110002_edu_so_du_dieu_chinh', {
     await expectCollection('eduSoDuNhatKy').not.toHaveField('lyDoDieuChinh');
   },
 });
+
+describeMigration('202612110003_edu_goi_hoc_huy', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    for (const field of ['lyDoHuy', 'huyBoiId', 'huyLuc'])
+      await expectCollection('eduGoiHoc').toHaveField(field, {
+        nullable: true,
+      });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduGoiHoc').toExist();
+    await expectCollection('eduGoiHoc').not.toHaveField('lyDoHuy');
+    await expectCollection('eduGoiHoc').not.toHaveField('huyLuc');
+  },
+});

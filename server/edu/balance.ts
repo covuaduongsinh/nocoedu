@@ -39,7 +39,9 @@ export type BalanceReason =
   | 'cong_dot'
   | 'huy_dot'
   // D1-01: a manual adjustment with a reason, or the row that reverses one.
-  | 'dieu_chinh';
+  | 'dieu_chinh'
+  // D1-06a: the sessions a voided package had credited are taken back.
+  | 'huy_goi';
 
 /** What a manual adjustment adds to its ledger row (D1-01). The reason is kept apart from the readable `ghiChu`. */
 export interface BalanceAdjustment {
@@ -59,6 +61,24 @@ export async function balanceOf(
     .where('id', '=', hocVienId)
     .executeTakeFirstOrThrow();
   return Number(row.soBuoiConLai);
+}
+
+/**
+ * Takes the lock of the balance row of a student for the rest of the transaction and returns the balance. The row is
+ * written to itself first, so a second request on the same student waits for this one; `moveBalance` still names the
+ * balance it was computed from.
+ */
+export async function lockBalance(
+  connection: Queryable,
+  hocVienId: number,
+): Promise<number> {
+  const first = await balanceOf(connection, hocVienId);
+  await connection.query
+    .updateTable('eduHocVien')
+    .set({ soBuoiConLai: first })
+    .where('id', '=', hocVienId)
+    .execute();
+  return balanceOf(connection, hocVienId);
 }
 
 /**
