@@ -96,6 +96,57 @@ export const EDU_SO_QUY_ROWS: readonly Row[] = [
   ['soQuy.category.chi_khac', 'Chi khác', 'Other expense', '其他支出'],
   ['soQuy.category.chuyen_quy', 'Chuyển quỹ', 'Fund transfer', '资金转账'],
 
+  // Expense, receipt and transfer vouchers (L2-2)
+  ['soQuy.entry.button', 'Ghi thu chi', 'Record an entry', '记录收支'],
+  [
+    'soQuy.entry.title',
+    'Ghi phiếu thu, chi hoặc chuyển quỹ',
+    'Record a receipt, an expense or a transfer',
+    '记录收款、付款或转账',
+  ],
+  [
+    'soQuy.entry.hint',
+    'Học phí tự sinh phiếu thu từ khoản đã ghi nhận, nên ở đây chỉ ghi thu khác. Quỹ không được âm; phiếu đã ghi không sửa, chỉ hủy kèm lý do.',
+    'Tuition receipts are made from recorded payments, so only other receipts are entered here. A fund cannot go below zero; an entry is never edited, only cancelled with a reason.',
+    '学费收款单由已登记的缴费自动生成，此处仅录入其他收入。资金不得为负；已记账的单据不可修改，只能注明原因后作废。',
+  ],
+  ['soQuy.entry.from', 'Từ quỹ', 'From fund', '转出资金'],
+  ['soQuy.entry.to', 'Đến quỹ', 'To fund', '转入资金'],
+  ['soQuy.entry.note', 'Ghi chú', 'Note', '备注'],
+  [
+    'soQuy.entry.available',
+    'Quỹ đang có {{amount}} đồng',
+    'The fund holds {{amount}} dong',
+    '该资金现有 {{amount}} 越南盾',
+  ],
+  ['soQuy.cancel.action', 'Hủy phiếu', 'Cancel entry', '作废单据'],
+  [
+    'soQuy.cancel.title',
+    'Hủy phiếu {{number}}',
+    'Cancel entry {{number}}',
+    '作废单据 {{number}}',
+  ],
+  [
+    'soQuy.cancel.hint',
+    'Phiếu vẫn nằm trong sổ, đánh dấu đã hủy cùng lý do. Việc này không hoàn tác được.',
+    'The entry stays in the ledger, marked as cancelled with the reason. This cannot be undone.',
+    '单据仍保留在账簿中，并标记为已作废及原因。此操作无法撤销。',
+  ],
+  ['soQuy.cancel.reason', 'Lý do hủy', 'Reason', '作废原因'],
+  ['soQuy.cancel.submit', 'Hủy phiếu', 'Cancel entry', '作废'],
+  [
+    'soQuy.cancel.rowActions',
+    'Thao tác cho phiếu {{number}}',
+    'Actions for entry {{number}}',
+    '单据 {{number}} 的操作',
+  ],
+  [
+    'soQuy.cancelled',
+    'Lý do hủy: {{reason}}',
+    'Reason: {{reason}}',
+    '作废原因：{{reason}}',
+  ],
+
   // The backfill
   [
     'soQuy.backfill.button',
