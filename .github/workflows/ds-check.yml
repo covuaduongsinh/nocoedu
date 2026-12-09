@@ -104,3 +104,5 @@ jobs:
           tests/server/edu-cong-no.test.ts
           tests/server/edu-tien-sach.test.ts
           tests/server/edu-goi-40.test.ts
+          tests/server/edu-doc-so-tien.test.ts
+          tests/server/edu-bien-nhan.test.ts

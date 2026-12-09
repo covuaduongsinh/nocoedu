@@ -1,7 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type ReactElement } from 'react';
+import { useCallback, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { RowActions } from '#components/row-actions';
@@ -20,6 +20,7 @@ import { formatDay, formatMoney } from '../format.js';
 import { FormDialog, TextField } from '../form-parts.js';
 import { post, text, usePagedRows } from '../kit.js';
 import { RowsTable } from '../list-page.js';
+import { ReceiptPrint, type ReceiptFormat } from './bien-nhan.js';
 import type { Payment, Term } from './types.js';
 import { termLabel } from './terms.js';
 
@@ -176,6 +177,12 @@ function Payments({
     action: 'void',
   });
   const [voiding, setVoiding] = useState<Payment>();
+  // The receipt of a payment printed on 80 mm or A5 (L3-5).
+  const [printing, setPrinting] = useState<{
+    readonly id: number;
+    readonly format: ReceiptFormat;
+  }>();
+  const donePrinting = useCallback(() => setPrinting(undefined), []);
   const method = (value: string) =>
     value === 'chuyen_khoan'
       ? t('edu.hocPhi.transfer')
@@ -203,7 +210,7 @@ function Payments({
                 <TableHead>{t('edu.hoSo.col.hinhThuc')}</TableHead>
                 <TableHead>{t('edu.hoSo.col.ky')}</TableHead>
                 <TableHead>{t('edu.thanhToan.col.soPhieu')}</TableHead>
-                {canVoid ? <TableHead /> : null}
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -240,31 +247,48 @@ function Payments({
                       </StatusBadge>
                     ) : null}
                   </TableCell>
-                  {canVoid ? (
-                    <TableCell className='text-right'>
-                      {!payment.daHuy ? (
-                        <RowActions
-                          label={t('edu.thanhToan.void.rowActions', {
-                            number: payment.soPhieu ?? `#${payment.id}`,
-                          })}
-                          actions={[
-                            {
+                  <TableCell className='text-right'>
+                    <RowActions
+                      label={t('edu.thanhToan.void.rowActions', {
+                        number: payment.soPhieu ?? `#${payment.id}`,
+                      })}
+                      actions={[
+                        {
+                          key: 'print80',
+                          label: t('edu.bienNhan.print80'),
+                          onClick: () =>
+                            setPrinting({ id: payment.id, format: 'mm80' }),
+                        },
+                        {
+                          key: 'printA5',
+                          label: t('edu.bienNhan.printA5'),
+                          onClick: () =>
+                            setPrinting({ id: payment.id, format: 'a5' }),
+                        },
+                        canVoid && !payment.daHuy
+                          ? {
                               key: 'void',
                               label: t('edu.thanhToan.void.action'),
                               destructive: true,
                               onClick: () => setVoiding(payment),
-                            },
-                          ]}
-                        />
-                      ) : null}
-                    </TableCell>
-                  ) : null}
+                            }
+                          : null,
+                      ]}
+                    />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </div>
       )}
+      {printing ? (
+        <ReceiptPrint
+          paymentId={printing.id}
+          format={printing.format}
+          onDone={donePrinting}
+        />
+      ) : null}
       {voiding ? (
         <VoidDialog
           payment={voiding}

@@ -641,3 +641,10 @@ label:has(> .sr-only:focus-visible),
     display: none !important;
   }
 }
+
+/* The printed receipt (L3-5) uses the fixed DSC palette of a printed form: the one place that does not follow the theme
+   tokens, because paper has no dark mode. Navy and the club's green. */
+[data-receipt-format] {
+  --receipt-navy: #2b3990;
+  --receipt-green: #f5a623;
+}
