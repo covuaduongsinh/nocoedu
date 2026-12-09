@@ -12,6 +12,7 @@ import {
   unexcusedAbsenceDeductsOn,
   type AttendanceStatus,
 } from './so-du.js';
+import { assertPeriodOpen } from './cham-cong.js';
 import { isHoliday } from './ngay-nghi.js';
 
 /**
@@ -252,6 +253,8 @@ export async function lockSessionRule(
     .select(['ngay', 'loai', 'trangThai', 'truVangCoPhep', 'truVangKhongPhep'])
     .where('id', '=', buoiHocId)
     .executeTakeFirstOrThrow();
+  // The attendance of a month whose pay period was closed no longer changes (L5-2): it is what the coaches were paid on.
+  await assertPeriodOpen(connection.query, String(stored.ngay));
   // Every register save passes here first, so a session that has not happened yet never moves a balance.
   if (String(stored.ngay).slice(0, 10) > todayVn()) {
     throw eduError(

@@ -15,6 +15,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { isCoach } from '../edu/coach.js';
+import { assertPeriodOpen } from '../edu/cham-cong.js';
 import { asText } from '../edu/names.js';
 import {
   auditedTargets,
@@ -120,6 +121,8 @@ export default [
           'A postponed or cancelled session has no teacher to change.',
         );
       }
+      // Who taught a session is what a coach is paid for: not after the pay period of its month was closed (L5-2).
+      await assertPeriodOpen(database.connection().query, asText(session.ngay));
       const marks = await database
         .connection()
         .query.selectFrom('eduDiemDanh')
