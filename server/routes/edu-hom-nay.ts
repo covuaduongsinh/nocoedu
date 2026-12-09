@@ -13,6 +13,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { FREEZE_ACTIVE, freezeCounts } from '../edu/bao-luu.js';
 import {
   OFTEN_ABSENT_COUNT,
   OFTEN_ABSENT_DAYS,
@@ -277,6 +278,27 @@ export default [
           };
         }
 
+        // The freezes of sessions running, ending within 14 days and past their deadline (L4-1); null without the right.
+        let baoLuu: {
+          dangBaoLuu: number;
+          sapHetHan: number;
+          quaHan: number;
+        } | null = null;
+        const freezePolicy = await optionalPolicy(
+          c,
+          'edu.baoLuu',
+          'view',
+          'eduBaoLuu',
+        );
+        if (freezePolicy)
+          baoLuu = freezeCounts(
+            await read('eduBaoLuu', freezePolicy, {
+              trangThai: FREEZE_ACTIVE,
+            }),
+            today,
+            coSoId || undefined,
+          );
+
         // What a branch still lacks before it can run; worked out from the data, nothing is stored.
         const thietLap: { coSoId: number; ten: string; buoc: object }[] = [];
         if (manage && branches.length) {
@@ -328,6 +350,7 @@ export default [
             canThu,
             duLieuThieu,
             deNghiThu,
+            baoLuu,
             thietLap,
           },
         });

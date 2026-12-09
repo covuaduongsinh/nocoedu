@@ -45,6 +45,7 @@ export const COLLECTIONS = {
   bangGia: { name: 'eduBangGia', title: 'Bảng giá gói học' },
   tuongTac: { name: 'eduTuongTac', title: 'Tương tác chăm sóc' },
   deNghiThu: { name: 'eduDeNghiThu', title: 'Đề nghị thu' },
+  baoLuu: { name: 'eduBaoLuu', title: 'Bảo lưu' },
   trangThaiHv: {
     name: 'eduHocVienTrangThai',
     title: 'Lịch sử trạng thái học viên',
@@ -456,6 +457,30 @@ export const FIELDS = {
       'huyBoiId',
       'huyLuc',
       'nguoiTaoId',
+      'createdAt',
+    ],
+    write: [],
+  },
+  // The freeze of the sessions of a student (L4-1): written only by `/baoLuu/*`; never deleted from.
+  baoLuu: {
+    read: [
+      'id',
+      'hocVienId',
+      'coSoId',
+      'lopCuId',
+      'lopMoiId',
+      'ngayBatDau',
+      'hanCuoi',
+      'ngayThuGanNhat',
+      'soBuoiDongBang',
+      'soBuoiCho',
+      'soBuoiMat',
+      'trangThai',
+      'lyDo',
+      'ghiChu',
+      'ngayHocLai',
+      'nguoiTaoId',
+      'nguoiHocLaiId',
       'createdAt',
     ],
     write: [],
@@ -994,6 +1019,20 @@ export const deNghiThu = defineCompositeResource('edu.deNghiThu', (r) =>
     )
     .action('manage', (a) =>
       a.title('Tạo, hủy và xác nhận đề nghị thu').grant('data', deNghiThuRead),
+    ),
+);
+
+// The freeze of the sessions of a student (L4-1): `view` reads the list, `manage` makes, resumes and expires one. The data
+// scope is the branch of the row; the coach has none.
+const baoLuuRead = perm('baoLuu', FIELDS.baoLuu);
+export const baoLuu = defineCompositeResource('edu.baoLuu', (r) =>
+  r
+    .title('Bảo lưu số buổi')
+    .action('view', (a) => a.title('Xem các bảo lưu').grant('data', baoLuuRead))
+    .action('manage', (a) =>
+      a
+        .title('Làm, cho học lại và xử lý hết hạn bảo lưu')
+        .grant('data', baoLuuRead),
     ),
 );
 

@@ -44,6 +44,7 @@ import {
   luong,
   goiHocHuy,
   deNghiThu,
+  baoLuu,
 } from '../edu/permissions.js';
 import { registerEduRecordAccess } from '../edu/record-access.js';
 
@@ -95,6 +96,7 @@ export default class EduAuthorizationProvider extends ServiceProvider<AppPluginA
     authz.ui.place(authz.compositeResources.define(luong), section);
     authz.ui.place(authz.compositeResources.define(goiHocHuy), section);
     authz.ui.place(authz.compositeResources.define(deNghiThu), section);
+    authz.ui.place(authz.compositeResources.define(baoLuu), section);
     authz.ui.place(authz.compositeResources.define(soDu), section);
     authz.ui.place(authz.compositeResources.define(soQuy), section);
     authz.ui.place(authz.compositeResources.define(bangGia), section);
