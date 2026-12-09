@@ -18,6 +18,7 @@ import {
   QrCode,
   Search,
   Send,
+  Snowflake,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -58,6 +59,7 @@ import {
   canThuTableSource,
   thanhToanTableSource,
 } from '../../../shared/edu-table-sources.js';
+import { FreezeSection } from './bao-luu.js';
 import { DemandSection } from './de-nghi-thu.js';
 import { saveCsvStream } from './download.js';
 import { DebtList } from './hoc-phi-cong-no.js';
@@ -104,6 +106,7 @@ const TABS = [
   'du-bao',
   'cong-no',
   'de-nghi',
+  'bao-luu',
 ] as const;
 type Tab = (typeof TABS)[number];
 
@@ -154,6 +157,10 @@ export default function HocPhiPage(): ReactElement {
   const { can: canExport } = useCan({
     resource: { type: 'composite', id: 'edu.baoCao' },
     action: 'export',
+  });
+  const { can: canFreeze } = useCan({
+    resource: { type: 'composite', id: 'edu.baoLuu' },
+    action: 'view',
   });
   const api = useApiClient();
   const [reloadKey, setReloadKey] = useState(0);
@@ -252,6 +259,12 @@ export default function HocPhiPage(): ReactElement {
             <BadgeAlert className='h-4 w-4' />
             {t('edu.hocPhi.tab.deNghi')}
           </TabsTrigger>
+          {canFreeze ? (
+            <TabsTrigger value='bao-luu'>
+              <Snowflake className='h-4 w-4' />
+              {t('edu.hocPhi.tab.baoLuu')}
+            </TabsTrigger>
+          ) : null}
         </TabsList>
       </Tabs>
 
@@ -298,6 +311,13 @@ export default function HocPhiPage(): ReactElement {
       {tab === 'du-bao' ? <ForecastTab /> : null}
       {tab === 'de-nghi' ? (
         <DemandSection
+          studentId={url.values.hocVienId}
+          reloadKey={reloadKey}
+          onChanged={refresh}
+        />
+      ) : null}
+      {tab === 'bao-luu' ? (
+        <FreezeSection
           studentId={url.values.hocVienId}
           reloadKey={reloadKey}
           onChanged={refresh}

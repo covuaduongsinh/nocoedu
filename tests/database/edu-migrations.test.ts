@@ -1394,3 +1394,37 @@ describeMigration('202612110007_create_edu_de_nghi_thu', {
     await expectCollection('eduDeNghiThu').not.toExist();
   },
 });
+
+describeMigration('202612110008_create_edu_bao_luu', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduBaoLuu').toExist();
+    for (const field of [
+      'hocVienId',
+      'coSoId',
+      'ngayBatDau',
+      'hanCuoi',
+      'soBuoiDongBang',
+      'trangThai',
+      'lyDo',
+    ])
+      await expectCollection('eduBaoLuu').toHaveField(field, {
+        nullable: false,
+      });
+    for (const field of ['lopCuId', 'lopMoiId', 'soBuoiMat', 'ngayHocLai'])
+      await expectCollection('eduBaoLuu').toHaveField(field, {
+        nullable: true,
+      });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduBaoLuu').not.toExist();
+  },
+});

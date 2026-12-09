@@ -120,3 +120,4 @@ jobs:
           tests/server/edu-cham-cong.test.ts
           tests/server/edu-de-nghi-thu.test.ts
           tests/server/edu-ky-luong.test.ts
+          tests/server/edu-bao-luu.test.ts

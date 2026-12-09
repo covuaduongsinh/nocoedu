@@ -38,6 +38,7 @@ import {
   trangThaiHv,
   luong,
   deNghiThu,
+  baoLuu,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -266,6 +267,10 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(
     deNghiThu.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
   )
+  // The freeze of the sessions (L4-1): `202612110007_edu_bao_luu_grant`.
+  .grant(
+    baoLuu.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -414,6 +419,12 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
   )
   // The demands to pay of the branch (D1-09a): the manager reads, the accountant makes them.
   .grant(deNghiThu.reference().grant({ view: { data: MY_BRANCHES } }))
+  // The freeze of the sessions of the branch (L4-1): the manager makes and resumes them.
+  .grant(
+    baoLuu
+      .reference()
+      .grant({ view: { data: MY_BRANCHES }, manage: { data: MY_BRANCHES } }),
+  )
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')

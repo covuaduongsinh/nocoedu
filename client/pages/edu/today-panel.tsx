@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Circle,
   UserX,
+  Snowflake,
   Wallet,
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -52,6 +53,7 @@ interface Today {
   canThu: { tong: number; chuaBao: number } | null;
   duLieuThieu?: { tong: number } | null;
   deNghiThu?: { tong: number; quaHan: number } | null;
+  baoLuu?: { dangBaoLuu: number; sapHetHan: number; quaHan: number } | null;
   thietLap: {
     coSoId: number;
     ten: string;
@@ -167,6 +169,23 @@ export function TodayPanel(): ReactElement | null {
             icon={Wallet}
             tone={data.deNghiThu.quaHan > 0 ? 'warning' : 'neutral'}
             onClick={() => void navigate('/hoc-phi?tab=de-nghi')}
+          />
+        ) : null}
+        {data.baoLuu ? (
+          <MetricCard
+            title={t('edu.homNay.freezes')}
+            value={data.baoLuu.dangBaoLuu}
+            subtitle={t('edu.homNay.freezesSoon', {
+              soon: data.baoLuu.sapHetHan,
+              late: data.baoLuu.quaHan,
+            })}
+            icon={Snowflake}
+            tone={
+              data.baoLuu.sapHetHan + data.baoLuu.quaHan > 0
+                ? 'warning'
+                : 'neutral'
+            }
+            onClick={() => void navigate('/hoc-phi?tab=bao-luu')}
           />
         ) : null}
         <MetricCard

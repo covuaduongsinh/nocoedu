@@ -1,0 +1,276 @@
+import type { DatabaseManager } from '@nocobase/db';
+
+import { balanceOf, lockBalance, moveBalance } from './balance.js';
+import { asText } from './names.js';
+import { addDays } from './so-du.js';
+import { ACTIVE_PAYMENT } from './thanh-toan.js';
+import {
+  INSTALMENT_LOST,
+  INSTALMENT_WAITING,
+  instalmentTotals,
+  totalDueOf,
+  waitingSessions,
+} from './thu-dot.js';
+
+/**
+ * The freeze of the sessions a student has left (L4-1). The rules live here so the preview, the confirmation and the
+ * reports read one answer:
+ *
+ * - the total time a family may freeze is 6 months counted from the latest payment (cumulative over several freezes;
+ *   a new payment starts the count again). A student with no payment at all is counted from the start of the freeze;
+ * - the frozen number is the balance plus the sessions of instalments still waiting (`chờ cộng`);
+ * - a debt is not a reason to refuse: it stays as it is and the screen says "pay it up if you can";
+ * - the deadline passing without the student coming back loses the sessions once (no refund, no extension).
+ */
+type Query = ReturnType<DatabaseManager['connection']>['query'];
+type Queryable = { readonly query: Query };
+
+export const FREEZE_ACTIVE = 'dang_bao_luu';
+export const FREEZE_RETURNED = 'da_hoc_lai';
+export const FREEZE_EXPIRED = 'het_han';
+export const FREEZE_STATUSES = [
+  FREEZE_ACTIVE,
+  FREEZE_RETURNED,
+  FREEZE_EXPIRED,
+] as const;
+
+/** The branch manager is warned this many days before a freeze ends. */
+export const FREEZE_WARNING_DAYS = 14;
+/** The longest total freeze, in calendar months from the latest payment. */
+export const FREEZE_MAX_MONTHS = 6;
+
+/** `day` plus `months` calendar months; a day that does not exist in the target month falls on its last day. */
+export function addMonths(day: string, months: number): string {
+  const [year, month, date] = day.split('-').map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  const index = month - 1 + months;
+  const targetYear = year + Math.floor(index / 12);
+  const targetMonth = ((index % 12) + 12) % 12;
+  const last = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const result = new Date(
+    Date.UTC(targetYear, targetMonth, Math.min(date, last)),
+  );
+  return result.toISOString().slice(0, 10);
+}
+
+/** Whole days from `from` to `to` (negative when `to` is before `from`). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round(
+    (new Date(`${to}T00:00:00Z`).getTime() -
+      new Date(`${from}T00:00:00Z`).getTime()) /
+      86_400_000,
+  );
+}
+
+/** The day of the latest payment that counts on a package of the student; `null` when the student never paid. */
+export async function latestPaymentDay(
+  connection: Queryable,
+  hocVienId: number,
+): Promise<string | null> {
+  const packages = await connection.query
+    .selectFrom('eduGoiHoc')
+    .select('id')
+    .where('hocVienId', '=', hocVienId)
+    .execute();
+  if (packages.length === 0) return null;
+  const rows = await connection.query
+    .selectFrom('eduThanhToan')
+    .select('ngay')
+    .where(
+      'goiHocId',
+      'in',
+      packages.map((row) => Number(row.id)),
+    )
+    .where('trangThai', '=', ACTIVE_PAYMENT)
+    .execute();
+  let latest: string | null = null;
+  for (const row of rows) {
+    const day = asText(row.ngay).slice(0, 10);
+    if (day !== '' && (latest === null || day > latest)) latest = day;
+  }
+  return latest;
+}
+
+/** The days an earlier freeze held from `since` on: to the day the student came back, or the whole of it. */
+export async function usedFreezeDays(
+  connection: Queryable,
+  hocVienId: number,
+  since: string,
+): Promise<number> {
+  const rows = await connection.query
+    .selectFrom('eduBaoLuu')
+    .select(['ngayBatDau', 'hanCuoi', 'ngayHocLai', 'trangThai'])
+    .where('hocVienId', '=', hocVienId)
+    .where('ngayBatDau', '>=', since)
+    .execute();
+  return rows.reduce((sum, row) => {
+    const start = asText(row.ngayBatDau);
+    const end =
+      asText(row.trangThai) === FREEZE_RETURNED && row.ngayHocLai
+        ? asText(row.ngayHocLai)
+        : asText(row.hanCuoi);
+    return sum + Math.max(0, daysBetween(start, end));
+  }, 0);
+}
+
+/** What the student still owes on packages paid in instalments (tuition and book money not yet paid). */
+export async function outstandingDebt(
+  connection: Queryable,
+  hocVienId: number,
+): Promise<number> {
+  const packages = await connection.query
+    .selectFrom('eduGoiHoc')
+    .select(['id', 'soBuoi', 'donGia', 'thanhTien', 'tienSach'])
+    .where('hocVienId', '=', hocVienId)
+    .where('chiaDot', '=', true)
+    .where('huyLuc', 'is', null)
+    .execute();
+  let debt = 0;
+  for (const pack of packages) {
+    const totals = await instalmentTotals(connection, Number(pack.id));
+    debt += Math.max(
+      0,
+      totalDueOf({
+        soBuoi: Number(pack.soBuoi),
+        donGia: Number(pack.donGia),
+        thanhTien: Number(pack.thanhTien),
+        tienSach: pack.tienSach == null ? 0 : Number(pack.tienSach),
+      }) - totals.paid,
+    );
+  }
+  return debt;
+}
+
+export interface FreezePreview {
+  readonly ngayBatDau: string;
+  readonly hanCuoi: string;
+  readonly soNgay: number;
+  readonly soBuoiConLai: number;
+  readonly soBuoiCho: number;
+  readonly soBuoiDongBang: number;
+  readonly ngayThuGanNhat: string | null;
+  /** The longest the freezes since the latest payment may add up to, in days. */
+  readonly toiDaNgay: number;
+  readonly daDungNgay: number;
+  readonly conLaiNgay: number;
+  readonly conNo: number;
+  /** Why it is refused (`null` when it can be made). */
+  readonly vanDe: 'EDU_FREEZE_ENDS_BEFORE_START' | 'EDU_FREEZE_TOO_LONG' | null;
+}
+
+/** Works the freeze of a student out, without writing anything. */
+export async function previewFreeze(
+  connection: Queryable,
+  hocVienId: number,
+  ngayBatDau: string,
+  hanCuoi: string,
+): Promise<FreezePreview> {
+  const [balance, waiting, lastPay, conNo] = await Promise.all([
+    balanceOf(connection, hocVienId),
+    waitingSessions(connection, hocVienId),
+    latestPaymentDay(connection, hocVienId),
+    outstandingDebt(connection, hocVienId),
+  ]);
+  const since = lastPay ?? ngayBatDau;
+  const toiDaNgay = daysBetween(since, addMonths(since, FREEZE_MAX_MONTHS));
+  const daDungNgay = await usedFreezeDays(connection, hocVienId, since);
+  const soNgay = daysBetween(ngayBatDau, hanCuoi);
+  const conLaiNgay = Math.max(0, toiDaNgay - daDungNgay);
+  return {
+    ngayBatDau,
+    hanCuoi,
+    soNgay,
+    soBuoiConLai: balance,
+    soBuoiCho: waiting,
+    soBuoiDongBang: Math.max(0, balance) + waiting,
+    ngayThuGanNhat: lastPay,
+    toiDaNgay,
+    daDungNgay,
+    conLaiNgay,
+    conNo,
+    vanDe:
+      soNgay <= 0
+        ? 'EDU_FREEZE_ENDS_BEFORE_START'
+        : soNgay > conLaiNgay
+          ? 'EDU_FREEZE_TOO_LONG'
+          : null,
+  };
+}
+
+/**
+ * The deadline of a freeze passed: the sessions are lost, once. The freeze is taken first with a guarded update (only a
+ * running one moves), so a second call finds nothing to do. The balance goes to 0 through `moveBalance` (a negative
+ * balance is a debt of sessions and stays), and the instalments still waiting are marked `het_han` so they never credit.
+ */
+export async function expireFreeze(
+  connection: Queryable,
+  freeze: { id: number; hocVienId: number },
+  userId: string,
+): Promise<{ soBuoiMat: number } | null> {
+  const taken = await connection.query
+    .updateTable('eduBaoLuu')
+    .set({ trangThai: FREEZE_EXPIRED })
+    .where('id', '=', freeze.id)
+    .where('trangThai', '=', FREEZE_ACTIVE)
+    .execute();
+  if (taken.updatedCount !== 1) return null;
+  const waiting = await waitingSessions(connection, freeze.hocVienId);
+  const packages = await connection.query
+    .selectFrom('eduGoiHoc')
+    .select('id')
+    .where('hocVienId', '=', freeze.hocVienId)
+    .where('chiaDot', '=', true)
+    .execute();
+  if (packages.length > 0)
+    await connection.query
+      .updateTable('eduDotThu')
+      .set({ trangThai: INSTALMENT_LOST })
+      .where(
+        'goiHocId',
+        'in',
+        packages.map((row) => Number(row.id)),
+      )
+      .where('trangThai', '=', INSTALMENT_WAITING)
+      .execute();
+  const before = await lockBalance(connection, freeze.hocVienId);
+  const lost = Math.max(0, before);
+  if (lost > 0)
+    await moveBalance(connection, {
+      hocVienId: freeze.hocVienId,
+      before,
+      after: 0,
+      reason: 'het_han_bao_luu',
+      userId,
+    });
+  const soBuoiMat = lost + waiting;
+  await connection.query
+    .updateTable('eduBaoLuu')
+    .set({ soBuoiMat })
+    .where('id', '=', freeze.id)
+    .execute();
+  return { soBuoiMat };
+}
+
+/** The count of the freezes on the dashboard: running, ending within the warning days, and past their deadline. */
+export function freezeCounts(
+  rows: readonly Record<string, unknown>[],
+  today: string,
+  coSoId?: number,
+): { dangBaoLuu: number; sapHetHan: number; quaHan: number } {
+  const limit = addDays(today, FREEZE_WARNING_DAYS);
+  let dangBaoLuu = 0;
+  let sapHetHan = 0;
+  let quaHan = 0;
+  for (const row of rows) {
+    if (row.trangThai !== FREEZE_ACTIVE) continue;
+    if (coSoId && Number(row.coSoId) !== coSoId) continue;
+    const end = asText(row.hanCuoi);
+    dangBaoLuu += 1;
+    if (end < today) quaHan += 1;
+    else if (end <= limit) sapHetHan += 1;
+  }
+  return { dangBaoLuu, sapHetHan, quaHan };
+}
