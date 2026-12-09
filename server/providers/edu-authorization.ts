@@ -30,6 +30,7 @@ import {
   phuHuynh,
   sach,
   sachHoc,
+  chamSoc,
   hoSoGv,
   tuyenSinh,
   soDu,
@@ -95,6 +96,7 @@ export default class EduAuthorizationProvider extends ServiceProvider<AppPluginA
     authz.ui.place(authz.compositeResources.define(tuyenSinh), section);
     authz.ui.place(authz.compositeResources.define(hoSoGv), section);
     authz.ui.place(authz.compositeResources.define(sachHoc), section);
+    authz.ui.place(authz.compositeResources.define(chamSoc), section);
     authz.ui.place(authz.compositeResources.define(heThong), section);
     authz.ui.place(authz.compositeResources.define(ext), section);
     return Promise.resolve();
