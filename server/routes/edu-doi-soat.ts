@@ -22,6 +22,7 @@ import { balanceBand, isStudying } from '../edu/can-thu.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
 import { ATTENDANCE_STATUSES, asBoolean } from '../edu/so-du.js';
+import { isActivePayment } from '../edu/thanh-toan.js';
 import {
   currentUserId,
   eduError,
@@ -237,7 +238,7 @@ export default [
               ? readAllRows(database, 'eduCoSo', branchPolicy, undefined, 1000)
               : Promise.resolve<Row[]>([]),
             rowsForStudents('eduGoiHoc', ['soBuoi', 'thanhTien'], studentIds),
-            rowsForStudents('eduThanhToan', ['soTien'], studentIds),
+            rowsForStudents('eduThanhToan', ['soTien', 'trangThai'], studentIds),
             rowsForStudents('eduPhatSach', ['tienSach'], studentIds),
           ]);
         const deducted = await sumBy('eduDiemDanh', 'soBuoiDaTru', studentIds);
@@ -278,6 +279,7 @@ export default [
 
         const paymentMap = new Map<number, number>();
         for (const p of allPayments) {
+          if (!isActivePayment(p)) continue;
           const hvId = Number(p.hocVienId);
           paymentMap.set(
             hvId,

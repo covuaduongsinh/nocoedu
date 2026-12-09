@@ -1,5 +1,7 @@
 import type { DatabaseManager } from '@nocobase/db';
 
+import { RECEIPT_PREFIX } from './thanh-toan.js';
+
 /**
  * The cash book (L2-1 of `docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md`). Money is whole dong.
  *
@@ -191,7 +193,7 @@ export const MANUAL_CATEGORIES: Readonly<Record<EntryKind, readonly string[]>> =
  * row is only a lower bound, so creating it twice at once is harmless and a lost race is ignored.
  */
 export async function ensureCounters(query: Query): Promise<void> {
-  for (const khoa of Object.values(VOUCHER_PREFIX)) {
+  for (const khoa of [...Object.values(VOUCHER_PREFIX), RECEIPT_PREFIX]) {
     const existing = await query
       .selectFrom('eduBoDem')
       .select('id')
@@ -426,4 +428,49 @@ export async function paymentsWithoutReceipt(
       hinhThuc: text(row.hinhThuc),
       ngay: text(row.ngay),
     }));
+}
+
+/** Why voiding the receipt of a payment was refused; the route turns the code into its API error. */
+export class ReceiptRefusal extends Error {
+  constructor(readonly code: 'EDU_MONTH_LOCKED' | 'EDU_CANCEL_WOULD_OVERDRAW') {
+    super(code);
+  }
+}
+
+/**
+ * Cancels the cash-book receipt of a payment that is being voided (L3-2), in the transaction that voids it. Nothing
+ * happens when the payment has no receipt. Refused when the receipt's month is closed, or when the fund no longer holds
+ * the money (cancelling would leave it below zero): the same two rules as cancelling an entry by hand.
+ */
+export async function cancelPaymentReceipt(
+  query: Query,
+  paymentId: number,
+  reason: string,
+  userId: string,
+): Promise<'cancelled' | 'none'> {
+  const entry = await query
+    .selectFrom('eduSoQuy')
+    .select(['id', 'quyId', 'thang', 'soTien'])
+    .where('nguon', '=', SOURCE_PAYMENT)
+    .where('nguonId', '=', paymentId)
+    .where('trangThai', '=', 'da_ghi')
+    .executeTakeFirst();
+  if (!entry) return 'none';
+  const fund = await lockFund(query, num(entry.quyId));
+  if (await isMonthLocked(query, String(entry.thang)))
+    throw new ReceiptRefusal('EDU_MONTH_LOCKED');
+  if (fund && num(entry.soTien) > (await balanceOf(query, fund)))
+    throw new ReceiptRefusal('EDU_CANCEL_WOULD_OVERDRAW');
+  await query
+    .updateTable('eduSoQuy')
+    .set({
+      trangThai: 'da_huy',
+      lyDoHuy: reason,
+      huyBoiId: userId,
+      huyLuc: new Date(),
+    })
+    .where('id', '=', num(entry.id))
+    .where('trangThai', '=', 'da_ghi')
+    .execute();
+  return 'cancelled';
 }

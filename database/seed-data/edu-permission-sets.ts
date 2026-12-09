@@ -27,6 +27,7 @@ import {
   soQuy,
   bangGia,
   thanhToan,
+  thanhToanHuy,
   tuyenSinh,
   hoSoGv,
   sachHoc,
@@ -230,6 +231,8 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       .reference()
       .grant({ view: { bangGia: ALL }, manage: { bangGia: ALL } }),
   )
+  // Voiding a payment (L3-2): the administrator alone: `202612090005_edu_thanh_toan_huy_grant`.
+  .grant(thanhToanHuy.reference().grant({ void: { data: ALL } }))
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')

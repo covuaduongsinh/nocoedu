@@ -140,4 +140,8 @@ export interface Payment {
   readonly soTien: number;
   readonly hinhThuc: string;
   readonly kySo: number | null;
+  /** The receipt number (`BL-000001`); `null` for a payment made before receipt numbers existed. */
+  readonly soPhieu?: string | null;
+  /** The payment was voided: it stays in the list but no longer counts. */
+  readonly daHuy?: boolean;
 }
