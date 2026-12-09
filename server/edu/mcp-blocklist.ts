@@ -22,6 +22,7 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduQuy',
   'eduSoQuy',
   'eduBoDem',
+  'eduKhoaThang',
 ] as const;
 
 /** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */

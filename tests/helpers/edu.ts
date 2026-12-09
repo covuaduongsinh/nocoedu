@@ -113,6 +113,7 @@ export async function seedSchool(
     // The cash book points at branches, so it goes first (the voucher counters are not cleared: they only go up).
     'eduSoQuy',
     'eduQuy',
+    'eduKhoaThang',
     // The marks of the tuition notice point at students and packages.
     'eduPhieuBao',
     'eduNgayNghi',

@@ -721,6 +721,33 @@ describeMigration('202612090001_create_edu_so_quy', {
   },
 });
 
+describeMigration('202612090002_create_edu_khoa_thang', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduKhoaThang').toExist();
+    // A month is closed once at a time.
+    await expectCollection('eduKhoaThang').toHaveIndex(['thang'], {
+      unique: true,
+    });
+    // A month that was never reopened has no reopening data.
+    await expectCollection('eduKhoaThang').toHaveField('moLuc', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduKhoaThang').not.toExist();
+    await expectCollection('eduSoQuy').toExist();
+  },
+});
+
 describeMigration('202611190001_create_edu_phieu_bao', {
   sources: [
     {

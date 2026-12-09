@@ -1,7 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Landmark, Plus, ReceiptText } from 'lucide-react';
+import { FileBarChart, Landmark, Plus, ReceiptText } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { RowActions } from '#components/row-actions';
@@ -14,6 +14,7 @@ import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { PAGE_SIZE, post, text, todayVn, useRequest, useRows } from './kit.js';
 import type { Loaded, Row } from './kit.js';
 import { ListPage } from './list-page.js';
+import { MonthReportDialog } from './so-quy-bao-cao.js';
 import { CancelDialog, EntryDialog } from './so-quy-thu-chi.js';
 import { useUrlState } from './url-state.js';
 
@@ -68,6 +69,7 @@ export default function SoQuyPage(): ReactElement {
     soChungTu: string;
   }>();
   const [backfilling, setBackfilling] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const funds = useRequest<FundList>('/soQuy/quy/danhSach', {});
   const entries = useRequest<EntryList>('/soQuy/danhSach', {
     ...(url.values.quy ? { quyId: Number(url.values.quy) } : {}),
@@ -141,34 +143,44 @@ export default function SoQuyPage(): ReactElement {
           </>
         }
         actions={
-          canManage ? (
-            <div className='flex flex-wrap gap-2'>
-              <Button
-                variant='outline'
-                onClick={() => setBackfilling(true)}
-                className='gap-1.5'
-              >
-                <ReceiptText className='h-4 w-4' />
-                <span>{t('edu.soQuy.backfill.button')}</span>
-              </Button>
-              <Button
-                variant='outline'
-                onClick={() => setCreating(true)}
-                className='gap-1.5'
-              >
-                <Landmark className='h-4 w-4' />
-                <span>{t('edu.soQuy.newFund')}</span>
-              </Button>
-              <Button
-                onClick={() => setRecording(true)}
-                disabled={fundRows.length === 0}
-                className='gap-1.5'
-              >
-                <Plus className='h-4 w-4' />
-                <span>{t('edu.soQuy.entry.button')}</span>
-              </Button>
-            </div>
-          ) : null
+          <div className='flex flex-wrap gap-2'>
+            <Button
+              variant='outline'
+              onClick={() => setReporting(true)}
+              className='gap-1.5'
+            >
+              <FileBarChart className='h-4 w-4' />
+              <span>{t('edu.soQuy.report.button')}</span>
+            </Button>
+            {canManage ? (
+              <>
+                <Button
+                  variant='outline'
+                  onClick={() => setBackfilling(true)}
+                  className='gap-1.5'
+                >
+                  <ReceiptText className='h-4 w-4' />
+                  <span>{t('edu.soQuy.backfill.button')}</span>
+                </Button>
+                <Button
+                  variant='outline'
+                  onClick={() => setCreating(true)}
+                  className='gap-1.5'
+                >
+                  <Landmark className='h-4 w-4' />
+                  <span>{t('edu.soQuy.newFund')}</span>
+                </Button>
+                <Button
+                  onClick={() => setRecording(true)}
+                  disabled={fundRows.length === 0}
+                  className='gap-1.5'
+                >
+                  <Plus className='h-4 w-4' />
+                  <span>{t('edu.soQuy.entry.button')}</span>
+                </Button>
+              </>
+            ) : null}
+          </div>
         }
         columns={[
           {
@@ -268,6 +280,13 @@ export default function SoQuyPage(): ReactElement {
           entry={cancelling}
           onClose={() => setCancelling(undefined)}
           onSaved={reload}
+        />
+      ) : null}
+      {reporting ? (
+        <MonthReportDialog
+          canClose={canVoid}
+          onClose={() => setReporting(false)}
+          onChanged={reload}
         />
       ) : null}
       {backfilling ? (
