@@ -67,6 +67,37 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
         ],
       },
     };
+  if (path === 'baoCao/xem' && json?.loai === 'taiTuc')
+    return {
+      data: {
+        columns: [
+          { key: 'thang' },
+          { key: 'coSo' },
+          { key: 'dungHet' },
+          { key: 'taiTuc' },
+          { key: 'chuaChot' },
+          { key: 'tiLe' },
+        ],
+        rows: [
+          {
+            thang: '2026-10',
+            coSo: 'Tất cả cơ sở',
+            dungHet: 4,
+            taiTuc: 3,
+            chuaChot: 0,
+            tiLe: 75,
+          },
+          {
+            thang: '2026-11',
+            coSo: 'Tất cả cơ sở',
+            dungHet: 6,
+            taiTuc: 2,
+            chuaChot: 2,
+            tiLe: 50,
+          },
+        ],
+      },
+    };
   if (path === 'baoCao/xem')
     return {
       data: {
@@ -140,6 +171,23 @@ describe('reports page', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Đang học: có ít nhất một buổi/u),
+    ).toBeInTheDocument();
+  });
+
+  it('draws renewal by month with its definitions, and shows the renewal rate beside retention (D1-03b)', async () => {
+    await render(<BaoCaoPage />, '/bao-cao', '/bao-cao');
+    await screen.findByRole('option', { name: 'Tái tục theo tháng' });
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'taiTuc');
+    expect(
+      await screen.findByRole('img', { name: '11: 2026-11 50%' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Gói dùng hết: gói đã mua/u)).toBeInTheDocument();
+    // Beside the retention report: 5 renewed of 8 settled (10 used up, 2 not settled) is 62,5%.
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'kpiGiuChan');
+    expect(
+      await screen.findByText(
+        'Tái tục trong kỳ này: 62.5% (5 trên 8 gói đã chốt).',
+      ),
     ).toBeInTheDocument();
   });
 
