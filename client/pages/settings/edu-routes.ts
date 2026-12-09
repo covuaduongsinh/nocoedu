@@ -1,4 +1,4 @@
-import { Bot, Database } from 'lucide-react';
+import { Bell, Bot, Database } from 'lucide-react';
 import {
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
@@ -48,6 +48,25 @@ const eduSettingsRoutes: AppClientRouteContribution =
       },
       breadcrumb: { title: 'edu.mcpServer.navTitle' },
       componentLoader: () => import('./mcp-server.js'),
+    },
+    {
+      // The reminder rules (D2-08): the administrator turns each reminder on or off and picks its days and recipients.
+      // The server decides (`edu.luatNhac` `view` / `manage`); the page grant only hides the entry from everybody else.
+      parent: SYSTEM_SETTINGS_CATEGORIES.automation,
+      name: 'edu-nhac-viec',
+      path: '/nhac-viec',
+      auth: 'required',
+      authz: {
+        resource: { type: 'page', id: 'edu.luatNhac' },
+        action: 'access',
+      },
+      navigation: {
+        title: 'edu.nav.nhacViec',
+        description: 'edu.nhacViec.navDescription',
+        icon: Bell,
+      },
+      breadcrumb: { title: 'edu.nav.nhacViec' },
+      componentLoader: () => import('./nhac-viec.js'),
     },
   ]);
 

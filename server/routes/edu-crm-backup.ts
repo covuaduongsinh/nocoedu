@@ -115,6 +115,8 @@ export const BACKUP_TABLES = [
   // Complaints (D2-07): they point at a branch, a parent and a student; the care log points at them (`phanAnhId`), so they
   // come before it.
   'eduPhanAnh',
+  // The reminder rules (D2-08): one row per kind of reminder, no foreign key.
+  'eduLuatNhac',
   // The care log (D2-01): it points at a branch, a prospect, a parent, a student and a complaint, so it comes after all of them.
   'eduTuongTac',
   // The work record of the coaches (L5-1): ids of coaches and sessions, no foreign key.
@@ -148,7 +150,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.18';
+export const BACKUP_VERSION = '2.19';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -170,6 +172,7 @@ const SUPPORTED_VERSIONS = [
   '2.16',
   '2.17',
   '2.18',
+  '2.19',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;

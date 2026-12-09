@@ -52,6 +52,7 @@ export const COLLECTIONS = {
   },
   chamCong: { name: 'eduChamCong', title: 'Công giáo viên' },
   phanAnh: { name: 'eduPhanAnh', title: 'Phản ánh của phụ huynh' },
+  luatNhac: { name: 'eduLuatNhac', title: 'Luật nhắc việc' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -394,6 +395,19 @@ export const FIELDS = {
       'nguoiGhiId',
       'createdAt',
     ],
+  },
+  // The reminder rules (D2-08): written only by `/luatNhac/luu`; the administrator is the only one who reads them.
+  luatNhac: {
+    read: [
+      'id',
+      'loai',
+      'batDat',
+      'mocNgay',
+      'nguoiNhan',
+      'capNhatBoiId',
+      'capNhatLuc',
+    ],
+    write: [],
   },
   // A complaint (D2-07): written only by the routes of `/phanAnh/*` (the deadline and the number are the server's). A coach
   // has no right to it: a complaint may be about the coach.
@@ -1005,6 +1019,20 @@ export const chamSoc = defineCompositeResource('edu.chamSoc', (r) =>
       a
         .title('Ghi một tương tác chăm sóc')
         .grant('data', tuongTacRead.create([...FIELDS.tuongTac.write])),
+    ),
+);
+
+// The reminder rules (D2-08): `view` reads them and previews what a rule would send, `manage` saves one. The data scope is
+// the whole table (a rule belongs to the club, not to a branch).
+const luatNhacRead = perm('luatNhac', FIELDS.luatNhac);
+export const luatNhac = defineCompositeResource('edu.luatNhac', (r) =>
+  r
+    .title('Luật nhắc việc')
+    .action('view', (a) =>
+      a.title('Xem luật nhắc việc').grant('luatNhac', luatNhacRead),
+    )
+    .action('manage', (a) =>
+      a.title('Bật, tắt và đổi mốc nhắc việc').grant('luatNhac', luatNhacRead),
     ),
 );
 

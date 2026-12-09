@@ -148,6 +148,8 @@ describe('app client routes', () => {
         name: 'edu-mcp-server',
         authorizedAs: 'settings:mcpServer.configuration',
       },
+      // The reminder rules (D2-08): only who holds `edu.luatNhac` (the administrator) sees the entry.
+      { name: 'edu-nhac-viec', authorizedAs: 'edu.luatNhac' },
       // The backup moved from the sidebar into System settings; only who holds `edu.heThong` sees its entry.
       { name: 'edu-sao-luu', authorizedAs: 'edu.heThong' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
@@ -180,6 +182,7 @@ describe('app client routes', () => {
       '/settings/workflows/definitions',
       '/settings/workflows/executions',
       '/settings/mcp-server',
+      '/settings/nhac-viec',
       '/settings/sao-luu',
       '/settings/database-explorer',
     ]);

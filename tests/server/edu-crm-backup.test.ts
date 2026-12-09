@@ -1050,6 +1050,18 @@ async function everyTable(
     .select('id')
     .where('ma', '=', 'PA00001')
     .executeTakeFirstOrThrow();
+  // A reminder rule of the administrator (D2-08).
+  await q
+    .insertInto('eduLuatNhac')
+    .values({
+      loai: 'tuyen_sinh',
+      batDat: true,
+      mocNgay: '1,0',
+      nguoiNhan: 'edu_quan_tri',
+      capNhatBoiId: 'u1',
+      capNhatLuc: new Date('2027-01-03T01:00:00.000Z'),
+    })
+    .execute();
   // A care interaction with the parent of a student.
   await q
     .insertInto('eduTuongTac')
@@ -1155,7 +1167,7 @@ async function everyTable(
     .execute();
 }
 
-test('a snapshot holds all 48 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 49 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1163,8 +1175,8 @@ test('a snapshot holds all 48 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.18');
-  expect(before.data.tongSoBang).toBe(48);
+  expect(before.data.phienBan).toBe('2.19');
+  expect(before.data.tongSoBang).toBe(49);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,

@@ -37,6 +37,7 @@ import {
   chamSoc,
   trangThaiHv,
   phanAnh,
+  luatNhac,
   luong,
   deNghiThu,
   baoLuu,
@@ -77,7 +78,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'kiemTra' &&
       key !== 'soQuy' &&
       key !== 'bangGia' &&
-      key !== 'phanAnh',
+      key !== 'phanAnh' &&
+      key !== 'luatNhac',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -100,6 +102,8 @@ const soQuyPage = page(PAGES.soQuy);
 const bangGiaPage = page(PAGES.bangGia);
 // The complaints page is the last: `202612110007_edu_phan_anh_grant` (D2-07). The coach has neither it nor its grant.
 const phanAnhPage = page(PAGES.phanAnh);
+// The reminder rules page is the last: `202612110010_edu_luat_nhac_grant` (D2-08). Administrator only.
+const luatNhacPage = page(PAGES.luatNhac);
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
 const tableViewsCustomize = {
@@ -283,6 +287,13 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       record: { data: ALL },
       downgrade: { data: ALL },
     }),
+  )
+  // The reminder rules (D2-08): only the administrator reads and changes them: `202612110010_edu_luat_nhac_grant`.
+  .grant(luatNhacPage)
+  .grant(
+    luatNhac
+      .reference()
+      .grant({ view: { luatNhac: ALL }, manage: { luatNhac: ALL } }),
   )
   .build();
 

@@ -53,9 +53,14 @@ function find(
 }
 
 const mcpServerModule = ['edu-mcp-server', '/settings/mcp-server'];
+const nhacVietModule = ['edu-nhac-viec', '/settings/nhac-viec'];
 const workflowCategory = [
   'systemSettings.automation',
-  [['workflowManagement', '/settings/workflows/definitions'], mcpServerModule],
+  [
+    ['workflowManagement', '/settings/workflows/definitions'],
+    mcpServerModule,
+    nhacVietModule,
+  ],
 ];
 
 const catalog = (
@@ -366,6 +371,6 @@ it('keeps workflow management out of the menu when both views are denied', () =>
   // Only NocoEdu's MCP server page stays in the category.
   expect(catalog(routes, new Set(views.map(routeKey)))).toContainEqual([
     'systemSettings.automation',
-    [mcpServerModule],
+    [mcpServerModule, nhacVietModule],
   ]);
 });
