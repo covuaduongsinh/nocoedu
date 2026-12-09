@@ -759,6 +759,7 @@ export default [
               id,
               coSoId: Number(student.coSoId),
               soTien: input.soTien,
+              tienSach: split.tienSach,
               hinhThuc: input.hinhThuc,
               ngay: date,
             },
