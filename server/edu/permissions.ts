@@ -44,6 +44,7 @@ export const COLLECTIONS = {
   soQuy: { name: 'eduSoQuy', title: 'Sổ quỹ' },
   bangGia: { name: 'eduBangGia', title: 'Bảng giá gói học' },
   tuongTac: { name: 'eduTuongTac', title: 'Tương tác chăm sóc' },
+  deNghiThu: { name: 'eduDeNghiThu', title: 'Đề nghị thu' },
   trangThaiHv: {
     name: 'eduHocVienTrangThai',
     title: 'Lịch sử trạng thái học viên',
@@ -425,6 +426,36 @@ export const FIELDS = {
       'lyDo',
       'daoNguocId',
       'nguoiGhiId',
+      'createdAt',
+    ],
+    write: [],
+  },
+  // The demand to pay (D1-09a): written only by `/deNghiThu/*`, which works the amount out on the server; no record API
+  // writes it and the table is never deleted from (a cancelled demand stays, with who and why).
+  deNghiThu: {
+    read: [
+      'id',
+      'ma',
+      'hocVienId',
+      'coSoId',
+      'bangGiaId',
+      'goiHocId',
+      'dotThu',
+      'tenGoi',
+      'soBuoiGoi',
+      'soBuoi',
+      'donGia',
+      'giamGia',
+      'soTien',
+      'tienSach',
+      'hanNop',
+      'noiDungCk',
+      'trangThai',
+      'thanhToanId',
+      'lyDoHuy',
+      'huyBoiId',
+      'huyLuc',
+      'nguoiTaoId',
       'createdAt',
     ],
     write: [],
@@ -949,6 +980,20 @@ export const luong = defineCompositeResource('edu.luong', (r) =>
     )
     .action('finalize', (a) =>
       a.title('Khóa kỳ lương').grant('data', chamCongRead),
+    ),
+);
+
+// The demand to pay (D1-09a): `view` reads the list, `manage` makes, cancels and confirms one (confirming also needs the
+// tuition rights `edu.goiHoc` and `edu.thanhToan`, because it records a payment). The data scope is the branch of the row.
+const deNghiThuRead = perm('deNghiThu', FIELDS.deNghiThu);
+export const deNghiThu = defineCompositeResource('edu.deNghiThu', (r) =>
+  r
+    .title('Đề nghị thu học phí')
+    .action('view', (a) =>
+      a.title('Xem các đề nghị thu').grant('data', deNghiThuRead),
+    )
+    .action('manage', (a) =>
+      a.title('Tạo, hủy và xác nhận đề nghị thu').grant('data', deNghiThuRead),
     ),
 );
 
