@@ -39,6 +39,7 @@ import {
   STUDENT_GROUP_FIELDS,
   type StudentCellField,
 } from '../../../shared/edu-table-plus.js';
+import { needsReason } from '../../../shared/edu-ly-do-nghi.js';
 import { hocVienTableSource } from '../../../shared/edu-table-sources.js';
 import { InitialsAvatar, LevelBadge, MetricCard } from './edu-ui-parts.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
@@ -55,6 +56,12 @@ import {
 } from './kit.js';
 import { useGroupNames } from './nhom.js';
 import { RowManage } from './sua-xoa.js';
+import {
+  changeStatus,
+  NO_REASON,
+  type StatusReason,
+} from './trang-thai/doi-trang-thai.js';
+import { ReasonFields } from './trang-thai/ly-do.js';
 import { ExportCsv } from './xuat-csv.js';
 import { ImportCsv } from './nhap-csv.js';
 
@@ -110,6 +117,12 @@ export default function HocVienPage(): ReactElement {
     null,
   );
   const [levelUp, setLevelUp] = useState<{ row: Row; levelKey: string }>();
+  // A pause or a stop asks why before it is saved (D2-06).
+  const [reasonFor, setReasonFor] = useState<{
+    row: Row;
+    to: string;
+    reason: StatusReason;
+  }>();
   const [parent, setParent] = useState<{ row: Row; form: typeof NEW_PARENT }>();
 
   useEffect(() => {
@@ -257,18 +270,13 @@ export default function HocVienPage(): ReactElement {
           name: text(row.hoTen),
         })}
         errorText={errorMessage}
-        confirmFor={(value) =>
-          field === 'trangThai' && value === 'da_nghi'
-            ? {
-                title: `${t('edu.edit.remove.hocVien')}: ${text(row.hoTen)}`,
-                description: t('edu.edit.removeHint.hocVien'),
-                confirmLabel: t('edu.edit.remove.hocVien'),
-                cancelLabel: t('edu.common.cancel'),
-              }
-            : undefined
-        }
         onDiscardError={reload}
         onSave={async (value, expected) => {
+          if (field === 'trangThai' && needsReason(value)) {
+            // Not saved here: the dialog asks for the reason and then changes the status.
+            setReasonFor({ row, to: value, reason: NO_REASON });
+            return;
+          }
           await post(api, 'hocVien/suaO', {
             id: row.id,
             field,
@@ -883,6 +891,30 @@ export default function HocVienPage(): ReactElement {
               value: key,
               label: t(`edu.status.${key}`),
             }))}
+          />
+        </FormDialog>
+      ) : null}
+
+      {reasonFor ? (
+        <FormDialog
+          open
+          title={`${t('edu.hocVien.trangThai')}: ${text(reasonFor.row.hoTen)}`}
+          description={statusLabel(reasonFor.to)}
+          onClose={() => setReasonFor(undefined)}
+          onSubmit={async () => {
+            await changeStatus(
+              api,
+              reasonFor.row.id,
+              reasonFor.to,
+              reasonFor.reason,
+            );
+            reload();
+          }}
+        >
+          <ReasonFields
+            idPrefix='hv-doi-trang-thai'
+            value={reasonFor.reason}
+            onChange={(reason) => setReasonFor({ ...reasonFor, reason })}
           />
         </FormDialog>
       ) : null}

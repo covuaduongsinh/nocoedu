@@ -112,8 +112,20 @@ test('students table: grouping, totals and one-cell edits stay inside the caller
   expect((await edit(managerA.session, own.id, 'namSinh', 2014)).status).toBe(
     200,
   );
+  // A pause needs its reason: without it the cell refuses, with it the status changes.
   expect(
     (await edit(managerA.session, own.id, 'trangThai', 'tam_nghi')).status,
+  ).toBe(400);
+  expect(
+    (
+      await post(managerA.session, '/hocVien/suaO', {
+        id: Number(own.id),
+        field: 'trangThai',
+        value: 'tam_nghi',
+        expected: (await read(own.id)).trangThai,
+        lyDo: 'suc_khoe',
+      })
+    ).status,
   ).toBe(200);
   expect(await read(own.id)).toMatchObject({
     hoTen: 'Học viên Mẫu Sửa',

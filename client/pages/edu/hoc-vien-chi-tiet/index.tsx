@@ -28,6 +28,7 @@ import { PrintSheet } from './in-phieu.js';
 import { Knowledge } from './kien-thuc.js';
 import { TestResults } from './kiem-tra.js';
 import { GroupHistory } from './nhom-lich-su.js';
+import { StatusHistory } from './trang-thai-lich-su.js';
 import { Comments } from './nhan-xet.js';
 import { NoticeDialog } from './phieu-bao/dialog.js';
 import { currentTermNo, resolveTermNo } from './phieu-bao/model.js';
@@ -323,6 +324,9 @@ function StudentFile({
           </Section>
           <div className='pt-6'>
             <GroupHistory studentId={student.id} />
+          </div>
+          <div className='pt-6'>
+            <StatusHistory studentId={student.id} />
           </div>
         </TabsContent>
         {visible['buoi-hoc'] ? (

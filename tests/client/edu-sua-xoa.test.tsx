@@ -245,14 +245,19 @@ describe('edit and remove', () => {
       await screen.findByRole('button', { name: 'Cho nghỉ học' }),
     );
     const dialog = await screen.findByRole('dialog');
+    // The reason is asked for: the stop is saved with it, through the status route.
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText('Lý do'),
+      'hoc_phi',
+    );
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Cho nghỉ học' }),
     );
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
         expect.objectContaining({
-          path: 'hocVien/updateOne',
-          json: expect.objectContaining({ values: { trangThai: 'da_nghi' } }),
+          path: 'hocVien/doiTrangThai',
+          json: { id: 1, trangThai: 'da_nghi', lyDo: 'hoc_phi' },
         }),
       ),
     );

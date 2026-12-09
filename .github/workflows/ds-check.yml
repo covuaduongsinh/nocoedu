@@ -116,5 +116,6 @@ jobs:
           tests/server/edu-lien-he-status.test.ts
           tests/server/edu-tuong-tac.test.ts
           tests/server/edu-du-bao-thu.test.ts
+          tests/server/edu-trang-thai-hv.test.ts
           tests/server/edu-cham-cong.test.ts
           tests/server/edu-ky-luong.test.ts
