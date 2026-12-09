@@ -1,0 +1,376 @@
+import { expect } from 'vitest';
+
+import {
+  adminSession,
+  jsonHeaders,
+  post,
+  seedSchool,
+  test,
+  userWithRole,
+} from '../helpers/edu.js';
+
+const VIEW = '/kyLuong/xem';
+const TIERS = '/kyLuong/bac/dat';
+const CLOSE = '/kyLuong/khoa';
+const PAY = '/kyLuong/chi';
+const CSV = '/kyLuong/xuatCsv';
+const MANUAL = '/chamCong/chinhTay';
+const NEW_FUND = '/soQuy/quy/taoMoi';
+
+const json = async (response: Response) => (await response.json()) as any;
+const text = async (response: Response) =>
+  JSON.stringify(await response.json());
+
+type Who = Awaited<ReturnType<typeof adminSession>>;
+
+const withKey = (
+  who: Who,
+  path: string,
+  body: Record<string, unknown>,
+  key = `${Date.now()}.${crypto.randomUUID()}`,
+) =>
+  who.fetch(path, {
+    method: 'POST',
+    headers: { ...jsonHeaders(), 'idempotency-key': key },
+    body: JSON.stringify(body),
+  });
+
+async function setup(
+  testApp: Parameters<typeof adminSession>[0],
+  connection: Parameters<typeof seedSchool>[0],
+) {
+  const admin = await adminSession(testApp);
+  const hlvA = await userWithRole(testApp, admin, 'kl-hlv-a', 'edu_hlv');
+  const hlvB = await userWithRole(testApp, admin, 'kl-hlv-b', 'edu_hlv');
+  const managerA = await userWithRole(
+    testApp,
+    admin,
+    'kl-ql-a',
+    'edu_quan_ly_co_so',
+  );
+  const keToan = await userWithRole(testApp, admin, 'kl-kt', 'edu_ke_toan');
+  const ids = await seedSchool(connection, {
+    hlvA: hlvA.id,
+    hlvB: hlvB.id,
+    managerA: managerA.id,
+  });
+  const q = (connection as any).query;
+  await q.deleteFrom('eduBoDem').allowAllRows().execute();
+  await q
+    .insertInto('eduHoSoGv')
+    .values([
+      {
+        userId: hlvA.id,
+        tenVietTat: 'HLV A',
+        viTri: 'HLV',
+        tinhTrang: 'dang_lam',
+        thuLaoMotBuoi: 150_000,
+      },
+      {
+        userId: hlvB.id,
+        tenVietTat: 'HLV B',
+        viTri: 'HLV',
+        tinhTrang: 'dang_lam',
+        thuLaoMotBuoi: 200_000,
+        thuLaoTroGiang: 60_000,
+      },
+    ])
+    .execute();
+  const session = async (ngay: string, hlvId: string, marks: string[]) => {
+    await q
+      .insertInto('eduBuoiHoc')
+      .values({
+        lopId: ids.lopA,
+        ngay,
+        gioBatDau: '17:30',
+        gioKetThuc: '19:00',
+        hlvId,
+        trangThai: 'da_diem_danh',
+      })
+      .execute();
+    const row = await q
+      .selectFrom('eduBuoiHoc')
+      .select('id')
+      .where('lopId', '=', ids.lopA)
+      .where('ngay', '=', ngay)
+      .executeTakeFirstOrThrow();
+    const students = [ids.hocVienA, ids.hocVienB];
+    for (const [index, trangThai] of marks.entries())
+      await q
+        .insertInto('eduDiemDanh')
+        .values({
+          buoiHocId: Number(row.id),
+          hocVienId: students[index],
+          trangThai,
+        })
+        .execute();
+    return Number(row.id);
+  };
+  const fund = async (soDuDau: number, ten: string) => {
+    const response = await post(admin, NEW_FUND, {
+      ngayBatDau: '2027-01-01',
+      soDuDau,
+      ten,
+      loai: 'tien_mat',
+      coSoId: ids.coSoA,
+    });
+    expect(response.status).toBe(201);
+    return (await json(response)).data.id as number;
+  };
+  return { admin, hlvA, hlvB, managerA, keToan, ids, q, session, fund };
+}
+
+test('the bonus is the highest step reached, only for the main coach, at the edges of the steps', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, hlvB, keToan, ids, q, session } = await setup(
+    testApp,
+    connection,
+  );
+  // 0, 1 and 2 students present: just under the first step, on it, on the second (a "vang" does not count).
+  await session('2027-01-05', hlvA.id, []);
+  await session('2027-01-12', hlvA.id, ['co_mat', 'vang']);
+  const third = await session('2027-01-19', hlvA.id, ['co_mat', 'hoc_bu']);
+  await q
+    .insertInto('eduBuoiHocGiaoVien')
+    .values({
+      buoiHocId: third,
+      lopId: ids.lopA,
+      ngay: '2027-01-19',
+      userId: hlvB.id,
+      vaiTro: 'tro_giang',
+      nguon: 'lich',
+      createdAt: new Date(),
+    })
+    .execute();
+
+  // Only the administrator sets the table; steps are whole numbers from a month that exists.
+  const steps = {
+    tuThang: '2027-01',
+    bac: [
+      { tuHocVien: 1, tienMotBuoi: 20_000 },
+      { tuHocVien: 2, tienMotBuoi: 35_000 },
+    ],
+  };
+  expect((await withKey(keToan.session, TIERS, steps)).status).toBe(403);
+  expect(
+    (await withKey(admin, TIERS, { ...steps, tuThang: '2026-12' })).status,
+  ).toBe(400);
+  expect(
+    (
+      await withKey(admin, TIERS, {
+        ...steps,
+        bac: [
+          { tuHocVien: 1, tienMotBuoi: 20_000 },
+          { tuHocVien: 1, tienMotBuoi: 30_000 },
+        ],
+      })
+    ).status,
+  ).toBe(400);
+  expect((await withKey(admin, TIERS, steps)).status).toBe(200);
+
+  const month = (
+    await json(await post(keToan.session, VIEW, { thang: '2027-01' }))
+  ).data;
+  const rowA = month.rows.find((row: any) => row.userId === hlvA.id);
+  const rowB = month.rows.find((row: any) => row.userId === hlvB.id);
+  // 3 sessions at 150.000, bonus 0 + 20.000 + 35.000 (not 55.000 + 20.000: the steps are not added up).
+  expect(rowA).toMatchObject({
+    tienChinh: 450_000,
+    thuong: 55_000,
+    tong: 505_000,
+  });
+  // The assistant is paid their own rate and has no bonus.
+  expect(rowB).toMatchObject({
+    soBuoiTroGiang: 1,
+    tienTroGiang: 60_000,
+    thuong: 0,
+    tong: 60_000,
+  });
+  expect(month.daKhoa).toBe(false);
+});
+
+test('closing a month freezes it: the lines stay, the work and the attendance cannot change, and a second closing is refused', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, hlvB, keToan, q, session } = await setup(
+    testApp,
+    connection,
+  );
+  const first = await session('2027-01-05', hlvA.id, ['co_mat']);
+  await withKey(admin, TIERS, {
+    tuThang: '2027-01',
+    bac: [{ tuHocVien: 1, tienMotBuoi: 20_000 }],
+  });
+
+  // The accountant reads and pays, the administrator alone closes.
+  expect(
+    (await withKey(keToan.session, CLOSE, { thang: '2027-01' })).status,
+  ).toBe(403);
+  expect((await withKey(admin, CLOSE, { thang: '2026-12' })).status).toBe(400);
+  const key = `${Date.now()}.${crypto.randomUUID()}`;
+  const closed = await withKey(admin, CLOSE, { thang: '2027-01' }, key);
+  expect(closed.status).toBe(200);
+  const body = await json(closed);
+  expect(body.data).toMatchObject({ thang: '2027-01', tongTien: 170_000 });
+  expect(
+    await json(await withKey(admin, CLOSE, { thang: '2027-01' }, key)),
+  ).toEqual(body);
+  const again = await withKey(admin, CLOSE, { thang: '2027-01' });
+  expect(again.status).toBe(400);
+  expect(await text(again)).toContain('EDU_PAY_PERIOD_ALREADY_CLOSED');
+  expect(await q.selectFrom('eduKyLuong').select('id').execute()).toHaveLength(
+    1,
+  );
+
+  // The rate and the bonus table change afterwards: the month does not move.
+  await q
+    .updateTable('eduHoSoGv')
+    .set({ thuLaoMotBuoi: 999_000 })
+    .where('userId', '=', hlvA.id)
+    .execute();
+  const frozen = (await json(await post(admin, VIEW, { thang: '2027-01' })))
+    .data;
+  expect(frozen.daKhoa).toBe(true);
+  expect(frozen.tong).toBe(170_000);
+  expect(
+    (
+      await withKey(admin, TIERS, {
+        tuThang: '2027-01',
+        bac: [{ tuHocVien: 1, tienMotBuoi: 1 }],
+      })
+    ).status,
+  ).toBe(400);
+
+  // No manual row, no change of teacher in the month; a month after it is still open.
+  const manual = await withKey(admin, MANUAL, {
+    userId: hlvA.id,
+    thang: '2027-01',
+    soBuoi: 1,
+    vaiTro: 'chinh',
+    lyDo: 'quen_cham',
+  });
+  expect(manual.status).toBe(400);
+  expect(await text(manual)).toContain('EDU_PAY_PERIOD_LOCKED');
+  const change = await withKey(admin, '/buoiHoc/doiGiaoVien', {
+    buoiHocId: first,
+    hlvId: hlvB.id,
+    lyDo: 'đổi lịch dạy',
+  });
+  expect(change.status).toBe(400);
+  expect(await text(change)).toContain('EDU_PAY_PERIOD_LOCKED');
+  expect(
+    (
+      await withKey(admin, MANUAL, {
+        userId: hlvA.id,
+        thang: '2027-02',
+        soBuoi: 1,
+        vaiTro: 'chinh',
+        lyDo: 'quen_cham',
+      })
+    ).status,
+  ).toBe(200);
+});
+
+test('paying a coach takes the money from a fund that holds enough, once per period, as one cash-book entry', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, hlvB, managerA, keToan, q, session, fund } = await setup(
+    testApp,
+    connection,
+  );
+  await session('2027-01-05', hlvA.id, ['co_mat']);
+  await withKey(admin, TIERS, {
+    tuThang: '2027-01',
+    bac: [{ tuHocVien: 1, tienMotBuoi: 20_000 }],
+  });
+  const body = (quyId: number, extra = {}) => ({
+    thang: '2027-01',
+    userId: hlvA.id,
+    quyId,
+    ngay: '2027-02-02',
+    ...extra,
+  });
+  const poor = await fund(100_000, 'Quỹ thiếu');
+  const rich = await fund(1_000_000, 'Quỹ đủ');
+
+  // Not before the period is closed.
+  const early = await withKey(keToan.session, PAY, body(rich));
+  expect(early.status).toBe(400);
+  expect(await text(early)).toContain('EDU_PAY_PERIOD_NOT_CLOSED');
+  expect((await withKey(admin, CLOSE, { thang: '2027-01' })).status).toBe(200);
+
+  // A coach and a branch manager do not pay; a day before the ledger is refused; a fund that is short is refused.
+  for (const person of [hlvA, managerA])
+    expect((await withKey(person.session, PAY, body(rich))).status).toBe(403);
+  expect(
+    (await withKey(keToan.session, PAY, body(rich, { ngay: '2026-12-31' })))
+      .status,
+  ).toBe(400);
+  const short = await withKey(keToan.session, PAY, body(poor));
+  expect(short.status).toBe(400);
+  expect(await text(short)).toContain('EDU_INSUFFICIENT_FUND');
+  expect(
+    (await withKey(keToan.session, PAY, body(rich, { userId: 'nobody' })))
+      .status,
+  ).toBe(404);
+  // A coach without any work has nothing to be paid.
+  expect(
+    (await withKey(keToan.session, PAY, body(rich, { userId: hlvB.id })))
+      .status,
+  ).toBe(400);
+  expect(await q.selectFrom('eduChiLuong').select('id').execute()).toHaveLength(
+    0,
+  );
+
+  const key = `${Date.now()}.${crypto.randomUUID()}`;
+  const paid = await withKey(keToan.session, PAY, body(rich), key);
+  expect(paid.status).toBe(201);
+  const result = await json(paid);
+  expect(result.data).toMatchObject({ soTien: 170_000, soDuSau: 830_000 });
+  expect(result.data.soChungTu).toMatch(/^PC/u);
+  // The same key replays the answer without a second entry.
+  expect(
+    await json(await withKey(keToan.session, PAY, body(rich), key)),
+  ).toEqual(result);
+  // A new request for the same coach and period is refused.
+  const twice = await withKey(keToan.session, PAY, body(rich));
+  expect(twice.status).toBe(400);
+  expect(await text(twice)).toContain('EDU_ALREADY_PAID');
+
+  const entries = await q
+    .selectFrom('eduSoQuy')
+    .select(['loai', 'danhMuc', 'soTien', 'trangThai', 'nguon'])
+    .where('quyId', '=', rich)
+    .execute();
+  expect(entries).toHaveLength(1);
+  expect(entries[0]).toMatchObject({
+    loai: 'chi',
+    danhMuc: 'luong',
+    soTien: 170_000,
+    trangThai: 'da_ghi',
+    nguon: 'luong',
+  });
+  expect(await q.selectFrom('eduChiLuong').select('id').execute()).toHaveLength(
+    1,
+  );
+
+  // The month shows who was paid.
+  const month = (
+    await json(await post(keToan.session, VIEW, { thang: '2027-01' }))
+  ).data;
+  expect(month.daChi).toHaveLength(1);
+  expect(month.daChi[0]).toMatchObject({ userId: hlvA.id, soTien: 170_000 });
+
+  // The export is a CSV text, with a formula-looking name kept as plain text.
+  const csv = await json(await post(keToan.session, CSV, { thang: '2027-01' }));
+  expect(csv.data.tenTep).toBe('luong-2027-01.csv');
+  expect(csv.data.csv.split('\r\n')[0]).toContain('userId,ten');
+  expect(csv.data.csv).toContain(`${hlvA.id},HLV A`);
+  expect((await post(managerA.session, CSV, { thang: '2027-01' })).status).toBe(
+    403,
+  );
+});

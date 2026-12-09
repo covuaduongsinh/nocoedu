@@ -1,16 +1,24 @@
 import type { DatabaseManager } from '@nocobase/db';
 
+import { eduError } from '../routes/edu-support.js';
 import { asText } from './names.js';
+import { PRESENT_STATUSES } from './so-du.js';
 
 /**
- * The work of the coaches for a month (L5-1 of `docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md`).
+ * The work and the pay of the coaches for a month (L5-1 and L5-2 of
+ * `docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md`).
  *
  * The work is not typed in by the coach: it is the sessions taught. A session counts once it was taken (its attendance
  * is `da_diem_danh`), so a postponed or cancelled session counts for nothing, and a make-up session is a session like any
  * other. The main teacher of a session is `eduBuoiHoc.hlvId` (or a second main teacher of `eduBuoiHocGiaoVien`); an
  * assistant is a `tro_giang` row there, paid at their own rate per session (`eduHoSoGv.thuLaoTroGiang`). Manual rows of
- * `eduChamCong` add or take sessions at the rate they were written with. Money is whole dong. Nothing here is a bonus:
- * the headcount bonus of the main teacher is the pay period (L5-2).
+ * `eduChamCong` add or take sessions at the rate they were written with. Money is whole dong.
+ *
+ * The bonus (L5-2) belongs to the teacher of the session only: "from N students present, add X dong for that session",
+ * the highest step reached, from the table in force for the month. An assistant and a second main teacher get none.
+ *
+ * An open month is worked out from the sessions now. A closed month (a row of `eduKyLuong`) is read from the lines
+ * frozen into `eduChamCong` when it was closed (`nguon = tu_dong`), so it never moves again.
  */
 type Query = ReturnType<DatabaseManager['connection']>['query'];
 
@@ -48,6 +56,8 @@ export interface CoachWork {
   readonly tienTroGiang: number;
   /** Money of the manual rows, at the rate of each row (it may be negative). */
   readonly tienChinhTay: number;
+  /** The headcount bonus of the sessions this coach taught as the teacher of the session. */
+  readonly thuong: number;
   readonly tong: number;
 }
 
@@ -69,9 +79,26 @@ export interface MonthWork {
   readonly thang: string;
   /** True for a month before the pay periods start: shown for reference, worked out from Lark data elsewhere. */
   readonly truocKyLuong: boolean;
+  /** True when the month was closed: its lines are the frozen ones. */
+  readonly daKhoa: boolean;
   readonly rows: readonly CoachWork[];
   readonly chinhTay: readonly ManualRow[];
   readonly tong: number;
+}
+
+/** One session of one coach, with the rate and the bonus it is paid at. */
+export interface WorkLine {
+  readonly buoiHocId: number;
+  readonly userId: string;
+  readonly vaiTro: WorkRole;
+  readonly soCoMat: number | null;
+  readonly donGia: number;
+  readonly thuong: number;
+}
+
+export interface BonusStep {
+  readonly tuHocVien: number;
+  readonly tienMotBuoi: number;
 }
 
 const bump = (map: Map<string, number>, key: string, by = 1): void => {
@@ -81,12 +108,64 @@ const bump = (map: Map<string, number>, key: string, by = 1): void => {
 const isoDate = (value: unknown): string =>
   value instanceof Date ? value.toISOString() : asText(value);
 
-/** The work of a month for every coach with a profile, or for one coach (`onlyUserId`). */
-export async function workOfMonth(
+/** The bonus table in force for a month: the set with the latest `tuThang` not after it, steps from low to high. */
+export async function bonusStepsOf(
   q: Query,
   thang: string,
+): Promise<readonly BonusStep[]> {
+  const rows = await q
+    .selectFrom('eduBacThuong')
+    .select(['tuThang', 'tuHocVien', 'tienMotBuoi'])
+    .where('tuThang', '<=', thang)
+    .execute();
+  if (rows.length === 0) return [];
+  const latest = rows.reduce(
+    (best, row) => (asText(row.tuThang) > best ? asText(row.tuThang) : best),
+    '',
+  );
+  return rows
+    .filter((row) => asText(row.tuThang) === latest)
+    .map((row) => ({
+      tuHocVien: Number(row.tuHocVien),
+      tienMotBuoi: Number(row.tienMotBuoi),
+    }))
+    .sort((a, b) => a.tuHocVien - b.tuHocVien);
+}
+
+/** The bonus of a session with `present` students: the highest step reached, 0 below the first. */
+export function bonusFor(steps: readonly BonusStep[], present: number): number {
+  let bonus = 0;
+  for (const step of steps)
+    if (present >= step.tuHocVien) bonus = step.tienMotBuoi;
+  return bonus;
+}
+
+/** Whether the month was closed. */
+export async function closedPeriodOf(
+  q: Query,
+  thang: string,
+): Promise<{ id: number; tongTien: number } | undefined> {
+  const row = await q
+    .selectFrom('eduKyLuong')
+    .select(['id', 'tongTien'])
+    .where('thang', '=', thang)
+    .executeTakeFirst();
+  return row
+    ? { id: Number(row.id), tongTien: Number(row.tongTien) }
+    : undefined;
+}
+
+interface Profile {
+  readonly userId: string;
+  readonly ten: string;
+  readonly thuLaoMotBuoi: number;
+  readonly thuLaoTroGiang: number | null;
+}
+
+async function profilesOf(
+  q: Query,
   onlyUserId?: string,
-): Promise<MonthWork> {
+): Promise<readonly Profile[]> {
   const profileQuery = q
     .selectFrom('eduHoSoGv')
     .select(['userId', 'tenVietTat', 'thuLaoMotBuoi', 'thuLaoTroGiang'])
@@ -94,34 +173,166 @@ export async function workOfMonth(
   const profiles = await (
     onlyUserId ? profileQuery.where('userId', '=', onlyUserId) : profileQuery
   ).execute();
+  const ids = profiles.map((p) => asText(p.userId));
+  const users = ids.length
+    ? await q
+        .selectFrom('user')
+        .select(['id', 'name'])
+        .where('id', 'in', ids)
+        .execute()
+    : [];
+  const names = new Map(users.map((u) => [asText(u.id), asText(u.name)]));
+  return profiles.map((p) => ({
+    userId: asText(p.userId),
+    ten: asText(p.tenVietTat) || (names.get(asText(p.userId)) ?? ''),
+    thuLaoMotBuoi: Number(p.thuLaoMotBuoi),
+    thuLaoTroGiang: p.thuLaoTroGiang == null ? null : Number(p.thuLaoTroGiang),
+  }));
+}
+
+/** The sessions of the month taken so far, one line per coach per session, priced from the profiles and the bonus table. */
+export async function liveLinesOf(
+  q: Query,
+  thang: string,
+  profiles: readonly Profile[],
+): Promise<readonly WorkLine[]> {
   const sessions = await q
     .selectFrom('eduBuoiHoc')
     .select(['id', 'hlvId'])
     .where('ngay', 'like', `${thang}-%`)
     .where('trangThai', '=', 'da_diem_danh')
     .execute();
-  const taught = new Map<string, number>();
-  const hlvOf = new Map<number, string>();
+  const ids = sessions.map((row) => Number(row.id));
+  // Students who sat in each session: the headcount of the bonus.
+  const present = new Map<number, number>();
+  if (ids.length > 0) {
+    const marks = await q
+      .selectFrom('eduDiemDanh')
+      .select(['buoiHocId', 'trangThai'])
+      .where('buoiHocId', 'in', ids)
+      .execute();
+    for (const mark of marks)
+      if (
+        (PRESENT_STATUSES as readonly string[]).includes(asText(mark.trangThai))
+      )
+        present.set(
+          Number(mark.buoiHocId),
+          (present.get(Number(mark.buoiHocId)) ?? 0) + 1,
+        );
+  }
+  const steps = await bonusStepsOf(q, thang);
+  const rateOf = new Map(profiles.map((p) => [p.userId, p]));
+  const lines: WorkLine[] = [];
+  const teacherOf = new Map<number, string>();
   for (const row of sessions) {
     if (row.hlvId == null) continue;
-    hlvOf.set(Number(row.id), asText(row.hlvId));
-    bump(taught, asText(row.hlvId));
+    const userId = asText(row.hlvId);
+    const buoiHocId = Number(row.id);
+    teacherOf.set(buoiHocId, userId);
+    const profile = rateOf.get(userId);
+    if (!profile) continue;
+    const soCoMat = present.get(buoiHocId) ?? 0;
+    lines.push({
+      buoiHocId,
+      userId,
+      vaiTro: 'chinh',
+      soCoMat,
+      donGia: profile.thuLaoMotBuoi,
+      thuong: bonusFor(steps, soCoMat),
+    });
   }
-  const takenIds = new Set(sessions.map((row) => Number(row.id)));
-  const assisting = new Map<string, number>();
+  const takenIds = new Set(ids);
   const others = await q
     .selectFrom('eduBuoiHocGiaoVien')
     .select(['buoiHocId', 'userId', 'vaiTro'])
     .where('ngay', 'like', `${thang}-%`)
     .execute();
   for (const row of others) {
-    const buoiId = Number(row.buoiHocId);
-    if (!takenIds.has(buoiId)) continue;
+    const buoiHocId = Number(row.buoiHocId);
+    if (!takenIds.has(buoiHocId)) continue;
     const userId = asText(row.userId);
-    if (row.vaiTro === 'tro_giang') bump(assisting, userId);
-    // A second main teacher of the same session is paid as a main teacher (once, never the teacher of the session twice).
-    else if (row.vaiTro === 'chinh' && hlvOf.get(buoiId) !== userId)
-      bump(taught, userId);
+    const profile = rateOf.get(userId);
+    if (!profile) continue;
+    if (row.vaiTro === 'tro_giang') {
+      lines.push({
+        buoiHocId,
+        userId,
+        vaiTro: 'tro_giang',
+        soCoMat: null,
+        donGia: profile.thuLaoTroGiang ?? 0,
+        thuong: 0,
+      });
+      // A second main teacher of the same session is paid as a main teacher (once, never the teacher twice), no bonus.
+    } else if (row.vaiTro === 'chinh' && teacherOf.get(buoiHocId) !== userId) {
+      lines.push({
+        buoiHocId,
+        userId,
+        vaiTro: 'chinh',
+        soCoMat: null,
+        donGia: profile.thuLaoMotBuoi,
+        thuong: 0,
+      });
+    }
+  }
+  return lines;
+}
+
+/** The lines frozen when the month was closed. */
+async function frozenLinesOf(
+  q: Query,
+  thang: string,
+): Promise<readonly WorkLine[]> {
+  const rows = await q
+    .selectFrom('eduChamCong')
+    .select(['buoiHocId', 'userId', 'vaiTro', 'donGia', 'soCoMat', 'thuong'])
+    .where('thang', '=', thang)
+    .where('nguon', '=', 'tu_dong')
+    .execute();
+  return rows.map((row) => ({
+    buoiHocId: Number(row.buoiHocId),
+    userId: asText(row.userId),
+    vaiTro: row.vaiTro === 'tro_giang' ? 'tro_giang' : 'chinh',
+    soCoMat: row.soCoMat == null ? null : Number(row.soCoMat),
+    donGia: Number(row.donGia),
+    thuong: Number(row.thuong ?? 0),
+  }));
+}
+
+/** The lines to freeze when a month is closed: what an open month would be paid now. */
+export async function linesToFreeze(
+  q: Query,
+  thang: string,
+): Promise<readonly WorkLine[]> {
+  return liveLinesOf(q, thang, await profilesOf(q));
+}
+
+/** The work of a month for every coach with a profile, or for one coach (`onlyUserId`). */
+export async function workOfMonth(
+  q: Query,
+  thang: string,
+  onlyUserId?: string,
+): Promise<MonthWork> {
+  const profiles = await profilesOf(q, onlyUserId);
+  const closed = await closedPeriodOf(q, thang);
+  const allLines = closed
+    ? await frozenLinesOf(q, thang)
+    : await liveLinesOf(q, thang, await profilesOf(q));
+  const wanted = new Set(profiles.map((p) => p.userId));
+  const lines = allLines.filter((line) => wanted.has(line.userId));
+  const mainCount = new Map<string, number>();
+  const assistCount = new Map<string, number>();
+  const mainMoney = new Map<string, number>();
+  const assistMoney = new Map<string, number>();
+  const bonus = new Map<string, number>();
+  for (const line of lines) {
+    if (line.vaiTro === 'tro_giang') {
+      bump(assistCount, line.userId);
+      bump(assistMoney, line.userId, line.donGia);
+    } else {
+      bump(mainCount, line.userId);
+      bump(mainMoney, line.userId, line.donGia);
+      bump(bonus, line.userId, line.thuong);
+    }
   }
   const manualQuery = q
     .selectFrom('eduChamCong')
@@ -156,43 +367,31 @@ export async function workOfMonth(
     );
     bump(manualMoney, userId, soBuoi * Number(row.donGia));
   }
-  const ids = profiles.map((p) => asText(p.userId));
-  const users = ids.length
-    ? await q
-        .selectFrom('user')
-        .select(['id', 'name'])
-        .where('id', 'in', ids)
-        .execute()
-    : [];
-  const names = new Map(users.map((u) => [asText(u.id), asText(u.name)]));
   const rows: CoachWork[] = profiles.map((p) => {
-    const userId = asText(p.userId);
-    const donGiaChinh = Number(p.thuLaoMotBuoi);
-    const donGiaTroGiang =
-      p.thuLaoTroGiang == null ? null : Number(p.thuLaoTroGiang);
-    const soBuoiChinh = taught.get(userId) ?? 0;
-    const soBuoiTroGiang = assisting.get(userId) ?? 0;
-    const tienChinh = soBuoiChinh * donGiaChinh;
-    const tienTroGiang = soBuoiTroGiang * (donGiaTroGiang ?? 0);
-    const tienChinhTay = manualMoney.get(userId) ?? 0;
+    const tienChinh = mainMoney.get(p.userId) ?? 0;
+    const tienTroGiang = assistMoney.get(p.userId) ?? 0;
+    const tienChinhTay = manualMoney.get(p.userId) ?? 0;
+    const thuong = bonus.get(p.userId) ?? 0;
     return {
-      userId,
-      ten: asText(p.tenVietTat) || (names.get(userId) ?? ''),
-      soBuoiChinh,
-      soBuoiTroGiang,
-      chinhTayChinh: manualSessions.get(userId) ?? 0,
-      chinhTayTroGiang: manualAssistant.get(userId) ?? 0,
-      donGiaChinh,
-      donGiaTroGiang,
+      userId: p.userId,
+      ten: p.ten,
+      soBuoiChinh: mainCount.get(p.userId) ?? 0,
+      soBuoiTroGiang: assistCount.get(p.userId) ?? 0,
+      chinhTayChinh: manualSessions.get(p.userId) ?? 0,
+      chinhTayTroGiang: manualAssistant.get(p.userId) ?? 0,
+      donGiaChinh: p.thuLaoMotBuoi,
+      donGiaTroGiang: p.thuLaoTroGiang,
       tienChinh,
       tienTroGiang,
       tienChinhTay,
-      tong: tienChinh + tienTroGiang + tienChinhTay,
+      thuong,
+      tong: tienChinh + tienTroGiang + tienChinhTay + thuong,
     };
   });
   return {
     thang,
     truocKyLuong: thang < WORK_START_MONTH,
+    daKhoa: closed !== undefined,
     rows,
     chinhTay: manual.map((row) => ({
       id: Number(row.id),
@@ -208,4 +407,20 @@ export async function workOfMonth(
     })),
     tong: rows.reduce((sum, row) => sum + row.tong, 0),
   };
+}
+
+/**
+ * Refuses a change to the work or the attendance of a closed month: `dateOrMonth` is a day (`YYYY-MM-DD`) or a month
+ * (`YYYY-MM`). Every write that moves what a coach is paid for goes through here.
+ */
+export async function assertPeriodOpen(
+  q: Query,
+  dateOrMonth: string,
+): Promise<void> {
+  if ((await closedPeriodOf(q, dateOrMonth.slice(0, 7))) !== undefined)
+    throw eduError(
+      'FAILED_PRECONDITION',
+      'EDU_PAY_PERIOD_LOCKED',
+      'The pay period of this month is closed.',
+    );
 }
