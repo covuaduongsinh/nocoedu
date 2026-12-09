@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { needsCollection } from './can-thu.js';
 import { kpiReport } from './kpi-bao-cao.js';
+import { renewalReport } from './tai-tuc-bao-cao.js';
 import { activeSkills, readCatalog, readGaps } from './kien-thuc-doc.js';
 import { asText } from './names.js';
 import { isActivePayment } from './thanh-toan.js';
@@ -23,6 +24,7 @@ export const REPORTS = [
   'doanhThu',
   'loHongKienThuc',
   'kpiGiuChan',
+  'taiTuc',
 ] as const;
 
 export type ReportKind = (typeof REPORTS)[number];
@@ -61,6 +63,8 @@ export const REPORT_GATE: Record<ReportKind, string> = {
   loHongKienThuc: 'edu.kienThuc',
   // A management figure: the people who see the revenue (administrator, accountant, branch manager), never a coach.
   kpiGiuChan: 'edu.thanhToan',
+  // The renewal rate reads the packages and the balance ledger (`edu.soDu` is checked inside): never a coach.
+  taiTuc: 'edu.goiHoc',
 };
 
 const PAGE = 100;
@@ -176,6 +180,11 @@ export async function generateEduReport(
   if (input.loai === 'kpiGiuChan') {
     if (!gate.eduThanhToan) throw denied();
     return kpiReport(database, authz, input);
+  }
+
+  if (input.loai === 'taiTuc') {
+    if (!gate.eduGoiHoc) throw denied();
+    return renewalReport(database, authz, input);
   }
 
   if (input.loai === 'doanhThu') {

@@ -157,6 +157,23 @@ function ReportChart(props: {
           }))}
       />
     );
+  if (props.kind === 'taiTuc')
+    return (
+      <BarChart
+        title={t('edu.baoCao.taiTucChart')}
+        max={100}
+        bars={props.rows
+          .filter(
+            (row) => text(row.coSo) === 'Tất cả cơ sở' && row.tiLe != null,
+          )
+          .map((row) => ({
+            label: text(row.thang).slice(5),
+            value: Number(row.tiLe),
+            shown: `${Number(row.tiLe)}%`,
+            full: `${text(row.thang)} ${Number(row.tiLe)}%`,
+          }))}
+      />
+    );
   if (props.kind === 'siSo')
     return (
       <BarChart
@@ -189,6 +206,40 @@ function ReportChart(props: {
   return null;
 }
 
+/**
+ * The 12-month renewal rate beside the retention report (D1-03b): the last twelve months of `taiTuc`, all branches,
+ * summed (not an average of the monthly rates).
+ */
+function RenewalBeside(props: {
+  readonly tuThang: string;
+  readonly denThang: string;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const { result } = useRequest<Report>('/baoCao/xem', {
+    loai: 'taiTuc',
+    ...(props.tuThang ? { tuThang: props.tuThang } : {}),
+    ...(props.denThang ? { denThang: props.denThang } : {}),
+  });
+  if (result.state !== 'ready') return null;
+  const all = result.data.rows.filter(
+    (row) => text(row.coSo) === 'Tất cả cơ sở',
+  );
+  const sum = (key: string): number =>
+    all.reduce((total, row) => total + Number(row[key] ?? 0), 0);
+  const settled = sum('dungHet') - sum('chuaChot');
+  if (settled <= 0) return null;
+  const rate = Math.round((sum('taiTuc') / settled) * 1000) / 10;
+  return (
+    <p className='mb-4 rounded-lg border p-3 text-sm'>
+      {t('edu.baoCao.renewalBeside', {
+        rate,
+        renewed: sum('taiTuc'),
+        settled,
+      })}
+    </p>
+  );
+}
+
 export default function BaoCaoPage(): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -198,6 +249,14 @@ export default function BaoCaoPage(): ReactElement {
   });
   const { can: canAttendance } = useCan({
     resource: { type: 'composite', id: 'edu.diemDanh' },
+    action: 'view',
+  });
+  const { can: canPackages } = useCan({
+    resource: { type: 'composite', id: 'edu.goiHoc' },
+    action: 'view',
+  });
+  const { can: canLedger } = useCan({
+    resource: { type: 'composite', id: 'edu.soDu' },
     action: 'view',
   });
   const { can: canExport } = useCan({
@@ -221,6 +280,8 @@ export default function BaoCaoPage(): ReactElement {
     ...(canRevenue ? ['doanhThu'] : []),
     // Retention by month (D1-03a): the people who see the revenue, and only when they may read attendance.
     ...(canRevenue && canAttendance ? ['kpiGiuChan'] : []),
+    // Renewal by month (D1-03b): needs the packages and the balance ledger, which a coach does not hold.
+    ...(canPackages && canLedger ? ['taiTuc'] : []),
     // The gaps to make up (GĐ 4): offered to whoever may view the knowledge of students.
     ...(canKnowledge && canAttendance ? ['loHongKienThuc'] : []),
     // What the import left incomplete (D1-12): its own route, the server sends the groups the caller may read.
@@ -268,7 +329,8 @@ export default function BaoCaoPage(): ReactElement {
   };
 
   // Revenue and retention are asked by month; the other reports by day.
-  const byMonth = kind === 'doanhThu' || kind === 'kpiGiuChan';
+  const byMonth =
+    kind === 'doanhThu' || kind === 'kpiGiuChan' || kind === 'taiTuc';
   const hasFilters = Boolean(
     coSoId || lopId || (byMonth ? tuThang || denThang : tuNgay || denNgay),
   );
@@ -494,6 +556,9 @@ export default function BaoCaoPage(): ReactElement {
         <p className='text-sm text-muted-foreground'>{t('edu.baoCao.empty')}</p>
       ) : (
         <>
+          {kind === 'kpiGiuChan' && canPackages && canLedger ? (
+            <RenewalBeside tuThang={tuThang} denThang={denThang} />
+          ) : null}
           <ReportChart
             kind={kind}
             rows={result.data.rows}
@@ -527,6 +592,11 @@ export default function BaoCaoPage(): ReactElement {
           {kind === 'kpiGiuChan' ? (
             <p className='mt-3 text-xs text-muted-foreground'>
               {t('edu.baoCao.kpiDefinitions')}
+            </p>
+          ) : null}
+          {kind === 'taiTuc' ? (
+            <p className='mt-3 text-xs text-muted-foreground'>
+              {t('edu.baoCao.taiTucDefinitions')}
             </p>
           ) : null}
         </>
