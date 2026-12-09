@@ -51,6 +51,7 @@ interface Today {
   };
   canThu: { tong: number; chuaBao: number } | null;
   duLieuThieu?: { tong: number } | null;
+  deNghiThu?: { tong: number; quaHan: number } | null;
   thietLap: {
     coSoId: number;
     ten: string;
@@ -154,6 +155,18 @@ export function TodayPanel(): ReactElement | null {
             icon={AlertCircle}
             tone={data.duLieuThieu.tong > 0 ? 'warning' : 'neutral'}
             onClick={() => void navigate('/bao-cao?kind=duLieuThieu')}
+          />
+        ) : null}
+        {data.deNghiThu ? (
+          <MetricCard
+            title={t('edu.homNay.demands')}
+            value={data.deNghiThu.tong}
+            subtitle={t('edu.homNay.demandsOverdue', {
+              count: data.deNghiThu.quaHan,
+            })}
+            icon={Wallet}
+            tone={data.deNghiThu.quaHan > 0 ? 'warning' : 'neutral'}
+            onClick={() => void navigate('/hoc-phi?tab=de-nghi')}
           />
         ) : null}
         <MetricCard

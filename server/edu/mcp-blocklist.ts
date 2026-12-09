@@ -29,6 +29,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduBuoiHocGiaoVien',
   // The work record of the coaches (L5-1): pay, private to the administrator and the accountant.
   'eduChamCong',
+  // The demands to pay (D1-09a): money asked of a family, read only through `/deNghiThu` and its permission.
+  'eduDeNghiThu',
   // The pay periods, the bonus table and the payouts of the coaches (L5-2): pay, private to the administrator and the accountant.
   'eduKyLuong',
   'eduBacThuong',
