@@ -253,6 +253,26 @@ export default [
           };
         }
 
+        // The demands to pay still open and those past their deadline (D1-09a); null without the right to see them.
+        let deNghiThu: { tong: number; quaHan: number } | null = null;
+        const demandPolicy = await optionalPolicy(
+          c,
+          'edu.deNghiThu',
+          'view',
+          'eduDeNghiThu',
+        );
+        if (demandPolicy) {
+          const open = (
+            await read('eduDeNghiThu', demandPolicy, { trangThai: 'mo' })
+          ).filter((row) => !coSoId || Number(row.coSoId) === coSoId);
+          deNghiThu = {
+            tong: open.length,
+            quaHan: open.filter(
+              (row) => asText(row.hanNop) !== '' && asText(row.hanNop) < today,
+            ).length,
+          };
+        }
+
         // What a branch still lacks before it can run; worked out from the data, nothing is stored.
         const thietLap: { coSoId: number; ten: string; buoc: object }[] = [];
         if (manage && branches.length) {
@@ -303,6 +323,7 @@ export default [
             nghiNhieu: { tong: often.length, hocVien: often.slice(0, 50) },
             canThu,
             duLieuThieu,
+            deNghiThu,
             thietLap,
           },
         });

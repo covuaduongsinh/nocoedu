@@ -31,6 +31,7 @@ import { EDU_BANG_GIA_ROWS } from './edu-copy-bang-gia.js';
 import { EDU_THANH_TOAN_HUY_ROWS } from './edu-copy-thanh-toan-huy.js';
 import { EDU_DIEU_CHINH_ROWS } from './edu-copy-dieu-chinh.js';
 import { EDU_CHAM_CONG_ROWS } from './edu-copy-cham-cong.js';
+import { EDU_DE_NGHI_THU_ROWS } from './edu-copy-de-nghi-thu.js';
 import { EDU_HUY_GOI_ROWS } from './edu-copy-huy-goi.js';
 import { EDU_THU_DOT_ROWS } from './edu-copy-thu-dot.js';
 import { EDU_BIEN_NHAN_ROWS } from './edu-copy-bien-nhan.js';
@@ -412,6 +413,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_THANH_TOAN_HUY_ROWS,
     ...EDU_DIEU_CHINH_ROWS,
     ...EDU_CHAM_CONG_ROWS,
+    ...EDU_DE_NGHI_THU_ROWS,
     ...EDU_HUY_GOI_ROWS,
     ...EDU_THU_DOT_ROWS,
     ...EDU_CONG_NO_ROWS,
