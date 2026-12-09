@@ -2,7 +2,10 @@ import { defineRecordAccess } from '@nocobase/authorization/core';
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
 import type { DatabaseManager } from '@nocobase/db';
 
-import { anyOf } from './filters.js';
+import { buildFilter } from '@nocobase/repository-input';
+
+import { anyOf, anyOfNode } from './filters.js';
+import { addDays, todayVn } from './so-du.js';
 
 /**
  * The three data scopes of NocoEdu.
@@ -16,6 +19,19 @@ import { anyOf } from './filters.js';
  */
 export const MY_BRANCHES = 'edu.myBranches';
 export const MY_CLASSES = 'edu.myClasses';
+/**
+ * `edu.mySessions`: what `edu.myClasses` gives for sessions, attendance and the student list, plus the sessions whose
+ * actual teacher (`eduBuoiHoc.hlvId`) is the user from yesterday to tomorrow, so a substitute can open the register
+ * and nothing else of the class (notes, groups, tests, skills, level-ups, balances stay on `edu.myClasses`).
+ */
+export const MY_SESSIONS = 'edu.mySessions';
+/** Days before and after today in which a substitute sees the sessions given to them. */
+export const SUBSTITUTE_WINDOW_DAYS = 1;
+const SESSION_COLLECTIONS = [
+  'eduBuoiHoc',
+  'eduDiemDanh',
+  'eduHocVien',
+] as const;
 
 const SCOPED_COLLECTIONS = [
   'eduCoSo',
@@ -96,6 +112,23 @@ async function classScope(query: Query, userId: string): Promise<Scope> {
     coSoIds: [...new Set(ids(lops, 'coSoId'))],
     lopIds,
     hocVienIds: ids(students),
+  };
+}
+
+async function sessionScope(query: Query, userId: string) {
+  const own = await classScope(query, userId);
+  const today = todayVn();
+  const given = await query
+    .selectFrom('eduBuoiHoc')
+    .select(['id', 'lopId'])
+    .where('hlvId', '=', userId)
+    .where('ngay', '>=', addDays(today, -SUBSTITUTE_WINDOW_DAYS))
+    .where('ngay', '<=', addDays(today, SUBSTITUTE_WINDOW_DAYS))
+    .execute();
+  return {
+    ...own,
+    buoiHocIds: ids(given),
+    givenLopIds: [...new Set(ids(given, 'lopId'))],
   };
 }
 
@@ -224,6 +257,53 @@ export function registerEduRecordAccess(
             ? resolve('classes', principal.id, collection)
             : false,
         ),
+    ),
+  );
+  authz.recordAccess.define(
+    defineRecordAccess(MY_SESSIONS, (access) =>
+      access
+        .title('Lớp và buổi tôi dạy')
+        .collections(...SESSION_COLLECTIONS)
+        .resolver(async ({ principal, collection }) => {
+          if (principal.type !== 'user') return false;
+          const scope = await sessionScope(
+            database.connection().query,
+            principal.id,
+          );
+          const orOf = (
+            parts: readonly {
+              field: string;
+              values: readonly number[];
+            }[],
+          ) => {
+            const used = parts.filter((part) => part.values.length > 0);
+            if (!used.length) return false;
+            return buildFilter((f) =>
+              f.or(used.map((part) => anyOfNode(f, part.field, part.values))),
+            );
+          };
+          switch (collection) {
+            case 'eduBuoiHoc':
+              // Structural columns of the row: a session made in this request is in scope.
+              return orOf([
+                { field: 'lopId', values: scope.lopIds },
+                { field: 'id', values: scope.buoiHocIds },
+              ]);
+            case 'eduDiemDanh':
+              return orOf([
+                { field: 'hocVienId', values: scope.hocVienIds },
+                { field: 'buoiHocId', values: scope.buoiHocIds },
+              ]);
+            case 'eduHocVien': {
+              const lopIds = [
+                ...new Set([...scope.lopIds, ...scope.givenLopIds]),
+              ];
+              return lopIds.length ? anyOf('lopId', lopIds) : false;
+            }
+            default:
+              return false;
+          }
+        }),
     ),
   );
 }
