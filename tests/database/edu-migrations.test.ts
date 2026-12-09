@@ -1129,3 +1129,33 @@ describeMigration('202612090006_edu_goi_hoc_da_thu_truoc', {
     await expectCollection('eduGoiHoc').not.toHaveField('daThuTruoc');
   },
 });
+
+describeMigration('202612090007_edu_goi_hoc_goi_40', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    for (const field of [
+      'soNgayHanNop',
+      'hanNopDot2',
+      'chuyenGoi20Luc',
+      'chuyenGoi20BoiId',
+      'quaDaTraoLuc',
+      'quaDaTraoBoiId',
+    ])
+      await expectCollection('eduGoiHoc').toHaveField(field, {
+        nullable: true,
+      });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduGoiHoc').toExist();
+    await expectCollection('eduGoiHoc').not.toHaveField('soNgayHanNop');
+    await expectCollection('eduGoiHoc').not.toHaveField('quaDaTraoLuc');
+  },
+});

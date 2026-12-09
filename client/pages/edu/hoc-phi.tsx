@@ -57,6 +57,7 @@ import {
 } from '../../../shared/edu-table-sources.js';
 import { saveCsvStream } from './download.js';
 import { DebtList } from './hoc-phi-cong-no.js';
+import { FortySection } from './hoc-phi-goi-40.js';
 import {
   InstalmentCheckbox,
   PayDialog,
@@ -270,7 +271,10 @@ export default function HocPhiPage(): ReactElement {
         />
       ) : null}
       {tab === 'cong-no' ? (
-        <DebtList reloadKey={reloadKey} onChanged={refresh} />
+        <div className='flex flex-col gap-8'>
+          <DebtList reloadKey={reloadKey} onChanged={refresh} />
+          <FortySection reloadKey={reloadKey} onChanged={refresh} />
+        </div>
       ) : null}
     </PageContainer>
   );

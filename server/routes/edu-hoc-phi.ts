@@ -41,10 +41,13 @@ import {
   recordPaymentReceipt,
 } from '../edu/so-quy.js';
 import {
+  GOI_40_FIRST,
   InstalmentRefusal,
+  addDays,
   cancelInstalmentOfPayment,
   dotThuCuaGoi,
   instalmentTotals,
+  isForty,
   splitInstalment,
   totalDueOf,
   waitingSessions,
@@ -499,10 +502,13 @@ export default [
           }
           const before = await balanceOf(connection, input.hocVienId);
           // A package sold in instalments adds its sessions by instalment (`/thanhToan/thuDot`), not now.
-          if (input.chiaDot) {
+          // The 40-session package carries a deadline for its second instalment (L3-4), so it is always paid in
+          // instalments: the days are copied onto the package, and the deadline starts with the first instalment.
+          const deadlineDays = price?.soNgayHanNop ?? null;
+          if (input.chiaDot || deadlineDays !== null) {
             await connection.query
               .updateTable('eduGoiHoc')
-              .set({ chiaDot: true })
+              .set({ chiaDot: true, soNgayHanNop: deadlineDays })
               .where('id', '=', id)
               .execute();
             return { id, thanhTien, soBuoiConLai: before };
@@ -696,8 +702,18 @@ export default [
             donGia: Number(pack.donGia),
             thanhTien: Number(pack.thanhTien),
             tienSach: extra.tienSach,
+            ...(isForty(extra) ? { dotDau: GOI_40_FIRST } : {}),
           };
           const totals = await instalmentTotals(connection, input.goiHocId);
+          const firstOfForty =
+            isForty(extra) && totals.paid === 0 && totals.allocated === 0;
+          if (firstOfForty && input.soTien !== GOI_40_FIRST.soTien)
+            throw eduError(
+              'FAILED_PRECONDITION',
+              'EDU_FORTY_FIRST_INSTALMENT',
+              'The first instalment of a 40-session package is exactly 3.000.000; sell a 20 or a 10 for less.',
+              'soTien',
+            );
           const due = totalDueOf(instalmentPack) - totals.paid;
           if (input.soTien > due) {
             throw eduError(
@@ -772,12 +788,23 @@ export default [
             split,
             userId,
           });
+          // The second instalment of a 40 is due `soNgayHanNop` days after the first one.
+          let hanNopDot2: string | null = null;
+          if (firstOfForty && extra.soNgayHanNop !== null) {
+            hanNopDot2 = addDays(date, extra.soNgayHanNop);
+            await connection.query
+              .updateTable('eduGoiHoc')
+              .set({ hanNopDot2 })
+              .where('id', '=', input.goiHocId)
+              .execute();
+          }
           return {
             xemTruoc: false,
             id,
             soPhieu,
             ...split,
             ...written,
+            hanNopDot2,
           };
         });
         if (!result.xemTruoc && 'id' in result)
@@ -848,6 +875,8 @@ export default [
           soPhieu: string | null;
           /** The sessions taken back left the balance below 0: the caller warns. */
           soDuAm: boolean;
+          /** The gift of the package was handed over: remind to collect it back (L3-4). */
+          nhacThuLaiQua: boolean;
         }>({
           connection: database.connection(),
           key,
@@ -927,6 +956,14 @@ export default [
               throw error;
             });
             const soDuAm = taken !== 'none' && taken.soDuAm;
+            // L3-4: a gift already handed over stays handed over; the voided package may owe money again, so the
+            // caller is told to collect the gift back (the system takes nothing and writes no cash-book entry).
+            const gift = await transaction.query
+              .selectFrom('eduGoiHoc')
+              .select('quaDaTraoLuc')
+              .where('id', '=', Number(payment.goiHocId))
+              .executeTakeFirst();
+            const nhacThuLaiQua = Boolean(gift?.quaDaTraoLuc);
             await transaction.query
               .updateTable('eduThanhToan')
               .set({
@@ -943,6 +980,7 @@ export default [
               soPhieu:
                 current.soPhieu === null ? null : asText(current.soPhieu),
               soDuAm,
+              nhacThuLaiQua,
             };
           },
         });
@@ -1124,15 +1162,20 @@ type Queryable = Parameters<typeof balanceOf>[0];
 async function packageExtras(
   connection: Queryable,
   goiHocId: number,
-): Promise<{ chiaDot: boolean; tienSach: number }> {
+): Promise<{
+  chiaDot: boolean;
+  tienSach: number;
+  soNgayHanNop: number | null;
+}> {
   const row = await connection.query
     .selectFrom('eduGoiHoc')
-    .select(['chiaDot', 'tienSach'])
+    .select(['chiaDot', 'tienSach', 'soNgayHanNop'])
     .where('id', '=', goiHocId)
     .executeTakeFirst();
   return {
     chiaDot: row ? asBoolean(row.chiaDot) : false,
     tienSach: row?.tienSach == null ? 0 : Number(row.tienSach),
+    soNgayHanNop: row?.soNgayHanNop == null ? null : Number(row.soNgayHanNop),
   };
 }
 
