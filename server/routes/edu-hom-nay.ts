@@ -13,6 +13,10 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import {
+  OFTEN_ABSENT_COUNT,
+  OFTEN_ABSENT_DAYS,
+} from '../edu/cham-soc-queue.js';
 import { missingData } from '../edu/du-lieu-thieu.js';
 import { asText } from '../edu/names.js';
 import {
@@ -29,9 +33,9 @@ import { needs, optionalPolicy, policyOf, type EduEnv } from './edu-support.js';
  * scope; the money part (`canThu`) is null without the tuition permissions.
  */
 const Input = z.object({ coSoId: z.number().int().positive().optional() });
-/** "Often absent": this many absences within this many days. */
-const ABSENCES = 3;
-const ABSENCE_DAYS = 30;
+/** "Often absent": this many absences within this many days (the care queue uses the same numbers). */
+const ABSENCES = OFTEN_ABSENT_COUNT;
+const ABSENCE_DAYS = OFTEN_ABSENT_DAYS;
 const LIMIT = 5000;
 
 type Row = Record<string, unknown>;

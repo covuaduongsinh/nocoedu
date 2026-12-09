@@ -118,3 +118,4 @@ jobs:
           tests/server/edu-du-bao-thu.test.ts
           tests/server/edu-trang-thai-hv.test.ts
           tests/server/edu-cham-cong.test.ts
+          tests/server/edu-cham-soc-queue.test.ts
