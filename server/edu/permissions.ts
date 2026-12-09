@@ -44,6 +44,7 @@ export const COLLECTIONS = {
   soQuy: { name: 'eduSoQuy', title: 'Sổ quỹ' },
   bangGia: { name: 'eduBangGia', title: 'Bảng giá gói học' },
   tuongTac: { name: 'eduTuongTac', title: 'Tương tác chăm sóc' },
+  chamCong: { name: 'eduChamCong', title: 'Công giáo viên' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -386,6 +387,25 @@ export const FIELDS = {
       'nguoiGhiId',
       'createdAt',
     ],
+  },
+  // The work record of the coaches (L5-1): written only by `/chamCong/chinhTay` (and, from L5-2, by closing a period);
+  // the table only grows, and the reason and the note of a manual row are read through those routes, not here.
+  chamCong: {
+    read: [
+      'id',
+      'thang',
+      'userId',
+      'buoiHocId',
+      'soBuoi',
+      'vaiTro',
+      'donGia',
+      'nguon',
+      'lyDo',
+      'daoNguocId',
+      'nguoiGhiId',
+      'createdAt',
+    ],
+    write: [],
   },
   // A group of one class: hidden (`an`), never deleted. The class of a group never changes.
   lopNhom: {
@@ -872,6 +892,24 @@ export const chamSoc = defineCompositeResource('edu.chamSoc', (r) =>
       a
         .title('Ghi một tương tác chăm sóc')
         .grant('data', tuongTacRead.create([...FIELDS.tuongTac.write])),
+    ),
+);
+
+// The pay of the coaches (L5-1, L5-2): the work of a month, the manual rows, and (from L5-2) closing a pay period. The
+// administrator holds all three actions; the accountant only views. A coach reads their own work through
+// `/chamCong/cuaToi`, which needs no right on this resource, and never sees what another coach earns.
+const chamCongRead = perm('chamCong', FIELDS.chamCong);
+export const luong = defineCompositeResource('edu.luong', (r) =>
+  r
+    .title('Công và lương giáo viên')
+    .action('view', (a) =>
+      a.title('Xem công và lương').grant('data', chamCongRead),
+    )
+    .action('manage', (a) =>
+      a.title('Chỉnh công bằng tay (có lý do)').grant('data', chamCongRead),
+    )
+    .action('finalize', (a) =>
+      a.title('Khóa kỳ lương').grant('data', chamCongRead),
     ),
 );
 

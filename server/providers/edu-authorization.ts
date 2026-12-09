@@ -40,6 +40,7 @@ import {
   thanhToanHuy,
   goiHocChuyen,
   soDuDieuChinh,
+  luong,
   goiHocHuy,
 } from '../edu/permissions.js';
 import { registerEduRecordAccess } from '../edu/record-access.js';
@@ -89,6 +90,7 @@ export default class EduAuthorizationProvider extends ServiceProvider<AppPluginA
     authz.ui.place(authz.compositeResources.define(thanhToanHuy), section);
     authz.ui.place(authz.compositeResources.define(goiHocChuyen), section);
     authz.ui.place(authz.compositeResources.define(soDuDieuChinh), section);
+    authz.ui.place(authz.compositeResources.define(luong), section);
     authz.ui.place(authz.compositeResources.define(goiHocHuy), section);
     authz.ui.place(authz.compositeResources.define(soDu), section);
     authz.ui.place(authz.compositeResources.define(soQuy), section);
