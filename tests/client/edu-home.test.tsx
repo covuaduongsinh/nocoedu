@@ -23,7 +23,8 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 
 let permissions: AuthorizationSnapshot;
 const getSession = vi.fn(async () => ({ data: null }));
-const api = vi.fn(({ method, path }: ApiCall) => {
+let many = false;
+const api = vi.fn(({ method, path, json }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: permissions };
   if (path === 'trangChu/tomTat')
@@ -31,6 +32,21 @@ const api = vi.fn(({ method, path }: ApiCall) => {
   if (path === 'soDu/canhBao')
     return { data: { nguong: 2, tong: 0, hocVien: [] } };
   if (path === 'hocVien/count' || path === 'lop/count') return { data: 3 };
+  if (path === 'lienHe/findMany' && many)
+    return {
+      // The server sorts by `ngayNhac`; 150 contacts are due and one is not yet.
+      data: Array.from({ length: 151 }, (_, index) => ({
+        id: index + 1,
+        hoTen: `Liên hệ ${String(index + 1).padStart(3, '0')}`,
+        soDienThoai: '0900000000',
+        trangThai: 'moi',
+        ngayNhac: index < 150 ? '2000-01-01' : '2999-01-01',
+      })).slice(
+        Number((json as { offset?: number } | undefined)?.offset ?? 0),
+        Number((json as { offset?: number } | undefined)?.offset ?? 0) +
+          Number((json as { limit?: number } | undefined)?.limit ?? 100),
+      ),
+    };
   if (path === 'lienHe/findMany')
     return {
       data: [
@@ -47,13 +63,6 @@ const api = vi.fn(({ method, path }: ApiCall) => {
           soDienThoai: '0900000002',
           trangThai: 'moi',
           ngayNhac: '2999-01-01',
-        },
-        {
-          id: 3,
-          hoTen: 'Phụ huynh Đã Chốt',
-          soDienThoai: '0900000003',
-          trangThai: 'da_chot',
-          ngayNhac: '2000-01-01',
         },
       ],
     };
@@ -92,13 +101,27 @@ describe('home page', () => {
   beforeEach(() => {
     api.mockClear();
     permissions = { unrestricted: true, permissions: [] };
+    many = false;
   });
 
   it('lists only the open admissions contacts whose call-back day has come', async () => {
     await render(<EduHome />, '/', '/');
     expect(await screen.findByText(/Phụ huynh Đến Hạn/u)).toBeInTheDocument();
     expect(screen.queryByText(/Phụ huynh Chưa Đến/u)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Phụ huynh Đã Chốt/u)).not.toBeInTheDocument();
+    // Closed contacts are left out by the server: the request asks for open ones only.
+    const request = api.mock.calls.find(
+      ([call]) => call.path === 'lienHe/findMany',
+    )?.[0];
+    expect(JSON.stringify(request?.json)).toContain('dang_cham_soc');
+    expect(JSON.stringify(request?.json)).not.toContain('da_chot');
+  });
+
+  it('shows every due contact when more than 100 are due (the server is read page by page)', async () => {
+    many = true;
+    await render(<EduHome />, '/', '/');
+    expect(await screen.findByText(/150 liên hệ/u)).toBeInTheDocument();
+    expect(screen.getByText('Liên hệ 150')).toBeInTheDocument();
+    expect(screen.queryByText('Liên hệ 151')).not.toBeInTheDocument();
   });
 
   it('leaves the card out for a role without the admissions permission', async () => {

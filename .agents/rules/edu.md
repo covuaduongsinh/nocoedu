@@ -162,3 +162,7 @@ Each signed-in person creates, lists and revokes **their own** API keys on `/kho
 - **`/list-sessions` is closed to API keys** by `hooks.before` in `server/config/auth.ts`: keys here carry no scope, and with `bearer()` that endpoint's session token would replay as the owner's full sign-in. Keep the hook while `bearer()` is enabled and keys are unscoped.
 - A key is its owner: it carries every permission set the owner holds. The data-owner rule at the top of this file still applies to what a service account may hold.
 - Tests: `tests/client/khoa-tich-hop.test.tsx` (real server), `tests/server/edu-khoa-tich-hop.test.ts`; screenshot fixture `tests/fixtures/khoa-tich-hop.html`.
+
+## Reminders (`server/edu/reminders.ts`)
+
+The admissions and tuition reminders carry **counts only**: no parent or student name or code in the title, body or `data` of the notification. A web push shows on a locked phone and these are children and parents (`tests/server/edu-reminders.test.ts` fails if a name appears). The CRM webhook `/edu/crm/lead-sync` cuts a note to fit `eduLienHe.ghiChu` (`string(500)`) with `leadNote`; Postgres rejects a longer value. The home card of due call-backs reads open contacts sorted by `ngayNhac` and pages until one passes today, because the text column has no range operator.

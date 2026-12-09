@@ -1,6 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { buildFilter, buildSort } from '@nocobase/repository-input';
 import {
   AlertCircle,
   Calendar,
@@ -397,6 +398,10 @@ export default function EduHome(): ReactElement {
 /**
  * Families to call back (admissions CRM): contacts still open whose reminder day has come.
  */
+const DUE_PAGE_SIZE = 100;
+/** Pages of reminders read at most (2,000 contacts). */
+const DUE_PAGES = 20;
+
 function CallBacks(): ReactElement | null {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -410,25 +415,33 @@ function CallBacks(): ReactElement | null {
     if (!can) return;
     let live = true;
     const today = todayVn();
-    api
-      .request<{ data: Row[] }>({
-        path: 'lienHe/findMany',
-        method: 'POST',
-        json: { limit: 100 },
-      })
-      .then((response) => {
-        if (!live) return;
-        setDue(
-          response.data
-            .filter(
-              (row) =>
-                (row.trangThai === 'moi' ||
-                  row.trangThai === 'dang_cham_soc') &&
-                text(row.ngayNhac) !== '' &&
-                text(row.ngayNhac) <= today,
-            )
-            .sort((a, b) => text(a.ngayNhac).localeCompare(text(b.ngayNhac))),
-        );
+    // `ngayNhac` is a text column with no range operator, so the server narrows to open contacts that have a reminder
+    // day and sorts by it; pages are read until one passes today, so a long list is never cut at the first 100 rows.
+    void (async () => {
+      const found: Row[] = [];
+      for (let page = 0; page < DUE_PAGES; page += 1) {
+        const batch = (await api.repository('lienHe').findMany({
+          filter: buildFilter((f) =>
+            f.and([
+              f.or([
+                f.string('trangThai').eq('moi'),
+                f.string('trangThai').eq('dang_cham_soc'),
+              ]),
+              f.string('ngayNhac').notEmpty(),
+            ]),
+          ),
+          sort: buildSort((sort) => sort.field('ngayNhac').asc()),
+          limit: DUE_PAGE_SIZE,
+          offset: page * DUE_PAGE_SIZE,
+        })) as unknown as Row[];
+        found.push(...batch.filter((row) => text(row.ngayNhac) <= today));
+        const passedToday = batch.some((row) => text(row.ngayNhac) > today);
+        if (batch.length < DUE_PAGE_SIZE || passedToday) break;
+      }
+      return found;
+    })()
+      .then((rows) => {
+        if (live) setDue(rows);
       })
       .catch(() => {
         if (live) setDue(undefined);
