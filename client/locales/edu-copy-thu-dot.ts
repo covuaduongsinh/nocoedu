@@ -62,4 +62,10 @@ export const EDU_THU_DOT_ROWS: readonly Row[] = [
     'Instalment voided: sessions taken back',
     '作废分期：扣回课时',
   ],
+  [
+    'hocPhi.reason.huy_goi',
+    'Hủy gói bán nhầm: trừ lại buổi',
+    'Package voided: sessions taken back',
+    '作废套餐：扣回课时',
+  ],
 ];

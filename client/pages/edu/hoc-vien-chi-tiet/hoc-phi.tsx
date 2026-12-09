@@ -24,6 +24,7 @@ import { ReceiptPrint, type ReceiptFormat } from './bien-nhan.js';
 import type { Payment, Term } from './types.js';
 import { termLabel } from './terms.js';
 import { AdjustButton, ReverseDialog } from './dieu-chinh.js';
+import { VoidPackageButton } from './huy-goi.js';
 
 const signed = (value: unknown): string =>
   Number(value) > 0 ? `+${Number(value)}` : String(Number(value));
@@ -41,6 +42,11 @@ export function Tuition(props: {
   readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  // Only the administrator may void a package (`edu.goiHocHuy` `void`); the server checks it again.
+  const { can: canVoidPackage } = useCan({
+    resource: { type: 'composite', id: 'edu.goiHocHuy' },
+    action: 'void',
+  });
   return (
     <div className='flex flex-col gap-8'>
       <section className='flex flex-col gap-3'>
@@ -75,7 +81,9 @@ export function Tuition(props: {
                     {t('edu.hoSo.col.conNo')}
                   </TableHead>
                   <TableHead>{t('edu.hocVien.trangThai')}</TableHead>
-                  {props.canSeeSessions ? <TableHead /> : null}
+                  {props.canSeeSessions || canVoidPackage ? (
+                    <TableHead />
+                  ) : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -136,17 +144,31 @@ export function Tuition(props: {
                           </StatusBadge>
                         )}
                       </TableCell>
-                      {props.canSeeSessions ? (
+                      {props.canSeeSessions || canVoidPackage ? (
                         <TableCell className='text-right'>
-                          <Link
-                            to={props.sessionsLink(term.kySo)}
-                            className={buttonVariants({
-                              variant: 'outline',
-                              size: 'sm',
-                            })}
-                          >
-                            {t('edu.hoSo.viewSessions')}
-                          </Link>
+                          <div className='flex justify-end gap-2'>
+                            {canVoidPackage &&
+                            term.goiHocId !== null &&
+                            term.trangThaiGoi === 'hieu_luc' &&
+                            term.daDung === 0 &&
+                            term.daThanhToan === 0 ? (
+                              <VoidPackageButton
+                                goiHocId={term.goiHocId}
+                                onSaved={props.onChanged}
+                              />
+                            ) : null}
+                            {props.canSeeSessions ? (
+                              <Link
+                                to={props.sessionsLink(term.kySo)}
+                                className={buttonVariants({
+                                  variant: 'outline',
+                                  size: 'sm',
+                                })}
+                              >
+                                {t('edu.hoSo.viewSessions')}
+                              </Link>
+                            ) : null}
+                          </div>
                         </TableCell>
                       ) : null}
                     </TableRow>

@@ -340,3 +340,10 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Client: `client/pages/edu/trang-thai/ly-do.tsx` (`ReasonFields`, `changeStatus`) is used by the cell of the students table (a pause or a stop opens the reason dialog), the edit dialog and the "Cho nghỉ học" dialog of `sua-xoa.tsx`.
 - Not done in this change: the reports `roiBo` and `quayLai`, the win-back list and the `win_back` signal for D2-04 (they read this table).
 - Tests: `tests/server/edu-trang-thai-hv.test.ts`, `tests/client/edu-hoc-vien-bang-plus.test.tsx`, `tests/client/edu-sua-xoa.test.tsx`.
+
+## Voiding a package sold by mistake (`server/routes/edu-huy-goi.ts`, D1-06a)
+
+- `POST /goiHoc/huy {goiHocId, lyDo 5..500}` under a required `Idempotency-Key`, right `edu.goiHocHuy` `void` held by the administrator only (seed `202612110003_edu_goi_hoc_huy_grant`; a separate composite like `edu.thanhToanHuy`, so no existing grant changes). The reason is not in the audit trail: it lives in `eduGoiHoc.lyDoHuy` with `huyBoiId` and `huyLuc` (migration `202612110003`), and `FIELDS.goiHoc.read` shows the three.
+- A package is voided only when it is `hieu_luc`, no session of it was used by the first-in-first-out allocation (`EDU_PACKAGE_USED`) and no payment of it is still in force (`EDU_PACKAGE_HAS_PAYMENTS`: void the receipts first by the rules of L3-2). Money is never refunded by this route.
+- One transaction, under the lock of the package row and then of the balance of the student (`lockBalance` in `balance.ts`, shared with D1-01): the waiting instalments become `da_huy`; the sessions the package still has credited (the sum of its own ledger rows, so an instalment already taken back counts nothing) are taken back by one `moveBalance` row of reason `huy_goi`; the package becomes `da_huy`. A voided package has no room in the allocation, so terms, notices and `/goiHoc/chiTiet` drop it.
+- Client: "Hủy gói" on the term row of the Tuition tab (`hoc-vien-chi-tiet/huy-goi.tsx`), shown through `useCan` on `edu.goiHocHuy` when the package is in force, unused and unpaid. Tests: `tests/server/edu-huy-goi.test.ts`, migration `202612110003`.
