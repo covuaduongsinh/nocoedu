@@ -379,6 +379,13 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Client: `client/pages/edu/ky-luong.tsx` (copy `edu-copy-ky-luong.ts`) under the work record on the coach profiles page.
 - Tests: `tests/server/edu-ky-luong.test.ts`, `tests/client/edu-ky-luong.test.tsx`, migration `202612110006`.
 
+## Public registration page (`client/pages/dang-ky.tsx`, D2-03b) — OFF by default
+
+- `/dang-ky` (`auth: 'optional'`, `authz: 'skip'`, pinned in `tests/client/client-routes.test.ts`) and `GET /tiepNhan/congKhai`, `POST /tiepNhan/dangKyCongKhai`. **Closed unless the administrator sets `EDU_INTAKE_PUBLIC_PAGE` to `1` or `true` in the deployment**: closed, the info route answers `{ bat: false }` (the page says it is not open) and the POST answers 404 `EDU_INTAKE_PUBLIC_OFF` before reading the body. Turn it on only when the owner has approved the page.
+- No token. What protects it: the honeypot field `website`, a body limit of 4 KB, limits tighter than the gate (10 per real client address and 3 per phone in 10 minutes, `EDU_INTAKE_PUBLIC_RATE_IP`, `EDU_INTAKE_PUBLIC_RATE_PHONE`; 429 `EDU_INTAKE_RATE_LIMITED`) counted by the **connection** address (`Auth.clientAddress` with the configured trusted proxies, never a header or body field the visitor chose) and the same duplicate rule as the gate. The source is always `website` and the landing path `/dang-ky`.
+- It asks for a parent's name, a phone and the branch (a list of branch codes and names is shown, nothing else), **never anything about the child**. The consent is a box with the version of its text (`PHIEN_BAN_DIEU_KHOAN` in `shared/edu-tiep-nhan.ts`; change the words and the constant together); the server refuses any other version and stores it with the contact. A captcha (Turnstile) is an outside service and is left for later.
+- Tests: `tests/server/edu-tiep-nhan.test.ts`, `tests/client/edu-dang-ky.test.tsx`.
+
 ## Voiding a package sold by mistake (`server/routes/edu-huy-goi.ts`, D1-06a)
 
 - `POST /goiHoc/huy {goiHocId, lyDo 5..500}` under a required `Idempotency-Key`, right `edu.goiHocHuy` `void` held by the administrator only (seed `202612110003_edu_goi_hoc_huy_grant`; a separate composite like `edu.thanhToanHuy`, so no existing grant changes). The reason is not in the audit trail: it lives in `eduGoiHoc.lyDoHuy` with `huyBoiId` and `huyLuc` (migration `202612110003`), and `FIELDS.goiHoc.read` shows the three.
