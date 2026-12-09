@@ -1324,3 +1324,40 @@ describeMigration('202612110003_create_edu_hoc_vien_trang_thai', {
     await expectCollection('eduHocVienTrangThai').not.toExist();
   },
 });
+
+describeMigration('202612110006_create_edu_ky_luong', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduKyLuong').toExist();
+    await expectCollection('eduKyLuong').toHaveIndex(['thang'], {
+      unique: true,
+    });
+    await expectCollection('eduBacThuong').toHaveIndex(
+      ['tuThang', 'tuHocVien'],
+      { unique: true },
+    );
+    // A coach is paid once per period.
+    await expectCollection('eduChiLuong').toHaveIndex(['kyLuongId', 'userId'], {
+      unique: true,
+    });
+    await expectCollection('eduChamCong').toHaveField('soCoMat', {
+      nullable: true,
+    });
+    await expectCollection('eduChamCong').toHaveField('thuong', {
+      nullable: false,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduKyLuong').not.toExist();
+    await expectCollection('eduBacThuong').not.toExist();
+    await expectCollection('eduChiLuong').not.toExist();
+  },
+});

@@ -1059,9 +1059,42 @@ async function everyTable(
       createdAt: new Date('2027-01-31T01:00:00.000Z'),
     })
     .execute();
+  // A closed pay period, the bonus table and a payout (L5-2).
+  await q
+    .insertInto('eduKyLuong')
+    .values({
+      thang: '2027-01',
+      tongTien: 300_000,
+      khoaBoiId: 'u1',
+      khoaLuc: new Date('2027-02-01T01:00:00.000Z'),
+    })
+    .execute();
+  await q
+    .insertInto('eduBacThuong')
+    .values({
+      tuThang: '2027-01',
+      tuHocVien: 6,
+      tienMotBuoi: 20_000,
+      nguoiGhiId: 'u1',
+      createdAt: new Date('2027-01-01T01:00:00.000Z'),
+    })
+    .execute();
+  await q
+    .insertInto('eduChiLuong')
+    .values({
+      kyLuongId: 1,
+      userId: hlvId,
+      soTien: 300_000,
+      quyId: 1,
+      soQuyId: 1,
+      ngay: '2027-02-02',
+      nguoiChiId: 'u1',
+      createdAt: new Date('2027-02-02T01:00:00.000Z'),
+    })
+    .execute();
 }
 
-test('a snapshot holds all 42 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 45 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1069,8 +1102,8 @@ test('a snapshot holds all 42 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.14');
-  expect(before.data.tongSoBang).toBe(42);
+  expect(before.data.phienBan).toBe('2.15');
+  expect(before.data.tongSoBang).toBe(45);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,

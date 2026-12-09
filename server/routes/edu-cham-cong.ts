@@ -16,6 +16,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import {
+  assertPeriodOpen,
   MANUAL_REASONS,
   MAX_MANUAL_SESSIONS,
   MONTH_PATTERN,
@@ -202,6 +203,7 @@ export default [
             await requiredPolicy(c, 'edu.luong', 'manage', 'eduChamCong');
           },
           execute: async (transaction) => {
+            await assertPeriodOpen(transaction.query, input.thang);
             const profile = await transaction.query
               .selectFrom('eduHoSoGv')
               .select(['thuLaoMotBuoi', 'thuLaoTroGiang'])
@@ -319,6 +321,7 @@ export default [
                 'EDU_WORK_ROW_NOT_FOUND',
                 'The row was not found.',
               );
+            await assertPeriodOpen(transaction.query, String(row.thang));
             if (row.nguon !== 'chinh_tay' || row.daoNguocId != null)
               throw eduError(
                 'FAILED_PRECONDITION',

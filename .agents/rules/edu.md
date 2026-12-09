@@ -350,6 +350,16 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Client: "Công giáo viên theo tháng" under the coach profiles page (`client/pages/edu/cham-cong.tsx`, copy `edu-copy-cham-cong.ts`); the page itself is the administrator's (`edu.hoSoGv`), so the accountant reads the work through the API only until L5-2 gives the pay periods their own page.
 - Tests: `tests/server/edu-cham-cong.test.ts`, `tests/client/edu-cham-cong.test.tsx`, migration `202612110004`.
 
+## Pay periods, headcount bonus and payout of the coaches (`server/routes/edu-ky-luong.ts`, `server/edu/cham-cong.ts`, L5-2)
+
+- Tables (migration `202612110006`, `BACKUP_VERSION` `2.15`, 45 tables, no foreign key): `eduKyLuong` (one row per closed month, unique `thang`), `eduBacThuong` (the bonus table: from `tuThang`, `tuHocVien` students present pay `tienMotBuoi` more per session; unique `tuThang + tuHocVien`) and `eduChiLuong` (one payout per coach per period, unique `kyLuongId + userId`, pointing at the `eduSoQuy` entry). `eduChamCong` gains `soCoMat` and `thuong`.
+- The bonus is the highest step a session reaches (steps are not added up), counted from the students present (`PRESENT_STATUSES`) and only for the main coach of the session: an assistant or a second main coach gets none. A month that is open is worked out live from the sessions; a closed month is read from the lines frozen into `eduChamCong` (`nguon = tu_dong`) when it was closed, so a later change of rate or bonus table never moves it.
+- `/kyLuong/xem`, `/kyLuong/xuatCsv` (`edu.luong` `view`); `/kyLuong/bac/dat` (`manage`; only for a month after the last closed one); `/kyLuong/khoa` (`finalize`: the administrator alone; closing is final, no reopening); `/kyLuong/chi` (`edu.soQuy` `manage` plus `edu.luong` `view`, so the accountant). All writes need an `Idempotency-Key`.
+- A closed month is locked by `assertPeriodOpen` (`EDU_PAY_PERIOD_LOCKED`) in: marking attendance (`lockSessionRule`), editing a session (`editableSession`), changing the teacher of a session, and a manual row or its reversal in `edu-cham-cong.ts`. A new route that changes what a coach is paid for must call it too.
+- A payout is one `chi` entry of the cash book (category `luong`, `nguon = luong`) written by `insertEntry` in the same transaction as `eduChiLuong`: the fund must hold the amount (`EDU_INSUFFICIENT_FUND`), the ledger month must be open (`EDU_MONTH_LOCKED`), the date is from `LEDGER_START`. The voucher number is the cash book's own.
+- Client: `client/pages/edu/ky-luong.tsx` (copy `edu-copy-ky-luong.ts`) under the work record on the coach profiles page.
+- Tests: `tests/server/edu-ky-luong.test.ts`, `tests/client/edu-ky-luong.test.tsx`, migration `202612110006`.
+
 ## Voiding a package sold by mistake (`server/routes/edu-huy-goi.ts`, D1-06a)
 
 - `POST /goiHoc/huy {goiHocId, lyDo 5..500}` under a required `Idempotency-Key`, right `edu.goiHocHuy` `void` held by the administrator only (seed `202612110003_edu_goi_hoc_huy_grant`; a separate composite like `edu.thanhToanHuy`, so no existing grant changes). The reason is not in the audit trail: it lives in `eduGoiHoc.lyDoHuy` with `huyBoiId` and `huyLuc` (migration `202612110003`), and `FIELDS.goiHoc.read` shows the three.
