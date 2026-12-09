@@ -395,9 +395,8 @@ export default function BaoCaoPage(): ReactElement {
           </div>
         ) : null}
 
-        {availableClasses.length > 0 && !byMonth ? (
-
         {availableClasses.length > 0 &&
+        !byMonth &&
         kind !== 'doanhThu' &&
         kind !== 'duLieuThieu' ? (
           <div className='w-44'>

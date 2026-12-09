@@ -141,6 +141,7 @@ describe('reports page', () => {
     expect(
       screen.getByText(/Đang học: có ít nhất một buổi/u),
     ).toBeInTheDocument();
+  });
 
   it('lists the data to complete, each row opening its student, and opens from the home tile link', async () => {
     await render(<BaoCaoPage />, '/bao-cao?kind=duLieuThieu', '/bao-cao');

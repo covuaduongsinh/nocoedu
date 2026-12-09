@@ -85,7 +85,6 @@ jobs:
           tests/server/edu-crm-backup.test.ts
           tests/server/edu-backup-guard.test.ts
           tests/server/edu-kpi.test.ts
-
           tests/server/edu-du-lieu-thieu.test.ts
           tests/server/edu-lich-nghi-khoa.test.ts
           tests/server/edu-lark-import-commit.test.ts
