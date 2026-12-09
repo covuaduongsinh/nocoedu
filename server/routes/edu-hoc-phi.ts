@@ -27,6 +27,7 @@ import {
   nextReceiptNumber,
 } from '../edu/thanh-toan.js';
 import { donGiaOf, priceOn, snapshotOf } from '../edu/bang-gia.js';
+import { priorPaidOf } from '../edu/cong-no.js';
 import { cleanText } from '../edu/kien-thuc.js';
 import { refreshTaughtKnowledge } from '../edu/kien-thuc-doc.js';
 import { asText } from '../edu/names.js';
@@ -572,7 +573,11 @@ export default [
             .where('id', '=', input.goiHocId)
             .execute();
           const paid = await paidFor(connection, input.goiHocId);
-          const due = Number(pack.thanhTien) - paid;
+          // What the package already collected before the ledger (L3-3b) is paid too.
+          const due =
+            Number(pack.thanhTien) -
+            paid -
+            (await priorPaidOf(connection, input.goiHocId));
           if (input.soTien > due) {
             throw eduError(
               'FAILED_PRECONDITION',
@@ -978,6 +983,7 @@ export default [
         const due =
           Number(pack.thanhTien) +
           extra.tienSach * (extra.chiaDot ? 1 : 0) -
+          (await priorPaidOf(database.connection(), goiHocId)) -
           (await paidFor(database.connection(), goiHocId));
         const content = `${asText(student.ma)} G${goiHocId}`;
         return c.json({
