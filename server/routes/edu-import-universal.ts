@@ -16,6 +16,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { isLienHeStatus } from '../../shared/edu-lien-he-status.js';
 import { donGiaOf, priceOn, snapshotOf } from '../edu/bang-gia.js';
 
 import {
@@ -824,9 +825,7 @@ async function handleRow(
     const kenh = text(data.kenh || 'Trực tiếp', 'kenh', 64, problems);
     const ghiChu = text(data.ghiChu, 'ghiChu', 500, problems);
     const trangThai = data.trangThai || 'moi';
-    if (
-      !['moi', 'dang_cham_soc', 'da_chot', 'khong_chot'].includes(trangThai)
-    ) {
+    if (!isLienHeStatus(trangThai)) {
       problems.push(bad('BAD_STATUS', `Trạng thái không hợp lệ: ${trangThai}`));
     }
     if (data.ngayNhac && !DATE.test(data.ngayNhac)) {

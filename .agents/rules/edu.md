@@ -288,6 +288,11 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Client: the report "Tái tục theo tháng" (chart of the rate, table, definitions) and, beside the retention report, one line with the renewal of the same period (`RenewalBeside`: renewed over settled, summed over the months, not an average of rates).
 - Tests: `tests/server/edu-tai-tuc-rules.test.ts`, `tests/server/edu-tai-tuc.test.ts`, `tests/client/edu-bao-cao.test.tsx`.
 
+## Admissions states and the board (D2-00)
+
+- The states of a contact (`moi`, `dang_cham_soc`, `da_chot`, `khong_chot`) are listed once, in `shared/edu-lien-he-status.ts` (`LIEN_HE_STATUSES`, `LIEN_HE_OPEN_STATUSES`, `isLienHeStatus`, `isOpenLienHe`). The record API (`edu-data.ts`), the universal import, the reminders (`reminders.ts`), the AI tool (`agent-tools.ts`) and the admissions page read it; `tests/server/edu-lien-he-status.test.ts` fails when another file spells the list. A new state is that file plus its words `edu.status.<state>` and `edu.tuyenSinh.board.<state>` in `client/locales/edu-copy-tuyen-sinh.ts`.
+- The board and its figures count on the server (`client/pages/edu/tuyen-sinh-counts.ts`: one `lienHe/count` per state, with the search of the page), not from the page of 25 on the screen; a column shows how many of its contacts the page holds when there are more. The cards are still the page on the screen. Every string of the board is in `edu-copy-tuyen-sinh.ts` (vi, en, zh).
+
 ## Collection forecast and run-out day (`server/edu/du-bao-thu*.ts`, D1-07)
 
 - `POST /hocPhi/duBao {soTuan 1..12, coSoId?, lopId?, trang, limit}` (`server/routes/edu-du-bao-thu.ts`; gate `edu.hocVien` view, so a coach sees the days of their classes). It counts students `dang_hoc` the caller's `eduHocVien` policy returns (at most 5.000). The money (`duKienThu`, weekly `duKienThu`/`chuaCoGia`, `coTien: true`) is returned only to a caller who also holds `edu.goiHoc` and `edu.thanhToan` `view`; otherwise no amount leaves the server.

@@ -8,6 +8,7 @@ import { buildFilter, buildSort } from '@nocobase/repository-input';
 import { z } from 'zod';
 
 import { HOC_VIEN_STATUSES } from '../../shared/edu-hoc-vien-status.js';
+import { isOpenLienHe } from '../../shared/edu-lien-he-status.js';
 import {
   generateEduReport,
   policiesForAuthz,
@@ -248,7 +249,7 @@ export function createEduTools(
                 return false;
               }
               const status = asText(r.trangThai);
-              if (status !== 'moi' && status !== 'dang_cham_soc') {
+              if (!isOpenLienHe(status)) {
                 return false;
               }
               if (input.chiDenHan) {
