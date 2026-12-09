@@ -179,6 +179,15 @@ Every `edu*` table is in `BACKUP_TABLES` (parents before children, no self-point
 
 The admissions and tuition reminders carry **counts only**: no parent or student name or code in the title, body or `data` of the notification. A web push shows on a locked phone and these are children and parents (`tests/server/edu-reminders.test.ts` fails if a name appears). The CRM webhook `/edu/crm/lead-sync` cuts a note to fit `eduLienHe.ghiChu` (`string(500)`) with `leadNote`; Postgres rejects a longer value. The home card of due call-backs reads open contacts sorted by `ngayNhac` and pages until one passes today, because the text column has no range operator.
 
+## Cash book (`server/edu/so-quy.ts`, `server/routes/edu-so-quy.ts`, L2-1 of `docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md`)
+
+- Tables `eduQuy` (a fund: `tien_mat` of one branch, `ngan_hang`, `vi`), `eduSoQuy` (the ledger) and `eduBoDem` (voucher counters). Money is whole dong. The ledger starts on `LEDGER_START` (2027-01-01): nothing earlier, and nothing before the day its fund started.
+- **Append only.** An entry is never edited or deleted; a wrong one is cancelled with a reason (L2-2) and a new one made. A balance is the opening balance plus the entries that were not cancelled, never a stored number.
+- **Voucher numbers** come from `nextVoucher` inside the transaction that inserts the entry (the counter row is locked): `PT-000001` (receipt), `PC` (expense), `CQ` (transfer). The next number is always above the highest in the ledger, so it survives a restore; `eduBoDem` is excluded from backups. `ensureCounters` runs before the transaction.
+- **Receipts from payments**: `/thanhToan/ghiNhan` calls `recordPaymentReceipt` in its transaction; the pair `nguon`/`nguonId` is unique, so a payment has one receipt. A payment with no fund yet, or dated before the ledger, gets none; `/soQuy/nhapBu` makes them up (also those the Lark import wrote, since `server/edu/lark/*` is not changed). Cash goes to the cash fund of the payment branch, a transfer to the bank fund of the branch, else a shared one.
+- **Permission** `edu.soQuy` (`view`, `manage`, `void`) over `quy` and `entry`: the administrator and the accountant hold all three with all records; a branch manager `view` and `manage` over `edu.myBranches` (the branch is a column of the row, `coSoId`); a coach holds nothing. Seed: `202612090001_edu_so_quy_grant`. Money tables are in the MCP block list.
+- Tests: `tests/server/edu-so-quy.test.ts` (in the Postgres job of `ds-check.yml`).
+
 ## Postponing and holidays open on 2027-01-01 (`server/edu/ngay-nghi.ts`)
 
 `/buoiHoc/hoanHuy`, `/lichNghi/tao` and `/lichNghi/huy` answer 400 `EDU_SCHEDULE_CHANGES_NOT_OPEN` before `SCHEDULE_CHANGES_OPEN_FROM` (2027-01-01, Vietnam time; override `EDU_SCHEDULE_CHANGES_OPEN_FROM`), because the Lark import still writes attendance weekly until then. The client hides the buttons with `scheduleChangesOpen()` (`format.ts`; tests move it with `VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM`). Server tests set the variable to 2000-01-01 in `tests/helpers/edu.ts`.

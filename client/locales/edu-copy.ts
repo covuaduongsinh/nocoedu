@@ -22,6 +22,7 @@ import { EDU_DU_LIEU_THIEU_ROWS } from './edu-copy-du-lieu-thieu.js';
 import { EDU_KIEN_THUC_ROWS } from './edu-copy-kien-thuc.js';
 import { EDU_KIEM_TRA_ROWS } from './edu-copy-kiem-tra.js';
 import { EDU_PHIEU_BAO_ROWS } from './edu-copy-phieu-bao.js';
+import { EDU_SO_QUY_ROWS } from './edu-copy-so-quy.js';
 import { EDU_HO_SO_ROWS } from './edu-copy-ho-so.js';
 import { EDU_KHOA_TICH_HOP_ROWS } from './edu-copy-khoa-tich-hop.js';
 import { EDU_MCP_SERVER_ROWS } from './edu-copy-mcp-server.js';
@@ -389,6 +390,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_KIEN_THUC_ROWS,
     ...EDU_KIEM_TRA_ROWS,
     ...EDU_PHIEU_BAO_ROWS,
+    ...EDU_SO_QUY_ROWS,
     ...EDU_KHOA_TICH_HOP_ROWS,
     ...EDU_MCP_SERVER_ROWS,
   ]) {

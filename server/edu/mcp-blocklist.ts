@@ -18,6 +18,10 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduHocVienTrangThai',
   'eduGiaoDichNganHang',
   'eduGopTrung',
+  // The cash book (L2-1): money tables are read only through their own routes and permissions.
+  'eduQuy',
+  'eduSoQuy',
+  'eduBoDem',
 ] as const;
 
 /** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */

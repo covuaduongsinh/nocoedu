@@ -110,6 +110,9 @@ export async function seedSchool(
   const q = connection.query;
   // The file shares one application, so start every case from an empty school.
   for (const table of [
+    // The cash book points at branches, so it goes first (the voucher counters are not cleared: they only go up).
+    'eduSoQuy',
+    'eduQuy',
     // The marks of the tuition notice point at students and packages.
     'eduPhieuBao',
     'eduNgayNghi',

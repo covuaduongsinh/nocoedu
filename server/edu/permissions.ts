@@ -40,6 +40,8 @@ export const COLLECTIONS = {
   hocVienKyNang: { name: 'eduHocVienKyNang', title: 'Mức nắm kỹ năng' },
   baiKiemTra: { name: 'eduBaiKiemTra', title: 'Bài kiểm tra' },
   ketQuaKiemTra: { name: 'eduKetQuaKiemTra', title: 'Kết quả kiểm tra' },
+  quy: { name: 'eduQuy', title: 'Quỹ' },
+  soQuy: { name: 'eduSoQuy', title: 'Sổ quỹ' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -452,6 +454,48 @@ export const FIELDS = {
     ],
     edit: ['diem', 'nguoiNhapId', 'capNhatLuc'],
   },
+  // The cash book (L2-1). Both are written only by the routes of `edu-so-quy.ts` (the voucher counter, the opening
+  // balance and the rules of an entry live there), so nothing is writable through a record API: `write` is empty.
+  quy: {
+    read: [
+      'id',
+      'ten',
+      'loai',
+      'coSoId',
+      'soDuDau',
+      'ngayBatDau',
+      'trangThai',
+      'nguoiTaoId',
+      'createdAt',
+    ],
+    write: [],
+  },
+  soQuy: {
+    read: [
+      'id',
+      'quyId',
+      'quyDenId',
+      'coSoId',
+      'loai',
+      'danhMuc',
+      'soTien',
+      'ngay',
+      'thang',
+      'nguon',
+      'nguonId',
+      'ghiChu',
+      'tienTo',
+      'soThuTu',
+      'soChungTu',
+      'trangThai',
+      'lyDoHuy',
+      'huyBoiId',
+      'huyLuc',
+      'nguoiTaoId',
+      'createdAt',
+    ],
+    write: [],
+  },
   hoSoGv: {
     read: ['id', 'userId', 'tenVietTat', 'viTri', 'tinhTrang', 'thuLaoMotBuoi'],
     write: ['userId', 'tenVietTat', 'viTri', 'tinhTrang', 'thuLaoMotBuoi'],
@@ -681,6 +725,34 @@ export const kiemTra = defineCompositeResource('edu.kiemTra', (r) =>
             .create([...FIELDS.hocVienKyNang.write])
             .update([...FIELDS.hocVienKyNang.edit]),
         ),
+    ),
+);
+
+// The cash book (L2-1): view the funds and the ledger, manage them (open a fund, record an entry, cancel one). Entries
+// are written by the routes of `edu-so-quy.ts` with `needs()`, never through a record API, so `manage` grants only the
+// reads; what an entry may be is decided by the service. `void` is the right to cancel an entry (needs a reason).
+const quyRead = perm('quy', FIELDS.quy);
+const soQuyRead = perm('soQuy', FIELDS.soQuy);
+export const soQuy = defineCompositeResource('edu.soQuy', (r) =>
+  r
+    .title('Sổ quỹ')
+    .action('view', (a) =>
+      a
+        .title('Xem quỹ và sổ quỹ')
+        .grant('quy', quyRead)
+        .grant('entry', soQuyRead),
+    )
+    .action('manage', (a) =>
+      a
+        .title('Lập quỹ, ghi thu chi và chuyển quỹ')
+        .grant('quy', quyRead)
+        .grant('entry', soQuyRead),
+    )
+    .action('void', (a) =>
+      a
+        .title('Hủy phiếu (cần lý do)')
+        .grant('quy', quyRead)
+        .grant('entry', soQuyRead),
     ),
 );
 

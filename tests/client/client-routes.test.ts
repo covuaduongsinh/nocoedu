@@ -88,6 +88,8 @@ describe('app client routes', () => {
       { name: 'edu-hocPhi', authorizedAs: 'edu.hocPhi' },
       { name: 'edu-doi-soat', authorizedAs: 'edu.hocPhi' },
       { name: 'edu-phatSach', authorizedAs: 'edu.phatSach' },
+      // The cash book (L2-1).
+      { name: 'edu-soQuy', authorizedAs: 'edu.soQuy' },
       // The knowledge system (GĐ 4): the curriculum and the matrix of what each class has learned.
       { name: 'edu-chuongTrinh', authorizedAs: 'edu.chuongTrinh' },
       { name: 'edu-kienThuc', authorizedAs: 'edu.kienThuc' },

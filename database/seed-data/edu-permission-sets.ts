@@ -24,6 +24,7 @@ import {
   phuHuynh,
   sach,
   soDu,
+  soQuy,
   thanhToan,
   tuyenSinh,
   hoSoGv,
@@ -62,7 +63,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'heThong' &&
       key !== 'chuongTrinh' &&
       key !== 'kienThuc' &&
-      key !== 'kiemTra',
+      key !== 'kiemTra' &&
+      key !== 'soQuy',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -79,6 +81,8 @@ const chuongTrinhPage = page(PAGES.chuongTrinh);
 const kienThucPage = page(PAGES.kienThuc);
 // The tests page is the last: `202611180006_edu_kiem_tra_grant` (GĐ 5). The accountant has neither it nor its grant.
 const kiemTraPage = page(PAGES.kiemTra);
+// The cash book page is the last: `202612090001_edu_so_quy_grant` (L2-1). The coach has neither it nor its grant.
+const soQuyPage = page(PAGES.soQuy);
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
 const tableViewsCustomize = {
@@ -206,6 +210,15 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
     }),
   )
   .grant(tableViewsCustomize)
+  // The cash book (L2-1): `202612090001_edu_so_quy_grant`.
+  .grant(soQuyPage)
+  .grant(
+    soQuy.reference().grant({
+      view: { quy: ALL, entry: ALL },
+      manage: { quy: ALL, entry: ALL },
+      void: { quy: ALL, entry: ALL },
+    }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -333,6 +346,14 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
     }),
   )
   .grant(tableViewsCustomize)
+  // The cash book (L2-1): a branch manager sees and records the funds of their branches, never cancels.
+  .grant(soQuyPage)
+  .grant(
+    soQuy.reference().grant({
+      view: { quy: MY_BRANCHES, entry: MY_BRANCHES },
+      manage: { quy: MY_BRANCHES, entry: MY_BRANCHES },
+    }),
+  )
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -437,6 +458,15 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   .grant(chuongTrinhPage)
   .grant(chuongTrinh.reference().grant({ view: { chuDe: ALL, kyNang: ALL } }))
   .grant(tableViewsCustomize)
+  // The cash book (L2-1): the accountant keeps it, including cancelling an entry: `202612090001_edu_so_quy_grant`.
+  .grant(soQuyPage)
+  .grant(
+    soQuy.reference().grant({
+      view: { quy: ALL, entry: ALL },
+      manage: { quy: ALL, entry: ALL },
+      void: { quy: ALL, entry: ALL },
+    }),
+  )
   .build();
 
 export const eduApiDoc = definePermissionSet('edu_api_doc')
