@@ -39,7 +39,9 @@ export type BalanceReason =
   | 'cong_dot'
   | 'huy_dot'
   // D1-01: a manual adjustment with a reason, or the row that reverses one.
-  | 'dieu_chinh';
+  | 'dieu_chinh'
+  // D1-06a: the sessions a voided package had credited are taken back.
+  | 'huy_goi';
 
 /** What a manual adjustment adds to its ledger row (D1-01). The reason is kept apart from the readable `ghiChu`. */
 export interface BalanceAdjustment {
