@@ -277,7 +277,7 @@ export default function BaoCaoPage(): ReactElement {
     'soDuAm',
     'thieuDongY',
     ...(canAttendance ? ['chuyenCan', 'nghiDai'] : []),
-    ...(canRevenue ? ['doanhThu'] : []),
+    ...(canRevenue ? ['doanhThu', 'doanhThuGhiNhan', 'hocPhiChuaDay'] : []),
     // Retention by month (D1-03a): the people who see the revenue, and only when they may read attendance.
     ...(canRevenue && canAttendance ? ['kpiGiuChan'] : []),
     // Renewal by month (D1-03b): needs the packages and the balance ledger, which a coach does not hold.
@@ -292,6 +292,7 @@ export default function BaoCaoPage(): ReactElement {
   const [kind, setKind] = useState(
     params.get('kind') === 'duLieuThieu' ? 'duLieuThieu' : 'siSo',
   );
+  const [nhom, setNhom] = useState('coSo');
   const [coSoId, setCoSoId] = useState('');
   const [lopId, setLopId] = useState('');
   const [tuNgay, setTuNgay] = useState('');
@@ -330,9 +331,16 @@ export default function BaoCaoPage(): ReactElement {
 
   // Revenue and retention are asked by month; the other reports by day.
   const byMonth =
-    kind === 'doanhThu' || kind === 'kpiGiuChan' || kind === 'taiTuc';
+    kind === 'doanhThu' ||
+    kind === 'kpiGiuChan' ||
+    kind === 'doanhThuGhiNhan' ||
+    kind === 'taiTuc';
+  // The unearned tuition is a snapshot: one day, no range.
+  const asOfDay = kind === 'hocPhiChuaDay';
   const hasFilters = Boolean(
-    coSoId || lopId || (byMonth ? tuThang || denThang : tuNgay || denNgay),
+    coSoId ||
+    lopId ||
+    (byMonth ? tuThang || denThang : asOfDay ? denNgay : tuNgay || denNgay),
   );
 
   // `duLieuThieu` is not a `/baoCao/xem` report: the data-gaps panel makes its own request.
@@ -340,15 +348,18 @@ export default function BaoCaoPage(): ReactElement {
     loai: kind === 'duLieuThieu' ? 'siSo' : kind,
     ...(coSoId ? { coSoId: Number(coSoId) } : {}),
     ...(lopId ? { lopId: Number(lopId) } : {}),
+    ...(kind === 'doanhThuGhiNhan' ? { nhom } : {}),
     ...(byMonth
       ? {
           ...(tuThang ? { tuThang } : {}),
           ...(denThang ? { denThang } : {}),
         }
-      : {
-          ...(tuNgay ? { tuNgay } : {}),
-          ...(denNgay ? { denNgay } : {}),
-        }),
+      : asOfDay
+        ? { ...(denNgay ? { denNgay } : {}) }
+        : {
+            ...(tuNgay ? { tuNgay } : {}),
+            ...(denNgay ? { denNgay } : {}),
+          }),
   };
 
   const { result, reload } = useRequest<Report>('/baoCao/xem', requestParams);
@@ -459,6 +470,7 @@ export default function BaoCaoPage(): ReactElement {
 
         {availableClasses.length > 0 &&
         !byMonth &&
+        !asOfDay &&
         kind !== 'doanhThu' &&
         kind !== 'duLieuThieu' ? (
           <div className='w-44'>
@@ -499,6 +511,16 @@ export default function BaoCaoPage(): ReactElement {
               />
             </div>
           </>
+        ) : asOfDay ? (
+          <div className='w-36'>
+            <TextField
+              id='bc-den-ngay'
+              type='date'
+              label={t('edu.baoCao.toDate')}
+              value={denNgay}
+              onChange={setDenNgay}
+            />
+          </div>
         ) : kind === 'chuyenCan' || kind === 'nghiDai' ? (
           <>
             <div className='w-36'>
@@ -520,6 +542,21 @@ export default function BaoCaoPage(): ReactElement {
               />
             </div>
           </>
+        ) : null}
+
+        {kind === 'doanhThuGhiNhan' ? (
+          <div className='w-44'>
+            <SelectField
+              id='bc-nhom'
+              label={t('edu.baoCao.groupByLabel')}
+              value={nhom}
+              onChange={setNhom}
+              options={['coSo', 'lop', 'hlv'].map((key) => ({
+                value: key,
+                label: t(`edu.baoCao.group.${key}`),
+              }))}
+            />
+          </div>
         ) : null}
 
         {hasFilters || selectedBar ? (
@@ -589,6 +626,15 @@ export default function BaoCaoPage(): ReactElement {
               </TableBody>
             </Table>
           </div>
+          {kind === 'doanhThuGhiNhan' || kind === 'hocPhiChuaDay' ? (
+            <p className='mt-3 text-xs text-muted-foreground'>
+              {t(
+                kind === 'doanhThuGhiNhan'
+                  ? 'edu.baoCao.ghiNhanDefinitions'
+                  : 'edu.baoCao.hocPhiChuaDayDefinitions',
+              )}
+            </p>
+          ) : null}
           {kind === 'kpiGiuChan' ? (
             <p className='mt-3 text-xs text-muted-foreground'>
               {t('edu.baoCao.kpiDefinitions')}

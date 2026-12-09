@@ -273,6 +273,14 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - `source`: `{ kind: 'policy', packages, ledger }` reads through the policies of the caller (a student the caller may not see simply has no rows); `{ kind: 'checked' }` reads raw rows for ids the caller has already checked and is for reports: the caller must have passed `edu.goiHoc` + `edu.soDu` view and narrowed the ids to the scope of the caller first.
 - Tests: `tests/server/edu-phan-bo-lo.test.ts` (batch equals one student at a time, no leak between students), `tests/server/edu-phan-bo-lo-hieu-nang.test.ts` (2.000 students, 20 classes, a year: under 20 s).
 
+## Recognised revenue and unearned tuition (`server/edu/doanh-thu-ghi-nhan*.ts`, D1-04b)
+
+- The cash revenue report (`doanhThu`) stays as it is; two reports sit beside it, both gated by `edu.thanhToan` `view` through `REPORT_GATE`, and `doanhThu` gains a "Doanh thu ghi nhận" column (`ghiNhan`) for the same month and branch.
+- `doanhThuGhiNhan` (`nhom`: `coSo`, `lop`, `hlv`): a session taught is worth the tuition of its instalment divided by the sessions of the instalment, the remainder in whole dong on the first sessions (`splitTuition`, `sessionValues`). A package without instalment rows is one instalment; a voided instalment is none; a package with no price (Lark import) values none of its sessions and counts them in `soBuoiChuaCoGia`. The `hlv` split is refused (403) to a caller who reaches only some classes.
+- `hocPhiChuaDay`: per package, the money collected up to `denNgay` (default today) less the value taught up to it, never below 0 and never above what was collected (`obligationOf`); an instalment waiting for the balance still counts once its money is collected.
+- Both reuse `loadAllocations` (D1-04a) for the FIFO order; a span of more than 24 months is refused. Changing a price rule changes every past figure: update `tests/server/edu-doanh-thu-ghi-nhan-rules.test.ts` and the definitions copy in `client/locales/edu-copy-ghi-nhan.ts` together.
+- Tests: `tests/server/edu-doanh-thu-ghi-nhan-rules.test.ts` (pure rules), `tests/server/edu-doanh-thu-ghi-nhan.test.ts` (reports, scope, CSV; SQLite and Postgres).
+
 ## Renewal rate (`server/edu/tai-tuc.ts`, `server/edu/tai-tuc-bao-cao.ts`, D1-03b)
 
 - `taiTuc` is a report of `/baoCao/xem` and `/baoCao/xuatCsv` (gate `edu.goiHoc` view, and `edu.soDu` view checked inside; administrator, accountant and branch manager, a coach is 403), asked by `tuThang`/`denThang` (at most 24 months, 12 by default). The allocation is the one of `loadAllocations` (`phan-bo-doc.ts`, D1-04a) for every student whose packages the caller's policy returns; never a second computation.

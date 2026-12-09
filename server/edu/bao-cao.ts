@@ -6,6 +6,11 @@ import type { DatabaseManager, RepositoryPolicy } from '@nocobase/db';
 import { z } from 'zod';
 
 import { needsCollection } from './can-thu.js';
+import {
+  recognisedByMonthAndBranch,
+  recognisedRevenueReport,
+  unearnedTuitionReport,
+} from './doanh-thu-ghi-nhan-bao-cao.js';
 import { kpiReport } from './kpi-bao-cao.js';
 import { renewalReport } from './tai-tuc-bao-cao.js';
 import { activeSkills, readCatalog, readGaps } from './kien-thuc-doc.js';
@@ -24,6 +29,9 @@ export const REPORTS = [
   'doanhThu',
   'loHongKienThuc',
   'kpiGiuChan',
+  'doanhThuGhiNhan',
+  'hocPhiChuaDay',
+
   'taiTuc',
 ] as const;
 
@@ -37,6 +45,8 @@ export const ReportInput = z.object({
   denNgay: z.iso.date().optional(),
   tuThang: Month.optional(),
   denThang: Month.optional(),
+  // The grouping of `doanhThuGhiNhan`.
+  nhom: z.enum(['coSo', 'lop', 'hlv']).optional(),
   coSoId: z.coerce.number().int().positive().optional(),
   lopId: z.coerce.number().int().positive().optional(),
 });
@@ -63,6 +73,11 @@ export const REPORT_GATE: Record<ReportKind, string> = {
   loHongKienThuc: 'edu.kienThuc',
   // A management figure: the people who see the revenue (administrator, accountant, branch manager), never a coach.
   kpiGiuChan: 'edu.thanhToan',
+  // Revenue by the session taught and tuition collected for sessions not taught (D1-04b): the people who see the
+  // revenue; the packages, ledger, attendance and sessions are checked inside.
+  doanhThuGhiNhan: 'edu.thanhToan',
+  hocPhiChuaDay: 'edu.thanhToan',
+
   // The renewal rate reads the packages and the balance ledger (`edu.soDu` is checked inside): never a coach.
   taiTuc: 'edu.goiHoc',
 };
@@ -182,6 +197,13 @@ export async function generateEduReport(
     return kpiReport(database, authz, input);
   }
 
+  if (input.loai === 'doanhThuGhiNhan' || input.loai === 'hocPhiChuaDay') {
+    if (!gate.eduThanhToan) throw denied();
+    return input.loai === 'doanhThuGhiNhan'
+      ? recognisedRevenueReport(database, authz, input)
+      : unearnedTuitionReport(database, authz, input);
+  }
+
   if (input.loai === 'taiTuc') {
     if (!gate.eduGoiHoc) throw denied();
     return renewalReport(database, authz, input);
@@ -214,6 +236,13 @@ export async function generateEduReport(
       'eduCoSo',
       [...totals.keys()].map((k) => num(k.split('|')[1])),
     );
+    // The same month and branch by the sessions taught (D1-04b); `null` for a caller who may not read what it needs.
+    const recognised = await recognisedByMonthAndBranch(
+      database,
+      authz,
+      from,
+      to,
+    );
     const rows = [...totals.entries()]
       .map(([key, total]) => {
         const [thang, coSoId] = key.split('|') as [string, string];
@@ -223,6 +252,7 @@ export async function generateEduReport(
           doanhThu: total,
           soKhoan: counts.get(key) ?? 0,
           trungBinh: Math.round(total / (counts.get(key) || 1)),
+          ghiNhan: recognised ? (recognised.get(key) ?? 0) : null,
         };
       })
       .sort((a, b) =>
@@ -235,6 +265,7 @@ export async function generateEduReport(
         { key: 'doanhThu', label: 'Doanh thu (đồng)' },
         { key: 'soKhoan', label: 'Số khoản nộp' },
         { key: 'trungBinh', label: 'Trung bình mỗi khoản (đồng)' },
+        { key: 'ghiNhan', label: 'Ghi nhận theo buổi dạy (đồng)' },
       ],
       rows,
     };

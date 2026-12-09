@@ -183,6 +183,8 @@ test('reports show only the scope of the role, and a coach cannot read revenue',
       doanhThu: 600000,
       soKhoan: 1,
       trungBinh: 600000,
+      // Nothing was taught: the column of D1-04b is there and empty.
+      ghiNhan: 0,
     },
     {
       thang: month,
@@ -190,6 +192,8 @@ test('reports show only the scope of the role, and a coach cannot read revenue',
       doanhThu: 400000,
       soKhoan: 1,
       trungBinh: 400000,
+      // Nothing was taught: the column of D1-04b is there and empty.
+      ghiNhan: 0,
     },
   ]);
   expect(await revenue(managerA.session)).toEqual([
@@ -199,6 +203,8 @@ test('reports show only the scope of the role, and a coach cannot read revenue',
       doanhThu: 600000,
       soKhoan: 1,
       trungBinh: 600000,
+      // Nothing was taught: the column of D1-04b is there and empty.
+      ghiNhan: 0,
     },
   ]);
 });
