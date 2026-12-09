@@ -25,6 +25,7 @@ import {
   sach,
   soDu,
   soQuy,
+  bangGia,
   thanhToan,
   tuyenSinh,
   hoSoGv,
@@ -64,7 +65,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'chuongTrinh' &&
       key !== 'kienThuc' &&
       key !== 'kiemTra' &&
-      key !== 'soQuy',
+      key !== 'soQuy' &&
+      key !== 'bangGia',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -83,6 +85,8 @@ const kienThucPage = page(PAGES.kienThuc);
 const kiemTraPage = page(PAGES.kiemTra);
 // The cash book page is the last: `202612090001_edu_so_quy_grant` (L2-1). The coach has neither it nor its grant.
 const soQuyPage = page(PAGES.soQuy);
+// The price list page is the last: `202612090004_edu_bang_gia_grant` (L3-1). The coach has neither it nor its grant.
+const bangGiaPage = page(PAGES.bangGia);
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
 const tableViewsCustomize = {
@@ -219,6 +223,13 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       void: { quy: ALL, entry: ALL },
     }),
   )
+  // The price list (L3-1): the administrator sets prices: `202612090004_edu_bang_gia_grant`.
+  .grant(bangGiaPage)
+  .grant(
+    bangGia
+      .reference()
+      .grant({ view: { bangGia: ALL }, manage: { bangGia: ALL } }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -354,6 +365,9 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       manage: { quy: MY_BRANCHES, entry: MY_BRANCHES },
     }),
   )
+  // The price list (L3-1): a branch manager reads it to sell a package.
+  .grant(bangGiaPage)
+  .grant(bangGia.reference().grant({ view: { bangGia: ALL } }))
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -467,6 +481,9 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
       void: { quy: ALL, entry: ALL },
     }),
   )
+  // The price list (L3-1): the accountant reads it to sell a package.
+  .grant(bangGiaPage)
+  .grant(bangGia.reference().grant({ view: { bangGia: ALL } }))
   .build();
 
 export const eduApiDoc = definePermissionSet('edu_api_doc')

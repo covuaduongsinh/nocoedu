@@ -16,6 +16,8 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { donGiaOf, priceOn, snapshotOf } from '../edu/bang-gia.js';
+
 import {
   balanceOf,
   lockSessionRule,
@@ -339,8 +341,6 @@ function text(
   return out;
 }
 
-const MAX_PACKAGE_TOTAL = 2_000_000_000;
-
 /** Looks a row up by one text column through a policy; `null` when it does not exist or is out of the caller's scope. */
 async function byText(
   conn: Conn,
@@ -641,22 +641,25 @@ async function handleRow(
     if (soBuoi <= 0) {
       problems.push(bad('BAD_SESSIONS', 'Số buổi học phải là số dương'));
     }
-    const donGia = whole(data.donGia, 'donGia', 0, 100_000_000, 0, problems);
-    const thanhTien = whole(
-      data.thanhTien,
-      'thanhTien',
-      0,
-      MAX_PACKAGE_TOTAL,
-      soBuoi * donGia,
-      problems,
-    );
-    if (thanhTien > MAX_PACKAGE_TOTAL) {
-      problems.push(bad('BAD_TOTAL', 'Tổng tiền của gói quá lớn'));
-    }
     const ngayMua = data.ngayMua || todayVn();
     if (!DATE.test(ngayMua)) {
       problems.push(bad('BAD_DATE', 'Ngày phải có dạng YYYY-MM-DD'));
     }
+    // The price comes from the price list (L3-1), never from the file: `donGia` and `thanhTien` of the file are ignored.
+    const price =
+      soBuoi > 0 && DATE.test(ngayMua)
+        ? await priceOn(conn.query, soBuoi, ngayMua)
+        : undefined;
+    if (soBuoi > 0 && DATE.test(ngayMua) && !price) {
+      problems.push(
+        bad(
+          'NOT_IN_PRICE_LIST',
+          `Gói ${soBuoi} buổi không có trong bảng giá; chỉ Quản trị bán gói ngoài bảng giá`,
+        ),
+      );
+    }
+    const donGia = price ? donGiaOf(price) : 0;
+    const thanhTien = price ? price.hocPhi : 0;
     const daThuTien = flag(data.daThuTien);
     const hinhThuc = data.hinhThuc || 'chuyen_khoan';
     if (!['tien_mat', 'chuyen_khoan'].includes(hinhThuc)) {
@@ -678,6 +681,7 @@ async function handleRow(
       ngayMua,
       trangThai: 'hieu_luc',
       nguoiTaoId: userId,
+      ...(price ? snapshotOf(price) : {}),
     });
     // The sessions of the package join the balance with their ledger row, like selling a package at the desk.
     const before = await balanceOf(conn, hocVienId);

@@ -12,6 +12,7 @@ import {
   Grid3x3,
   Home,
   Landmark,
+  Tags,
   ListTree,
   UserPlus,
   UserCog,
@@ -52,7 +53,8 @@ function eduPage(
     | 'chuongTrinh'
     | 'kienThuc'
     | 'kiemTra'
-    | 'soQuy',
+    | 'soQuy'
+    | 'bangGia',
   path: string,
   icon: typeof Home,
   order: number,
@@ -272,6 +274,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       BookOpen,
       4,
       () => import('./pages/edu/sach.js'),
+    ),
+    // The price list of the packages (L3-1).
+    ...eduPage(
+      'bangGia',
+      '/bang-gia',
+      Tags,
+      5,
+      () => import('./pages/edu/bang-gia.js'),
     ),
   ]),
   ...eduPage(

@@ -388,6 +388,13 @@ function Suggestions(props: {
   );
 }
 
+/** A package that can be sold: from the price list in force, or the built-in standard ones while it loads. */
+interface SellPack {
+  readonly soBuoi: number;
+  readonly donGia: number;
+  readonly tienSach: number;
+}
+
 function sellValues(pack: { soBuoi: number; donGia: number }): {
   soBuoi: string;
   donGia: string;
@@ -399,12 +406,20 @@ function sellValues(pack: { soBuoi: number; donGia: number }): {
  * Tuition of the package being sold, with the book money of a standard session count on its own line. The book money is
  * not saved with the package: it is recorded on the book page once it has really been received.
  */
-function SellSummary(props: { soBuoi: string; donGia: string }): ReactElement {
+function SellSummary(props: {
+  soBuoi: string;
+  donGia: string;
+  packs: readonly SellPack[];
+}): ReactElement {
   const { t } = useTranslation();
-  const tuition = Number(props.soBuoi) * Number(props.donGia) || 0;
-  const book = STANDARD_PACKAGES.find(
+  const listed = props.packs.find(
     (pack) => pack.soBuoi === Number(props.soBuoi),
-  )?.tienSach;
+  );
+  // A package on the price list is priced by the server from the list; a typed price counts only outside the list.
+  const tuition = listed
+    ? listed.soBuoi * listed.donGia
+    : Number(props.soBuoi) * Number(props.donGia) || 0;
+  const book = listed?.tienSach;
   const money = (amount: number) =>
     t('edu.common.money', { amount: formatMoney(amount) });
   return (
@@ -449,6 +464,21 @@ function Served(props: {
     resource: { type: 'composite', id: 'edu.thanhToan' },
     action: 'manage',
   });
+  const priceList = useRequest<{
+    bangGia: readonly {
+      soBuoi: number;
+      hocPhi: number;
+      tienSach: number;
+    }[];
+  }>('/bangGia/hienHanh', {});
+  const sellPacks: readonly SellPack[] =
+    priceList.result.state === 'ready' && priceList.result.data.bangGia.length
+      ? priceList.result.data.bangGia.map((price) => ({
+          soBuoi: price.soBuoi,
+          donGia: price.hocPhi / price.soBuoi,
+          tienSach: price.tienSach,
+        }))
+      : STANDARD_PACKAGES;
   const student = useRequest<Row | null>('hocVien/findOne', {
     filter: { id: props.studentId },
   });
@@ -651,7 +681,7 @@ function Served(props: {
             aria-label={t('edu.hocPhi.sellPresets')}
             className='grid grid-cols-3 gap-2'
           >
-            {STANDARD_PACKAGES.map((pack) => {
+            {sellPacks.map((pack) => {
               const values = sellValues(pack);
               const selected =
                 sell.soBuoi === values.soBuoi && sell.donGia === values.donGia;
@@ -684,7 +714,11 @@ function Served(props: {
             required
             onChange={(donGia) => setSell({ ...sell, donGia })}
           />
-          <SellSummary soBuoi={sell.soBuoi} donGia={sell.donGia} />
+          <SellSummary
+            soBuoi={sell.soBuoi}
+            donGia={sell.donGia}
+            packs={sellPacks}
+          />
         </FormDialog>
       ) : null}
 

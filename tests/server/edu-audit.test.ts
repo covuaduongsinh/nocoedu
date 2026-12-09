@@ -87,6 +87,7 @@ it('audits sensitive NocoEdu mutations and redacts parent phone/Zalo fields', as
 
     const packRes = await post(admin, '/goiHoc/taoMoi', {
       hocVienId: studentData.data.id,
+      lyDo: 'Gói thử nghiệm',
       soBuoi: 12,
       donGia: 200000,
     });

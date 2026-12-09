@@ -25,4 +25,6 @@ export const PAGES = {
   kiemTra: 'edu.kiemTra',
   // Granted by `202612090001_edu_so_quy_grant` (L2-1): the cash book.
   soQuy: 'edu.soQuy',
+  // Granted by `202612090004_edu_bang_gia_grant` (L3-1): the price list.
+  bangGia: 'edu.bangGia',
 } as const;

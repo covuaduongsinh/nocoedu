@@ -748,6 +748,37 @@ describeMigration('202612090002_create_edu_khoa_thang', {
   },
 });
 
+describeMigration('202612090003_create_edu_bang_gia', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduBangGia').toExist();
+    // One price per package and starting day.
+    await expectCollection('eduBangGia').toHaveIndex(['soBuoi', 'tuNgay'], {
+      unique: true,
+    });
+    // A package sold keeps what it was sold with; the old rows have none of it.
+    for (const field of ['bangGiaId', 'tienSach', 'qua', 'giaTriQua'])
+      await expectCollection('eduGoiHoc').toHaveField(field, {
+        nullable: true,
+      });
+    await expectCollection('eduGoiHoc').toHaveField('giaNgoaiBang', {
+      nullable: false,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduBangGia').not.toExist();
+    await expectCollection('eduGoiHoc').not.toHaveField('giaNgoaiBang');
+  },
+});
+
 describeMigration('202611190001_create_edu_phieu_bao', {
   sources: [
     {

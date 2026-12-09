@@ -165,7 +165,6 @@ test('the packages add up to the balance of the student: leftover minus beyond-t
     'quanly-a',
     'edu_quan_ly_co_so',
   );
-  const keToan = await userWithRole(testApp, admin, 'ke-toan', 'edu_ke_toan');
   const ids = await seedSchool(connection, {
     hlvA: hlvA.id,
     hlvB: hlvB.id,
@@ -184,8 +183,10 @@ test('the packages add up to the balance of the student: leftover minus beyond-t
     [2, '2026-09-01'],
     [1, '2026-09-15'],
   ] as const) {
-    const sold = await post(keToan.session, '/goiHoc/taoMoi', {
+    // Two and one sessions are not on the price list: the administrator sells them, with a reason.
+    const sold = await post(admin, '/goiHoc/taoMoi', {
       hocVienId: ids.hocVienA,
+      lyDo: 'Gói thử nghiệm',
       soBuoi,
       donGia: 100000,
       ngayMua,

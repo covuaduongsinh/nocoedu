@@ -76,7 +76,7 @@ test('table views enforce NocoEdu scopes, allow-listed filters/sorts, and per-us
   const packRes = await post(admin, '/goiHoc/taoMoi', {
     hocVienId: studentId,
     soBuoi: 10,
-    donGia: 200000,
+    donGia: 150000,
     ngayMua: '2026-12-01',
   });
   expect(packRes.status).toBe(201);
@@ -85,7 +85,7 @@ test('table views enforce NocoEdu scopes, allow-listed filters/sorts, and per-us
 
   const payRes = await post(admin, '/thanhToan/ghiNhan', {
     goiHocId,
-    soTien: 2000000,
+    soTien: 1000000,
     hinhThuc: 'chuyen_khoan',
     ngay: '2026-12-05',
     noiDungCk: 'TV CHECK 1205',
