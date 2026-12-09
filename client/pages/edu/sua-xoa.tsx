@@ -7,7 +7,14 @@ import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 
 import { HOC_VIEN_STATUSES } from '../../../shared/edu-hoc-vien-status.js';
+import { needsReason } from '../../../shared/edu-ly-do-nghi.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
+import {
+  changeStatus,
+  NO_REASON,
+  type StatusReason,
+} from './trang-thai/doi-trang-thai.js';
+import { ReasonFields } from './trang-thai/ly-do.js';
 import {
   deleteOne,
   LEVEL_KEYS,
@@ -92,6 +99,7 @@ function RemoveDialog(props: {
   const { t } = useTranslation();
   const api = useApiClient();
   const name = text(props.row.hoTen) || text(props.row.ten);
+  const [reason, setReason] = useState<StatusReason>(NO_REASON);
   return (
     <FormDialog
       open
@@ -102,6 +110,9 @@ function RemoveDialog(props: {
       onSubmit={async () => {
         if (props.kind === 'phuHuynh') {
           await post(api, 'phuHuynh/xoa', { id: props.row.id });
+        } else if (props.kind === 'hocVien') {
+          // A student stops through the status route: it keeps the reason and a line of history.
+          await changeStatus(api, props.row.id, ENDED.hocVien, reason);
         } else {
           await updateOne(api, props.kind, props.row.id, {
             trangThai: ENDED[props.kind],
@@ -109,7 +120,11 @@ function RemoveDialog(props: {
         }
         props.onChanged();
       }}
-    />
+    >
+      {props.kind === 'hocVien' ? (
+        <ReasonFields idPrefix='xoa-hv' value={reason} onChange={setReason} />
+      ) : null}
+    </FormDialog>
   );
 }
 
@@ -308,6 +323,8 @@ function EditHocVien({ row, onChanged, onClose }: DialogProps): ReactElement {
     trangThai: text(row.trangThai),
     ghiChuHlv: text(row.ghiChuHlv),
   }));
+  const [reason, setReason] = useState<StatusReason>(NO_REASON);
+  const statusChanged = form.trangThai !== text(row.trangThai);
   const classRows = classes.state === 'ready' ? classes.rows : [];
   return (
     <FormDialog
@@ -319,9 +336,12 @@ function EditHocVien({ row, onChanged, onClose }: DialogProps): ReactElement {
         await updateOne(api, 'hocVien', row.id, {
           hoTen: form.hoTen.trim(),
           namSinh: Number(form.namSinh),
-          trangThai: form.trangThai,
           ghiChuHlv: form.ghiChuHlv.trim() || null,
         });
+        // The status is not a plain field: it goes through the route that keeps the reason and the history.
+        if (statusChanged) {
+          await changeStatus(api, row.id, form.trangThai, reason);
+        }
         // The class is not a plain field: moving a student goes through the route that checks both classes.
         if (form.lopId !== (row.lopId == null ? '' : text(row.lopId))) {
           await post(api, 'hocVien/chuyenLop', {
@@ -368,6 +388,9 @@ function EditHocVien({ row, onChanged, onClose }: DialogProps): ReactElement {
         t('edu.hocVien.trangThai'),
         t,
       )}
+      {statusChanged && needsReason(form.trangThai) ? (
+        <ReasonFields idPrefix='sua-hv' value={reason} onChange={setReason} />
+      ) : null}
       <TextField
         id='sua-hv-ghi-chu'
         label={t('edu.hocVien.ghiChu')}

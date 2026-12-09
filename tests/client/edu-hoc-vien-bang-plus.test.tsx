@@ -185,7 +185,7 @@ describe('students table, Lark style', () => {
     let select = await openStatus(user);
     // A closed native select reports every arrow key as a change.
     fireEvent.keyDown(select, { key: 'ArrowDown' });
-    fireEvent.change(select, { target: { value: 'tam_nghi' } });
+    fireEvent.change(select, { target: { value: 'hoc_thu' } });
     expect(saves()).toHaveLength(0);
     fireEvent.keyDown(select, { key: 'Escape' });
     expect(screen.queryByRole('combobox', { name: 'Trạng thái' })).toBeNull();
@@ -193,7 +193,7 @@ describe('students table, Lark style', () => {
 
     select = await openStatus(user);
     fireEvent.keyDown(select, { key: 'ArrowDown' });
-    fireEvent.change(select, { target: { value: 'tam_nghi' } });
+    fireEvent.change(select, { target: { value: 'hoc_thu' } });
     fireEvent.keyDown(select, { key: 'Enter' });
     await waitFor(() => expect(saves()).toHaveLength(1));
   });
@@ -201,34 +201,35 @@ describe('students table, Lark style', () => {
   it('saves a status picked with the pointer', async () => {
     const user = userEvent.setup();
     await render();
-    await user.selectOptions(await openStatus(user), 'tam_nghi');
+    await user.selectOptions(await openStatus(user), 'hoc_thu');
     await waitFor(() => expect(saves()).toHaveLength(1));
     expect(saves()[0]![0].json).toEqual({
       id: 1,
       field: 'trangThai',
-      value: 'tam_nghi',
+      value: 'hoc_thu',
       expected: 'dang_hoc',
     });
   });
 
-  it('asks before marking a student as left', async () => {
+  it('asks why before a pause or a stop and saves it through the status route', async () => {
     const user = userEvent.setup();
     await render();
 
     await user.selectOptions(await openStatus(user), 'da_nghi');
-    let dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('dialog');
+    // Nothing is saved from the cell: the dialog asks for the reason first.
     expect(saves()).toHaveLength(0);
-    await user.click(within(dialog).getByRole('button', { name: 'Hủy' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(saves()).toHaveLength(0);
-
-    await user.selectOptions(await openStatus(user), 'da_nghi');
-    dialog = await screen.findByRole('alertdialog');
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Cho nghỉ học' }),
+    await user.selectOptions(within(dialog).getByLabelText('Lý do'), 'hoc_phi');
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'hocVien/doiTrangThai',
+          json: { id: 1, trangThai: 'da_nghi', lyDo: 'hoc_phi' },
+        }),
+      ),
     );
-    await waitFor(() => expect(saves()).toHaveLength(1));
-    expect(saves()[0]![0].json).toMatchObject({ value: 'da_nghi' });
+    expect(saves()).toHaveLength(0);
   });
 
   it('shows the pencil without hovering on touch screens', async () => {

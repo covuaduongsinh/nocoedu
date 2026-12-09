@@ -428,6 +428,25 @@ export default [
         await next();
       });
     }
+    // A student's status changes through `/hocVien/doiTrangThai` (or the cell route) only: they write the history and
+    // ask for a reason. The generic update keeps every other field.
+    for (const method of ['updateOne']) {
+      router.use(`/hocVien/${method}`, authz.middleware(), async (c, next) => {
+        const body = (await c.req.raw
+          .clone()
+          .json()
+          .catch(() => null)) as { values?: Record<string, unknown> } | null;
+        if (body?.values && 'trangThai' in body.values) {
+          throw eduError(
+            'INVALID_ARGUMENT',
+            'EDU_USE_STATUS_ROUTE',
+            'Change the status through the status route.',
+            'trangThai',
+          );
+        }
+        await next();
+      });
+    }
     // What an admissions record holds: a known status, a phone with digits only, a reminder day that is a date.
     for (const method of ['createOne', 'updateOne']) {
       router.use(`/lienHe/${method}`, authz.middleware(), async (c, next) => {

@@ -35,6 +35,7 @@ import {
   hoSoGv,
   sachHoc,
   chamSoc,
+  trangThaiHv,
   luong,
 } from '../../server/edu/permissions.js';
 import {
@@ -250,6 +251,8 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   )
   // Voiding a package sold by mistake (D1-06a): the administrator alone, `202612110003_edu_goi_hoc_huy_grant`.
   .grant(goiHocHuy.reference().grant({ void: { data: ALL } }))
+  // The status history (D2-06): `202612110004_edu_trang_thai_hv_grant`. Seeds apply in the order of their names.
+  .grant(trangThaiHv.reference().grant({ view: { data: ALL } }))
   // The pay of the coaches (L5-1, L5-2): the administrator views, adjusts and closes: `202612110005_edu_luong_grant`.
   .grant(
     luong.reference().grant({
@@ -402,6 +405,7 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
     chamSoc
       .reference()
       .grant({ view: { data: MY_BRANCHES }, record: { data: MY_BRANCHES } }),
+    trangThaiHv.reference().grant({ view: { data: MY_BRANCHES } }),
   )
   .build();
 
@@ -525,6 +529,7 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   // The care log (D2-01): the accountant reads and writes it for every branch: `202612110002_edu_cham_soc_grant`.
   .grant(
     chamSoc.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
+    trangThaiHv.reference().grant({ view: { data: ALL } }),
   )
   // The pay of the coaches (L5-1): the accountant reads the work and the pay: `202612110005_edu_luong_grant`.
   .grant(luong.reference().grant({ view: { data: ALL } }))

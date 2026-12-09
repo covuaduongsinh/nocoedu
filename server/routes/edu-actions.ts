@@ -23,6 +23,7 @@ import { LEVEL_KEYS, levelOrder } from '../edu/levels.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
 import { checkUpdate } from '../edu/sua-ban-ghi.js';
+import { recordStatusChange } from '../edu/trang-thai-hv.js';
 import {
   auditedTargets,
   currentUserId,
@@ -33,6 +34,10 @@ import {
   policyOf,
   type EduEnv,
 } from './edu-support.js';
+import {
+  changeStudentStatus,
+  StatusReasonFields,
+} from './edu-trang-thai-hv.js';
 
 /**
  * Business actions that are not plain record CRUD: creating a student or a parent (they get a stable code and are
@@ -75,6 +80,8 @@ const SuaOInput = z.object({
   value: z.union([z.string().trim(), z.number()]),
   // What the editor showed when it opened. The write is refused when the cell no longer holds it.
   expected: z.union([z.string(), z.number()]),
+  // Why, when the cell is a status that needs one (a pause or a stop); see `server/edu/trang-thai-hv.ts`.
+  ...StatusReasonFields,
 });
 
 const ChuyenLopInput = z.object({ id: Id, lopId: Id.nullable() });
@@ -205,6 +212,15 @@ export default [
             .set({ ma })
             .where('id', '=', id)
             .execute();
+          // The first line of the status history: where the student started.
+          await recordStatusChange(connection.query, {
+            hocVienId: id,
+            coSoId: input.coSoId,
+            tuTrangThai: null,
+            denTrangThai: statusWithClass(input.trangThai, input.lopId),
+            nguon: 'giao_dien',
+            nguoiThucHienId: currentUserId(c),
+          });
           return { id, ma };
         });
         noteAudit(c, 'eduHocVien', created.id);
@@ -251,7 +267,20 @@ export default [
       needs('edu.hocVien', 'manage'),
       apiValidator('json', SuaOInput),
       async (c) => {
-        const { id, field, value, expected } = c.req.valid('json');
+        const { id, field, value, expected, lyDo, ghiChu } =
+          c.req.valid('json');
+        if (field === 'trangThai') {
+          // A status leaves a row of history, and a pause or a stop needs a reason: the shared helper does both.
+          await changeStudentStatus(database, c, {
+            id,
+            to: String(value),
+            expected: String(expected),
+            lyDo,
+            ghiChu,
+          });
+          noteAudit(c, 'eduHocVien', id, field);
+          return c.json({ data: { id } });
+        }
         const values = { [field]: value };
         const problem = checkUpdate('hocVien', values);
         if (problem) {
@@ -407,6 +436,17 @@ export default [
             })
             .where('id', '=', id)
             .execute();
+          // A waiting student given a class starts studying: that is a change of status and is kept in its history.
+          if (statusChanged) {
+            await recordStatusChange(connection.query, {
+              hocVienId: id,
+              coSoId: Number(student.coSoId),
+              tuTrangThai: trangThai,
+              denTrangThai: next,
+              nguon: 'he_thong',
+              nguoiThucHienId: currentUserId(c),
+            });
+          }
           // A group belongs to one class, so the student leaves theirs; the move is kept in the history.
           if (student.nhomId != null && !sameClass) {
             await connection.query

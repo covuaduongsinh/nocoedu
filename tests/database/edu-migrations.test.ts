@@ -1292,3 +1292,35 @@ describeMigration('202612110004_create_edu_cham_cong', {
     await expectCollection('eduChamCong').not.toExist();
   },
 });
+
+describeMigration('202612110003_create_edu_hoc_vien_trang_thai', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduHocVienTrangThai').toExist();
+    for (const field of [
+      'hocVienId',
+      'coSoId',
+      'denTrangThai',
+      'ngay',
+      'nguon',
+    ])
+      await expectCollection('eduHocVienTrangThai').toHaveField(field, {
+        nullable: false,
+      });
+    for (const field of ['tuTrangThai', 'lyDo', 'ghiChu', 'nguoiThucHienId'])
+      await expectCollection('eduHocVienTrangThai').toHaveField(field, {
+        nullable: true,
+      });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduHocVienTrangThai').not.toExist();
+  },
+});
