@@ -1214,6 +1214,33 @@ describeMigration('202612110001_create_edu_tuong_tac', {
   },
 });
 
+describeMigration('202612110002_edu_so_du_dieu_chinh', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    for (const field of ['loaiDieuChinh', 'lyDoDieuChinh', 'daoNguocId'])
+      await expectCollection('eduSoDuNhatKy').toHaveField(field, {
+        nullable: true,
+      });
+    // A row is reversed at most once.
+    await expectCollection('eduSoDuNhatKy').toHaveIndex(['daoNguocId'], {
+      unique: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduSoDuNhatKy').toExist();
+    await expectCollection('eduSoDuNhatKy').not.toHaveField('daoNguocId');
+    await expectCollection('eduSoDuNhatKy').not.toHaveField('lyDoDieuChinh');
+  },
+});
+
 describeMigration('202612110003_create_edu_hoc_vien_trang_thai', {
   sources: [
     {

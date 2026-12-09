@@ -189,6 +189,7 @@ async function readOf(
           'lyDo',
           'goiHocId',
           'diemDanhId',
+          'daoNguocId',
           'createdAt',
         ];
   for (let i = 0; i < ids.length; i += IN_CHUNK)
@@ -219,6 +220,7 @@ function allocationOf(
       lyDo: asText(row.lyDo),
       goiHocId: row.goiHocId == null ? null : Number(row.goiHocId),
       diemDanhId: row.diemDanhId == null ? null : Number(row.diemDanhId),
+      daoNguocId: row.daoNguocId == null ? null : Number(row.daoNguocId),
       ngay: toDay(row.createdAt),
     })),
     sessionTime,
