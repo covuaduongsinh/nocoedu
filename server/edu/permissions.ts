@@ -857,7 +857,9 @@ const tuongTacRead = perm('tuongTac', FIELDS.tuongTac);
 export const chamSoc = defineCompositeResource('edu.chamSoc', (r) =>
   r
     .title('Chăm sóc phụ huynh')
-    .action('view', (a) => a.title('Xem lịch sử chăm sóc').grant('data', tuongTacRead))
+    .action('view', (a) =>
+      a.title('Xem lịch sử chăm sóc').grant('data', tuongTacRead),
+    )
     .action('record', (a) =>
       a
         .title('Ghi một tương tác chăm sóc')

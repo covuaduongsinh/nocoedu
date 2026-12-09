@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { text, useListState, usePagedRows } from './kit.js';
 import { ListPage } from './list-page.js';
 import { RowManage } from './sua-xoa.js';
+import { CareLogButton } from './tuong-tac/cham-soc.js';
 
 export default function PhuHuynhPage(): ReactElement {
   const { t } = useTranslation();
@@ -22,7 +23,13 @@ export default function PhuHuynhPage(): ReactElement {
       loaded={loaded}
       onRetry={reload}
       rowActions={(row) => (
-        <RowManage kind='phuHuynh' row={row} onChanged={reload} />
+        <>
+          <CareLogButton
+            subject={{ phuHuynhId: Number(row.id) }}
+            name={text(row.hoTen)}
+          />
+          <RowManage kind='phuHuynh' row={row} onChanged={reload} />
+        </>
       )}
       paging={{ page: list.page, total, onPage: list.setPage }}
       search={{

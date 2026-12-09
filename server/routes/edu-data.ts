@@ -145,14 +145,14 @@ const EXPOSURES: readonly Exposure[] = [
     create: true,
     update: ['tenVietTat', 'viTri', 'tinhTrang', 'thuLaoMotBuoi'],
   },
-  // Admissions: a family that has not enrolled; created, edited and deleted through the record API.
+  // Admissions: a family that has not enrolled; created and edited through the record API. It is deleted by
+  // `POST /lienHe/xoa`, which removes the care log of the contact first (a foreign key points at the contact).
   {
     name: 'lienHe',
     key: 'lienHe',
     resource: tuyenSinh,
     create: true,
     update: FIELDS.lienHe.write,
-    remove: true,
   },
   // The books catalogue: a book is withdrawn by its status, never deleted.
   {
