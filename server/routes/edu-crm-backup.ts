@@ -109,6 +109,8 @@ export const BACKUP_TABLES = [
   'eduBangGia',
   // The instalments of a package paid in parts (L3-3a): no foreign keys (they remember the ids of a package and a payment).
   'eduDotThu',
+  // The assistants and co-teachers of a session (D3-01b): no foreign keys (they remember the ids of a session and an account).
+  'eduBuoiHocGiaoVien',
   // The care log (D2-01): it points at a branch, a prospect, a parent and a student, so it comes after all of them.
   'eduTuongTac',
 ] as const;

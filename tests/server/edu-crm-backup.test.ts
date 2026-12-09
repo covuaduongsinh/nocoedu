@@ -984,6 +984,19 @@ async function everyTable(
       createdAt: new Date('2027-01-02T01:00:00.000Z'),
     })
     .execute();
+  // An assistant of a session (D3-01b).
+  await q
+    .insertInto('eduBuoiHocGiaoVien')
+    .values({
+      buoiHocId: await one('eduBuoiHoc', ['lopId', ids.lopA]),
+      lopId: ids.lopA,
+      ngay: '2026-11-02',
+      userId: hlvId,
+      vaiTro: 'tro_giang',
+      nguon: 'lich',
+      createdAt: new Date('2026-11-02T01:00:00.000Z'),
+    })
+    .execute();
   // An instalment of a package.
   await q
     .insertInto('eduDotThu')
