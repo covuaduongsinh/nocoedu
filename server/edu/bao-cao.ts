@@ -12,6 +12,7 @@ import {
   unearnedTuitionReport,
 } from './doanh-thu-ghi-nhan-bao-cao.js';
 import { kpiReport } from './kpi-bao-cao.js';
+import { renewalReport } from './tai-tuc-bao-cao.js';
 import { activeSkills, readCatalog, readGaps } from './kien-thuc-doc.js';
 import { asText } from './names.js';
 import { isActivePayment } from './thanh-toan.js';
@@ -30,6 +31,8 @@ export const REPORTS = [
   'kpiGiuChan',
   'doanhThuGhiNhan',
   'hocPhiChuaDay',
+
+  'taiTuc',
 ] as const;
 
 export type ReportKind = (typeof REPORTS)[number];
@@ -74,6 +77,9 @@ export const REPORT_GATE: Record<ReportKind, string> = {
   // revenue; the packages, ledger, attendance and sessions are checked inside.
   doanhThuGhiNhan: 'edu.thanhToan',
   hocPhiChuaDay: 'edu.thanhToan',
+
+  // The renewal rate reads the packages and the balance ledger (`edu.soDu` is checked inside): never a coach.
+  taiTuc: 'edu.goiHoc',
 };
 
 const PAGE = 100;
@@ -196,6 +202,11 @@ export async function generateEduReport(
     return input.loai === 'doanhThuGhiNhan'
       ? recognisedRevenueReport(database, authz, input)
       : unearnedTuitionReport(database, authz, input);
+  }
+
+  if (input.loai === 'taiTuc') {
+    if (!gate.eduGoiHoc) throw denied();
+    return renewalReport(database, authz, input);
   }
 
   if (input.loai === 'doanhThu') {
