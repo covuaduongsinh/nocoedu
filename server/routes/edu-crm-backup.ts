@@ -22,6 +22,7 @@ import { toCsv } from '../edu/csv.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
 import { asBoolean, todayVn } from '../edu/so-du.js';
+import { IntakeBranchError, receiveRegistration } from '../edu/tiep-nhan.js';
 import {
   currentUserId,
   eduError,
@@ -124,6 +125,8 @@ export const BACKUP_TABLES = [
   'eduKyLuong',
   'eduBacThuong',
   'eduChiLuong',
+  // The freeze of the sessions of a student (L4-1): ids of a student, a branch and two classes, no foreign key.
+  'eduBaoLuu',
 ] as const;
 
 /**
@@ -145,7 +148,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.17';
+export const BACKUP_VERSION = '2.18';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -166,6 +169,7 @@ const SUPPORTED_VERSIONS = [
   '2.15',
   '2.16',
   '2.17',
+  '2.18',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;
@@ -334,39 +338,39 @@ export default [
       apiValidator('json', CrmLeadInput),
       async (c) => {
         const input = c.req.valid('json');
-        const q = database.connection().query;
-        const branch = input.coSoId
-          ? await q
-              .selectFrom('eduCoSo')
-              .select('id')
-              .where('id', '=', input.coSoId)
-              .executeTakeFirst()
-          : await q
-              .selectFrom('eduCoSo')
-              .select('id')
-              .orderBy('id', 'asc')
-              .executeTakeFirst();
-        if (!branch) {
-          throw eduError(
-            'FAILED_PRECONDITION',
-            'EDU_BRANCH_NOT_FOUND',
-            'There is no branch to attach the lead to.',
-            'coSoId',
+        // The alias of the intake gate (D2-03a): the same service, but a lead from NocoCRM carries no consent of its
+        // own (`chapNhanLienHeLuc` stays empty) and, as before, no branch named means the first branch.
+        try {
+          await receiveRegistration(
+            database.connection().query,
+            {
+              hoTen: input.hoTen,
+              soDienThoai: input.soDienThoai,
+              nguon: 'nococrm',
+              dongY: true,
+            },
+            {
+              coSoId: input.coSoId ?? null,
+              defaultCoSoMa:
+                process.env.EDU_INTAKE_DEFAULT_CO_SO?.trim() || null,
+              firstBranchFallback: true,
+              consent: false,
+              kenh: input.kenhTiepNhan,
+              note: leadNote(input.ghiChu),
+              ngayNhac: input.ngayHenHocThu ?? null,
+            },
           );
+        } catch (error) {
+          if (error instanceof IntakeBranchError) {
+            throw eduError(
+              'FAILED_PRECONDITION',
+              error.reason,
+              'There is no branch to attach the lead to.',
+              'coSoId',
+            );
+          }
+          throw error;
         }
-        await q
-          .insertInto('eduLienHe')
-          .values({
-            hoTen: input.hoTen,
-            soDienThoai: input.soDienThoai,
-            coSoId: Number(branch.id),
-            trangThai: 'moi',
-            kenh: input.kenhTiepNhan,
-            ghiChu: leadNote(input.ghiChu),
-            ngayNhac: input.ngayHenHocThu ?? null,
-            ngayTao: todayVn(),
-          })
-          .execute();
         return c.json({
           data: {
             thanhCong: true,

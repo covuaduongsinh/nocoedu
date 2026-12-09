@@ -64,6 +64,7 @@ const SCOPED_COLLECTIONS = [
   'eduTuongTac',
   'eduHocVienTrangThai',
   'eduDeNghiThu',
+  'eduBaoLuu',
   'eduPhanAnh',
 ] as const;
 
@@ -190,6 +191,7 @@ export function registerEduRecordAccess(
           : false;
       case 'eduHocVienTrangThai':
       case 'eduDeNghiThu':
+      case 'eduBaoLuu':
       case 'eduPhanAnh':
       case 'eduTuongTac':
       case 'eduLienHe':

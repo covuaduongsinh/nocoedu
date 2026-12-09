@@ -13,7 +13,7 @@ import { defineMigration, type MigrationDefinition } from '@nocobase/db';
  * `eduTuongTac` gets `phanAnhId`: the survey of a complaint is an interaction tied to it.
  */
 const migration: MigrationDefinition = defineMigration({
-  name: '202612110008_create_edu_phan_anh',
+  name: '202612110009_create_edu_phan_anh',
 
   async up({ builder }) {
     await builder.createCollection('eduPhanAnh', (c) => {

@@ -31,6 +31,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduChamCong',
   // The demands to pay (D1-09a): money asked of a family, read only through `/deNghiThu` and its permission.
   'eduDeNghiThu',
+  // The freeze of the sessions of a student (L4-1): read only through `/baoLuu` and its permission.
+  'eduBaoLuu',
   // The pay periods, the bonus table and the payouts of the coaches (L5-2): pay, private to the administrator and the accountant.
   'eduKyLuong',
   'eduBacThuong',

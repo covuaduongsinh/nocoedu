@@ -27,6 +27,8 @@ describe('app client routes', () => {
         '/reset-password',
         // The page `deviceAuthorization()`'s verificationUri names, where a CLI's sign-in is approved.
         '/device',
+        // The public registration page of the intake gate (D2-03b): `auth: 'optional'`, `authz: 'skip'`, off by flag.
+        '/dang-ky',
       ]),
     );
   });

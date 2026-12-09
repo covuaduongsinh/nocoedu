@@ -13,6 +13,7 @@ import { EDU_HO_SO_GV_ROWS } from './edu-copy-ho-so-gv.js';
 import { EDU_SAO_LUU_ROWS } from './edu-copy-sao-luu.js';
 import { EDU_TUYEN_SINH_ROWS } from './edu-copy-tuyen-sinh.js';
 import { EDU_CHAM_SOC_ROWS } from './edu-copy-cham-soc.js';
+import { EDU_DANG_KY_ROWS } from './edu-copy-dang-ky.js';
 import { EDU_LY_DO_NGHI_ROWS } from './edu-copy-ly-do-nghi.js';
 import { EDU_NOI_DUNG_ROWS } from './edu-copy-noi-dung.js';
 import { EDU_DOI_SOAT_ROWS } from './edu-copy-doi-soat.js';
@@ -31,6 +32,7 @@ import { EDU_BANG_GIA_ROWS } from './edu-copy-bang-gia.js';
 import { EDU_THANH_TOAN_HUY_ROWS } from './edu-copy-thanh-toan-huy.js';
 import { EDU_DIEU_CHINH_ROWS } from './edu-copy-dieu-chinh.js';
 import { EDU_CHAM_CONG_ROWS } from './edu-copy-cham-cong.js';
+import { EDU_BAO_LUU_ROWS } from './edu-copy-bao-luu.js';
 import { EDU_DE_NGHI_THU_ROWS } from './edu-copy-de-nghi-thu.js';
 import { EDU_PHAN_ANH_ROWS } from './edu-copy-phan-anh.js';
 import { EDU_KY_LUONG_ROWS } from './edu-copy-ky-luong.js';
@@ -394,6 +396,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_SACH_ROWS,
     ...EDU_TUYEN_SINH_ROWS,
     ...EDU_CHAM_SOC_ROWS,
+    ...EDU_DANG_KY_ROWS,
     ...EDU_LY_DO_NGHI_ROWS,
     ...EDU_HO_SO_GV_ROWS,
     ...EDU_NOI_DUNG_ROWS,
@@ -416,6 +419,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_DIEU_CHINH_ROWS,
     ...EDU_CHAM_CONG_ROWS,
     ...EDU_DE_NGHI_THU_ROWS,
+    ...EDU_BAO_LUU_ROWS,
     ...EDU_PHAN_ANH_ROWS,
     ...EDU_KY_LUONG_ROWS,
     ...EDU_HUY_GOI_ROWS,
