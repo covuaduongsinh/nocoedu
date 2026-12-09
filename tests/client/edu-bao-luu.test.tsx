@@ -56,6 +56,18 @@ const api = vi.fn(({ method, path }: ApiCall) => {
   if (path === 'baoLuu/danhSach') return { data: list };
   if (path === 'baoLuu/xemTruoc') return { data: preview };
   if (path === 'baoLuu/tao') return { data: { id: 4, soBuoiDongBang: 15 } };
+  if (path === 'nghiHan/xemTruoc')
+    return {
+      data: {
+        trangThai: 'dang_hoc',
+        soBuoiConLai: 10,
+        soBuoiCho: 5,
+        soBuoiMat: 15,
+        conNo: 750_000,
+        coTheBaoLuu: true,
+      },
+    };
+  if (path === 'nghiHan/xacNhan') return { data: { hocVienId: 1 } };
   return new Response(null, { status: 404 });
 });
 const callsTo = (path: string) =>
@@ -113,5 +125,29 @@ describe('the freezes of the sessions', () => {
       hanCuoi: '2027-04-01',
       lyDo: 'hoc_phi',
     });
+  });
+
+  it('stopping for good shows what is lost and the debt, offers two choices, and sends the reason without any amount', async () => {
+    await render(
+      <FreezeSection studentId='1' reloadKey={0} onChanged={() => undefined} />,
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Nghỉ hẳn' }),
+    );
+    expect(
+      await screen.findByText(/Số buổi sẽ mất nếu không bảo lưu: 15/),
+    ).toBeTruthy();
+    expect(await screen.findByText('Không hoàn tiền.')).toBeTruthy();
+    expect(await screen.findByText(/Còn nợ/)).toBeTruthy();
+    const submit = await screen.findAllByRole('button', { name: 'Xác nhận' });
+    await userEvent.click(submit[submit.length - 1]!);
+    await waitFor(() => expect(callsTo('nghiHan/xacNhan')).toHaveLength(1));
+    const sent = callsTo('nghiHan/xacNhan')[0]!.json as Record<string, unknown>;
+    expect(sent).toMatchObject({
+      hocVienId: 1,
+      lua: 'khong_hoan',
+      lyDo: 'hoc_phi',
+    });
+    expect(sent).not.toHaveProperty('soTien');
   });
 });
