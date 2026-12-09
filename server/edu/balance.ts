@@ -62,6 +62,29 @@ export async function balanceOf(
 }
 
 /**
+ * Takes the lock of the balance row of a student for the rest of the transaction and returns the balance read under it.
+ * The row is written with the balance just read, guarded by that same balance: a second request on the same student
+ * waits here, and once the first commits its guard no longer matches, so it reads again instead of writing the stale
+ * balance back over the first one (a plain write of the value read would lose that update on PostgreSQL).
+ */
+export async function lockBalance(
+  connection: Queryable,
+  hocVienId: number,
+): Promise<number> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const current = await balanceOf(connection, hocVienId);
+    const locked = await connection.query
+      .updateTable('eduHocVien')
+      .set({ soBuoiConLai: current })
+      .where('id', '=', hocVienId)
+      .where('soBuoiConLai', '=', current)
+      .execute();
+    if (locked.updatedCount === 1) return current;
+  }
+  throw conflict();
+}
+
+/**
  * Moves a student's balance from `before` to `after` and writes the ledger row, in the caller's transaction. The
  * update names the balance it was computed from: if another request changed it first no row matches, and the whole
  * transaction stops instead of applying a stale difference.

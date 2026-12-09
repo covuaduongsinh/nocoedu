@@ -16,7 +16,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { balanceOf, moveBalance } from '../edu/balance.js';
+import { lockBalance, moveBalance } from '../edu/balance.js';
 import {
   ADJUSTMENT_KINDS,
   ADJUSTMENT_REASON,
@@ -131,20 +131,6 @@ export default [
       );
     }
 
-    /** The balance row is written to itself first, so a second request on the same student waits for this one. */
-    async function lockStudent(
-      transaction: Parameters<typeof balanceOf>[0],
-      hocVienId: number,
-    ): Promise<number> {
-      const first = await balanceOf(transaction, hocVienId);
-      await transaction.query
-        .updateTable('eduHocVien')
-        .set({ soBuoiConLai: first })
-        .where('id', '=', hocVienId)
-        .execute();
-      return balanceOf(transaction, hocVienId);
-    }
-
     router.post(
       '/soDu/dieuChinh',
       declare(
@@ -201,7 +187,7 @@ export default [
               .findOne({ filter: { id: input.hocVienId } });
             if (!student)
               throw notFound('EDU_STUDENT_NOT_FOUND', 'Student not found.');
-            const before = await lockStudent(transaction, input.hocVienId);
+            const before = await lockBalance(transaction, input.hocVienId);
             const after = balanceAfter(before, input.thayDoi);
             await moveBalance(transaction, {
               hocVienId: input.hocVienId,
@@ -302,7 +288,7 @@ export default [
                 'EDU_NOT_AN_ADJUSTMENT',
                 'Only a manual adjustment that is not itself a reversal can be reversed.',
               );
-            const before = await lockStudent(transaction, hocVienId);
+            const before = await lockBalance(transaction, hocVienId);
             const done = await transaction.query
               .selectFrom('eduSoDuNhatKy')
               .select('id')
