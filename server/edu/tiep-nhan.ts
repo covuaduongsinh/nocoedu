@@ -1,6 +1,8 @@
 import type { DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
 
+import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
+
 import { addDays, todayVn } from './so-du.js';
 import { asText, normalizePhone } from './names.js';
 
@@ -173,7 +175,7 @@ export async function receiveRegistration(
     .select(['id', 'soDienThoai', 'trangThai'])
     .where('coSoId', '=', coSoId)
     .where('ngayTao', '>=', since)
-    .where('trangThai', 'in', ['moi', 'dang_cham_soc'])
+    .where('trangThai', 'in', [...LIEN_HE_OPEN_STATUSES])
     .execute();
   const same = open.find(
     (row) => normalizePhone(asText(row.soDienThoai)) === phone,
