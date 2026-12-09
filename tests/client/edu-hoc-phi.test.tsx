@@ -223,6 +223,38 @@ describe('tuition page', () => {
     expect(screen.getByLabelText('Báo phụ huynh')).toHaveValue('chua_bao');
   });
 
+  it('lets who collects tuition select students of "Cần thu" for bulk notices (D1-11)', async () => {
+    await render(<HocPhiPage />, '/hoc-phi?tab=can-thu', '/hoc-phi');
+    expect(await screen.findByText('Học viên Mẫu 02')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Phiếu báo hàng loạt/u }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /Chọn Học viên Mẫu 02/u }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Phiếu báo hàng loạt (1)' }),
+    ).toBeInTheDocument();
+  });
+
+  it('gives a person without the tuition manage action no selection and no bulk button', async () => {
+    permissions = {
+      unrestricted: false,
+      permissions: [
+        {
+          resource: { type: 'composite', id: 'edu.thanhToan' },
+          actions: ['view'],
+        },
+      ],
+    };
+    await render(<HocPhiPage />, '/hoc-phi?tab=can-thu', '/hoc-phi');
+    expect(await screen.findByText('Học viên Mẫu 02')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Phiếu báo hàng loạt/u }),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows no "told" column to a person the server tells nothing about it', async () => {
     seesTold = false;
     await render(<HocPhiPage />, '/hoc-phi?tab=can-thu', '/hoc-phi');
