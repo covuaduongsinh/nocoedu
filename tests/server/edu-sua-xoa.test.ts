@@ -154,9 +154,19 @@ test('an edit with a value that is not valid is refused', async ({
     await refused('coSo', ids.coSoA, { truVangKhongPhepTuNgay: null }),
   ).toBe(200);
   // The three "delete" forms are plain status changes that keep the history.
+  // A student's status is not a plain field any more: it changes through the status route, with a reason.
   expect(await refused('hocVien', ids.hocVienA, { trangThai: 'da_nghi' })).toBe(
-    200,
+    400,
   );
+  expect(
+    (
+      await post(admin, '/hocVien/doiTrangThai', {
+        id: ids.hocVienA,
+        trangThai: 'da_nghi',
+        lyDo: 'khac',
+      })
+    ).status,
+  ).toBe(200);
   expect(await refused('lop', ids.lopA, { trangThai: 'da_dong' })).toBe(200);
   expect(await refused('coSo', ids.coSoA, { trangThai: 'tam_dung' })).toBe(200);
   const student = await connection.query
