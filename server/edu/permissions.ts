@@ -44,6 +44,10 @@ export const COLLECTIONS = {
   soQuy: { name: 'eduSoQuy', title: 'Sổ quỹ' },
   bangGia: { name: 'eduBangGia', title: 'Bảng giá gói học' },
   tuongTac: { name: 'eduTuongTac', title: 'Tương tác chăm sóc' },
+  trangThaiHv: {
+    name: 'eduHocVienTrangThai',
+    title: 'Lịch sử trạng thái học viên',
+  },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -382,6 +386,24 @@ export const FIELDS = {
       'nguoiGhiId',
       'createdAt',
     ],
+  },
+  // The status history of a student (D2-06): append only, written by the routes that change a status (never by a record
+  // API). The reason of a pause or a stop is read by the administrator, the accountant and the branch manager only.
+  trangThaiHv: {
+    read: [
+      'id',
+      'hocVienId',
+      'coSoId',
+      'tuTrangThai',
+      'denTrangThai',
+      'lyDo',
+      'ghiChu',
+      'ngay',
+      'nguon',
+      'nguoiThucHienId',
+      'createdAt',
+    ],
+    write: [],
   },
   // A group of one class: hidden (`an`), never deleted. The class of a group never changes.
   lopNhom: {
@@ -864,6 +886,16 @@ export const chamSoc = defineCompositeResource('edu.chamSoc', (r) =>
       a
         .title('Ghi một tương tác chăm sóc')
         .grant('data', tuongTacRead.create([...FIELDS.tuongTac.write])),
+    ),
+);
+
+// The status history (D2-06): `view` reads it. A coach does not: "no progress" as a reason points at the coach.
+const trangThaiHvRead = perm('trangThaiHv', FIELDS.trangThaiHv);
+export const trangThaiHv = defineCompositeResource('edu.trangThaiHv', (r) =>
+  r
+    .title('Lịch sử trạng thái học viên')
+    .action('view', (a) =>
+      a.title('Xem lịch sử trạng thái').grant('data', trangThaiHvRead),
     ),
 );
 

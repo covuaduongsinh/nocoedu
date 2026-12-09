@@ -33,6 +33,7 @@ import {
   hoSoGv,
   sachHoc,
   chamSoc,
+  trangThaiHv,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -237,9 +238,10 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(thanhToanHuy.reference().grant({ void: { data: ALL } }))
   // Turning an overdue 40 into a 20 (L3-4): `202612100002_edu_goi_hoc_chuyen_grant`.
   .grant(goiHocChuyen.reference().grant({ convert: { data: ALL } }))
-  // The care log (D2-01): `202612110002_edu_cham_soc_grant`.
+  // The care log (D2-01) `202612110002_edu_cham_soc_grant` and the status history (D2-06) `202612110004_edu_trang_thai_hv_grant`.
   .grant(
     chamSoc.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
+    trangThaiHv.reference().grant({ view: { data: ALL } }),
   )
   .build();
 
@@ -385,6 +387,7 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
     chamSoc
       .reference()
       .grant({ view: { data: MY_BRANCHES }, record: { data: MY_BRANCHES } }),
+    trangThaiHv.reference().grant({ view: { data: MY_BRANCHES } }),
   )
   .build();
 
@@ -505,6 +508,7 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   // The care log (D2-01): the accountant reads and writes it for every branch: `202612110002_edu_cham_soc_grant`.
   .grant(
     chamSoc.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
+    trangThaiHv.reference().grant({ view: { data: ALL } }),
   )
   .build();
 
