@@ -27,6 +27,7 @@ import {
   type Row,
 } from '../edu/read-all.js';
 import { asBoolean } from '../edu/so-du.js';
+import { isActivePayment } from '../edu/thanh-toan.js';
 import {
   currentUserId,
   eduError,
@@ -220,6 +221,8 @@ export default [
         let unallocated = 0;
         let tongDaThanhToan = 0;
         for (const payment of payments) {
+          // A voided payment is not money received (L3-2); it is still listed below, marked.
+          if (!isActivePayment(payment)) continue;
           const amount = Number(payment.soTien || 0);
           tongDaThanhToan += amount;
           const goiHocId =
@@ -324,6 +327,8 @@ export default [
             id: Number(payment.id),
             ngay: asText(payment.ngay),
             soTien: Number(payment.soTien || 0),
+            soPhieu: payment.soPhieu ? asText(payment.soPhieu) : null,
+            daHuy: !isActivePayment(payment),
             hinhThuc: asText(payment.hinhThuc),
             kySo:
               payment.goiHocId == null

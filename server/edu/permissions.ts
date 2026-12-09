@@ -280,6 +280,11 @@ export const FIELDS = {
       'thang',
       'noiDungCk',
       'nguoiGhiNhanId',
+      'soPhieu',
+      'trangThai',
+      'lyDoHuy',
+      'huyBoiId',
+      'huyLuc',
     ],
     write: [
       'goiHocId',
@@ -1037,6 +1042,18 @@ export const thanhToan = defineCompositeResource('edu.thanhToan', (r) =>
       a
         .title('Ghi nhận thanh toán')
         .grant('data', thanhToanRead.create([...FIELDS.thanhToan.write])),
+    ),
+);
+
+/**
+ * Voiding a payment (L3-2): the right of the administrator alone (decision 12). A separate resource so that it is granted
+ * to nobody else by accident; the voiding itself is `/thanhToan/huy`, never a record API.
+ */
+export const thanhToanHuy = defineCompositeResource('edu.thanhToanHuy', (r) =>
+  r
+    .title('Hủy phiếu thu học phí')
+    .action('void', (a) =>
+      a.title('Hủy phiếu thu (cần lý do)').grant('data', thanhToanRead),
     ),
 );
 

@@ -8,6 +8,7 @@ import {
   dataResponse,
   defineApiRoutes,
   describeRoute,
+  executeIdempotentMutation,
 } from '@nocobase/app-server/router';
 import { databaseManagerToken } from '@nocobase/db';
 import { Hono } from 'hono';
@@ -20,6 +21,11 @@ import {
   moveBalance,
   saveAttendanceRow,
 } from '../edu/balance.js';
+import {
+  ACTIVE_PAYMENT,
+  VOIDED_PAYMENT,
+  nextReceiptNumber,
+} from '../edu/thanh-toan.js';
 import { donGiaOf, priceOn, snapshotOf } from '../edu/bang-gia.js';
 import { cleanText } from '../edu/kien-thuc.js';
 import { refreshTaughtKnowledge } from '../edu/kien-thuc-doc.js';
@@ -27,7 +33,12 @@ import { asText } from '../edu/names.js';
 import { readNeedCollectionWithMarks } from '../edu/can-thu.js';
 import { loadAllocation } from '../edu/phan-bo-doc.js';
 import { readCurrentMarks } from '../edu/phieu-bao.js';
-import { ensureCounters, recordPaymentReceipt } from '../edu/so-quy.js';
+import {
+  ReceiptRefusal,
+  cancelPaymentReceipt,
+  ensureCounters,
+  recordPaymentReceipt,
+} from '../edu/so-quy.js';
 import {
   ATTENDANCE_STATUSES,
   datesBetween,
@@ -47,6 +58,7 @@ import {
   optionalPolicy,
   policiesOf,
   policyOf,
+  requiredPolicy,
   type EduEnv,
 } from './edu-support.js';
 
@@ -116,6 +128,10 @@ const PaymentInput = z.object({
   noiDungCk: z.string().trim().max(191).nullish(),
 });
 
+const VoidInput = z.object({
+  id: Id,
+  lyDo: z.string().trim().min(3).max(1000),
+});
 const QrInput = z.object({ goiHocId: Id });
 const LowBalanceInput = z.object({
   trang: z.coerce.number().int().min(1).default(1),
@@ -157,6 +173,7 @@ export default [
       '/goiHoc/taoMoi',
       '/goiHoc/chiTiet',
       '/thanhToan/ghiNhan',
+      '/thanhToan/huy',
       '/thanhToan/vietQr',
       '/soDu/canhBao',
     ]) {
@@ -554,6 +571,13 @@ export default [
               'You may not record a payment here.',
             );
           }
+          // L3-2: every payment gets a receipt number from the safe counter (BL-000001).
+          const soPhieu = await nextReceiptNumber(connection.query);
+          await connection.query
+            .updateTable('eduThanhToan')
+            .set({ soPhieu })
+            .where('id', '=', id)
+            .execute();
           // L2-1: a payment becomes a receipt of the cash book, in the same transaction (nothing when the ledger has no
           // fund for it yet or the payment is dated before the ledger starts: the backfill screen picks it up later).
           await recordPaymentReceipt(
@@ -567,10 +591,127 @@ export default [
             },
             userId,
           );
-          return { id, conNo: due - input.soTien };
+          return { id, soPhieu, conNo: due - input.soTien };
         });
         noteAudit(c, 'eduThanhToan', result.id);
         return c.json({ data: result }, 201);
+      },
+    );
+
+    // --- Void a payment (L3-2): the row stays, marked `da_huy` with a reason; its cash-book receipt is cancelled too ----
+    router.post(
+      '/thanhToan/huy',
+      declare('Void a payment, with a reason', 'voidPayment'),
+      needs('edu.thanhToanHuy', 'void'),
+      apiValidator('json', VoidInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const userId = currentUserId(c);
+        const key = c.req.header('idempotency-key');
+        if (!key)
+          throw eduError(
+            'INVALID_ARGUMENT',
+            'EDU_IDEMPOTENCY_KEY_REQUIRED',
+            'An Idempotency-Key is required.',
+          );
+        const reason = cleanText(input.lyDo, 500);
+        if (reason === undefined || reason.length < 3)
+          throw eduError(
+            'INVALID_ARGUMENT',
+            'EDU_REASON_REQUIRED',
+            'A reason is required.',
+            'lyDo',
+          );
+        const paymentPolicy = policyOf(c, 'eduThanhToan');
+        await ensureCounters(database.connection().query);
+        const result = await executeIdempotentMutation<{
+          id: number;
+          soPhieu: string | null;
+        }>({
+          connection: database.connection(),
+          key,
+          principal: userId,
+          operation: 'thanhToan/huy',
+          input: { id: input.id, lyDo: reason },
+          authorize: async () => {
+            await requiredPolicy(c, 'edu.thanhToanHuy', 'void', 'eduThanhToan');
+          },
+          authorizeReplay: async (data) => {
+            const seen = await database
+              .repository('eduThanhToan')
+              .withPolicy(paymentPolicy)
+              .findOne({ filter: { id: data.id } });
+            if (!seen)
+              throw notFound('EDU_PAYMENT_NOT_FOUND', 'Payment not found.');
+          },
+          execute: async (transaction) => {
+            const payment = await transaction
+              .repository('eduThanhToan')
+              .withPolicy(paymentPolicy)
+              .findOne({ filter: { id: input.id } });
+            if (!payment)
+              throw notFound('EDU_PAYMENT_NOT_FOUND', 'Payment not found.');
+            // Lock the package row first (the same lock a new payment takes), then read the state again.
+            const pack = await transaction.query
+              .selectFrom('eduGoiHoc')
+              .select('trangThai')
+              .where('id', '=', Number(payment.goiHocId))
+              .executeTakeFirstOrThrow();
+            await transaction.query
+              .updateTable('eduGoiHoc')
+              .set({ trangThai: asText(pack.trangThai) })
+              .where('id', '=', Number(payment.goiHocId))
+              .execute();
+            const current = await transaction.query
+              .selectFrom('eduThanhToan')
+              .select(['trangThai', 'soPhieu'])
+              .where('id', '=', input.id)
+              .executeTakeFirstOrThrow();
+            if (asText(current.trangThai) !== ACTIVE_PAYMENT)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_PAYMENT_ALREADY_VOIDED',
+                'The payment is already voided.',
+              );
+            try {
+              await cancelPaymentReceipt(
+                transaction.query,
+                input.id,
+                reason,
+                userId,
+              );
+            } catch (error) {
+              if (error instanceof ReceiptRefusal)
+                throw eduError(
+                  'FAILED_PRECONDITION',
+                  error.code,
+                  error.code === 'EDU_MONTH_LOCKED'
+                    ? 'The month of this payment is closed.'
+                    : 'Voiding this payment would leave the fund below zero.',
+                );
+              throw error;
+            }
+            await transaction.query
+              .updateTable('eduThanhToan')
+              .set({
+                trangThai: VOIDED_PAYMENT,
+                lyDoHuy: reason,
+                huyBoiId: userId,
+                huyLuc: new Date(),
+              })
+              .where('id', '=', input.id)
+              .where('trangThai', '=', ACTIVE_PAYMENT)
+              .execute();
+            return {
+              id: input.id,
+              soPhieu:
+                current.soPhieu === null ? null : asText(current.soPhieu),
+            };
+          },
+        });
+        c.header('Idempotency-Replayed', String(result.replayed));
+        noteAudit(c, 'eduThanhToan', result.data.id);
+        return c.json({ data: result.data });
       },
     );
 
@@ -743,6 +884,7 @@ async function paidFor(
     .selectFrom('eduThanhToan')
     .select('soTien')
     .where('goiHocId', '=', goiHocId)
+    .where('trangThai', '=', ACTIVE_PAYMENT)
     .execute();
   return rows.reduce((sum, row) => sum + Number(row.soTien), 0);
 }

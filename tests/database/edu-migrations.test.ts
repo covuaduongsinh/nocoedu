@@ -779,6 +779,40 @@ describeMigration('202612090003_create_edu_bang_gia', {
   },
 });
 
+describeMigration('202612090004_edu_thanh_toan_huy', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    // The receipt number is empty for old payments and unique for the new ones.
+    await expectCollection('eduThanhToan').toHaveField('soPhieu', {
+      nullable: true,
+    });
+    await expectCollection('eduThanhToan').toHaveIndex(['soPhieu'], {
+      unique: true,
+    });
+    // Every old payment stays in force.
+    await expectCollection('eduThanhToan').toHaveField('trangThai', {
+      nullable: false,
+    });
+    for (const field of ['lyDoHuy', 'huyBoiId', 'huyLuc'])
+      await expectCollection('eduThanhToan').toHaveField(field, {
+        nullable: true,
+      });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduThanhToan').toExist();
+    await expectCollection('eduThanhToan').not.toHaveField('soPhieu');
+    await expectCollection('eduThanhToan').not.toHaveField('trangThai');
+  },
+});
+
 describeMigration('202611190001_create_edu_phieu_bao', {
   sources: [
     {

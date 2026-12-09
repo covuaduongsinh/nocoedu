@@ -350,6 +350,7 @@ function StudentFile({
                     payments={loaded.hocPhi.cacLanNop ?? []}
                     studentId={student.id}
                     canSeeSessions={canSessions}
+                    onChanged={reloadAll}
                     sessionsLink={(kySo) =>
                       `/hoc-vien/${student.id}?tab=buoi-hoc&ky=${kySo}`
                     }

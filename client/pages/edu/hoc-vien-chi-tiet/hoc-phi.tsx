@@ -1,7 +1,10 @@
+import { useApiClient } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
 import { buttonVariants } from '#components/ui/button';
 import {
@@ -14,7 +17,8 @@ import {
 } from '#components/ui/table';
 
 import { formatDay, formatMoney } from '../format.js';
-import { text, usePagedRows } from '../kit.js';
+import { FormDialog, TextField } from '../form-parts.js';
+import { post, text, usePagedRows } from '../kit.js';
 import { RowsTable } from '../list-page.js';
 import type { Payment, Term } from './types.js';
 import { termLabel } from './terms.js';
@@ -32,6 +36,7 @@ export function Tuition(props: {
   readonly studentId: number;
   readonly sessionsLink: (kySo: number) => string;
   readonly canSeeSessions: boolean;
+  readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -150,7 +155,7 @@ export function Tuition(props: {
           </div>
         )}
       </section>
-      <Payments payments={props.payments} />
+      <Payments payments={props.payments} onChanged={props.onChanged} />
       <Ledger studentId={props.studentId} />
     </div>
   );
@@ -159,10 +164,18 @@ export function Tuition(props: {
 /** Every payment of the student with the term it pays for; a payment Lark could not place says "no term". */
 function Payments({
   payments,
+  onChanged,
 }: {
   readonly payments: readonly Payment[];
+  readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  // Only the administrator may void (`edu.thanhToanHuy` `void`); the server checks it again.
+  const { can: canVoid } = useCan({
+    resource: { type: 'composite', id: 'edu.thanhToanHuy' },
+    action: 'void',
+  });
+  const [voiding, setVoiding] = useState<Payment>();
   const method = (value: string) =>
     value === 'chuyen_khoan'
       ? t('edu.hocPhi.transfer')
@@ -189,13 +202,24 @@ function Payments({
                 </TableHead>
                 <TableHead>{t('edu.hoSo.col.hinhThuc')}</TableHead>
                 <TableHead>{t('edu.hoSo.col.ky')}</TableHead>
+                <TableHead>{t('edu.thanhToan.col.soPhieu')}</TableHead>
+                {canVoid ? <TableHead /> : null}
               </TableRow>
             </TableHeader>
             <TableBody>
               {payments.map((payment) => (
-                <TableRow key={payment.id}>
+                <TableRow
+                  key={payment.id}
+                  className={
+                    payment.daHuy ? 'text-muted-foreground' : undefined
+                  }
+                >
                   <TableCell>{formatDay(payment.ngay)}</TableCell>
-                  <TableCell className='text-right'>
+                  <TableCell
+                    className={
+                      payment.daHuy ? 'text-right line-through' : 'text-right'
+                    }
+                  >
                     {formatMoney(payment.soTien)}
                   </TableCell>
                   <TableCell>{method(payment.hinhThuc)}</TableCell>
@@ -208,13 +232,87 @@ function Payments({
                       t('edu.hoSo.kyShort', { n: payment.kySo })
                     )}
                   </TableCell>
+                  <TableCell>
+                    {payment.soPhieu ?? ''}{' '}
+                    {payment.daHuy ? (
+                      <StatusBadge tone='neutral' size='sm'>
+                        {t('edu.thanhToan.voided')}
+                      </StatusBadge>
+                    ) : null}
+                  </TableCell>
+                  {canVoid ? (
+                    <TableCell className='text-right'>
+                      {!payment.daHuy ? (
+                        <RowActions
+                          label={t('edu.thanhToan.void.rowActions', {
+                            number: payment.soPhieu ?? `#${payment.id}`,
+                          })}
+                          actions={[
+                            {
+                              key: 'void',
+                              label: t('edu.thanhToan.void.action'),
+                              destructive: true,
+                              onClick: () => setVoiding(payment),
+                            },
+                          ]}
+                        />
+                      ) : null}
+                    </TableCell>
+                  ) : null}
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </div>
       )}
+      {voiding ? (
+        <VoidDialog
+          payment={voiding}
+          onClose={() => setVoiding(undefined)}
+          onSaved={() => {
+            setVoiding(undefined);
+            onChanged();
+          }}
+        />
+      ) : null}
     </section>
+  );
+}
+
+/** Voids a payment with a reason (`POST /thanhToan/huy`): the row stays, marked as voided. */
+function VoidDialog(props: {
+  readonly payment: Payment;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const [reason, setReason] = useState('');
+  return (
+    <FormDialog
+      open
+      title={t('edu.thanhToan.void.title', {
+        number: props.payment.soPhieu ?? `#${props.payment.id}`,
+      })}
+      description={t('edu.thanhToan.void.hint')}
+      submitLabel={t('edu.thanhToan.void.submit')}
+      onClose={props.onClose}
+      onSubmit={async () => {
+        await post(api, '/thanhToan/huy', {
+          id: props.payment.id,
+          lyDo: reason.trim(),
+        });
+        props.onSaved();
+      }}
+    >
+      <TextField
+        id='tt-ly-do-huy'
+        label={t('edu.thanhToan.void.reason')}
+        value={reason}
+        required
+        onChange={setReason}
+      />
+    </FormDialog>
   );
 }
 

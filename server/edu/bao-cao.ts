@@ -9,6 +9,7 @@ import { needsCollection } from './can-thu.js';
 import { kpiReport } from './kpi-bao-cao.js';
 import { activeSkills, readCatalog, readGaps } from './kien-thuc-doc.js';
 import { asText } from './names.js';
+import { isActivePayment } from './thanh-toan.js';
 import { addDays, PRESENT_STATUSES, todayVn } from './so-du.js';
 import { eduError } from '../routes/edu-support.js';
 
@@ -193,6 +194,7 @@ export async function generateEduReport(
           f.string('thang').eq(month),
       );
       for (const p of payments) {
+        if (!isActivePayment(p)) continue;
         if (input.coSoId && num(p.coSoId) !== input.coSoId) continue;
         const key = `${month}|${num(p.coSoId)}`;
         totals.set(key, (totals.get(key) ?? 0) + num(p.soTien));
