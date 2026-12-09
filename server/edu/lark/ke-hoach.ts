@@ -274,6 +274,11 @@ export interface Plan {
   readonly goiHoc: readonly GoiRow[];
   readonly buoiHoc: readonly BuoiRow[];
   readonly diemDanh: readonly DiemDanhRow[];
+  /** The test-day sessions imported as `hoc_thu` (nothing deducted): student code and Lark attendance id. */
+  readonly mienTruHocThu: readonly {
+    readonly externalCode: string;
+    readonly diemDanhId: string;
+  }[];
   readonly balances: readonly BalanceRow[];
   /** Rows left out: the row, and every row that depended on it. */
   readonly problems: readonly Problem[];
@@ -979,23 +984,43 @@ export function lapKeHoach(
     ]);
   }
 
-  // Attendance written by an earlier run that Lark now says differently, or no longer has: it stays as written.
-  const rawIds = new Set(raw.map((row) => row.id));
-  for (const key of existing.attendance?.keys() ?? [])
-    if (!rawIds.has(key)) warn('diemDanh', key, 'DIEM_DANH_DA_DOI');
-  for (const row of raw) {
-    const written = existing.attendance?.get(row.id);
-    if (!written) continue;
-    const now = attendanceFromCode(row.record.fields['có mặt']);
-    if (!now.ok || now.value !== written.trangThai)
-      warn('diemDanh', row.id, 'DIEM_DANH_DA_DOI');
-  }
-
   // Packages written by an earlier run whose Deal row is no longer on Lark: they stay, and are reported.
   const dealIds = new Set(data.dealHp.map((record) => record.recordId));
   for (const key of existing.packages?.keys() ?? [])
     if (key.startsWith('lark:deal:') && !dealIds.has(key.slice(10)))
       warn('goiHoc', key.slice(10), 'DEAL_DA_XOA');
+
+  // Per student, from the Deal rows: the test day (`Ngày học test`), the first day of a paid course and the sessions
+  // Lark itself counted into a payment.
+  const testDays = new Map<string, Set<string>>();
+  const firstCourseDay = new Map<string, string>();
+  const countedByLark = new Set<string>();
+  for (const { fields } of data.dealHp) {
+    const studentKey = linkIds(fields['Học viên'])[0];
+    if (studentKey === undefined) continue;
+    for (const year of ['2024', '2025', '2026'])
+      for (const id of linkIds(fields[`${year} Tkê ngày học`]))
+        countedByLark.add(`${studentKey}|${id}`);
+    for (const value of flatValues(fields['Ngày học test'])) {
+      const day = dateVn(value);
+      if (day)
+        testDays.set(
+          studentKey,
+          (testDays.get(studentKey) ?? new Set<string>()).add(day),
+        );
+    }
+    const startsOn =
+      dateVn(fields['Ngày bắt đầu']) ?? dateVn(fields['Ngày nộp HP']);
+    const first = firstCourseDay.get(studentKey);
+    if (
+      (numberOf(fields['Đã nộp']) ?? 0) > 0 &&
+      startsOn &&
+      (first === undefined || startsOn < first)
+    )
+      firstCourseDay.set(studentKey, startsOn);
+  }
+  const trialRows = new Set<string>();
+  const mienTruHocThu: { externalCode: string; diemDanhId: string }[] = [];
 
   for (const student of students) {
     const f = fieldsOf.get(student.externalId) ?? {};
@@ -1161,6 +1186,36 @@ export function lapKeHoach(
       seenPairs.add(pair);
       accepted.push({ row, status: status.value });
     }
+    // The trial session, never deducted (`hoc_thu`): the only session present before the first paid course, held on the
+    // test day, and not counted into a payment by Lark. Without `--update` a row already written otherwise stays.
+    const firstCourse = firstCourseDay.get(student.externalId);
+    const early = accepted.filter(
+      ({ row, status }) =>
+        status === 'co_mat' &&
+        firstCourse !== undefined &&
+        row.ngay < firstCourse,
+    );
+    const trial =
+      early.length === 1 &&
+      testDays.get(student.externalId)?.has(early[0].row.ngay) === true &&
+      !countedByLark.has(`${student.externalId}|${early[0].row.id}`)
+        ? early[0]
+        : undefined;
+    const writtenStatus =
+      trial && existing.attendance?.get(trial.row.id)?.trangThai;
+    if (
+      trial &&
+      (options.update === true ||
+        writtenStatus === undefined ||
+        writtenStatus === 'hoc_thu')
+    ) {
+      trial.status = 'hoc_thu';
+      trialRows.add(trial.row.id);
+      mienTruHocThu.push({
+        externalCode: student.externalCode ?? student.externalId,
+        diemDanhId: trial.row.id,
+      });
+    }
     const attendanceInput = accepted.map(({ row, status }) => ({
       ngay: row.ngay,
       trangThai: status,
@@ -1254,6 +1309,21 @@ export function lapKeHoach(
     });
   }
 
+  // Attendance written by an earlier run that Lark now says differently, or no longer has: it stays as written.
+  const rawIds = new Set(raw.map((row) => row.id));
+  for (const key of existing.attendance?.keys() ?? [])
+    if (!rawIds.has(key)) warn('diemDanh', key, 'DIEM_DANH_DA_DOI');
+  for (const row of raw) {
+    const written = existing.attendance?.get(row.id);
+    if (!written) continue;
+    const now = attendanceFromCode(row.record.fields['có mặt']);
+    // A test-day session is written as `hoc_thu` while Lark still says present: that is not a change.
+    const asTrial =
+      written.trangThai === 'hoc_thu' && trialRows.has(row.id) && now.ok;
+    if (!asTrial && (!now.ok || now.value !== written.trangThai))
+      warn('diemDanh', row.id, 'DIEM_DANH_DA_DOI');
+  }
+
   // Parents that no accepted student uses are not written.
   const usedParents = new Set(
     students.flatMap((s) => s.parents.map((p) => p.key)),
@@ -1274,6 +1344,7 @@ export function lapKeHoach(
     goiHoc,
     buoiHoc: [...buoiHoc.values()],
     diemDanh,
+    mienTruHocThu,
     balances,
     problems,
     warnings,

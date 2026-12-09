@@ -309,6 +309,8 @@ export interface ImportReport {
   readonly thanhToan?: ThanhToanBaoCao;
   /** The books of `Sách`; absent in a report built without it. */
   readonly sach?: SachBaoCao;
+  /** The test-day sessions not deducted (`hoc_thu`). */
+  readonly mienTruHocThu?: Plan['mienTruHocThu'];
   readonly written?: Readonly<Record<PlanTable, number>>;
   readonly ledgerRows?: number;
   readonly boSung?: number;
@@ -361,6 +363,7 @@ export function taoBaoCao(
       rows,
     },
     skippedTables: SKIPPED_TABLES,
+    mienTruHocThu: plan.mienTruHocThu,
     ...(sach
       ? {
           sach: baoCaoSach(
@@ -464,6 +467,13 @@ export function inBaoCao(report: ImportReport, maxBalanceRows = 200): string[] {
         `  … còn ${differing.length - maxBalanceRows} dòng (dùng --json)`,
       );
   }
+  const trial = report.mienTruHocThu ?? [];
+  lines.push(
+    '',
+    `Buổi học test không trừ (nhập là "Học thử"): ${trial.length}.`,
+  );
+  if (trial.length > 0)
+    lines.push(`  ${trial.map((row) => row.externalCode).join(', ')}`);
   if (report.capNhat) lines.push(...inCapNhat(report, maxBalanceRows));
   if (report.capNhat?.hocPhi)
     lines.push(
