@@ -17,21 +17,21 @@ Tài liệu gồm 10 mục và 2 phụ lục. Phụ lục A là bảng so sánh 
 
 - **Mục đích:** đây là một cuộc **thử nghiệm so sánh** để Thầy chốt **một** nền tảng duy nhất, mốc chốt **cuối tháng 3/2027 hoặc sau**. NocoEdu được làm tới mức đứng ngang các nền tảng khác trên cùng phạm vi nghiệp vụ, rồi chấm điểm. Không chuyển dữ liệu giữa các app, không tắt app nào.
 - **Cấu trúc:** LOPONE-12 là **xương sống tiền và buổi** (sổ quỹ, thu học phí nhiều đợt, bảo lưu, lương HLV). Phần "tinh hoa" bổ sung báo cáo, tuyển sinh và chăm sóc, màn HLV, cổng phụ huynh, cộng thêm luật chung và khung chấm so sánh. Hai kế hoạch trùng nhau đã gộp thành **năm giai đoạn GĐ0–GĐ5**.
-- **Hai luồng song song, gộp tuần tự:** luồng **Tiền** (sổ quỹ, thu học phí, lương, bảo lưu, đối soát) và luồng **Còn lại** (báo cáo, tuyển sinh, HLV, phụ huynh). Mỗi PR có nhãn **Gộp khi**: `[ngay]` hoặc `[sau 31/12]`; riêng L1 là ngoại lệ có quyết định (mục 4.4).
-- **Không làm lệch DUO-80:** PR ghi tiền hoặc ghi buổi chỉ gộp vào `main` sau lượt nhập Lark cuối ngày 31/12/2026; không sửa `server/edu/lark/*` trong 16–31/12. L1 (đã code, đã qua QA) gộp 18–23/12 nhưng **nút hoãn/hủy và lịch nghỉ chỉ mở từ 01/01**.
-- **Quy mô:** 49 hạng mục và 71 PR, trong đó 63 PR chắc chắn và 8 PR có điều kiện (chỉ làm sau khi chốt nền tảng hoặc khi có đủ đầu vào). Luồng Tiền 19 PR chắc chắn, luồng Còn lại 44 PR chắc chắn.
+- **Hai luồng song song, gộp tuần tự:** luồng **Tiền** (sổ quỹ, thu học phí, lương, bảo lưu, đối soát) và luồng **Còn lại** (báo cáo, tuyển sinh, HLV, phụ huynh). Mỗi PR có nhãn **Gộp khi**: `[ngay]`, `[sau 31/12]` hoặc `[chờ Thầy]` (PR trang công khai); L1 và L1-KH là ngoại lệ `[ngoại lệ]` có quyết định (mục 4.4).
+- **Không làm lệch DUO-80:** PR ghi tiền hoặc ghi buổi chỉ gộp vào `main` sau lượt nhập Lark cuối ngày 31/12/2026; không sửa `server/edu/lark/*` trong 16–31/12 (cửa sổ cấm này thống nhất ở mọi chỗ trong tài liệu). L1 (đã code, đã qua QA) gộp **muộn nhất 21/12** để lên production lượt thứ Ba 22/12, trước buổi tập huấn 25/12; **nút hoãn/hủy và lịch nghỉ chỉ mở từ 01/01**.
+- **Quy mô:** 68 hạng mục và 74 PR (một _hạng mục_ là một tiêu đề `####` ở mục 6, mã gốc L-x, D-x, N-x; một tiêu đề có thể gồm 2–3 PR a/b/c), trong đó 66 PR chắc chắn và 8 PR có điều kiện (chỉ làm sau khi chốt nền tảng hoặc khi có đủ đầu vào). Luồng Tiền 21 PR chắc chắn, luồng Còn lại 45 PR chắc chắn.
 
 | Giai đoạn                     | PR chắc chắn luồng Tiền | PR chắc chắn luồng Còn lại | PR có điều kiện | Cộng   |
 | ----------------------------- | ----------------------- | -------------------------- | --------------- | ------ |
 | GĐ0 Dọn nền                   | 0                       | 6                          | 1               | 7      |
 | GĐ1 Trước 01/01               | 0                       | 3                          | 0               | 3      |
-| GĐ2 Quản lý, học phí, báo cáo | 16                      | 5                          | 0               | 21     |
-| GĐ3 Tuyển sinh, chăm sóc      | 3                       | 17                         | 0               | 20     |
+| GĐ2 Quản lý, học phí, báo cáo | 18                      | 5                          | 0               | 23     |
+| GĐ3 Tuyển sinh, chăm sóc      | 3                       | 18                         | 0               | 21     |
 | GĐ4 HLV                       | 0                       | 5                          | 1               | 6      |
 | GĐ5 Phụ huynh                 | 0                       | 8                          | 6               | 14     |
-| **Tổng**                      | **19**                  | **44**                     | **8**           | **71** |
+| **Tổng**                      | **21**                  | **45**                     | **8**           | **74** |
 
-- **Ba việc phải xong trước 25/12:** (1) L1 gộp và lên production để tập huấn HLV; (2) N-03 (sửa ngưỡng điểm danh, đếm có mặt) lên production; (3) D3-01a (đổi giáo viên, dạy thay) có trước 01/01.
+- **Ba việc có hạn cứng:** (1) L1 gộp muộn nhất 21/12 và lên production 22/12 để tập huấn HLV 25/12; (2) N-03 (sửa ngưỡng điểm danh, đếm có mặt) lên production trước 25/12; (3) D3-01a (đổi giáo viên, dạy thay) gộp muộn nhất 28/12, lên production 29/12, có trước 01/01.
 - **Việc cần Thầy cung cấp** (có hạn, mục 7.1): số dư cuối ngày 31/12, bảng thưởng sĩ số, xác nhận thù lao đang lưu, dòng tiêu đề cột sao kê, danh sách gói nợ dở do kế toán nhập.
 - **Việc Ops** (mục 7.2): kiểm nocofin và NocoCRM còn chạy không; chuyển hướng `nocoedu.dsc.edu.vn` về `/main/`.
 - **Chấm so sánh cuối mỗi tháng**, không dừng 2 tuần sau mỗi giai đoạn.
@@ -78,7 +78,7 @@ NocoEdu còn yếu ở bốn chỗ: chứng từ và điều chỉnh tiền, bu�
   - **U5** sổ quỹ và lương HLV làm ở NocoEdu, EzyERP thử song song, có nút xuất CSV theo tháng.
   - **U6** sổ quỹ bắt đầu 01/01/2027.
 - **Điểm khác với bản LOPONE gốc (tài liệu này thắng):**
-  - Lịch: L1 gộp 18–23/12; L2 và L3 code ngay trong tháng 12 và gộp 02–08/01 và sau đó (quyết định 1 và 2).
+  - Lịch: L1 gộp 18–21/12 (muộn nhất 21/12, lên production 22/12); L2-1…L2-3 và L3-1…L3-3 (a, b, c) code trong tháng 12 và gộp 02–08/01, L3-4 và L3-5 gộp 09–15/01 (quyết định 1 và 2).
   - Tên bảng danh mục gói: **`eduBangGia`**, không dùng `eduGoiHoc` (trên `main`, `eduGoiHoc` là bảng gói **đã bán** của từng học viên và nocofin đang đọc).
   - L2, L3 tách nhiều PR nhỏ (mục 6.3).
   - Danh sách chờ lớp **là** trạng thái `cho_xep_lop` đã có, bảo lưu là **bản ghi riêng** (quyết định 16).
@@ -90,15 +90,15 @@ NocoEdu còn yếu ở bốn chỗ: chứng từ và điều chỉnh tiền, bu�
 
 ### 2.2 DUO-80 (chuyển Larkbase sang NocoEdu)
 
-| Mốc DUO-80                                                                                   | Ràng buộc cho kế hoạch này                                                                                                                           |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Đợt 1: nhập production 10–15/12                                                              | Chỉ làm Đợt 0 (GĐ0) và PR không ghi tiền, không ghi buổi. L1 rebase xong và qua QA trong giai đoạn này                                               |
-| Đợt 1a: 16–31/12, cập nhật Lark hằng tuần                                                    | **Không sửa** `server/edu/lark/*`. PR tách `ke-hoach.ts` (L1-KH) chỉ gộp nếu kịp trước lượt dry-run mà Thầy duyệt bảng lệch (mục 6.1)                |
-| COS Đào tạo hướng dẫn HLV 25/12                                                              | L1 và N-03 đã lên production; tập huấn trên bản đã gộp, nút hoãn/hủy chưa mở                                                                         |
-| 31/12: lượt nhập cuối                                                                        | Sau mốc này mới gộp mọi PR ghi tiền hoặc ghi buổi. Thầy chốt **số dư cuối ngày 31/12** (đếm tiền mặt từng cơ sở, số dư ngân hàng) để nhập khi L2 lên |
-| 01/01/2027: HLV điểm danh trên NocoEdu                                                       | L1 và D3-01a có trước mốc này; nút hoãn/hủy buổi và lịch nghỉ mở từ 01/01                                                                            |
-| DUO-80 đợt 2: thay 6 tự động hoá Lark bằng bot báo tin                                       | Gộp với D2-08 thành **một** cơ chế nhắc, không dựng cơ chế thứ hai                                                                                   |
-| Nhóm C và D của DUO-80 (Tương tác PH, Interaction Lead, Trial lesson, Bài học, Nick Lichess) | Chỉ xuất lưu trữ. Bảng mới có `externalId` để nhập sau nếu cần                                                                                       |
+| Mốc DUO-80                                                                                   | Ràng buộc cho kế hoạch này                                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Đợt 1: nhập production 10–15/12                                                              | Chỉ **gộp** Đợt 0 (GĐ0) và PR không ghi tiền, không ghi buổi; PR tiền (L2, L3, D1-01) chỉ code và giữ PR nháp, chưa gộp. L1 rebase xong và qua QA trong giai đoạn này                                 |
+| Đợt 1a: 16–31/12, cập nhật Lark hằng tuần                                                    | **Không sửa** `server/edu/lark/*` trong 16–31/12. PR tách `ke-hoach.ts` (L1-KH, nhãn `[ngoại lệ]`) chỉ gộp **trước lượt dry-run mà Thầy duyệt bảng lệch** (hạn tạm 12/12, mục 6.1); quá mốc đó thì bỏ |
+| COS Đào tạo hướng dẫn HLV 25/12                                                              | L1 và N-03 đã lên production; tập huấn trên bản đã gộp, nút hoãn/hủy chưa mở                                                                                                                          |
+| 31/12: lượt nhập cuối                                                                        | Sau mốc này mới gộp mọi PR ghi tiền hoặc ghi buổi. Thầy chốt **số dư cuối ngày 31/12** (đếm tiền mặt từng cơ sở, số dư ngân hàng) để nhập khi L2 lên                                                  |
+| 01/01/2027: HLV điểm danh trên NocoEdu                                                       | L1 và D3-01a có trước mốc này; nút hoãn/hủy buổi và lịch nghỉ mở từ 01/01                                                                                                                             |
+| DUO-80 đợt 2: thay 6 tự động hoá Lark bằng bot báo tin                                       | Gộp với D2-08 thành **một** cơ chế nhắc, không dựng cơ chế thứ hai                                                                                                                                    |
+| Nhóm C và D của DUO-80 (Tương tác PH, Interaction Lead, Trial lesson, Bài học, Nick Lichess) | Chỉ xuất lưu trữ. Bảng mới có `externalId` để nhập sau nếu cần                                                                                                                                        |
 
 Nhập Lark (`lark/ghi.ts`, `lark/cap-nhat.ts`) ghi thẳng điểm danh và số buổi, **không** đi qua `lockSessionRule`; vì vậy L1 không làm đổi số buổi đã nhập, với điều kiện phần `ke-hoach.ts` được tách ra.
 
@@ -137,37 +137,37 @@ Chủ nhân đồng ý **hết 29 đề xuất** (mọi đáp án ⭐). Cột cu
 
 ### 3.1 Bảng 29 quyết định
 
-| #   | Quyết định                                                                                                                                                   | Tác động                                                   |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| 1   | **L1** (hôm nay, lịch nghỉ, hoãn/hủy buổi, đã code) gộp **18–23/12**; nút hoãn/hủy và lịch nghỉ **mở từ 01/01**. Ngoại lệ có chủ đích của luật chờ sau 31/12 | L1, N-03, N-04 (rebase), D3-01a, tập huấn 25/12            |
-| 2   | Sổ quỹ và thu học phí nhiều đợt **code ngay tháng 12, gộp 02–08/01**; Thầy chốt **số dư cuối ngày 31/12** và nhập khi L2 lên                                 | L2-1…L2-3, L3-1…L3-5, D1-01, D1-06a, D1-09a, D1-04b, D1-07 |
-| 3   | Mốc chốt một nền tảng: **cuối 3/2027 hoặc sau**                                                                                                              | Phạm vi GĐ4, GĐ5; lịch chấm so sánh                        |
-| 4   | PR không đụng tiền, số buổi: **trợ lý gộp khi kiểm tra đạt, Thầy duyệt theo đợt**. PR tiền, số buổi, trang công khai luôn chờ Thầy                           | Nhịp gộp mọi PR `[ngay]` (mục 4.5)                         |
-| 5   | Lên bản chạy thật **theo lịch cố định mỗi tuần**, tránh lượt nhập Lark, 25/12 và 31/12                                                                       | Mục 4.5                                                    |
-| 6   | Sau mỗi giai đoạn **làm liền, chấm so sánh cuối mỗi tháng** (không dừng 2 tuần)                                                                              | Mục 4.7                                                    |
-| 7   | Bảng chấm so sánh **thêm EzyERP và EzyCRM**, giữ trọng số đề xuất                                                                                            | Phụ lục A                                                  |
-| 8   | EDU-14: **gộp phần còn lại vào kế hoạch mới, đóng PR #61**                                                                                                   | Mục 2.3                                                    |
-| 9   | Gói nhập từ Lark đang nợ dở: **giữ số buổi đã cộng, chỉ ghi "còn nợ", kế toán nhập**                                                                         | L3-3, D1-04b, D1-07                                        |
-| 10  | Tiền sách 200.000đ: **thu theo gói, kể cả tái tục**; ghi vào `eduNopSach`                                                                                    | L3-1, L3-3                                                 |
-| 11  | Gói ngoài 3 gói chuẩn (tặng, học bổng, giảm anh em, kèm riêng): **chỉ Quản trị tạo, ghi lý do; khóa giá gõ tay**                                             | L3-1                                                       |
-| 12  | Sửa sai: **hủy phiếu thu, hủy gói, gộp trùng phụ huynh chỉ Quản trị; Quản trị và Kế toán được sửa số buổi**                                                  | L3-2, D1-06a, D1-01, D2-05                                 |
-| 13  | Lương HLV: **chạy thử song song tháng 1, chính thức từ tháng 2**. Cần Thầy gửi bảng thưởng sĩ số và xác nhận thù lao đang lưu                                | L5-1, L5-2                                                 |
-| 14  | Trợ giảng: **thù lao riêng mỗi buổi; thưởng sĩ số chỉ cho HLV chính**                                                                                        | D3-01b, L5-1                                               |
-| 15  | Tự khớp sao kê ngân hàng: **có, 1 tài khoản** (Thầy gửi dòng tiêu đề cột sao kê)                                                                             | D1-08a, D1-08b                                             |
-| 16  | **"Chờ xếp lớp" chính là danh sách chờ**; bảo lưu là **bản ghi riêng** có ngày bắt đầu và hạn; em đang "tạm nghỉ" **không tự thành bảo lưu**                 | L4-1, L4-3, D2-06, L6                                      |
-| 17  | Bảo lưu làm **tháng 2**; **báo trước 14 ngày, quá hạn mất buổi**                                                                                             | L4-1, L4-2                                                 |
-| 18  | Vai mới: **chưa cần**, quản lý cơ sở kiêm; người duyệt có thể là người viết                                                                                  | Seed quyền D2-01, D2-04, D2-07, D4-02                      |
-| 19  | Trẻ học thử không đăng ký: **ẩn tên sau 365 ngày**                                                                                                           | D2-02a                                                     |
-| 20  | Học viên học 2 lớp cùng lúc: **không có, bỏ phần này**                                                                                                       | D1-10 bỏ                                                   |
-| 21  | Giải đấu nội bộ: **chỉ đăng ký và xuất file TRF** cho phần mềm xếp cặp                                                                                       | D2-10a, D2-10b (rút gọn)                                   |
-| 22  | Nhắc nhân viên chúc sinh nhật: **có, chỉ học viên** (không HLV)                                                                                              | D2-11                                                      |
-| 23  | Khung giáo án theo cấp gắn vào buổi: **chưa cần**                                                                                                            | D3-03 bỏ                                                   |
-| 24  | AI soạn nháp nhận xét tháng: **chưa làm**                                                                                                                    | D3-04b bỏ                                                  |
-| 25  | Trang ai có link là xem được: **mở dần sau 01/01, Thầy duyệt từng trang**                                                                                    | D2-03b, D3-06, D4-01, D4-06, D1-09b                        |
-| 26  | Cổng phụ huynh hiện: **số buổi, lịch, nhận xét tháng đã duyệt; không hiện tiền**                                                                             | D4-03b, D4-02                                              |
-| 27  | Zalo OA: **chưa giao, gửi tay tới khi chốt nền tảng**                                                                                                        | D4-09, D4-10, D4-04, D4-11, D4-12 ra khỏi phạm vi          |
-| 28  | Chứng nhận lên cấp có mã tra cứu: **tên viết tắt, Thầy ký**                                                                                                  | D4-06, D4-07                                               |
-| 29  | Cổng phụ huynh cũ (PR #42): **đóng, làm lại theo thiết kế mới**                                                                                              | D4-01a, D4-01b                                             |
+| #   | Quyết định                                                                                                                                                                                                                                       | Tác động                                                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| 1   | **L1** (hôm nay, lịch nghỉ, hoãn/hủy buổi, đã code) gộp **muộn nhất 21/12** (cửa sổ 18–21/12) để lên production lượt 22/12, trước tập huấn 25/12; nút hoãn/hủy và lịch nghỉ **mở từ 01/01**. Ngoại lệ có chủ đích của luật chờ sau 31/12         | L1, L1-KH, N-03, N-04 (rebase), D3-01a, tập huấn 25/12                             |
+| 2   | Sổ quỹ và thu học phí nhiều đợt **code ngay tháng 12**; **L2-1…L2-3 và L3-1…L3-3 (a, b, c) gộp 02–08/01** (L2-1 muộn nhất 04/01 để lên production 05/01), **L3-4 và L3-5 gộp 09–15/01**; Thầy chốt **số dư cuối ngày 31/12** và nhập trước 08/01 | L2-1…L2-3, L3-1…L3-5, D1-01, D1-06a, D1-09a, D1-04b, D1-07                         |
+| 3   | Mốc chốt một nền tảng: **cuối 3/2027 hoặc sau**                                                                                                                                                                                                  | Phạm vi GĐ4, GĐ5; lịch chấm so sánh                                                |
+| 4   | PR không đụng tiền, số buổi: **trợ lý gộp khi kiểm tra đạt, Thầy duyệt theo đợt**. PR tiền, số buổi, trang công khai luôn chờ Thầy (trang công khai mang nhãn `[chờ Thầy]`)                                                                      | Nhịp gộp mọi PR `[ngay]` và `[chờ Thầy]` (mục 4.4, 4.5)                            |
+| 5   | Lên bản chạy thật **theo lịch cố định mỗi tuần, thứ Ba** (22/12, 29/12, 05/01, 12/01, …), tránh lượt nhập Lark, 25/12 và 31/12                                                                                                                   | Mục 4.5                                                                            |
+| 6   | Sau mỗi giai đoạn **làm liền, chấm so sánh cuối mỗi tháng** (không dừng 2 tuần)                                                                                                                                                                  | Mục 4.7                                                                            |
+| 7   | Bảng chấm so sánh **thêm EzyERP và EzyCRM**, giữ trọng số đề xuất                                                                                                                                                                                | Phụ lục A                                                                          |
+| 8   | EDU-14: **gộp phần còn lại vào kế hoạch mới, đóng PR #61**                                                                                                                                                                                       | Mục 2.3                                                                            |
+| 9   | Gói nhập từ Lark đang nợ dở: **giữ số buổi đã cộng, chỉ ghi "còn nợ", kế toán nhập**                                                                                                                                                             | L3-3b, D1-04b, D1-07                                                               |
+| 10  | Tiền sách 200.000đ: **thu theo gói, kể cả tái tục**; ghi vào `eduNopSach`                                                                                                                                                                        | L3-1, L3-3c                                                                        |
+| 11  | Gói ngoài 3 gói chuẩn (tặng, học bổng, giảm anh em, kèm riêng): **chỉ Quản trị tạo, ghi lý do; khóa giá gõ tay**                                                                                                                                 | L3-1                                                                               |
+| 12  | Sửa sai: **hủy phiếu thu, hủy gói, gộp trùng phụ huynh chỉ Quản trị; Quản trị và Kế toán được sửa số buổi**                                                                                                                                      | L3-2, D1-06a, D1-01, D2-05                                                         |
+| 13  | Lương HLV: **chạy thử song song tháng 1, chính thức từ tháng 2**. Cần Thầy gửi bảng thưởng sĩ số và xác nhận thù lao đang lưu                                                                                                                    | L5-1, L5-2                                                                         |
+| 14  | Trợ giảng: **thù lao riêng mỗi buổi** (cột `eduHoSoGv.thuLaoTroGiang`); **thưởng sĩ số chỉ cho HLV chính**                                                                                                                                       | D3-01b (đi trước L5-1), L5-1                                                       |
+| 15  | Tự khớp sao kê ngân hàng: **có, 1 tài khoản** (Thầy gửi dòng tiêu đề cột sao kê)                                                                                                                                                                 | D1-08a, D1-08b                                                                     |
+| 16  | **"Chờ xếp lớp" chính là danh sách chờ**; bảo lưu là **bản ghi riêng** có ngày bắt đầu và hạn; em đang "tạm nghỉ" **không tự thành bảo lưu**                                                                                                     | L4-1, L4-3, D2-06, L6                                                              |
+| 17  | Bảo lưu làm **tháng 2**; **báo trước 14 ngày, quá hạn mất buổi**                                                                                                                                                                                 | L4-1, L4-2                                                                         |
+| 18  | Vai mới: **chưa cần**, quản lý cơ sở kiêm; người duyệt có thể là người viết                                                                                                                                                                      | Seed quyền D2-01, D2-04, D2-07, D4-02                                              |
+| 19  | Trẻ học thử không đăng ký: **ẩn tên sau 365 ngày**                                                                                                                                                                                               | D2-02a                                                                             |
+| 20  | Học viên học 2 lớp cùng lúc: **không có, bỏ phần này**                                                                                                                                                                                           | D1-10 bỏ                                                                           |
+| 21  | Giải đấu nội bộ: **chỉ đăng ký và xuất file TRF** cho phần mềm xếp cặp                                                                                                                                                                           | D2-10a, D2-10b (rút gọn)                                                           |
+| 22  | Nhắc nhân viên chúc sinh nhật: **có, chỉ học viên** (không HLV)                                                                                                                                                                                  | D2-11                                                                              |
+| 23  | Khung giáo án theo cấp gắn vào buổi: **chưa cần**                                                                                                                                                                                                | D3-03 bỏ                                                                           |
+| 24  | AI soạn nháp nhận xét tháng: **chưa làm**                                                                                                                                                                                                        | D3-04b bỏ                                                                          |
+| 25  | Trang ai có link là xem được: **mở dần sau 01/01, Thầy duyệt từng trang**                                                                                                                                                                        | D2-03b, D2-10a (phần công khai), D3-06, D4-01, D4-03b, D4-05, D4-06, D4-07, D1-09b |
+| 26  | Cổng phụ huynh hiện: **số buổi, lịch, nhận xét tháng đã duyệt; không hiện tiền**                                                                                                                                                                 | D4-03b, D4-02                                                                      |
+| 27  | Zalo OA: **chưa giao, gửi tay tới khi chốt nền tảng**                                                                                                                                                                                            | D4-09, D4-10, D4-04, D4-11, D4-12 ra khỏi phạm vi                                  |
+| 28  | Chứng nhận lên cấp có mã tra cứu: **tên viết tắt, Thầy ký**                                                                                                                                                                                      | D4-06, D4-07                                                                       |
+| 29  | Cổng phụ huynh cũ (PR #42): **đóng, làm lại theo thiết kế mới**                                                                                                                                                                                  | D4-01a, D4-01b                                                                     |
 
 ### 3.2 Mặc định trợ lý tự quyết (đã nằm trong quyết định "Em tự quyết")
 
@@ -281,7 +281,7 @@ Chủ nhân đồng ý **hết 29 đề xuất** (mọi đáp án ⭐). Cột cu
 | C2  | **Bê mã** của 5 app, kể cả mã MIT, hoặc chép chuỗi giao diện và bố cục đặc trưng                                                          | Diff có khối giống hệt nguồn; thiếu NOTICE                                 |
 | C3  | **Kéo vào giấy phép copyleft:** chessground, chessops, stockfish, `@lichess-org/pgn-viewer`, tournament-pairings, asset Lichess (AGPL)    | CI chặn license đỏ; `pnpm-lock.yaml` có tên bị cấm                         |
 | C4  | **Lộ dữ liệu trẻ em:** HLV thấy lớp khác; phụ huynh thấy con nhà khác; tên hay SĐT trong log, web push, MCP, AI, `/api/ext`               | Test phạm vi thiếu ca "đổi id"; web push có `names`                        |
-| C5  | **Làm chậm hoặc hỏng DUO-80:** sửa `import-lark` trong 16–31/12; ghi tiền hoặc buổi gộp vào `main` trước lượt nhập cuối, gây lệch hai lần | PR chạm `server/edu/lark/*` trước 01/01                                    |
+| C5  | **Làm chậm hoặc hỏng DUO-80:** sửa `import-lark` trong 16–31/12; ghi tiền hoặc buổi gộp vào `main` trước lượt nhập cuối, gây lệch hai lần | PR chạm `server/edu/lark/*` trong 16–31/12 (trừ L1-KH gộp trước dry-run)   |
 | C6  | **Hai cách tính cho cùng một con số:** FIFO, "Cần thu", danh sách trạng thái có mặt hoặc vắng                                             | `<= 2` hoặc `['co_mat','hoc_bu']` viết tay; hàm tính kỳ thứ hai            |
 | C7  | **Làm hai lần** với LOPONE-12 (nay là một kế hoạch), PR #61, nocofin                                                                      | Hai bảng gói, hai sổ hủy phiếu, hai hàng đợi gửi phụ huynh                 |
 | C8  | **Sửa số dư ngoài `moveBalance`; sửa hoặc xoá dòng sổ tiền**                                                                              | `updateOne` trên cột tiền hoặc số buổi                                     |
@@ -290,27 +290,28 @@ Chủ nhân đồng ý **hết 29 đề xuất** (mọi đáp án ⭐). Cột cu
 
 ### 4.4 Nhãn Gộp khi
 
-| Nhãn          | Nghĩa                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[ngay]`      | Gộp vào `main` khi QA đạt. Dùng cho PR **chỉ đọc**, PR không ghi tiền và không ghi buổi, PR sửa lỗi                                                                                                                                                                                                                                                                                          |
-| `[sau 31/12]` | PR **ghi tiền** (`eduThanhToan`, `eduGoiHoc`, `eduNopSach`, sổ quỹ, phiếu thu từ đề nghị thu), **ghi buổi** (`soBuoiConLai`, `eduSoDuNhatKy`, `eduDiemDanh`, trạng thái buổi, qua `moveBalance` hoặc `saveAttendanceRow`), migration đổi cấu trúc các bảng đó, hoặc chạm `server/edu/lark/*`. Mở PR nháp, giữ CI xanh, rebase hằng tuần, **chỉ gộp sau lượt nhập Lark cuối ngày 31/12/2026** |
-| `[ngoại lệ]`  | Chỉ L1: gộp 18–23/12 theo quyết định 1. L1 có 3 migration (`eduDiemDanhNhatKy` mới, cột hoãn/hủy của `eduBuoiHoc`, `eduNgayNghi` mới), **không** đổi cấu trúc `eduThanhToan`, `eduGoiHoc`, `eduDiemDanh` và không đổi số dư; nút hoãn/hủy và lịch nghỉ mở từ 01/01                                                                                                                           |
-| `sau Xn`      | Ghi thêm khi PR phụ thuộc PR khác; gộp tuần tự theo thứ tự ở mục 5                                                                                                                                                                                                                                                                                                                           |
+| Nhãn          | Nghĩa                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[ngay]`      | Gộp vào `main` khi QA đạt. Dùng cho PR **chỉ đọc**, PR không ghi tiền và không ghi buổi, PR sửa lỗi; **không** dùng cho trang công khai (nhãn `[chờ Thầy]`)                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `[sau 31/12]` | PR **ghi tiền** (`eduThanhToan`, `eduGoiHoc`, `eduNopSach`, sổ quỹ, phiếu thu từ đề nghị thu), **ghi buổi** (`soBuoiConLai`, `eduSoDuNhatKy`, `eduDiemDanh`, trạng thái buổi, qua `moveBalance` hoặc `saveAttendanceRow`), migration đổi cấu trúc các bảng đó, hoặc chạm `server/edu/lark/*`. Mở PR nháp, giữ CI xanh, rebase hằng tuần, **chỉ gộp sau lượt nhập Lark cuối ngày 31/12/2026**                                                                                                                                                                                       |
+| `[ngoại lệ]`  | Chỉ L1 và L1-KH. **L1:** gộp **muộn nhất 21/12** (cửa sổ 18–21/12) theo quyết định 1, để lên production lượt 22/12; có 3 migration (`eduDiemDanhNhatKy` mới, cột hoãn/hủy của `eduBuoiHoc`, `eduNgayNghi` mới), **không** đổi cấu trúc `eduThanhToan`, `eduGoiHoc`, `eduDiemDanh` và không đổi số dư; nút hoãn/hủy và lịch nghỉ mở từ 01/01. **L1-KH** (có điều kiện): chạm `server/edu/lark/ke-hoach.ts` nên đáng lẽ là `[sau 31/12]`, nhưng chỉ gộp **trước lượt dry-run mà Thầy duyệt bảng lệch** (hạn tạm 12/12, trước cửa sổ cấm 16–31/12); quá mốc đó thì bỏ, không gộp muộn |
+| `[chờ Thầy]`  | PR **trang công khai** (cổng phụ huynh, đăng ký học thử, đăng ký sự kiện công khai, chứng nhận, link thanh toán, BTVN qua link). Trợ lý **không tự gộp** dù kiểm tra đạt: PR gộp khi Thầy duyệt PR (quyết định 4); sau khi gộp trang vẫn **tắt bằng cờ**, chỉ bật khi Thầy duyệt từng trang (T7, quyết định 25). Ghép được với `[sau 31/12]` khi PR cũng ghi tiền (D1-09b). Dùng thay cho `[ngay]` ở các PR này                                                                                                                                                                    |
+| `sau Xn`      | Ghi thêm khi PR phụ thuộc PR khác; gộp tuần tự theo thứ tự ở mục 5                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
-PR phụ thuộc một PR `[sau 31/12]` cũng chờ. PR mà khi làm lại chạm số buổi hoặc điểm danh thì chuyển sang `[sau 31/12]`.
+PR phụ thuộc một PR `[sau 31/12]` cũng chờ. PR mà khi làm lại chạm số buổi hoặc điểm danh thì chuyển sang `[sau 31/12]`. `[ngay]` không bao giờ dùng cho trang công khai.
 
 ### 4.5 Cách gộp và lên production
 
 - **PR không đụng tiền, số buổi** (nhãn `[ngay]`): **trợ lý gộp khi kiểm tra đạt** (CI xanh gồm job Postgres khi chạm dữ liệu, test phạm vi, mô tả PR có mục tác động). **Thầy duyệt theo đợt**: một lần xem cho cả nhóm PR đã gộp trong tuần, qua bản chạy thử, không duyệt từng PR.
-- **PR tiền, số buổi và trang công khai luôn chờ Thầy duyệt** trước khi gộp: gồm mọi PR `[sau 31/12]`, `[ngoại lệ]` và mọi trang công khai (cổng phụ huynh, đăng ký học thử, tra chứng nhận, link thanh toán, BTVN qua link).
-- **Gộp vào `main` khác với lên production.** Repo chỉ có CI `ds-check.yml`, không tự triển khai. **Lên production theo lịch cố định mỗi tuần** (đề xuất thứ Ba, COS chốt ngày), gom mọi PR đã gộp trong tuần. **Tránh** ngày chạy lượt nhập Lark, ngày 25/12 và ngày 31/12; lượt gần các ngày đó dời sang ngày làm việc kế tiếp.
+- **PR tiền, số buổi và trang công khai luôn chờ Thầy duyệt** trước khi gộp: gồm mọi PR `[sau 31/12]`, `[ngoại lệ]` và mọi PR `[chờ Thầy]` (cổng phụ huynh, đăng ký học thử, tra chứng nhận, link thanh toán, BTVN qua link). Duyệt PR để được gộp vào `main` (cờ tắt) khác với duyệt trang để được bật cờ (T7).
+- **Gộp vào `main` khác với lên production.** Repo chỉ có CI `ds-check.yml`, không tự triển khai. **Lên production thứ Ba hằng tuần** (15/12, 22/12, 29/12, 05/01, 12/01, 19/01, …), gom mọi PR đã gộp trước lượt đó; PR kịp một lượt thứ Ba nếu gộp muộn nhất hết thứ Hai. Hạn cứng: **L1 gộp muộn nhất 21/12** (lên 22/12, trước tập huấn 25/12); D3-01a gộp muộn nhất 28/12 (lên 29/12, trước 01/01); **L2-1 gộp muộn nhất 04/01** (lên 05/01, để Thầy nhập số dư đầu quỹ trước 08/01). **Tránh** ngày chạy lượt nhập Lark, ngày 25/12 và ngày 31/12; lượt gần các ngày đó dời sang ngày làm việc kế tiếp.
 - Ngoại lệ ngoài lịch: sửa lỗi nghiêm trọng, do COS và Thầy chấp thuận từng lần.
 - **Mọi trang công khai bật bằng biến môi trường, mặc định tắt; mở dần sau 01/01, Thầy duyệt từng trang** (quyết định 25). Cổng phụ huynh chỉ mở sau khi D1-12 rà xong các số điện thoại dùng chung.
 - Số migration và `BACKUP_VERSION` **lấy lúc gộp**, gộp tuần tự, mỗi PR rebase và chạy lại job Postgres.
 
 ### 4.6 Hai luồng song song
 
-- **Luồng Tiền:** L2, L3, D1-01, D1-06a, D1-09a, D1-08, L5, D3-01b, L4, D1-09b. Mọi PR ghi tiền hoặc số buổi theo hồ sơ học viên.
+- **Luồng Tiền:** L2, L3, D1-01, D1-06a, D1-09a, D1-08, D3-01b (đi trước L5), L5, L4, D1-09b. Mọi PR ghi tiền hoặc số buổi theo hồ sơ học viên.
 - **Luồng Còn lại:** tài liệu, Đợt 0, L1, báo cáo, tuyển sinh, chăm sóc, HLV, phụ huynh.
 - Hai luồng code song song, nhưng **gộp tuần tự một PR một lần** theo thứ tự ở mục 5, để tránh đụng nhau ở `BACKUP_VERSION`, seed quyền và `record-access.ts`. Hai luồng là mặc định của trợ lý; ba luồng trở lên không dùng.
 - Cột "Luồng" ở mỗi hạng mục và bảng thứ tự PR ở mục 5 cho biết ai làm gì.
@@ -319,15 +320,16 @@ PR phụ thuộc một PR `[sau 31/12]` cũng chờ. PR mà khi làm lại chạ
 
 - **Cuối mỗi tháng** (31/01, 28/02, 31/03, rồi mỗi tháng nếu chưa chốt) viết biên bản `docs/plans/YYYY-MM-DD-ket-qua-so-sanh-thang-<n>.md`, tiếng Việt, gồm: danh sách PR đã gộp trong tháng; số đo kịch bản; bảng điểm 9 tiêu chí × 8 nền tảng (Phụ lục A.2); các ô Phụ lục A đã đổi, kèm bằng chứng; ý kiến người thử; quyết định của Thầy (đi tiếp, sửa hướng, dừng mảng đó).
 - **Quy tắc công bằng:** chạy cùng kịch bản trên các nền tảng có tính năng tương ứng; ở nền tảng khác chỉ dùng dữ liệu mẫu hoặc dữ liệu sẵn có của nền tảng đó, **không đưa dữ liệu thật của trẻ sang app khác**; tiêu chí 2 chấm cho NocoEdu và dsc-club trên cùng bảng lệch của DUO-80; Ops điền các ô "?" ở Phụ lục A trước khi chấm tiêu chí 3 và 4.
+- **Quy tắc đo theo lịch production:** biên bản tháng chỉ đo PR đã lên production trước ngày chốt tháng (thứ Ba hằng tuần, mục 4.5); số đo của PR gộp sau lượt production cuối tháng chuyển sang biên bản tháng kế.
 - **Kịch bản đo theo tháng:**
 
-| Biên bản              | Ai thử                                                        | Kịch bản đo chính                                                                                                                                                                                                 | Tiêu chí      |
-| --------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| Tháng 1 (31/01)       | Thầy, Kế toán, 1 QLCS                                         | Bảng lệch số dư buổi của DUO-80; tổng thu theo tháng khớp sổ quỹ; báo phí 30 HV (D1-11); đối chiếu KPI với dashboard Lark (D1-03a); thu nhiều đợt đúng U1; điểm danh trên điện thoại từ 01/01                     | 1, 2, 4, 7    |
-| Tháng 2 (28/02)       | QLCS 1–2 cơ sở                                                | 20 lead thật qua form: thời gian tới cuộc gọi đầu, % việc trong SLA (D2-13), tỉ lệ hẹn → đến → đăng ký (D2-02b), liên hệ trùng sinh ra (phải bằng 0); lương tháng 1 chạy thử so với bảng tay; bảo lưu một ca thật | 1, 3, 5       |
-| Tháng 3 (31/03)       | 2–3 HLV (có 1 lần dạy thay), COS Đào tạo                      | Điểm danh và nhận xét một lớp 12 HV trên điện thoại 390 px: thời gian, số chạm, tràn ngang; một buổi dạy thay không cần QLCS điểm danh hộ; in một phiếu bài tập                                                   | 1, 5          |
-| Tháng 4 (nếu làm GĐ5) | Thầy, 3–5 phụ huynh tình nguyện (có đồng ý), Ops kiểm bảo mật | Phụ huynh xem số buổi ≤ 3 chạm; tỉ lệ mở link; checklist 8 mục bảo vệ dữ liệu; thử tay đổi id, dùng token hết hạn, gửi dồn                                                                                        | 1, 3, 5       |
-| Mọi tháng             | Dev, Ops                                                      | CI xanh; thời gian làm một PR nhỏ có test; sự cố trong 30 ngày; RAM/CPU VPS; số commit                                                                                                                            | 4, 6, 7, 8, 9 |
+| Biên bản              | Ai thử                                                        | Kịch bản đo chính                                                                                                                                                                                                                                                                                                                                                                                                                      | Tiêu chí      |
+| --------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Tháng 1 (31/01)       | Thầy, Kế toán, 1 QLCS                                         | Bảng lệch số dư buổi của DUO-80; tổng thu theo tháng khớp sổ quỹ; báo phí 30 HV (D1-11); đối chiếu KPI với dashboard Lark (D1-03a); thu nhiều đợt đúng U1; điểm danh trên điện thoại từ 01/01; dự báo hết buổi (D1-07) khớp bảng tay cho 20 HV                                                                                                                                                                                         | 1, 2, 4, 7    |
+| Tháng 2 (28/02)       | QLCS 1–2 cơ sở                                                | Chỉ đo PR đã lên production trước 28/02 (lượt 16/02 và 23/02): 20 lead thật qua form (D2-03a/b, sau khi Thầy duyệt trang), thời gian tới cuộc gọi đầu, liên hệ trùng sinh ra (phải bằng 0); lương tháng 1 chạy thử so với bảng tay; bảo lưu một ca thật (L4-1). **Chưa đo ở tháng này:** % việc trong SLA (D2-13, lên 23/02, mới vài ngày dữ liệu) và tỉ lệ hẹn → đến → đăng ký (D2-02a/b, lên 02/03); hai số này vào biên bản tháng 3 | 1, 3, 5       |
+| Tháng 3 (31/03)       | 2–3 HLV (có 1 lần dạy thay), COS Đào tạo, QLCS                | Điểm danh và nhận xét một lớp 12 HV trên điện thoại 390 px: thời gian, số chạm, tràn ngang; một buổi dạy thay không cần QLCS điểm danh hộ; in một phiếu bài tập; **chuyển từ tháng 2:** % việc chăm sóc trong SLA (D2-13, sau 4 tuần chạy thật) và tỉ lệ hẹn → đến → đăng ký (D2-02b)                                                                                                                                                  | 1, 3, 5       |
+| Tháng 4 (nếu làm GĐ5) | Thầy, 3–5 phụ huynh tình nguyện (có đồng ý), Ops kiểm bảo mật | Phụ huynh xem số buổi ≤ 3 chạm; tỉ lệ mở link; checklist 8 mục bảo vệ dữ liệu; thử tay đổi id, dùng token hết hạn, gửi dồn                                                                                                                                                                                                                                                                                                             | 1, 3, 5       |
+| Mọi tháng             | Dev, Ops                                                      | CI xanh; thời gian làm một PR nhỏ có test; sự cố trong 30 ngày; RAM/CPU VPS; số commit                                                                                                                                                                                                                                                                                                                                                 | 4, 6, 7, 8, 9 |
 
 ---
 
@@ -335,102 +337,107 @@ PR phụ thuộc một PR `[sau 31/12]` cũng chờ. PR mà khi làm lại chạ
 
 **Cách đọc.** Cỡ: S một route hoặc một màn, không bảng mới hoặc chỉ thêm cột; M 1–2 bảng hoặc thay đổi cắt ngang vừa phải; L nhiều bảng, bề mặt công khai hoặc đổi phạm vi dữ liệu. Mốc ngày là **dự kiến**, tính từ 09/12/2026; sai lệch được cập nhật trong biên bản tháng. Lịch lên production: mục 4.5.
 
-| Giai đoạn | Thời gian                                                | Nội dung chính                                                                                    | Điều kiện kết thúc                               |
-| --------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| GĐ0       | 09–15/12                                                 | Dọn nền: tài liệu, Đợt 0 (N-01…N-04), L1 mở PR và rebase                                          | Đợt 0 gộp; L1 qua QA lại                         |
-| GĐ1       | 16–31/12                                                 | L1 gộp 18–23/12; đổi GV; báo cáo chỉ đọc; **code luồng Tiền** (PR nháp `[sau 31/12]`)             | L1 trên production trước 25/12; PR tiền sẵn sàng |
-| GĐ2       | 02/01 – cuối 01/2027 (đối soát sao kê kéo sang đầu 02)   | Gộp luồng Tiền: sổ quỹ, thu học phí, điều chỉnh, hủy gói, đề nghị thu, lương HLV; báo cáo học phí | Sổ quỹ chạy thật từ 01/01; biên bản tháng 1      |
-| GĐ3       | Tháng 2/2027                                             | Tuyển sinh, chăm sóc, bảo lưu, học thử, sự kiện                                                   | Biên bản tháng 2                                 |
-| GĐ4       | Tháng 3/2027                                             | HLV: "Hôm nay của tôi", kỳ nhận xét, thư viện bài tập, in phiếu                                   | Biên bản tháng 3                                 |
-| GĐ5       | Tháng 3–4/2027, **chỉ khi còn trước ngày chốt nền tảng** | Phụ huynh: nhận xét tháng, cổng, đồng ý trực tuyến, gia hạn, chứng nhận                           | Biên bản tháng 4 hoặc quyết định chốt            |
+| Giai đoạn | Thời gian                                                                                       | Nội dung chính                                                                                                                | Điều kiện kết thúc                                      |
+| --------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| GĐ0       | 09–17/12                                                                                        | Dọn nền: tài liệu, Đợt 0 (N-01…N-04), L1 mở PR và rebase; bản thử L1 16–17/12                                                 | Đợt 0 gộp (N-02 xong 17/12); L1 qua QA lại              |
+| GĐ1       | 18–31/12                                                                                        | L1 gộp 18–21/12 (lên production 22/12); đổi GV; báo cáo chỉ đọc; **code luồng Tiền** (PR nháp `[sau 31/12]`)                  | L1 trên production 22/12, trước 25/12; PR tiền sẵn sàng |
+| GĐ2       | 02/01 – 13/02/2027 (phần chính tới 30/01; D1-09a và đối soát sao kê D1-08a/b kéo sang 03–13/02) | Gộp luồng Tiền: sổ quỹ, thu học phí, điều chỉnh, hủy gói, trợ giảng, lương HLV, đề nghị thu, đối soát sao kê; báo cáo học phí | Sổ quỹ chạy thật từ 01/01; biên bản tháng 1 (31/01)     |
+| GĐ3       | Tháng 2/2027                                                                                    | Tuyển sinh, chăm sóc, bảo lưu, học thử, sự kiện                                                                               | Biên bản tháng 2                                        |
+| GĐ4       | Tháng 3/2027                                                                                    | HLV: "Hôm nay của tôi", kỳ nhận xét, thư viện bài tập, in phiếu                                                               | Biên bản tháng 3                                        |
+| GĐ5       | Tháng 3–4/2027, **chỉ khi còn trước ngày chốt nền tảng**                                        | Phụ huynh: nhận xét tháng, cổng, đồng ý trực tuyến, gia hạn, chứng nhận                                                       | Biên bản tháng 4 hoặc quyết định chốt                   |
 
 ### 5.1 Thứ tự PR luồng Tiền (gộp theo thứ tự này)
 
-| Thứ tự | PR                                                            | Gộp khi       | Mốc gộp                                          | Phụ thuộc                |
-| ------ | ------------------------------------------------------------- | ------------- | ------------------------------------------------ | ------------------------ |
-| 1      | L2-1 Sổ quỹ: quỹ, ngày bắt đầu sổ, phiếu thu tự sinh, nhập bù | `[sau 31/12]` | code 10–31/12; gộp 02–05/01                      | sau 31/12                |
-| 2      | L2-2 Sổ quỹ: phiếu chi, chuyển quỹ, hủy bút toán              | `[sau 31/12]` | code tháng 12; gộp 05–07/01                      | sau L2-1                 |
-| 3      | L2-3 Sổ quỹ: khóa sổ tháng, báo cáo thu-chi, CSV đối chiếu    | `[sau 31/12]` | code tháng 12; gộp 07–08/01                      | sau L2-2                 |
-| 4      | L3-1 Bảng giá `eduBangGia` và gói ngoài bảng                  | `[sau 31/12]` | code từ 14/12; gộp 09–12/01                      | sau L2-3                 |
-| 5      | L3-2 Số phiếu thu, hủy phiếu, `ACTIVE_PAYMENT`                | `[sau 31/12]` | code tháng 12; gộp 12–14/01                      | sau L3-1                 |
-| 6      | L3-3 Thu nhiều đợt, "chờ cộng", nợ, tiền sách, nhập "còn nợ"  | `[sau 31/12]` | code tháng 12; gộp 14–16/01                      | sau L3-2                 |
-| 7      | L3-4 Gói 40, quà gắn gói, miễn sách                           | `[sau 31/12]` | gộp 16–19/01                                     | sau L3-3                 |
-| 8      | L3-5 Biên nhận 80 mm và A5, tiền bằng chữ                     | `[sau 31/12]` | gộp 19–21/01                                     | sau L3-3                 |
-| 9      | D1-01 Điều chỉnh số buổi có lý do, đảo bằng dòng ngược dấu    | `[sau 31/12]` | code tháng 12; gộp 21–23/01                      | sau L1; sau L3           |
-| 10     | D1-06a Hủy gói bán nhầm                                       | `[sau 31/12]` | gộp 23–26/01                                     | sau L3-2, L3-3           |
-| 11     | L5-1 Công HLV tính từ buổi đã dạy                             | `[sau 31/12]` | gộp 26–28/01                                     | sau L2-2, D3-01a; cần T3 |
-| 12     | L5-2 Kỳ lương, thưởng sĩ số, khóa kỳ, chi lương               | `[sau 31/12]` | gộp 28–30/01; thử tháng 1, chính thức từ tháng 2 | sau L5-1; cần T2         |
-| 13     | D1-09a Phiếu đề nghị thu nội bộ                               | `[sau 31/12]` | gộp 30/01–03/02                                  | sau L3-3                 |
-| 14     | D3-01b Trợ giảng, đồng dạy, tra cứu giờ dạy                   | `[ngay]`      | gộp 03/02                                        | sau D3-01a, L5-1         |
-| 15     | D1-08a Đối soát sao kê: nhập và danh sách                     | `[sau 31/12]` | 04–10/02 (kéo sang đầu tháng 2)                  | sau L3-3; cần T4         |
-| 16     | D1-08b Đối soát sao kê: khớp và xác nhận                      | `[sau 31/12]` | 10–13/02                                         | sau D1-08a, D1-09a       |
-| 17     | L4-1 Bảo lưu theo số buổi (bản ghi riêng)                     | `[sau 31/12]` | 10–17/02                                         | sau D2-06, L3-3          |
-| 18     | L4-2 Nghỉ hẳn có xem trước                                    | `[sau 31/12]` | 17–19/02                                         | sau L4-1                 |
-| 19     | L4-3 Danh sách chờ (`cho_xep_lop`) và xếp lớp                 | `[sau 31/12]` | 19–24/02                                         | sau L4-2, D2-03a         |
+| Thứ tự | PR                                                             | Gộp khi       | Mốc gộp                                                             | Phụ thuộc                        |
+| ------ | -------------------------------------------------------------- | ------------- | ------------------------------------------------------------------- | -------------------------------- |
+| 1      | L2-1 Sổ quỹ: quỹ, ngày bắt đầu sổ, phiếu thu tự sinh, nhập bù  | `[sau 31/12]` | code 10–31/12; gộp 02–04/01 (muộn nhất 04/01, lên production 05/01) | sau 31/12                        |
+| 2      | L2-2 Sổ quỹ: phiếu chi, chuyển quỹ, hủy bút toán               | `[sau 31/12]` | code tháng 12; gộp 04–05/01                                         | sau L2-1                         |
+| 3      | L2-3 Sổ quỹ: khóa sổ tháng, báo cáo thu-chi, CSV đối chiếu     | `[sau 31/12]` | code tháng 12; gộp 05–06/01                                         | sau L2-2                         |
+| 4      | L3-1 Bảng giá `eduBangGia` và gói ngoài bảng                   | `[sau 31/12]` | code từ 14/12; gộp 06/01                                            | sau L2-3                         |
+| 5      | L3-2 Số phiếu thu, hủy phiếu, `ACTIVE_PAYMENT`                 | `[sau 31/12]` | code tháng 12; gộp 06–07/01                                         | sau L3-1                         |
+| 6      | L3-3a Thu nhiều đợt và "chờ cộng" (service `thuDot`)           | `[sau 31/12]` | code tháng 12; gộp 07/01                                            | sau L3-2                         |
+| 7      | L3-3b Nợ, danh sách nợ, nhập "còn nợ" cho gói Lark             | `[sau 31/12]` | code tháng 12; gộp 07–08/01                                         | sau L3-3a                        |
+| 8      | L3-3c Tiền sách vào `eduNopSach`                               | `[sau 31/12]` | code tháng 12; gộp 08/01                                            | sau L3-3a                        |
+| 9      | L3-4 Gói 40, quà gắn gói, miễn sách                            | `[sau 31/12]` | gộp 09–12/01                                                        | sau L3-3a                        |
+| 10     | L3-5 Biên nhận 80 mm và A5, tiền bằng chữ                      | `[sau 31/12]` | gộp 12–15/01                                                        | sau L3-3c                        |
+| 11     | D3-01b Trợ giảng, thù lao trợ giảng, đồng dạy, tra cứu giờ dạy | `[sau 31/12]` | gộp 20–21/01 (đi trước L5-1)                                        | sau D3-01a; cần T3               |
+| 12     | D1-01 Điều chỉnh số buổi có lý do, đảo bằng dòng ngược dấu     | `[sau 31/12]` | code tháng 12; gộp 21–23/01                                         | sau L1; sau L3                   |
+| 13     | D1-06a Hủy gói bán nhầm                                        | `[sau 31/12]` | gộp 23–26/01                                                        | sau L3-2, L3-3a, L3-3b           |
+| 14     | L5-1 Công HLV tính từ buổi đã dạy                              | `[sau 31/12]` | gộp 26–28/01                                                        | sau L2-2, D3-01a, D3-01b; cần T3 |
+| 15     | L5-2 Kỳ lương, thưởng sĩ số, khóa kỳ, chi lương                | `[sau 31/12]` | gộp 28–30/01; thử tháng 1, chính thức từ tháng 2                    | sau L5-1; cần T2                 |
+| 16     | D1-09a Phiếu đề nghị thu nội bộ                                | `[sau 31/12]` | gộp 30/01–03/02                                                     | sau L3-3a                        |
+| 17     | D1-08a Đối soát sao kê: nhập và danh sách                      | `[sau 31/12]` | 04–10/02 (kéo sang đầu tháng 2)                                     | sau L3-3a; cần T4                |
+| 18     | D1-08b Đối soát sao kê: khớp và xác nhận                       | `[sau 31/12]` | 10–13/02                                                            | sau D1-08a, D1-09a               |
+| 19     | L4-1 Bảo lưu theo số buổi (bản ghi riêng)                      | `[sau 31/12]` | 10–17/02                                                            | sau D2-06, L3-3a, L3-3b          |
+| 20     | L4-2 Nghỉ hẳn có xem trước                                     | `[sau 31/12]` | 17–19/02                                                            | sau L4-1                         |
+| 21     | L4-3 Danh sách chờ (`cho_xep_lop`) và xếp lớp                  | `[sau 31/12]` | 19–24/02                                                            | sau L4-2, D2-03a                 |
+
+Hạn cứng: L2-1 gộp muộn nhất 04/01 để lên lượt production 05/01, Thầy nhập số dư đầu quỹ trước 08/01. D3-01b đứng trước L5-1 vì L5-1 đọc vai chính/trợ giảng và thù lao trợ giảng từ đó (lần chạy thử lương tháng 1 cần cả hai).
 
 ### 5.2 Thứ tự PR luồng Còn lại (gộp theo thứ tự này)
 
-| Thứ tự | PR                                                              | Gộp khi       | Mốc gộp                                                                         | Phụ thuộc                             |
-| ------ | --------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------- | ------------------------------------- |
-| 1      | T-00 Tài liệu: kế hoạch hợp nhất và hai kế hoạch LOPONE-12      | `[ngay]`      | 09–11/12 (PR #74)                                                               | —                                     |
-| 2      | N-04 Sửa lỗi tuyển sinh và nhắc việc đang chạy                  | `[ngay]`      | 10–11/12                                                                        | làm từ `main`; L1 rebase sau          |
-| 3      | N-03 Sửa lỗi nhỏ của màn HLV                                    | `[ngay]`      | 11–14/12; lên production trước 25/12                                            | làm từ `main`; L1 rebase sau          |
-| 4      | N-01 Test chặn: bảng sao lưu, thứ tự FK, dọn liên hệ            | `[ngay]`      | 14–16/12                                                                        | —                                     |
-| 5      | N-02 Danh sách chặn MCP cho bảng nhạy cảm                       | `[ngay]`      | 16–17/12                                                                        | —                                     |
-| 6      | L1 Hôm nay, lịch nghỉ, hoãn/hủy buổi                            | `[ngoại lệ]`  | mở PR và rebase 10–15/12; bản thử 16–17/12; gộp 18–23/12; nút hoãn/hủy mở 01/01 | sau N-03, N-04                        |
-| 7      | D3-01a Đổi GV chính và quyền dạy thay hẹp                       | `[ngay]`      | 17–23/12; lên production trước 01/01                                            | sau L1                                |
-| 8      | D1-12 Dữ liệu cần hoàn thiện                                    | `[ngay]`      | 18–28/12                                                                        | sau L1 (ô đếm vào `/trangChu/homNay`) |
-| 9      | D1-03a KPI giữ chân theo tháng                                  | `[ngay]`      | 18–30/12                                                                        | —                                     |
-| 10     | D1-04a Phân bổ FIFO theo lô cho toàn CLB (nền)                  | `[ngay]`      | 02–09/01 (dời từ tháng 12)                                                      | —                                     |
-| 11     | D1-11 Phiếu báo hàng loạt từ tab Cần thu                        | `[ngay]`      | 09–13/01 (dời từ tháng 12)                                                      | —                                     |
-| 12     | D1-03b Tỉ lệ tái tục                                            | `[ngay]`      | 12–16/01 (dời từ tháng 12)                                                      | sau D1-04a, D1-03a                    |
-| 13     | D1-04b Doanh thu ghi nhận theo buổi, học phí thu trước chưa dạy | `[ngay]`      | 19–23/01                                                                        | sau D1-04a, L3-3                      |
-| 14     | D1-07 Dự báo thu và ngày dự kiến hết buổi                       | `[ngay]`      | 23–30/01                                                                        | sau L1, L3-1, L3-3                    |
-| 15     | D2-00 Dọn nền tuyển sinh                                        | `[ngay]`      | 01–05/02                                                                        | —                                     |
-| 16     | D2-01 Nhật ký tương tác chăm sóc                                | `[ngay]`      | 02–10/02                                                                        | sau D2-00                             |
-| 17     | D2-06 Lý do nghỉ, lịch sử trạng thái, win-back                  | `[sau 31/12]` | 03–10/02                                                                        | sau D2-01                             |
-| 18     | D2-03a Cổng tiếp nhận đăng ký (gồm L6)                          | `[ngay]`      | 08–13/02                                                                        | sau D2-01                             |
-| 19     | D2-02a Hẹn học thử và chuyển liên hệ thành học viên             | `[sau 31/12]` | 17–24/02                                                                        | sau D2-06, L4-1, L1                   |
-| 20     | D2-02b Lịch học thử và báo cáo phễu                             | `[sau 31/12]` | 24–28/02                                                                        | sau D2-02a                            |
-| 21     | D2-04 Hàng đợi chăm sóc "Hôm nay" có SLA                        | `[ngay]`      | 10–20/02                                                                        | sau D2-01                             |
-| 22     | D2-07 Phản ánh, khiếu nại có SLA                                | `[ngay]`      | 10–17/02                                                                        | sau D2-01                             |
-| 23     | D2-08 Luật nhắc cấu hình được                                   | `[ngay]`      | 12–17/02                                                                        | gộp với bot DUO-80 đợt 2              |
-| 24     | D2-12 Hồ sơ phụ huynh 360° và điểm rủi ro                       | `[ngay]`      | 15–20/02                                                                        | sau D2-01                             |
-| 25     | D2-13 KPI chăm sóc 8 tuần                                       | `[ngay]`      | 20–26/02                                                                        | sau D2-04, D2-07                      |
-| 26     | D2-09 Quy kết nguồn marketing                                   | `[sau 31/12]` | 25–28/02                                                                        | sau D2-02b, L2-2                      |
-| 27     | D2-05 Gộp trùng phụ huynh                                       | `[sau 31/12]` | 22–28/02                                                                        | sau D2-01                             |
-| 28     | D2-10a Sự kiện: đăng ký có sức chứa, check-in                   | `[ngay]`      | 15–24/02                                                                        | sau D2-01, D2-03a                     |
-| 29     | D2-10b Xuất file TRF cho giải đấu                               | `[ngay]`      | 24–26/02                                                                        | sau D2-10a                            |
-| 30     | D2-11 Nhắc sinh nhật học viên cho nhân viên                     | `[ngay]`      | 17–19/02                                                                        | sau D2-08                             |
-| 31     | D2-03b Trang đăng ký công khai (cờ tắt)                         | `[ngay]`      | 13–17/02; mở khi Thầy duyệt (T7)                                                | sau D2-03a                            |
-| 32     | L7 "Hôm nay của tôi" cho HLV (gồm D3-02)                        | `[sau 31/12]` | 02–15/03                                                                        | sau L5-2, D3-01a                      |
-| 33     | D3-04a Quy ước kỳ nhận xét và ngữ cảnh đã lọc                   | `[ngay]`      | 02–06/03                                                                        | —                                     |
-| 34     | D3-05a Thư viện bài tập cờ: máy chủ                             | `[ngay]`      | 03–12/03                                                                        | —                                     |
-| 35     | D3-05b Thư viện bài tập cờ: trình soạn                          | `[ngay]`      | 10–20/03                                                                        | sau D3-05a                            |
-| 36     | D3-07 In phiếu bài tập A4                                       | `[ngay]`      | 18–24/03                                                                        | sau D3-05b                            |
-| 37     | D4-02 Phát hành nhận xét tháng                                  | `[ngay]`      | 03/2027 (được làm sớm)                                                          | —                                     |
-| 38     | D4-03a Tách dựng hồ sơ và phân bổ thành service dùng chung      | `[ngay]`      | 03/2027                                                                         | sau D1-04a                            |
-| 39     | D4-01a Cổng phụ huynh nền: máy chủ và test                      | `[ngay]`      | 03–04/2027; cờ tắt                                                              | sau N-01                              |
-| 40     | D4-01b Cổng phụ huynh nền: giao diện                            | `[ngay]`      | 03–04/2027; cờ tắt                                                              | sau D4-01a                            |
-| 41     | D4-03b Nội dung cổng phụ huynh (không tiền)                     | `[ngay]`      | 04/2027; cờ tắt                                                                 | sau D4-01b, D4-02, D4-03a             |
-| 42     | D4-07 Đồng ý trực tuyến trong cổng                              | `[ngay]`      | 04/2027                                                                         | sau D4-01b                            |
-| 43     | D4-05 Yêu cầu gia hạn từ phụ huynh                              | `[ngay]`      | 04/2027                                                                         | sau D4-03b                            |
-| 44     | D4-06 Chứng nhận lên cấp có mã tra cứu                          | `[ngay]`      | 04/2027; cờ tắt                                                                 | sau D4-07                             |
+| Thứ tự | PR                                                                     | Gộp khi       | Mốc gộp                                                                                                                 | Phụ thuộc                             |
+| ------ | ---------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 1      | T-00 Tài liệu: kế hoạch hợp nhất và hai kế hoạch LOPONE-12             | `[ngay]`      | 09–11/12 (PR #74)                                                                                                       | —                                     |
+| 2      | N-04 Sửa lỗi tuyển sinh và nhắc việc đang chạy                         | `[ngay]`      | 10–11/12                                                                                                                | làm từ `main`; L1 rebase sau          |
+| 3      | N-03 Sửa lỗi nhỏ của màn HLV                                           | `[ngay]`      | 11–14/12; lên production trước 25/12                                                                                    | làm từ `main`; L1 rebase sau          |
+| 4      | N-01 Test chặn: bảng sao lưu, thứ tự FK, dọn liên hệ                   | `[ngay]`      | 14–16/12                                                                                                                | —                                     |
+| 5      | N-02 Danh sách chặn MCP cho bảng nhạy cảm                              | `[ngay]`      | 16–17/12                                                                                                                | —                                     |
+| 6      | L1 Hôm nay, lịch nghỉ, hoãn/hủy buổi                                   | `[ngoại lệ]`  | mở PR và rebase 10–15/12; bản thử 16–17/12; gộp 18–21/12 (muộn nhất 21/12, lên production 22/12); nút hoãn/hủy mở 01/01 | sau N-03, N-04                        |
+| 7      | D3-01a Đổi GV chính và quyền dạy thay hẹp                              | `[ngay]`      | code 17–21/12; gộp 22–23/12 (muộn nhất 28/12, lên production 29/12)                                                     | sau L1 (đã gộp)                       |
+| 8      | D1-12 Dữ liệu cần hoàn thiện                                           | `[ngay]`      | code từ 18/12; gộp 23–26/12                                                                                             | sau L1 (ô đếm vào `/trangChu/homNay`) |
+| 9      | D1-03a KPI giữ chân theo tháng                                         | `[ngay]`      | code từ 18/12; gộp 26–28/12 (lên production 29/12)                                                                      | —                                     |
+| 10     | D1-04a Phân bổ FIFO theo lô cho toàn CLB (nền)                         | `[ngay]`      | 02–09/01 (dời từ tháng 12)                                                                                              | —                                     |
+| 11     | D1-11 Phiếu báo hàng loạt từ tab Cần thu                               | `[ngay]`      | 09–13/01 (dời từ tháng 12)                                                                                              | —                                     |
+| 12     | D1-03b Tỉ lệ tái tục                                                   | `[ngay]`      | 12–16/01 (dời từ tháng 12)                                                                                              | sau D1-04a, D1-03a                    |
+| 13     | D1-04b Doanh thu ghi nhận theo buổi, học phí thu trước chưa dạy        | `[ngay]`      | 19–23/01                                                                                                                | sau D1-04a, L3-3a                     |
+| 14     | D1-07 Dự báo thu và ngày dự kiến hết buổi                              | `[ngay]`      | 23–25/01 (lên production 26/01, kịp biên bản tháng 1)                                                                   | sau L1, L3-1, L3-3a, L3-3b            |
+| 15     | D2-00 Dọn nền tuyển sinh                                               | `[ngay]`      | 01–03/02                                                                                                                | —                                     |
+| 16     | D2-01 Nhật ký tương tác chăm sóc                                       | `[ngay]`      | 03–05/02                                                                                                                | sau D2-00                             |
+| 17     | D2-06 Lý do nghỉ, lịch sử trạng thái, win-back                         | `[sau 31/12]` | 05–09/02                                                                                                                | sau D2-01                             |
+| 18     | D2-03a Cổng tiếp nhận đăng ký (gồm L6)                                 | `[ngay]`      | 09–11/02                                                                                                                | sau D2-01                             |
+| 19     | D2-03b Trang đăng ký công khai (cờ tắt)                                | `[chờ Thầy]`  | 11–13/02; gộp khi Thầy duyệt PR; mở trang khi Thầy duyệt trang (T7)                                                     | sau D2-03a                            |
+| 20     | D2-04a Hàng đợi chăm sóc "Hôm nay": luật SLA và route                  | `[ngay]`      | 13–15/02                                                                                                                | sau D2-01                             |
+| 21     | D2-07 Phản ánh, khiếu nại có SLA                                       | `[ngay]`      | 15–16/02                                                                                                                | sau D2-01                             |
+| 22     | D2-08 Luật nhắc cấu hình được                                          | `[ngay]`      | 16–17/02                                                                                                                | gộp với bot DUO-80 đợt 2              |
+| 23     | D2-04b Hàng đợi chăm sóc "Hôm nay": trang `/cham-soc`                  | `[ngay]`      | 17–19/02                                                                                                                | sau D2-04a                            |
+| 24     | D2-12 Hồ sơ phụ huynh 360° và điểm rủi ro                              | `[ngay]`      | 19–21/02                                                                                                                | sau D2-01, D2-04a, D2-07              |
+| 25     | D2-13 KPI chăm sóc 8 tuần                                              | `[ngay]`      | 20–22/02 (kịp lượt production 23/02)                                                                                    | sau D2-04a, D2-06, D2-07              |
+| 26     | D2-02a Hẹn học thử và chuyển liên hệ thành học viên                    | `[sau 31/12]` | 21–24/02                                                                                                                | sau D2-06, L4-1, L1                   |
+| 27     | D2-11 Nhắc sinh nhật học viên cho nhân viên                            | `[ngay]`      | 22–23/02                                                                                                                | sau D2-08                             |
+| 28     | D2-10a Sự kiện: đăng ký có sức chứa, check-in (phần đăng ký công khai) | `[chờ Thầy]`  | 23–25/02; gộp khi Thầy duyệt PR                                                                                         | sau D2-01, D2-03a                     |
+| 29     | D2-02b Lịch học thử và báo cáo phễu                                    | `[sau 31/12]` | 24–26/02                                                                                                                | sau D2-02a                            |
+| 30     | D2-10b Xuất file TRF cho giải đấu                                      | `[ngay]`      | 25–26/02                                                                                                                | sau D2-10a                            |
+| 31     | D2-09 Quy kết nguồn marketing                                          | `[sau 31/12]` | 26–28/02                                                                                                                | sau D2-02b, D2-03a, L2-2              |
+| 32     | D2-05 Gộp trùng phụ huynh                                              | `[sau 31/12]` | 27–28/02                                                                                                                | sau D2-01, N-01                       |
+| 33     | D3-04a Quy ước kỳ nhận xét và ngữ cảnh đã lọc                          | `[ngay]`      | 02–06/03                                                                                                                | sau N-03                              |
+| 34     | L7 "Hôm nay của tôi" cho HLV (gồm D3-02)                               | `[sau 31/12]` | 02–15/03                                                                                                                | sau L5-2, D3-01a                      |
+| 35     | D3-05a Thư viện bài tập cờ: máy chủ                                    | `[ngay]`      | 03–12/03                                                                                                                | —                                     |
+| 36     | D3-05b Thư viện bài tập cờ: trình soạn                                 | `[ngay]`      | 10–20/03                                                                                                                | sau D3-05a                            |
+| 37     | D3-07 In phiếu bài tập A4                                              | `[ngay]`      | 18–24/03                                                                                                                | sau D3-05b                            |
+| 38     | D4-02 Phát hành nhận xét tháng                                         | `[ngay]`      | 03/2027 (được làm sớm)                                                                                                  | —                                     |
+| 39     | D4-03a Tách dựng hồ sơ và phân bổ thành service dùng chung             | `[ngay]`      | 03/2027                                                                                                                 | sau D1-04a                            |
+| 40     | D4-01a Cổng phụ huynh nền: máy chủ và test                             | `[chờ Thầy]`  | 03–04/2027; cờ tắt                                                                                                      | sau N-01                              |
+| 41     | D4-01b Cổng phụ huynh nền: giao diện                                   | `[chờ Thầy]`  | 03–04/2027; cờ tắt                                                                                                      | sau D4-01a                            |
+| 42     | D4-03b Nội dung cổng phụ huynh (không tiền)                            | `[chờ Thầy]`  | 04/2027; cờ tắt                                                                                                         | sau D4-01b, D4-02, D4-03a             |
+| 43     | D4-07 Đồng ý trực tuyến trong cổng                                     | `[chờ Thầy]`  | 04/2027                                                                                                                 | sau D4-01b                            |
+| 44     | D4-05 Yêu cầu gia hạn từ phụ huynh                                     | `[chờ Thầy]`  | 04/2027                                                                                                                 | sau D4-03b                            |
+| 45     | D4-06 Chứng nhận lên cấp có mã tra cứu                                 | `[chờ Thầy]`  | 04/2027; cờ tắt                                                                                                         | sau D4-07                             |
 
 ### 5.3 Mười PR đầu tiên của mỗi luồng
 
 **Luồng Tiền** (10 PR đầu tiên theo thứ tự gộp):
 
-1. **L2-1** Sổ quỹ: quỹ, ngày bắt đầu sổ, phiếu thu tự sinh, nhập bù — [sau 31/12], code 10–31/12; gộp 02–05/01
-2. **L2-2** Sổ quỹ: phiếu chi, chuyển quỹ, hủy bút toán — [sau 31/12], code tháng 12; gộp 05–07/01
-3. **L2-3** Sổ quỹ: khóa sổ tháng, báo cáo thu-chi, CSV đối chiếu — [sau 31/12], code tháng 12; gộp 07–08/01
-4. **L3-1** Bảng giá `eduBangGia` và gói ngoài bảng — [sau 31/12], code từ 14/12; gộp 09–12/01
-5. **L3-2** Số phiếu thu, hủy phiếu, `ACTIVE_PAYMENT` — [sau 31/12], code tháng 12; gộp 12–14/01
-6. **L3-3** Thu nhiều đợt, "chờ cộng", nợ, tiền sách, nhập "còn nợ" — [sau 31/12], code tháng 12; gộp 14–16/01
-7. **L3-4** Gói 40, quà gắn gói, miễn sách — [sau 31/12], gộp 16–19/01
-8. **L3-5** Biên nhận 80 mm và A5, tiền bằng chữ — [sau 31/12], gộp 19–21/01
-9. **D1-01** Điều chỉnh số buổi có lý do, đảo bằng dòng ngược dấu — [sau 31/12], code tháng 12; gộp 21–23/01
-10. **D1-06a** Hủy gói bán nhầm — [sau 31/12], gộp 23–26/01
+1. **L2-1** Sổ quỹ: quỹ, ngày bắt đầu sổ, phiếu thu tự sinh, nhập bù — [sau 31/12], code 10–31/12; gộp 02–04/01 (muộn nhất 04/01, lên production 05/01)
+2. **L2-2** Sổ quỹ: phiếu chi, chuyển quỹ, hủy bút toán — [sau 31/12], code tháng 12; gộp 04–05/01
+3. **L2-3** Sổ quỹ: khóa sổ tháng, báo cáo thu-chi, CSV đối chiếu — [sau 31/12], code tháng 12; gộp 05–06/01
+4. **L3-1** Bảng giá `eduBangGia` và gói ngoài bảng — [sau 31/12], code từ 14/12; gộp 06/01
+5. **L3-2** Số phiếu thu, hủy phiếu, `ACTIVE_PAYMENT` — [sau 31/12], code tháng 12; gộp 06–07/01
+6. **L3-3a** Thu nhiều đợt và "chờ cộng" — [sau 31/12], code tháng 12; gộp 07/01
+7. **L3-3b** Nợ, danh sách nợ, nhập "còn nợ" — [sau 31/12], code tháng 12; gộp 07–08/01
+8. **L3-3c** Tiền sách vào `eduNopSach` — [sau 31/12], code tháng 12; gộp 08/01
+9. **L3-4** Gói 40, quà gắn gói, miễn sách — [sau 31/12], gộp 09–12/01
+10. **L3-5** Biên nhận 80 mm và A5, tiền bằng chữ — [sau 31/12], gộp 12–15/01
 
 **Luồng Còn lại** (10 PR đầu tiên theo thứ tự gộp):
 
@@ -439,13 +446,13 @@ PR phụ thuộc một PR `[sau 31/12]` cũng chờ. PR mà khi làm lại chạ
 3. **N-03** Sửa lỗi nhỏ của màn HLV — [ngay], 11–14/12; lên production trước 25/12
 4. **N-01** Test chặn: bảng sao lưu, thứ tự FK, dọn liên hệ — [ngay], 14–16/12
 5. **N-02** Danh sách chặn MCP cho bảng nhạy cảm — [ngay], 16–17/12
-6. **L1** Hôm nay, lịch nghỉ, hoãn/hủy buổi — [ngoại lệ], mở PR và rebase 10–15/12; bản thử 16–17/12; gộp 18–23/12; nút hoãn/hủy mở 01/01
-7. **D3-01a** Đổi GV chính và quyền dạy thay hẹp — [ngay], 17–23/12; lên production trước 01/01
-8. **D1-12** Dữ liệu cần hoàn thiện — [ngay], 18–28/12
-9. **D1-03a** KPI giữ chân theo tháng — [ngay], 18–30/12
+6. **L1** Hôm nay, lịch nghỉ, hoãn/hủy buổi — [ngoại lệ], mở PR và rebase 10–15/12; bản thử 16–17/12; gộp 18–21/12 (muộn nhất 21/12, lên production 22/12); nút hoãn/hủy mở 01/01
+7. **D3-01a** Đổi GV chính và quyền dạy thay hẹp — [ngay], gộp 22–23/12; lên production 29/12
+8. **D1-12** Dữ liệu cần hoàn thiện — [ngay], gộp 23–26/12
+9. **D1-03a** KPI giữ chân theo tháng — [ngay], gộp 26–28/12
 10. **D1-04a** Phân bổ FIFO theo lô cho toàn CLB (nền) — [ngay], 02–09/01 (dời từ tháng 12)
 
-Ghi chú: `L1-KH` (có điều kiện) chen vào luồng Còn lại nếu kịp trước dry-run 15/12; không tính vào 10 PR trên.
+Ghi chú: `L1-KH` (có điều kiện, `[ngoại lệ]`) chen vào luồng Còn lại, trước N-01, chỉ nếu gộp được **trước lượt dry-run mà Thầy duyệt bảng lệch** (DUO-80 đặt dry-run trong 10–15/12; Ops báo ngày thật ở việc T9; hạn tạm 12/12); quá mốc đó thì bỏ. Không tính vào 10 PR trên.
 
 ---
 
@@ -455,22 +462,23 @@ Ghi chú: `L1-KH` (có điều kiện) chen vào luồng Còn lại nếu kịp 
 
 - **Mốc chốt một nền tảng: cuối 3/2027 hoặc sau.** GĐ0–GĐ4 làm hết trước mốc; GĐ5 (phụ huynh) làm khi còn trước ngày chốt, nếu chốt sớm hơn thì GĐ4–GĐ5 bị cắt từ cuối lên (mục 9, R18).
 - Mỗi hạng mục có cùng các trường: mã (giữ mã L-x/D-x gốc để tra ngược), mục đích, nguồn học hỏi, dữ liệu, server, client, quyền, test, tiêu chí "xong khi", và dòng **Kế hoạch** gồm cỡ, luồng (Tiền hay Còn lại), nhãn Gộp khi, mốc ngày, phụ thuộc. Hạng mục tên **có điều kiện** chỉ làm sau khi chốt nền tảng hoặc khi có đầu vào.
+- **Cách đếm:** một _hạng mục_ là một tiêu đề `####` ở mục 6 (mã gốc L-x, D-x, N-x; tiêu đề a/b/c gộp 2–3 PR cùng mã); một _PR_ là mỗi mã có hậu tố a, b, c hoặc mỗi hạng mục không hậu tố. Tài liệu có 68 hạng mục và 74 PR (66 chắc chắn, 8 có điều kiện).
 - Nguồn học hỏi ghi đường dẫn chính; danh sách đủ ở Phụ lục B. Nguồn chỉ để học ý tưởng, viết lại theo quy ước NocoEdu (không bê mã, không chép giao diện).
 - Sau mỗi GĐ có **biên bản so sánh cuối tháng** (mục 4.7), không dừng chờ.
 
-### 6.1 GĐ0 — Dọn nền (09–15/12)
+### 6.1 GĐ0 — Dọn nền (09–17/12)
 
-Song song DUO-80 đợt 1 (nhập production 10–15/12). **N-03 và N-04 làm từ `main`, không chờ L1; L1 rebase sau.** Thứ tự PR: T-00 → N-04 → N-03 → N-01 → N-02, trong khi L1 mở PR và rebase. Ops: chuyển hướng `nocoedu.dsc.edu.vn` về `/main/`, kiểm nocofin (mục 7.2). Mọi PR trừ L1 và L1-KH gộp `[ngay]`.
+Song song DUO-80 đợt 1 (nhập production 10–15/12). **N-03 và N-04 làm từ `main`, không chờ L1; L1 rebase sau.** Thứ tự PR: T-00 → N-04 → N-03 → N-01 → N-02, trong khi L1 mở PR và rebase. Ops: chuyển hướng `nocoedu.dsc.edu.vn` về `/main/`, kiểm nocofin (mục 7.2). Mọi PR trừ L1 và L1-KH (cả hai `[ngoại lệ]`) gộp `[ngay]`.
 
-| #   | PR                                                         | Cỡ  | Luồng   | Gộp khi      | Mốc                                                                             | Phụ thuộc                    |
-| --- | ---------------------------------------------------------- | --- | ------- | ------------ | ------------------------------------------------------------------------------- | ---------------------------- |
-| 1   | T-00 Tài liệu: kế hoạch hợp nhất và hai kế hoạch LOPONE-12 | S   | Còn lại | `[ngay]`     | 09–11/12 (PR #74)                                                               | —                            |
-| 2   | N-04 Sửa lỗi tuyển sinh và nhắc việc đang chạy             | S   | Còn lại | `[ngay]`     | 10–11/12                                                                        | làm từ `main`; L1 rebase sau |
-| 3   | N-03 Sửa lỗi nhỏ của màn HLV                               | S   | Còn lại | `[ngay]`     | 11–14/12; lên production trước 25/12                                            | làm từ `main`; L1 rebase sau |
-| 4   | N-01 Test chặn: bảng sao lưu, thứ tự FK, dọn liên hệ       | S   | Còn lại | `[ngay]`     | 14–16/12                                                                        | —                            |
-| 5   | N-02 Danh sách chặn MCP cho bảng nhạy cảm                  | S   | Còn lại | `[ngay]`     | 16–17/12                                                                        | —                            |
-| 6   | L1 Hôm nay, lịch nghỉ, hoãn/hủy buổi                       | L   | Còn lại | `[ngoại lệ]` | mở PR và rebase 10–15/12; bản thử 16–17/12; gộp 18–23/12; nút hoãn/hủy mở 01/01 | sau N-03, N-04               |
-| 7   | L1-KH Tách `lark/ke-hoach.ts` khỏi L1 (có điều kiện)       | S   | Còn lại | `[ngay]`     | 10–14/12; quyết định kịp hay không: 15/12                                       | — (chỉ gộp trước dry-run)    |
+| #   | PR                                                         | Cỡ  | Luồng   | Gộp khi      | Mốc                                                                                                                     | Phụ thuộc                    |
+| --- | ---------------------------------------------------------- | --- | ------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 1   | T-00 Tài liệu: kế hoạch hợp nhất và hai kế hoạch LOPONE-12 | S   | Còn lại | `[ngay]`     | 09–11/12 (PR #74)                                                                                                       | —                            |
+| 2   | N-04 Sửa lỗi tuyển sinh và nhắc việc đang chạy             | S   | Còn lại | `[ngay]`     | 10–11/12                                                                                                                | làm từ `main`; L1 rebase sau |
+| 3   | N-03 Sửa lỗi nhỏ của màn HLV                               | S   | Còn lại | `[ngay]`     | 11–14/12; lên production trước 25/12                                                                                    | làm từ `main`; L1 rebase sau |
+| 4   | N-01 Test chặn: bảng sao lưu, thứ tự FK, dọn liên hệ       | S   | Còn lại | `[ngay]`     | 14–16/12                                                                                                                | —                            |
+| 5   | N-02 Danh sách chặn MCP cho bảng nhạy cảm                  | S   | Còn lại | `[ngay]`     | 16–17/12                                                                                                                | —                            |
+| 6   | L1 Hôm nay, lịch nghỉ, hoãn/hủy buổi                       | L   | Còn lại | `[ngoại lệ]` | mở PR và rebase 10–15/12; bản thử 16–17/12; gộp 18–21/12 (muộn nhất 21/12; lên production 22/12); nút hoãn/hủy mở 01/01 | sau N-03, N-04               |
+| 7   | L1-KH Tách `lark/ke-hoach.ts` khỏi L1 (có điều kiện)       | S   | Còn lại | `[ngoại lệ]` | 10–12/12; hạn gộp: trước lượt dry-run (tạm 12/12), quá hạn thì bỏ                                                       | — (chỉ gộp trước dry-run)    |
 
 #### T-00 · Tài liệu: kế hoạch hợp nhất và hai kế hoạch LOPONE-12 — S
 
@@ -532,7 +540,7 @@ Song song DUO-80 đợt 1 (nhập production 10–15/12). **N-03 và N-04 làm t
 
 #### L1 · Hôm nay, lịch nghỉ, hoãn/hủy buổi — L
 
-- **Kế hoạch:** Cỡ L · Luồng Còn lại · Gộp khi `[ngoại lệ]` · Mốc mở PR và rebase 10–15/12; bản thử 16–17/12; gộp 18–23/12; nút hoãn/hủy mở 01/01 · Phụ thuộc: sau N-03, N-04
+- **Kế hoạch:** Cỡ L · Luồng Còn lại · Gộp khi `[ngoại lệ]` · Mốc mở PR và rebase 10–15/12; bản thử 16–17/12; gộp 18–21/12 (muộn nhất 21/12; lên production 22/12); nút hoãn/hủy mở 01/01 · Phụ thuộc: sau N-03, N-04
 
 - **Mục đích:** bốn ô "hôm nay" (điểm danh, sắp hết buổi/vượt gói, còn nợ, nghỉ nhiều) cùng lịch hôm nay; lịch nghỉ trung tâm (buổi rơi vào ngày nghỉ không trừ, không điểm danh); **hoãn/hủy từng buổi có lý do** (hoãn có học bù, hủy không bù; không trừ buổi, không tính công HLV); khóa điểm danh ngày tương lai; nhật ký sửa điểm danh (ai sửa, lúc nào, giá trị cũ); checklist khởi tạo cơ sở mới. L1 cũng là nơi D1-12 và D1-09a thêm ô đếm của mình (mỗi PR một dòng đếm vào route).
 - **Nguồn học hỏi:** LopOne qua đặc tả LOPONE-12 §2.3, §2.9 (chỉ học quy tắc, không chép giao diện). Kế hoạch code: `2026-12-07-ke-hoach-code-lopone12-l1.md`.
@@ -544,39 +552,39 @@ Song song DUO-80 đợt 1 (nhập production 10–15/12). **N-03 và N-04 làm t
 - **Test:** theo kế hoạch code L1: buổi hoãn/hủy và buổi nghỉ lễ không trừ `soBuoiConLai` của ai; sửa điểm danh cũ để lại nhật ký đúng giá trị cũ/mới; không điểm danh ngày tương lai; ô "hôm nay" đúng ngưỡng ≤ 2 buổi và ≥ 3 buổi vắng trong 30 ngày (không tính buổi hủy, nghỉ lễ); phạm vi theo cơ sở; chạy cả SQLite và Postgres.
 - **Xong khi:** Thầy duyệt bản thử; HLV tập huấn 25/12 dùng được tab Điểm danh mới; sau 01/01 nút hoãn/hủy mở và một buổi hoãn có học bù chạy trọn.
 - **Vì sao là ngoại lệ của luật `[sau 31/12]`:** theo định nghĩa ở mục 4.4 L1 chạm `eduBuoiHoc` và `saveAttendanceRow`, nên thuộc nhóm ghi buổi. Nhưng L1 không đổi số buổi đã nhập từ Lark (nhập Lark ghi thẳng, không qua `lockSessionRule`), và phần dễ lệch nhất (nút hoãn/hủy, lịch nghỉ) bị khóa tới 01/01. Thiệt hại nếu gộp muộn: HLV phải học lại màn mới giữa lúc bắt đầu điểm danh trên NocoEdu.
-- **Cỡ:** 14 commit, khoảng 41 tệp; là PR duy nhất được phép lớn. QA theo từng commit trong danh sách của kế hoạch code L1.
+- **Cỡ:** 14 commit, khoảng 41 tệp; là PR duy nhất cỡ L trong các PR chắc chắn (D3-06 cỡ L là PR có điều kiện, chưa làm tới khi chốt nền tảng). QA theo từng commit trong danh sách của kế hoạch code L1.
 - **Việc rebase:** nhánh tách từ `main` cũ, chậm 15 commit so với `main` `4404a94`; xung đột dự kiến ở `edu-permission-sets.ts` và `lark/ke-hoach.ts`. **N-03 và N-04 làm từ `main` và gộp trước; L1 rebase sau** (không chờ L1 như bản nháp cũ).
 
 #### L1-KH · Tách `lark/ke-hoach.ts` khỏi L1 — S [có điều kiện]
 
-- **Kế hoạch:** Cỡ S · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 10–14/12; quyết định kịp hay không: 15/12 · Phụ thuộc: — (chỉ gộp trước dry-run) · **có điều kiện**
+- **Kế hoạch:** Cỡ S · Luồng Còn lại · Gộp khi `[ngoại lệ]` · Mốc 10–12/12; hạn gộp: trước lượt dry-run mà Thầy duyệt bảng lệch (tạm 12/12), quá hạn thì bỏ · Phụ thuộc: — · **có điều kiện**
 
 - **Mục đích:** phần của L1 sửa `ke-hoach.ts` chạm đúng thư mục `server/edu/lark/*`, mà luật C5 cấm sửa trong 16–31/12. Tách ra PR riêng để L1 không mang rủi ro này.
 - **Nguồn học hỏi:** diff của L1 trên `ke-hoach.ts`.
 - **Dữ liệu, client, quyền:** không.
 - **Server:** thay đổi tối thiểu: bỏ qua dòng Lark có ngày tương lai khi dựng kế hoạch nhập.
 - **Test:** test `ke-hoach` hiện có, thêm ca ngày tương lai.
-- **Điều kiện:** chỉ gộp nếu kịp **trước lượt dry-run mà Thầy duyệt bảng lệch** (và trước lượt `--commit` đầu của DUO-80). Quyết định kịp hay không: 15/12. **Không kịp thì bỏ** (L1 bỏ phần này, vì bảng lệch đã duyệt sẽ không còn đúng nếu đổi sau).
-- **Xong khi:** PR gộp trước 16/12, hoặc đóng với ghi chú "bỏ".
+- **Điều kiện:** chỉ gộp nếu kịp **trước lượt dry-run mà Thầy duyệt bảng lệch** (và trước lượt `--commit` đầu của DUO-80). Kế hoạch DUO-80 đặt dry-run trong 10–15/12; Ops báo ngày dry-run thật (việc T9), hạn gộp là hết ngày trước đó, tạm lấy **12/12**. **Không kịp thì bỏ** (L1 bỏ phần này, vì bảng lệch đã duyệt sẽ không còn đúng nếu đổi sau; cửa sổ cấm sửa `lark/*` 16–31/12 vẫn nguyên).
+- **Xong khi:** PR gộp trước lượt dry-run (tạm 12/12), hoặc đóng với ghi chú "bỏ".
 
-### 6.2 GĐ1 — Trước 01/01 (16–31/12)
+### 6.2 GĐ1 — Trước 01/01 (18–31/12)
 
-- **L1** (đã mở ở GĐ0): bản thử → Thầy duyệt → **gộp 18–23/12**, lên production theo lịch tuần (22/12), tập huấn HLV 25/12. Nút hoãn/hủy và lịch nghỉ mở từ 01/01.
+- **L1** (đã mở ở GĐ0): bản thử → Thầy duyệt → **gộp 18–21/12 (muộn nhất 21/12)**, lên production lượt thứ Ba 22/12, tập huấn HLV 25/12. Nút hoãn/hủy và lịch nghỉ mở từ 01/01.
 - **D3-01a** đổi giáo viên, dạy thay: có trước 01/01.
 - **Báo cáo chỉ đọc `[ngay]`:** D1-12 (thêm một ô đếm vào Hôm nay của L1), D1-03a KPI tháng (thay dashboard Lark trước khi Lark chỉ đọc). D1-04a, D1-03b, D1-11 **dời sang tháng 1** để giữ sức cho luồng Tiền.
-- **Luồng Tiền code trong tháng 12, giữ PR nháp `[sau 31/12]`:** L2-1…L2-3 (sổ quỹ), L3-1…L3-5 (thu học phí), D1-01. Không gộp vào `main` trước lượt nhập cuối 31/12; rebase hằng tuần. PR đã tính vào GĐ2 (nơi gộp).
+- **Luồng Tiền code trong tháng 12, giữ PR nháp `[sau 31/12]`:** L2-1…L2-3 (sổ quỹ), L3-1…L3-5 (thu học phí; L3-3 tách a, b, c), D1-01. Không gộp vào `main` trước lượt nhập cuối 31/12; rebase hằng tuần. PR đã tính vào GĐ2 (nơi gộp).
 - **Không sửa `server/edu/lark/*` trong 16–31/12.**
 - **Thầy chốt số dư cuối ngày 31/12** (đếm tiền mặt từng cơ sở, số dư ngân hàng; việc T1).
 
-| #   | PR                                        | Cỡ  | Luồng   | Gộp khi  | Mốc                                  | Phụ thuộc                             |
-| --- | ----------------------------------------- | --- | ------- | -------- | ------------------------------------ | ------------------------------------- |
-| 1   | D3-01a Đổi GV chính và quyền dạy thay hẹp | S–M | Còn lại | `[ngay]` | 17–23/12; lên production trước 01/01 | sau L1                                |
-| 2   | D1-12 Dữ liệu cần hoàn thiện              | S–M | Còn lại | `[ngay]` | 18–28/12                             | sau L1 (ô đếm vào `/trangChu/homNay`) |
-| 3   | D1-03a KPI giữ chân theo tháng            | M   | Còn lại | `[ngay]` | 18–30/12                             | —                                     |
+| #   | PR                                        | Cỡ  | Luồng   | Gộp khi  | Mốc                                               | Phụ thuộc                             |
+| --- | ----------------------------------------- | --- | ------- | -------- | ------------------------------------------------- | ------------------------------------- |
+| 1   | D3-01a Đổi GV chính và quyền dạy thay hẹp | S–M | Còn lại | `[ngay]` | code 17–21/12; gộp 22–23/12; lên production 29/12 | sau L1                                |
+| 2   | D1-12 Dữ liệu cần hoàn thiện              | S–M | Còn lại | `[ngay]` | code từ 18/12; gộp 23–26/12                       | sau L1 (ô đếm vào `/trangChu/homNay`) |
+| 3   | D1-03a KPI giữ chân theo tháng            | M   | Còn lại | `[ngay]` | code từ 18/12; gộp 26–28/12 (lên 29/12)           | —                                     |
 
 #### D3-01a · Đổi GV chính và quyền dạy thay hẹp — S–M
 
-- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 17–23/12; lên production trước 01/01 · Phụ thuộc: sau L1
+- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc code 17–21/12; gộp 22–23/12 (muộn nhất 28/12); lên production 29/12 · Phụ thuộc: sau L1 (đã gộp)
 
 - **Mục đích:** từ 01/01/2027 HLV điểm danh trên NocoEdu. HLV hiện chỉ thấy lớp có `eduLop.hlvId` là mình, và không có đường nào đổi GV của buổi (composite `edu.buoiHoc` chỉ có create), nên GV dạy thay không mở được buổi.
 - **Học từ:** covuaduongsinh `apps/ops/src/collections/ClassSessions.ts` (`coachThucTe`, `canSetActualTeacher`: chỉ quản lý được đặt), `apps/ops/src/lib/operations/teaching-stats.ts`.
@@ -601,7 +609,7 @@ Song song DUO-80 đợt 1 (nhập production 10–15/12). **N-03 và N-04 làm t
 
 #### D1-12 · Dữ liệu cần hoàn thiện — S–M
 
-- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 18–28/12 · Phụ thuộc: sau L1 (ô đếm vào `/trangChu/homNay`)
+- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc code từ 18/12; gộp 23–26/12 · Phụ thuộc: sau L1 (ô đếm vào `/trangChu/homNay`)
 - **Theo quyết định 09/12:** Quyết định 25: dữ liệu "SĐT dùng chung" phải rà xong trước khi mở cổng phụ huynh.
 
 - **Mục đích:** dọn dữ liệu nhập từ Lark trước khi HLV dùng (rủi ro DUO-80 §7 "phụ huynh thiếu SĐT"), và trước khi mở cổng phụ huynh, OTP hay gửi hàng loạt. Gộp luôn "báo cáo chất lượng dữ liệu phụ huynh" mà phản biện nêu.
@@ -628,7 +636,7 @@ Song song DUO-80 đợt 1 (nhập production 10–15/12). **N-03 và N-04 làm t
 
 #### D1-03a · KPI giữ chân theo tháng — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 18–30/12 · Phụ thuộc: —
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc code từ 18/12; gộp 26–28/12 (lên production 29/12) · Phụ thuộc: —
 
 - **Mục đích:** thay dashboard 8 biểu đồ của Lark (DUO-80 §2) trước khi Lark chỉ còn để đọc từ 01/01/2027. Cũng là chỉ số quản trị để so sánh giữa các nền tảng.
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/kpi/compute.ts`, `apps/ops/src/lib/kpi/forRole.ts`.
@@ -654,50 +662,52 @@ Song song DUO-80 đợt 1 (nhập production 10–15/12). **N-03 và N-04 làm t
   - Test client của tab mới.
 - **Xong khi:** 24 tháng 2024–2026 hiện trong ngưỡng hiệu năng; Thầy đối chiếu 3 tháng với dashboard Lark và mọi chênh lệch đều có giải thích ghi trong biên bản.
 
-### 6.3 GĐ2 — Quản lý, học phí, báo cáo (02/01 – cuối tháng 1)
+### 6.3 GĐ2 — Quản lý, học phí, báo cáo (02/01 – 13/02)
 
-Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–08/01; **Thầy nhập số dư đầu quỹ khi L2 lên**; sổ tạm Lark Sheet bỏ), L3-1…L3-5, D1-01, D1-06a, L5-1, L5-2, D1-09a, D3-01b, rồi D1-08a/b (kéo sang đầu tháng 2). Luồng **Còn lại** làm báo cáo học phí chỉ đọc. Sau L3: D1-04b doanh thu ghi nhận theo buổi (giá buổi theo đợt), D1-07 dự báo thu (tính cả "chờ cộng" và lịch nghỉ). **Lương tháng 1 chạy thử song song, chính thức từ tháng 2.** Biên bản so sánh tháng 1 vào 31/01.
+Gộp **luồng Tiền** theo thứ tự ở mục 5.1: **L2-1…L2-3 và L3-1, L3-2, L3-3a/b/c gộp 02–08/01** (đã code xong trong tháng 12; L2-1 gộp muộn nhất 04/01 để lên production 05/01; **Thầy nhập số dư đầu quỹ trước 08/01**; sổ tạm Lark Sheet bỏ), **L3-4 và L3-5 gộp 09–15/01**, rồi D3-01b (trợ giảng, đứng trước L5), D1-01, D1-06a, L5-1, L5-2, D1-09a và D1-08a/b (kéo sang 04–13/02). Luồng **Còn lại** làm báo cáo học phí chỉ đọc. Sau L3-3: D1-04b doanh thu ghi nhận theo buổi (giá buổi theo đợt), D1-07 dự báo thu (tính cả "chờ cộng" và lịch nghỉ). **Lương tháng 1 chạy thử song song, chính thức từ tháng 2.** Biên bản so sánh tháng 1 vào 31/01, chỉ đo PR đã lên production trước ngày đó.
 
-| #   | PR                                                              | Cỡ  | Luồng   | Gộp khi       | Mốc                                              | Phụ thuộc                |
-| --- | --------------------------------------------------------------- | --- | ------- | ------------- | ------------------------------------------------ | ------------------------ |
-| 1   | L2-1 Sổ quỹ: quỹ, ngày bắt đầu sổ, phiếu thu tự sinh, nhập bù   | M   | Tiền    | `[sau 31/12]` | code 10–31/12; gộp 02–05/01                      | sau 31/12                |
-| 2   | L2-2 Sổ quỹ: phiếu chi, chuyển quỹ, hủy bút toán                | M   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 05–07/01                      | sau L2-1                 |
-| 3   | L2-3 Sổ quỹ: khóa sổ tháng, báo cáo thu-chi, CSV đối chiếu      | M   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 07–08/01                      | sau L2-2                 |
-| 4   | L3-1 Bảng giá `eduBangGia` và gói ngoài bảng                    | M   | Tiền    | `[sau 31/12]` | code từ 14/12; gộp 09–12/01                      | sau L2-3                 |
-| 5   | L3-2 Số phiếu thu, hủy phiếu, `ACTIVE_PAYMENT`                  | M   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 12–14/01                      | sau L3-1                 |
-| 6   | L3-3 Thu nhiều đợt, "chờ cộng", nợ, tiền sách, nhập "còn nợ"    | L   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 14–16/01                      | sau L3-2                 |
-| 7   | L3-4 Gói 40, quà gắn gói, miễn sách                             | M   | Tiền    | `[sau 31/12]` | gộp 16–19/01                                     | sau L3-3                 |
-| 8   | L3-5 Biên nhận 80 mm và A5, tiền bằng chữ                       | M   | Tiền    | `[sau 31/12]` | gộp 19–21/01                                     | sau L3-3                 |
-| 9   | D1-01 Điều chỉnh số buổi có lý do, đảo bằng dòng ngược dấu      | M   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 21–23/01                      | sau L1; sau L3           |
-| 10  | D1-06a Hủy gói bán nhầm                                         | S–M | Tiền    | `[sau 31/12]` | gộp 23–26/01                                     | sau L3-2, L3-3           |
-| 11  | L5-1 Công HLV tính từ buổi đã dạy                               | M   | Tiền    | `[sau 31/12]` | gộp 26–28/01                                     | sau L2-2, D3-01a; cần T3 |
-| 12  | L5-2 Kỳ lương, thưởng sĩ số, khóa kỳ, chi lương                 | M   | Tiền    | `[sau 31/12]` | gộp 28–30/01; thử tháng 1, chính thức từ tháng 2 | sau L5-1; cần T2         |
-| 13  | D1-09a Phiếu đề nghị thu nội bộ                                 | M   | Tiền    | `[sau 31/12]` | gộp 30/01–03/02                                  | sau L3-3                 |
-| 14  | D3-01b Trợ giảng, đồng dạy, tra cứu giờ dạy                     | M   | Tiền    | `[ngay]`      | gộp 03/02                                        | sau D3-01a, L5-1         |
-| 15  | D1-08a Đối soát sao kê: nhập và danh sách                       | M   | Tiền    | `[sau 31/12]` | 04–10/02 (kéo sang đầu tháng 2)                  | sau L3-3; cần T4         |
-| 16  | D1-08b Đối soát sao kê: khớp và xác nhận                        | M   | Tiền    | `[sau 31/12]` | 10–13/02                                         | sau D1-08a, D1-09a       |
-| 17  | D1-04a Phân bổ FIFO theo lô cho toàn CLB (nền)                  | M   | Còn lại | `[ngay]`      | 02–09/01 (dời từ tháng 12)                       | —                        |
-| 18  | D1-11 Phiếu báo hàng loạt từ tab Cần thu                        | S–M | Còn lại | `[ngay]`      | 09–13/01 (dời từ tháng 12)                       | —                        |
-| 19  | D1-03b Tỉ lệ tái tục                                            | S–M | Còn lại | `[ngay]`      | 12–16/01 (dời từ tháng 12)                       | sau D1-04a, D1-03a       |
-| 20  | D1-04b Doanh thu ghi nhận theo buổi, học phí thu trước chưa dạy | M   | Còn lại | `[ngay]`      | 19–23/01                                         | sau D1-04a, L3-3         |
-| 21  | D1-07 Dự báo thu và ngày dự kiến hết buổi                       | M   | Còn lại | `[ngay]`      | 23–30/01                                         | sau L1, L3-1, L3-3       |
+| #   | PR                                                              | Cỡ  | Luồng   | Gộp khi       | Mốc                                                                 | Phụ thuộc                        |
+| --- | --------------------------------------------------------------- | --- | ------- | ------------- | ------------------------------------------------------------------- | -------------------------------- |
+| 1   | L2-1 Sổ quỹ: quỹ, ngày bắt đầu sổ, phiếu thu tự sinh, nhập bù   | M   | Tiền    | `[sau 31/12]` | code 10–31/12; gộp 02–04/01 (muộn nhất 04/01; lên production 05/01) | sau 31/12                        |
+| 2   | L2-2 Sổ quỹ: phiếu chi, chuyển quỹ, hủy bút toán                | M   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 04–05/01                                         | sau L2-1                         |
+| 3   | L2-3 Sổ quỹ: khóa sổ tháng, báo cáo thu-chi, CSV đối chiếu      | M   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 05–06/01                                         | sau L2-2                         |
+| 4   | L3-1 Bảng giá `eduBangGia` và gói ngoài bảng                    | M   | Tiền    | `[sau 31/12]` | code từ 14/12; gộp 06/01                                            | sau L2-3                         |
+| 5   | L3-2 Số phiếu thu, hủy phiếu, `ACTIVE_PAYMENT`                  | M   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 06–07/01                                         | sau L3-1                         |
+| 6   | L3-3a Thu nhiều đợt và "chờ cộng" (service `thuDot`)            | M   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 07/01                                            | sau L3-2                         |
+| 7   | L3-3b Nợ, danh sách nợ, nhập "còn nợ" cho gói Lark              | M   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 07–08/01                                         | sau L3-3a                        |
+| 8   | L3-3c Tiền sách vào `eduNopSach`                                | S   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 08/01                                            | sau L3-3a                        |
+| 9   | L3-4 Gói 40, quà gắn gói, miễn sách                             | M   | Tiền    | `[sau 31/12]` | gộp 09–12/01                                                        | sau L3-3a                        |
+| 10  | L3-5 Biên nhận 80 mm và A5, tiền bằng chữ                       | M   | Tiền    | `[sau 31/12]` | gộp 12–15/01                                                        | sau L3-3c                        |
+| 11  | D3-01b Trợ giảng, thù lao trợ giảng, đồng dạy, tra cứu giờ dạy  | M   | Tiền    | `[sau 31/12]` | gộp 20–21/01 (đi trước L5-1)                                        | sau D3-01a; cần T3               |
+| 12  | D1-01 Điều chỉnh số buổi có lý do, đảo bằng dòng ngược dấu      | M   | Tiền    | `[sau 31/12]` | code tháng 12; gộp 21–23/01                                         | sau L1; sau L3                   |
+| 13  | D1-06a Hủy gói bán nhầm                                         | S–M | Tiền    | `[sau 31/12]` | gộp 23–26/01                                                        | sau L3-2, L3-3a, L3-3b           |
+| 14  | L5-1 Công HLV tính từ buổi đã dạy                               | M   | Tiền    | `[sau 31/12]` | gộp 26–28/01                                                        | sau L2-2, D3-01a, D3-01b; cần T3 |
+| 15  | L5-2 Kỳ lương, thưởng sĩ số, khóa kỳ, chi lương                 | M   | Tiền    | `[sau 31/12]` | gộp 28–30/01; thử tháng 1, chính thức từ tháng 2                    | sau L5-1; cần T2                 |
+| 16  | D1-09a Phiếu đề nghị thu nội bộ                                 | M   | Tiền    | `[sau 31/12]` | gộp 30/01–03/02                                                     | sau L3-3a                        |
+| 17  | D1-08a Đối soát sao kê: nhập và danh sách                       | M   | Tiền    | `[sau 31/12]` | 04–10/02 (kéo sang đầu tháng 2)                                     | sau L3-3a; cần T4                |
+| 18  | D1-08b Đối soát sao kê: khớp và xác nhận                        | M   | Tiền    | `[sau 31/12]` | 10–13/02                                                            | sau D1-08a, D1-09a               |
+| 19  | D1-04a Phân bổ FIFO theo lô cho toàn CLB (nền)                  | M   | Còn lại | `[ngay]`      | 02–09/01 (dời từ tháng 12)                                          | —                                |
+| 20  | D1-11 Phiếu báo hàng loạt từ tab Cần thu                        | S–M | Còn lại | `[ngay]`      | 09–13/01 (dời từ tháng 12)                                          | —                                |
+| 21  | D1-03b Tỉ lệ tái tục                                            | S–M | Còn lại | `[ngay]`      | 12–16/01 (dời từ tháng 12)                                          | sau D1-04a, D1-03a               |
+| 22  | D1-04b Doanh thu ghi nhận theo buổi, học phí thu trước chưa dạy | M   | Còn lại | `[ngay]`      | 19–23/01                                                            | sau D1-04a, L3-3a                |
+| 23  | D1-07 Dự báo thu và ngày dự kiến hết buổi                       | M   | Còn lại | `[ngay]`      | 23–25/01 (lên production 26/01, kịp biên bản tháng 1)               | sau L1, L3-1, L3-3a, L3-3b       |
 
 #### L2-1 · Sổ quỹ: quỹ, ngày bắt đầu sổ, phiếu thu tự sinh, nhập bù — M
 
-- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code 10–31/12; gộp 02–05/01 · Phụ thuộc: sau 31/12
+- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code 10–31/12; gộp 02–04/01 (muộn nhất 04/01; lên production 05/01) · Phụ thuộc: sau 31/12
 
 - **Mục đích:** **DSC chưa có quỹ nào.** Bước tạo quỹ ban đầu và ngày bắt đầu sổ **01/01/2027** (U6); số dư đầu từng quỹ do Thầy nhập (đếm tiền mặt từng cơ sở và số dư ngân hàng cuối ngày 31/12). Phiếu thu sinh tự động từ `eduThanhToan`.
 - **Nguồn học hỏi:** LopOne qua LOPONE-12 §2.6; quy tắc ds-ops đã thiết kế L06, L08, L09a (hủy phiếu có lý do, quỹ, chuyển quỹ chỉ ghi thêm, số dư chạy theo dòng); nocofin `database/main/migrations/202611220003_create_tuition.ts` (chỉ đọc ý tưởng).
 - **Dữ liệu:** `eduQuy` (tên, loại `tien_mat | ngan_hang | vi`, `coSoId` null cho quỹ chung, trạng thái); `eduSoQuy` (quỹ, loại `thu | chi | chuyen`, danh mục, `soTien` > 0, ngày, nguồn và id nguồn, `trangThai` = `da_ghi | da_huy`, lý do hủy, người tạo, số chứng từ); cài đặt ngày bắt đầu sổ. Hai bảng vào `BACKUP_TABLES` (quỹ trước sổ). **Bộ đếm số chứng từ** (helper dùng chung, mục 4.1) ra đời ở PR này; L3-2 dùng lại cho phiếu thu.
 - **Server:** tạo quỹ ban đầu và số dư đầu (một lần, Quản trị); sinh phiếu thu từ `eduThanhToan` **từ ngày bắt đầu sổ**, hai danh mục thu riêng "Học phí" và "Tiền sách"; thanh toán trước 01/01 không sinh bút toán. **Màn nhập bù:** khi L2 lên, các khoản thu từ 01/01 tới ngày lên sinh lại từ `eduThanhToan`, phiếu chi những ngày đầu nhập tay; có xem trước, chạy một lần, chạy lại không sinh thêm dòng.
 - **Client:** màn khởi tạo sổ quỹ (tạo quỹ, nhập số dư đầu), danh sách quỹ và số dư. Đổi tên tab "Sổ quỹ" hiện có ở `hoc-phi.tsx` (thực chất là danh sách `eduThanhToan`), **giữ nguyên các view đã lưu**.
-- **Quyền:** composite `edu.soQuy` (`view | manage | void`); vai mới `edu_ke_toan` quản lý sổ quỹ; chỉ Quản trị hủy; HLV không thấy; quản lý cơ sở chỉ thấy quỹ cơ sở mình.
+- **Quyền:** composite `edu.soQuy` (`view | manage | void`); vai có sẵn `edu_ke_toan` quản lý sổ quỹ (không thêm vai mới, quyết định 18); chỉ Quản trị hủy; HLV không thấy; quản lý cơ sở chỉ thấy quỹ cơ sở mình.
 - **Test:** tổng số dư các quỹ = số dư đầu + thu − chi ± chuyển; nhập bù: tổng phiếu thu sinh lại bằng tổng `eduThanhToan` từ 01/01, chạy lần hai không thêm dòng; thanh toán trước 01/01 không sinh bút toán; test bộ đếm (khôi phục sao lưu, đồng thời); migration up/down; sao lưu đúng thứ tự; phạm vi theo cơ sở.
-- **Xong khi:** Thầy tạo quỹ và nhập số dư đầu trên bản thật; sổ có phiếu thu tự sinh khớp `eduThanhToan` từ 01/01.
+- **Xong khi:** Thầy tạo quỹ và nhập số dư đầu trên bản thật (sau lượt production 05/01, trước 08/01); sổ có phiếu thu tự sinh khớp `eduThanhToan` từ 01/01.
 
 #### L2-2 · Sổ quỹ: phiếu chi, chuyển quỹ, hủy bút toán — M
 
-- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code tháng 12; gộp 05–07/01 · Phụ thuộc: sau L2-1
+- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code tháng 12; gộp 04–05/01 · Phụ thuộc: sau L2-1
 
 - **Mục đích:** ghi tay các khoản chi và chuyển tiền giữa quỹ; hủy có lý do.
 - **Nguồn học hỏi:** như L2-1.
@@ -710,7 +720,7 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
 
 #### L2-3 · Sổ quỹ: khóa sổ tháng, báo cáo thu-chi, CSV đối chiếu — M
 
-- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code tháng 12; gộp 07–08/01 · Phụ thuộc: sau L2-2
+- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code tháng 12; gộp 05–06/01 · Phụ thuộc: sau L2-2
 
 - **Mục đích:** chốt tháng và đối chiếu với EzyERP (U5).
 - **Nguồn học hỏi:** LOPONE-12 §6, §7c; ds-ops L09a.
@@ -723,7 +733,7 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
 
 #### L3-1 · Bảng giá `eduBangGia` và gói ngoài bảng — M
 
-- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code từ 14/12; gộp 09–12/01 · Phụ thuộc: sau L2-3
+- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code từ 14/12; gộp 06/01 · Phụ thuộc: sau L2-3
 
 - **Mục đích:** thay giá viết cứng (`STANDARD_PACKAGES` ở `shared/edu-goi-chuan.ts`) bằng **danh mục gói có ngày hiệu lực**, Quản trị sửa trên màn cài đặt, không cần sửa mã. Gộp phần D1-05a của kế hoạch tinh hoa.
 - **Nguồn học hỏi:** LOPONE-12 §6, §7c; erpchess `supabase/migrations/20261026000021_billing.sql` (`plans`, `plan_prices`); covuaduongsinh `apps/ops/src/collections/TuitionPackages.ts`; dsc-club `DscTuitionPackage.java`; ds-ops L06 (chụp gói lúc bán).
@@ -736,7 +746,7 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
 
 #### L3-2 · Số phiếu thu, hủy phiếu, `ACTIVE_PAYMENT` — M
 
-- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code tháng 12; gộp 12–14/01 · Phụ thuộc: sau L3-1
+- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code tháng 12; gộp 06–07/01 · Phụ thuộc: sau L3-1
 
 - **Mục đích:** mỗi lần thu có số phiếu; hủy được **phiếu thu gần nhất của học viên** có lý do. Gộp phần D1-02a của kế hoạch tinh hoa.
 - **Nguồn học hỏi:** covuaduongsinh `apps/ops/src/collections/Payments.ts`, `apps/ops/src/lib/payments/void.ts`, `apps/ops/src/lib/codes/field.ts`; erpchess `billing.sql` (`void_invoice`); nocofin `202611220003_create_tuition.ts`.
@@ -752,28 +762,38 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
 - **Test:** hủy kéo quỹ và số buổi về như trước; hủy hai lần đồng thời; mọi chỗ cộng tiền lọc phiếu hủy; số phiếu đúng sau **khôi phục sao lưu**; hai khoản đồng thời không trùng số, trên SQLite và Postgres; `lark/cap-nhat` bỏ qua phiếu hủy.
 - **Xong khi:** hủy một phiếu thật ≤ 3 chạm; báo cáo, đối soát, CSV, AI không còn đếm phiếu hủy.
 
-#### L3-3 · Thu nhiều đợt, "chờ cộng", nợ, tiền sách, nhập "còn nợ" — L
+#### L3-3a, L3-3b, L3-3c · Thu nhiều đợt, nợ, tiền sách — M + M + S
 
-- **Kế hoạch:** Cỡ L · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code tháng 12; gộp 14–16/01 · Phụ thuộc: sau L3-2
+- **Kế hoạch:**
+  - L3-3a (thu nhiều đợt và "chờ cộng"): Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code tháng 12; gộp 07/01 · Phụ thuộc: sau L3-2
+  - L3-3b (nợ, danh sách nợ, nhập "còn nợ"): Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code tháng 12; gộp 07–08/01 · Phụ thuộc: sau L3-3a
+  - L3-3c (tiền sách vào `eduNopSach`): Cỡ S · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc code tháng 12; gộp 08/01 · Phụ thuộc: sau L3-3a
+- **Cách tách:** bản L3-3 cũ cỡ L gom 5 tính năng (trái C9). Ba PR gộp liên tiếp trong 07–08/01 và lên production cùng lượt 12/01; mỗi PR có test riêng và xanh khi đứng một mình.
 
 - **Mục đích:** số phải thu, đã thu, còn nợ theo gói; thu nhiều lần cho một gói; **cộng buổi theo đợt (U1)**; danh sách nợ; tiền sách thu theo gói **kể cả tái tục** và ghi vào `eduNopSach` (quyết định 10).
 - **Nguồn học hỏi:** LOPONE-12 §2.4, §7b (U1), §7c; erpchess `billing.sql` (`record_payment`).
-- **Dữ liệu:** bảng các đợt thu của gói (đợt thứ mấy, số tiền học phí, tiền sách, số buổi của đợt, trạng thái `cho_cong | da_cong | da_huy`); `dotThuCuaGoi` là hàm đọc duy nhất. Cột "đã thu trước ngày bắt đầu sổ" cho gói cũ.
+- **Dữ liệu:**
+  - **L3-3a:** bảng các đợt thu của gói (đợt thứ mấy, số tiền học phí, tiền sách, số buổi của đợt, trạng thái `cho_cong | da_cong | da_huy`); `dotThuCuaGoi` là hàm đọc duy nhất.
+  - **L3-3b:** cột "đã thu trước ngày bắt đầu sổ" cho gói cũ.
+  - **L3-3c:** không bảng mới (dùng `eduNopSach` đã có).
 - **Server:**
-  - **Service `thuDot`** (nguồn duy nhất của mọi đường thu: màn thu, đề nghị thu D1-09a, đối soát sao kê D1-08): phiếu thu có số, ghi đợt, tiền sách, buổi vào "chờ cộng" hoặc cộng ngay theo U1, vào sổ quỹ L2.
-  - Đợt 1: tiền sách trừ trước, phần còn lại ÷ 150.000 đ làm tròn xuống, đợt cuối nhận số buổi còn lại; buổi cộng sau buổi học thử (học viên cũ tái tục không có buổi học thử thì cộng ngay). Đợt sau: khi `soBuoiConLai` về 0, `moveBalance` tự cộng đợt kế tiếp (đúng một lần, kể cả khi hai buổi điểm danh cùng lúc), ghi nhật ký; nếu lúc thu số buổi đã ≤ 0 thì cộng ngay và bù phần âm. Hủy đợt chưa cộng: bỏ khỏi hàng chờ; hủy đợt đã cộng: trừ lại số buổi, cảnh báo nếu ra âm.
-  - Gói 10 và 20 nộp nhiều đợt không có hạn nộp.
-  - **Gói nợ dở nhập từ Lark (quyết định 9):** **giữ số buổi đã cộng**, chỉ ghi "còn nợ"; kế toán nhập số còn nợ (màn nhập, có xem trước); thu nốt **không cộng thêm buổi**; gói 40 bán trước không áp hạn 7 ngày; không sinh bút toán quỹ cho phần "đã thu trước ngày bắt đầu sổ".
-  - Tiền sách: một dòng danh mục "Tiền sách" riêng ở sổ quỹ và ghi vào `eduNopSach`, tái tục vẫn thu (quyết định 10).
-  - `/can-thu.ts` thêm số phải thu, đã thu, còn nợ; danh sách nợ.
-- **Client:** màn thu tiền nhiều đợt có xem trước; màn học viên và biên nhận hiện "đang học: X buổi · chờ cộng: Y buổi"; danh sách nợ; màn nhập "còn nợ".
+  - **L3-3a, service `thuDot`** (nguồn duy nhất của mọi đường thu: màn thu, đề nghị thu D1-09a, đối soát sao kê D1-08): phiếu thu có số, ghi đợt, buổi vào "chờ cộng" hoặc cộng ngay theo U1, vào sổ quỹ L2; phần tiền sách ghi sổ ở L3-3c.
+  - **L3-3a, chia buổi:** đợt 1 trừ tiền sách trước, phần còn lại ÷ 150.000 đ làm tròn xuống, đợt cuối nhận số buổi còn lại; buổi cộng sau buổi học thử (học viên cũ tái tục không có buổi học thử thì cộng ngay). Đợt sau: khi `soBuoiConLai` về 0, `moveBalance` tự cộng đợt kế tiếp (đúng một lần, kể cả khi hai buổi điểm danh cùng lúc), ghi nhật ký; nếu lúc thu số buổi đã ≤ 0 thì cộng ngay và bù phần âm. Hủy đợt chưa cộng: bỏ khỏi hàng chờ; hủy đợt đã cộng: trừ lại số buổi, cảnh báo nếu ra âm.
+  - **L3-3a:** gói 10 và 20 nộp nhiều đợt không có hạn nộp.
+  - **L3-3b, gói nợ dở nhập từ Lark (quyết định 9):** **giữ số buổi đã cộng**, chỉ ghi "còn nợ"; kế toán nhập số còn nợ (màn nhập, có xem trước); thu nốt **không cộng thêm buổi**; gói 40 bán trước không áp hạn 7 ngày; không sinh bút toán quỹ cho phần "đã thu trước ngày bắt đầu sổ".
+  - **L3-3b:** `/can-thu.ts` thêm số phải thu, đã thu, còn nợ; danh sách nợ.
+  - **L3-3c, tiền sách:** một dòng danh mục "Tiền sách" riêng ở sổ quỹ và ghi vào `eduNopSach`, tái tục vẫn thu (quyết định 10).
+- **Client:** L3-3a: màn thu tiền nhiều đợt có xem trước; màn học viên hiện "đang học: X buổi · chờ cộng: Y buổi" (biên nhận hiện hai số này từ L3-5). L3-3b: danh sách nợ; màn nhập "còn nợ".
 - **Quyền:** Kế toán và quản lý cơ sở (đúng cơ sở mình) được thu học phí; kế toán nhập "còn nợ"; HLV không thấy tiền.
-- **Test:** thu thiếu ra nợ đúng số, thu nốt về 0; đợt 1 chỉ cộng buổi sau buổi học thử; đợt 2 thu khi còn buổi thì "chờ cộng", tự cộng đúng một lần khi về 0; thu lúc số buổi âm thì cộng ngay và bù âm; gói nợ dở giữ số buổi và thu nốt không cộng buổi; tiền sách vào `eduNopSach` kể cả tái tục; test của D1-04b giữ xanh; hai thu đồng thời cùng gói.
-- **Xong khi:** một gói 20 nộp hai đợt chạy trọn (đợt 1 1.700.000 → 10 buổi, đợt 2 1.500.000 → 10 buổi); kế toán nhập xong danh sách gói nợ dở.
+- **Test:**
+  - **L3-3a:** đợt 1 chỉ cộng buổi sau buổi học thử; đợt 2 thu khi còn buổi thì "chờ cộng", tự cộng đúng một lần khi về 0; thu lúc số buổi âm thì cộng ngay và bù âm; hai thu đồng thời cùng gói.
+  - **L3-3b:** thu thiếu ra nợ đúng số, thu nốt về 0; gói nợ dở giữ số buổi và thu nốt không cộng buổi.
+  - **L3-3c:** tiền sách vào `eduNopSach` kể cả tái tục.
+- **Xong khi:** một gói 20 nộp hai đợt chạy trọn (đợt 1 1.700.000 → 10 buổi, đợt 2 1.500.000 → 10 buổi) (L3-3a); kế toán nhập xong danh sách gói nợ dở (L3-3b); mỗi lần thu có dòng sách đúng (L3-3c).
 
 #### L3-4 · Gói 40, quà gắn gói, miễn sách — M
 
-- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc gộp 16–19/01 · Phụ thuộc: sau L3-3
+- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc gộp 09–12/01 · Phụ thuộc: sau L3-3a
 
 - **Mục đích:** luật gói 40 (U1, 7c) và quà gắn gói (U2).
 - **Nguồn học hỏi:** LOPONE-12 §7c.
@@ -791,7 +811,7 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
 
 #### L3-5 · Biên nhận 80 mm và A5, tiền bằng chữ — M
 
-- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc gộp 19–21/01 · Phụ thuộc: sau L3-3
+- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc gộp 12–15/01 · Phụ thuộc: sau L3-3c
 
 - **Mục đích:** in biên nhận thu tiền theo mẫu DSC. Gộp phần D1-02b của kế hoạch tinh hoa.
 - **Nguồn học hỏi:** covuaduongsinh `apps/ops/src/lib/payments/receipt-html.ts`, `money-words.ts`, `apps/ops/src/app/phieu-thu/[id]/in/route.ts`; LOPONE-12 §4 (mẫu in), §7b (U3).
@@ -852,7 +872,7 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
 
 #### D1-06a · Hủy gói bán nhầm — S–M
 
-- **Kế hoạch:** Cỡ S–M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc gộp 23–26/01 · Phụ thuộc: sau L3-2, L3-3
+- **Kế hoạch:** Cỡ S–M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc gộp 23–26/01 · Phụ thuộc: sau L3-2, L3-3a, L3-3b
 - **Theo quyết định 09/12:** Quyết định 12: **chỉ Quản trị** hủy gói. Hủy chỉ trừ phần buổi đã cộng, bỏ các đợt "chờ cộng"; gói nợ dở nhập từ Lark chỉ hủy được khi chưa có buổi bị trừ.
 
 - **Mục đích:** gói bán nhầm (nhầm HV, nhầm loại gói) hiện không gỡ được. Thầy đã chốt 07/12 (LOPONE-12 mục 7 #2) **không hoàn tiền** khi nghỉ giữa gói, nên chỉ làm phần hủy gói chưa dùng.
@@ -872,17 +892,17 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
 
 #### L5-1 · Công HLV tính từ buổi đã dạy — M
 
-- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc gộp 26–28/01 · Phụ thuộc: sau L2-2, D3-01a; cần T3
+- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc gộp 26–28/01 · Phụ thuộc: sau L2-2, D3-01a, D3-01b; cần T3
 
 - **Mục đích:** công tự tính từ các buổi đã dạy (có sẵn trong điểm danh), không HLV tự chấm công.
 - **Nguồn học hỏi:** LOPONE-12 §2.7; `eduHoSoGv.thuLaoMotBuoi` (`/hoSoGv/thuLao`).
 - **Dữ liệu:** bảng `eduChamCong` (HLV, buổi, vai trò chính/trợ giảng, đơn giá áp dụng, nguồn); chỉnh tay có lý do chọn sẵn (quên chấm, giáo viên nước ngoài, đối soát, khác).
-- **Server:** công = buổi đã dạy theo `hlvId` thực dạy (D3-01a); **buổi hoãn/hủy không tính công**; buổi dạy bù được tính như buổi thường; trợ giảng tính theo **thù lao riêng mỗi buổi** (D3-01b), không hưởng thưởng sĩ số. **Công tháng 12 tính như cũ từ dữ liệu Lark; L5 bắt đầu từ kỳ tháng 1.**
+- **Server:** công = buổi đã dạy theo `hlvId` thực dạy (D3-01a); **buổi hoãn/hủy không tính công**; buổi dạy bù được tính như buổi thường; trợ giảng tính theo **thù lao riêng mỗi buổi** (`eduHoSoGv.thuLaoTroGiang`; vai chính hay trợ giảng đọc từ `eduBuoiHocGiaoVien`; cả hai do D3-01b thêm và gộp **trước** PR này), không hưởng thưởng sĩ số. **Công tháng 12 tính như cũ từ dữ liệu Lark; L5 bắt đầu từ kỳ tháng 1.**
 - **Client:** màn công tháng; chỉnh tay có lý do.
 - **Quyền:** `edu.luong` (`view | manage | finalize`); HLV chỉ xem công của mình, không thấy tiền người khác.
 - **Test:** công đúng theo buổi đã dạy; buổi hoãn/hủy không tính; chỉnh tay có lý do và lưu vết; HLV không thấy công người khác.
-- **Xong khi:** công tháng 1 tính ra khớp bảng tay của COS Đào tạo.
-- **Cần từ Thầy:** xác nhận thù lao mỗi buổi đang lưu còn đúng (mục 7.1).
+- **Xong khi:** công tháng 1 tính ra khớp bảng tay của COS Đào tạo, gồm cả công trợ giảng.
+- **Cần từ Thầy:** xác nhận thù lao mỗi buổi đang lưu còn đúng và mức thù lao riêng cho trợ giảng (mục 7.1, T3).
 
 #### L5-2 · Kỳ lương, thưởng sĩ số, khóa kỳ, chi lương — M
 
@@ -900,8 +920,8 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
 
 #### D1-09a · Phiếu đề nghị thu nội bộ — M
 
-- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc gộp 30/01–03/02 · Phụ thuộc: sau L3-3
-- **Theo quyết định 09/12:** Thu qua service `thuDot` của L3-3, thêm ô "đề nghị thu quá hạn" vào Hôm nay của L1.
+- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc gộp 30/01–03/02 · Phụ thuộc: sau L3-3a
+- **Theo quyết định 09/12:** Thu qua service `thuDot` của L3-3a, thêm ô "đề nghị thu quá hạn" vào Hôm nay của L1.
 
 - **Mục đích:** phiếu báo hiện là ảnh PNG gửi tay, không lưu "đề nghị thu" (số tiền, hạn, đã trả chưa). Kế toán không biết đề nghị nào đã được trả. Đây là nền cho D1-08 (khớp theo nội dung chuyển khoản) và D1-09b (link công khai, GĐ5).
 - **Học từ:**
@@ -931,25 +951,25 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
 
 #### D3-01b · Trợ giảng, đồng dạy, tra cứu giờ dạy — M
 
-- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[ngay]` · Mốc gộp 03/02 · Phụ thuộc: sau D3-01a, L5-1
-- **Theo quyết định 09/12:** Quyết định 14: trợ giảng có **thù lao riêng mỗi buổi** (lưu ở hồ sơ giáo viên, Thầy gửi mức: việc T3); **thưởng sĩ số chỉ cho HLV chính**.
+- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc gộp 20–21/01 (đi trước L5-1) · Phụ thuộc: sau D3-01a; cần T3 (mức thù lao trợ giảng)
+- **Theo quyết định 09/12:** Quyết định 14: trợ giảng có **thù lao riêng mỗi buổi**, lưu ở cột mới `eduHoSoGv.thuLaoTroGiang` (Thầy gửi mức: việc T3); **thưởng sĩ số chỉ cho HLV chính**. PR này đi **trước** L5-1 để lần chạy thử lương tháng 1 đã có sẵn vai chính/trợ giảng và thù lao trợ giảng làm nguồn dữ liệu. Vì là đầu vào của lương nên PR mang nhãn `[sau 31/12]` và chờ Thầy duyệt (không phải `[ngay]`).
 
-- **Dữ liệu:** bảng `eduBuoiHocGiaoVien` (`buoiHocId`, `lopId` và `ngay` chép từ buổi, `userId`, `vaiTro chinh|tro_giang`, `nguon lich|day_thay|nhap_lark`, `nguoiGhiId`; unique (`buoiHocId`, `userId`)). Vào `BACKUP_TABLES` sau `eduBuoiHoc`. Bảng `eduLopGiaoVien` có thời hạn: để sau.
+- **Dữ liệu:** bảng `eduBuoiHocGiaoVien` (`buoiHocId`, `lopId` và `ngay` chép từ buổi, `userId`, `vaiTro chinh|tro_giang`, `nguon lich|day_thay|nhap_lark`, `nguoiGhiId`; unique (`buoiHocId`, `userId`)). Vào `BACKUP_TABLES` sau `eduBuoiHoc`. Bảng `eduLopGiaoVien` có thời hạn: để sau. **Cột mới `eduHoSoGv.thuLaoTroGiang`** (số nguyên VND, null = chưa đặt): thù lao một buổi của trợ giảng; chỉ Quản trị và Kế toán đọc và sửa, HLV không đọc (không vào `/api/ext` hay MCP).
 - **Server:**
   - Composite mới `edu.giangDay`, chỉ dùng với `needs()`; **không** gắn thêm collection vào `edu.buoiHoc` (composite này đang mở qua record API).
   - Trợ giảng dùng cùng scope hẹp với dạy thay.
   - **Mở rộng `/diemDanh/traCuu` chế độ `giaoVien`** để đọc thêm bảng mới và tách số theo vai. Không thêm báo cáo `soBuoiDay`.
   - `/hoSoGv/chiTietBuoiDay` ghi rõ "chỉ để tham khảo" (lương HLV do L5 tính từ công).
   - Ánh xạ "GV phụ trách (nhiều)" của Lark làm sau 01/01.
-- **Tích hợp:** L5 (công HLV) đọc vai trò từ bảng này khi cần tách chính và trợ giảng; chưa mở `/api/ext` mới.
-- **Test:** trợ giảng thấy đúng buổi; tra cứu tách theo vai; QLCS gán ngoài cơ sở thì 404.
-- **Xong khi:** tra cứu giờ dạy theo GV khớp danh sách buổi đã điểm danh có vai trò.
-- **Phụ thuộc:** D3-01a.
+- **Tích hợp:** L5-1 (đi sau PR này) đọc vai trò từ `eduBuoiHocGiaoVien` để tách chính và trợ giảng, và đọc `thuLaoTroGiang` làm đơn giá trợ giảng; chưa mở `/api/ext` mới.
+- **Test:** trợ giảng thấy đúng buổi; tra cứu tách theo vai; QLCS gán ngoài cơ sở thì 404; HLV không đọc được `thuLaoTroGiang`; migration up/down.
+- **Xong khi:** tra cứu giờ dạy theo GV khớp danh sách buổi đã điểm danh có vai trò; L5-1 có đủ vai chính/trợ giảng và thù lao trợ giảng để chạy thử tháng 1.
+- **Phụ thuộc:** D3-01a. L5-1 phụ thuộc PR này (không còn chiều ngược lại).
 
 #### D1-08a, D1-08b · Đối soát sao kê chuyển khoản với học viên — M + M
 
 - **Kế hoạch:**
-  - D1-08a: Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc 04–10/02 (kéo sang đầu tháng 2) · Phụ thuộc: sau L3-3; cần T4
+  - D1-08a: Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc 04–10/02 (kéo sang đầu tháng 2) · Phụ thuộc: sau L3-3a; cần T4
   - D1-08b: Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc 10–13/02 · Phụ thuộc: sau D1-08a, D1-09a
 - **Theo quyết định 09/12:** Quyết định 15: **một** tài khoản nhận học phí; mở rộng nhiều tài khoản chỉ khi Thầy đổi quyết định.
 
@@ -1027,7 +1047,7 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
 
 #### D1-04b · Doanh thu ghi nhận theo buổi, học phí thu trước chưa dạy — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 19–23/01 · Phụ thuộc: sau D1-04a, L3-3
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 19–23/01 · Phụ thuộc: sau D1-04a, L3-3a
 
 - **Mục đích:** báo cáo `doanhThu` hiện là tiền thu theo tháng × cơ sở; gói 40 buổi thu một lần làm tháng đó phình lên. Hai con số còn thiếu:
   - doanh thu theo buổi đã dạy, chia theo cơ sở, lớp, HLV;
@@ -1053,11 +1073,11 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
   - mỗi gói dùng hết có tổng ghi nhận = `thanhTien`;
   - nghĩa vụ không bao giờ vượt số đã thu;
   - Kế toán đối chiếu một tháng thật, ghi kết quả vào biên bản.
-- **Phụ thuộc:** D1-04a; khớp với L3 khi L3 thêm đợt thu (test của L3 giữ test của D1-04b xanh). **Gộp khi: ngay, sau L3-3.** Gói nhập từ Lark còn nợ dở coi là một đợt duy nhất (giữ số buổi đã cộng; quyết định 9).
+- **Phụ thuộc:** D1-04a; dữ liệu đợt thu lấy từ L3-3a (đã gộp trước); D1-04b tự viết test với dữ liệu đợt thu đó, L3-3 không phải giữ test của PR này. **Gộp khi: ngay, sau L3-3a.** Gói nhập từ Lark còn nợ dở coi là một đợt duy nhất (giữ số buổi đã cộng; quyết định 9).
 
 #### D1-07 · Dự báo thu và ngày dự kiến hết buổi — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 23–30/01 · Phụ thuộc: sau L1, L3-1, L3-3
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc gộp 23–25/01 (lên production 26/01, kịp biên bản tháng 1) · Phụ thuộc: sau L1, L3-1, L3-3a, L3-3b
 
 - **Mục đích:** tab Cần thu chỉ biết hôm nay ai còn ≤ 2 buổi. Thầy cần biết 4–12 tuần tới bao nhiêu HV hết gói và dự kiến thu bao nhiêu.
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/operations/debt.ts`, `timetable.ts`, `apps/ops/src/collections/Holidays.ts`; dsc-club `DscBotReports.java` (`isLow`).
@@ -1077,39 +1097,40 @@ Gộp **luồng Tiền** theo thứ tự ở mục 5.1: L2-1…L2-3 (gộp 02–
 - **Test:**
   - Thuần: tuần bắt đầu thứ Hai; lớp không lịch thì ra `null`; lớp 2 buổi/tuần; âm buổi là "quá hạn"; buổi đã sinh sẵn; tháng có 5 tuần.
   - Route: HLV thấy ngày, không thấy tiền.
-- **Xong khi:** sau 4 tuần chạy thật, so dự báo tuần 1 với thực tế và ghi tỉ lệ đúng vào biên bản tháng 1.
+- **Xong khi:** dự báo hiện đúng cho mọi HV đang học trên bản thật; Kế toán đối chiếu tay 20 HV sắp hết buổi, mọi chênh lệch trên 1 buổi đều có giải thích, ghi vào biên bản tháng 1. Độ đúng sau 4 tuần chạy thật (dự báo tuần 1 so với thực tế) ghi vào biên bản tháng 2.
 - **Phụ thuộc:** L1 (ngày nghỉ); bảng gói của L3 khi đã có. **Gộp khi: ngay.**
 
 ### 6.4 GĐ3 — Tuyển sinh, chăm sóc (tháng 2)
 
-Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, lịch sử trạng thái) → L4-1…L4-3 (bảo lưu, nghỉ hẳn, danh sách chờ) → D2-02a → D2-02b → D2-09 → D2-05. `[ngay]` song song: D2-00, D2-01, D2-03a (cổng tiếp nhận của L6), D2-08 (mở rộng bot DUO-80 đợt 2, không dựng cơ chế thứ hai), D2-04, D2-07, D2-12, D2-13, D2-10a, D2-10b, D2-11, D2-03b (cờ tắt). Phần còn lại của EDU-14 Phần A (Kanban, Lịch) làm dùng lại trong các PR này, không dựng mới. Biên bản so sánh tháng 2 vào 28/02.
+Chuỗi dựa nhau theo thứ tự gộp: D2-00 → D2-01 → D2-06 (một helper đổi trạng thái, lịch sử trạng thái) → L4-1…L4-3 (bảo lưu, nghỉ hẳn, danh sách chờ) → D2-02a → D2-02b → D2-09 → D2-05; D2-02a chỉ mở sau khi L4-1 đã gộp (cửa sổ 21–24/02). Song song, gộp theo ngày ở bảng dưới: D2-03a (cổng tiếp nhận của L6), D2-04a/b, D2-07, D2-08, D2-12, D2-13, D2-10a/b, D2-11, D2-03b. D2-08 mở rộng bot DUO-80 đợt 2, không dựng cơ chế thứ hai. D2-03b và D2-10a (phần đăng ký công khai) mang nhãn `[chờ Thầy]`. Phần còn lại của EDU-14 Phần A (Kanban, Lịch) làm dùng lại trong các PR này, không dựng mới. Biên bản so sánh tháng 2 vào 28/02, chỉ đo PR đã lên production trước ngày đó: D2-02a/b (lên 02/03) không kịp nên chỉ số phễu hẹn → đến → đăng ký chuyển sang biên bản tháng 3.
 
-| #   | PR                                                  | Cỡ  | Luồng   | Gộp khi       | Mốc                              | Phụ thuộc                |
-| --- | --------------------------------------------------- | --- | ------- | ------------- | -------------------------------- | ------------------------ |
-| 1   | D2-00 Dọn nền tuyển sinh                            | S   | Còn lại | `[ngay]`      | 01–05/02                         | —                        |
-| 2   | D2-01 Nhật ký tương tác chăm sóc                    | M   | Còn lại | `[ngay]`      | 02–10/02                         | sau D2-00                |
-| 3   | D2-06 Lý do nghỉ, lịch sử trạng thái, win-back      | M+  | Còn lại | `[sau 31/12]` | 03–10/02                         | sau D2-01                |
-| 4   | L4-1 Bảo lưu theo số buổi (bản ghi riêng)           | M   | Tiền    | `[sau 31/12]` | 10–17/02                         | sau D2-06, L3-3          |
-| 5   | L4-2 Nghỉ hẳn có xem trước                          | S–M | Tiền    | `[sau 31/12]` | 17–19/02                         | sau L4-1                 |
-| 6   | L4-3 Danh sách chờ (`cho_xep_lop`) và xếp lớp       | M   | Tiền    | `[sau 31/12]` | 19–24/02                         | sau L4-2, D2-03a         |
-| 7   | D2-03a Cổng tiếp nhận đăng ký (gồm L6)              | M   | Còn lại | `[ngay]`      | 08–13/02                         | sau D2-01                |
-| 8   | D2-02a Hẹn học thử và chuyển liên hệ thành học viên | M–L | Còn lại | `[sau 31/12]` | 17–24/02                         | sau D2-06, L4-1, L1      |
-| 9   | D2-02b Lịch học thử và báo cáo phễu                 | M   | Còn lại | `[sau 31/12]` | 24–28/02                         | sau D2-02a               |
-| 10  | D2-04 Hàng đợi chăm sóc "Hôm nay" có SLA            | L   | Còn lại | `[ngay]`      | 10–20/02                         | sau D2-01                |
-| 11  | D2-07 Phản ánh, khiếu nại có SLA                    | M   | Còn lại | `[ngay]`      | 10–17/02                         | sau D2-01                |
-| 12  | D2-08 Luật nhắc cấu hình được                       | S–M | Còn lại | `[ngay]`      | 12–17/02                         | gộp với bot DUO-80 đợt 2 |
-| 13  | D2-12 Hồ sơ phụ huynh 360° và điểm rủi ro           | M   | Còn lại | `[ngay]`      | 15–20/02                         | sau D2-01                |
-| 14  | D2-13 KPI chăm sóc 8 tuần                           | S–M | Còn lại | `[ngay]`      | 20–26/02                         | sau D2-04, D2-07         |
-| 15  | D2-09 Quy kết nguồn marketing                       | M   | Còn lại | `[sau 31/12]` | 25–28/02                         | sau D2-02b, L2-2         |
-| 16  | D2-05 Gộp trùng phụ huynh                           | M–L | Còn lại | `[sau 31/12]` | 22–28/02                         | sau D2-01                |
-| 17  | D2-10a Sự kiện: đăng ký có sức chứa, check-in       | M   | Còn lại | `[ngay]`      | 15–24/02                         | sau D2-01, D2-03a        |
-| 18  | D2-10b Xuất file TRF cho giải đấu                   | S   | Còn lại | `[ngay]`      | 24–26/02                         | sau D2-10a               |
-| 19  | D2-11 Nhắc sinh nhật học viên cho nhân viên         | S   | Còn lại | `[ngay]`      | 17–19/02                         | sau D2-08                |
-| 20  | D2-03b Trang đăng ký công khai (cờ tắt)             | S–M | Còn lại | `[ngay]`      | 13–17/02; mở khi Thầy duyệt (T7) | sau D2-03a               |
+| #   | PR                                                                     | Cỡ  | Luồng   | Gộp khi       | Mốc                                    | Phụ thuộc                |
+| --- | ---------------------------------------------------------------------- | --- | ------- | ------------- | -------------------------------------- | ------------------------ |
+| 1   | D2-00 Dọn nền tuyển sinh                                               | S   | Còn lại | `[ngay]`      | 01–03/02                               | —                        |
+| 2   | D2-01 Nhật ký tương tác chăm sóc                                       | M   | Còn lại | `[ngay]`      | 03–05/02                               | sau D2-00                |
+| 3   | D2-06 Lý do nghỉ, lịch sử trạng thái, win-back                         | M+  | Còn lại | `[sau 31/12]` | 05–09/02                               | sau D2-01                |
+| 4   | D2-03a Cổng tiếp nhận đăng ký (gồm L6)                                 | M   | Còn lại | `[ngay]`      | 09–11/02                               | sau D2-01                |
+| 5   | D2-03b Trang đăng ký công khai (cờ tắt)                                | S–M | Còn lại | `[chờ Thầy]`  | 11–13/02; mở trang khi Thầy duyệt (T7) | sau D2-03a               |
+| 6   | L4-1 Bảo lưu theo số buổi (bản ghi riêng)                              | M   | Tiền    | `[sau 31/12]` | 10–17/02                               | sau D2-06, L3-3a, L3-3b  |
+| 7   | D2-04a Hàng đợi chăm sóc "Hôm nay": luật SLA và route                  | M   | Còn lại | `[ngay]`      | 13–15/02                               | sau D2-01                |
+| 8   | D2-07 Phản ánh, khiếu nại có SLA                                       | M   | Còn lại | `[ngay]`      | 15–16/02                               | sau D2-01                |
+| 9   | D2-08 Luật nhắc cấu hình được                                          | S–M | Còn lại | `[ngay]`      | 16–17/02                               | gộp với bot DUO-80 đợt 2 |
+| 10  | L4-2 Nghỉ hẳn có xem trước                                             | S–M | Tiền    | `[sau 31/12]` | 17–19/02                               | sau L4-1                 |
+| 11  | D2-04b Hàng đợi chăm sóc "Hôm nay": trang `/cham-soc`                  | M   | Còn lại | `[ngay]`      | 17–19/02                               | sau D2-04a               |
+| 12  | D2-12 Hồ sơ phụ huynh 360° và điểm rủi ro                              | M   | Còn lại | `[ngay]`      | 19–21/02                               | sau D2-01, D2-04a, D2-07 |
+| 13  | L4-3 Danh sách chờ (`cho_xep_lop`) và xếp lớp                          | M   | Tiền    | `[sau 31/12]` | 19–24/02                               | sau L4-2, D2-03a         |
+| 14  | D2-13 KPI chăm sóc 8 tuần                                              | S–M | Còn lại | `[ngay]`      | 20–22/02 (kịp lượt production 23/02)   | sau D2-04a, D2-06, D2-07 |
+| 15  | D2-02a Hẹn học thử và chuyển liên hệ thành học viên                    | M–L | Còn lại | `[sau 31/12]` | 21–24/02                               | sau D2-06, L4-1, L1      |
+| 16  | D2-11 Nhắc sinh nhật học viên cho nhân viên                            | S   | Còn lại | `[ngay]`      | 22–23/02                               | sau D2-08                |
+| 17  | D2-10a Sự kiện: đăng ký có sức chứa, check-in (phần đăng ký công khai) | M   | Còn lại | `[chờ Thầy]`  | 23–25/02                               | sau D2-01, D2-03a        |
+| 18  | D2-02b Lịch học thử và báo cáo phễu                                    | M   | Còn lại | `[sau 31/12]` | 24–26/02                               | sau D2-02a               |
+| 19  | D2-10b Xuất file TRF cho giải đấu                                      | S   | Còn lại | `[ngay]`      | 25–26/02                               | sau D2-10a               |
+| 20  | D2-09 Quy kết nguồn marketing                                          | M   | Còn lại | `[sau 31/12]` | 26–28/02                               | sau D2-02b, D2-03a, L2-2 |
+| 21  | D2-05 Gộp trùng phụ huynh                                              | M–L | Còn lại | `[sau 31/12]` | 27–28/02                               | sau D2-01, N-01          |
 
 #### D2-00 · Dọn nền tuyển sinh — S
 
-- **Kế hoạch:** Cỡ S · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 01–05/02 · Phụ thuộc: —
+- **Kế hoạch:** Cỡ S · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 01–03/02 · Phụ thuộc: —
 
 - **Phạm vi:**
   - Gom trạng thái liên hệ đang lặp ở 3 nơi (`LIEN_HE_STATUSES` trong `edu-data.ts:177`, `edu-import-universal.ts:824`, `STATUSES` trong `tuyen-sinh.tsx`) về `shared/edu-lien-he-status.ts`.
@@ -1120,7 +1141,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### D2-01 · Nhật ký tương tác chăm sóc — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 02–10/02 · Phụ thuộc: sau D2-00
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 03–05/02 · Phụ thuộc: sau D2-00
 - **Theo quyết định 09/12:** Quyết định 18: không thêm vai CSKH; QLCS kiêm; người duyệt có thể là người viết.
 
 - **Mục đích:** `eduLienHe.ghiChu` (500 ký tự) bị ghi đè mỗi lần; phụ huynh đang học không có chỗ ghi chăm sóc. Đây là nền cho hàng đợi, KPI, win-back và đo hài lòng.
@@ -1150,7 +1171,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
   - **Dựng thêm Sheet chi tiết liên hệ** ở `tuyen-sinh.tsx` (trang chưa có ngăn kéo).
   - Khối "Lịch sử chăm sóc" ở tab phụ huynh của hồ sơ 360° và ở trang phụ huynh.
   - Nút gọi `tel:` và Zalo (`https://zalo.me/`). Form nhắc "không ghi sức khoẻ, hoàn cảnh gia đình". Chuỗi trong `edu-copy-cham-soc.ts`.
-- **Quyền:** composite `edu.chamSoc` (view, record) trên `eduTuongTac`, phạm vi theo `coSoId`. Quản trị: tất cả; QLCS: cơ sở mình; Kế toán: view và record trên tất cả. HLV và `edu_api_doc`: không. Vai CSKH riêng: CH11.
+- **Quyền:** composite `edu.chamSoc` (view, record) trên `eduTuongTac`, phạm vi theo `coSoId`. Quản trị: tất cả; QLCS: cơ sở mình; Kế toán: view và record trên tất cả. HLV và `edu_api_doc`: không. Không có vai CSKH riêng; QLCS kiêm (quyết định 18).
 - **Tích hợp:** không; thêm `eduTuongTac` vào danh sách chặn MCP (N-02).
 - **Test:**
   - `tests/server/edu-tuong-tac.test.ts`:
@@ -1165,7 +1186,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### D2-06 · Lý do nghỉ, lịch sử trạng thái, win-back — M+
 
-- **Kế hoạch:** Cỡ M+ · Luồng Còn lại · Gộp khi `[sau 31/12]` · Mốc 03–10/02 · Phụ thuộc: sau D2-01
+- **Kế hoạch:** Cỡ M+ · Luồng Còn lại · Gộp khi `[sau 31/12]` · Mốc 05–09/02 · Phụ thuộc: sau D2-01
 - **Theo quyết định 09/12:** Quyết định 16: `tam_nghi` chỉ là trạng thái do người chọn, **không** tự thành bảo lưu. Bảo lưu là bản ghi riêng (L4-1). Helper trạng thái ở PR này là đường duy nhất đổi trạng thái, L4 dùng lại.
 
 - **Mục đích:** biết vì sao HV nghỉ và nghỉ từ khi nào; đo tỉ lệ rời bỏ theo lý do; có danh sách "mới nghỉ ≤ 30 ngày" để kéo lại.
@@ -1182,7 +1203,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
     - `updateOne` (`checkUpdate` trong `sua-ban-ghi.ts`);
     - **`/hocVien/chuyenLop`** (`statusWithClass` đổi `cho_xep_lop → dang_hoc`);
     - **nhập CSV đa năng**, **`import-web.ts`**;
-    - **`lark/cap-nhat.ts`** (`nguon=lark`; chỉ sửa sau 01/01, theo 5.3);
+    - **`lark/cap-nhat.ts`** (`nguon=lark`; chỉ gộp sau 31/12, ngoài cửa sổ cấm sửa `lark/*` 16–31/12 (mục 2.2));
     - D2-02 `batDauHoc`.
   - Chuyển sang `tam_nghi` hoặc `da_nghi` qua giao diện bắt buộc có lý do, thiếu thì 400 `EDU_REASON_REQUIRED`.
   - `server/edu/roi-bo.ts` (thuần): nhóm win-back và ghi công quay lại.
@@ -1197,12 +1218,12 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### L4-1 · Bảo lưu theo số buổi (bản ghi riêng) — M
 
-- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc 10–17/02 · Phụ thuộc: sau D2-06, L3-3
+- **Kế hoạch:** Cỡ M · Luồng Tiền · Gộp khi `[sau 31/12]` · Mốc 10–17/02 · Phụ thuộc: sau D2-06, L3-3a, L3-3b
 
 - **Mục đích:** đóng băng `soBuoiConLai` khi phụ huynh xin nghỉ tạm, tối đa **6 tháng tính cho đợt nộp gần nhất** (U4), không bắt buộc gói đóng đủ (nếu còn nợ thì nhắc "nên đóng đủ", nợ giữ nguyên).
 - **Nguồn học hỏi:** LOPONE-12 §2.5; dsc-club (bảo lưu); ds-ops.
-- **Dữ liệu:** bảng **`eduBaoLuu`** (bản ghi riêng): học viên, ngày bắt đầu, hạn cuối, số buổi đóng băng (gồm cả "chờ cộng"), trạng thái `dang_bao_luu | da_hoc_lai | het_han | gia_han`, lý do, người làm. **Trạng thái `tam_nghi` của học viên không tự thành bảo lưu** (nhập từ Lark có nhiều em tạm nghỉ, không đóng băng buổi, không có ngày bắt đầu) (quyết định 16).
-- **Server:** xem trước rồi xác nhận; tổng thời gian bảo lưu từ đợt nộp gần nhất ≤ 6 tháng (cộng dồn nếu bảo lưu nhiều lần, nộp đợt mới tính lại); không trừ buổi trong thời gian bảo lưu; học lại sau bảo lưu về lớp cũ hoặc lớp khác cùng cơ sở. **Báo trước 14 ngày** cho quản lý cơ sở (một dòng đếm vào `/trangChu/homNay`); **quá hạn mà chưa học lại thì mất buổi** (không hoàn), quản lý gia hạn được kèm lý do (quyết định 17).
+- **Dữ liệu:** bảng **`eduBaoLuu`** (bản ghi riêng): học viên, ngày bắt đầu, hạn cuối, số buổi đóng băng (gồm cả "chờ cộng"), trạng thái `dang_bao_luu | da_hoc_lai | het_han`, lý do, người làm. **Trạng thái `tam_nghi` của học viên không tự thành bảo lưu** (nhập từ Lark có nhiều em tạm nghỉ, không đóng băng buổi, không có ngày bắt đầu) (quyết định 16).
+- **Server:** xem trước rồi xác nhận; tổng thời gian bảo lưu từ đợt nộp gần nhất ≤ 6 tháng (cộng dồn nếu bảo lưu nhiều lần, nộp đợt mới tính lại); không trừ buổi trong thời gian bảo lưu; học lại sau bảo lưu về lớp cũ hoặc lớp khác cùng cơ sở. **Báo trước 14 ngày** cho quản lý cơ sở (một dòng đếm vào `/trangChu/homNay`); **quá hạn mà chưa học lại thì mất buổi** (không hoàn, không có gia hạn) (quyết định 17).
 - **Client:** màn bảo lưu có xem trước; nhắc hạn; nút học lại.
 - **Quyền:** quản lý cơ sở (cơ sở mình) và Quản trị; HLV không.
 - **Test:** bảo lưu khi còn nợ thì nợ giữ nguyên; quá 6 tháng tính từ đợt nộp gần nhất bị chặn; nộp đợt mới thì bảo lưu lại được; số đóng băng gồm buổi chờ cộng; `tam_nghi` không sinh bảo lưu; quá hạn mất buổi đúng một lần; cộng dồn nhiều lần.
@@ -1236,7 +1257,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### D2-03a · Cổng tiếp nhận đăng ký (gồm L6) — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 08–13/02 · Phụ thuộc: sau D2-01
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 09–11/02 · Phụ thuộc: sau D2-01
 - **Theo quyết định 09/12:** **Đây là cổng của L6** (lead chốt ở NocoCRM → danh sách chờ, L4-3); giữ alias `/edu/crm/lead-sync`, không dựng webhook thứ hai.
 
 - **Mục đích:** webhook hiện tại mỗi lần gọi chèn một dòng, không chống trùng, không kiểm SĐT; thiếu cơ sở thì rơi về cơ sở có id nhỏ nhất; không lưu đồng ý, không lưu UTM. Cần một cửa vào an toàn để mọi form (dsc.edu.vn, landing, NocoCRM) đổ về NocoEdu.
@@ -1271,7 +1292,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### D2-02a · Hẹn học thử và chuyển liên hệ thành học viên — M–L
 
-- **Kế hoạch:** Cỡ M–L · Luồng Còn lại · Gộp khi `[sau 31/12]` · Mốc 17–24/02 · Phụ thuộc: sau D2-06, L4-1, L1
+- **Kế hoạch:** Cỡ M–L · Luồng Còn lại · Gộp khi `[sau 31/12]` · Mốc 21–24/02 · Phụ thuộc: sau D2-06, L4-1, L1
 
 - **Mục đích:** phễu tuyển sinh đang đứt: liên hệ sang `da_chot` nhưng không sinh HV, nhân viên phải gõ lại tên và SĐT. Học thử chưa có lịch hẹn gắn liên hệ, chưa có kết quả.
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/leads/convert.ts`, `apps/ops/src/app/api/crm/leads/[id]/convert/route.ts`, `apps/ops/src/lib/crm/leads.ts`; erpchess `supabase/migrations/20261026000023_leads_chat.sql` (`schedule_trial`).
@@ -1301,12 +1322,12 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
   - **điểm danh học thử thì thành "đã đến"**;
   - HLV không thấy SĐT; mã tạm ≤ 32 ký tự trên Postgres.
 - **Xong khi:** từ liên hệ tới HV có lịch học thử ≤ 1 phút, không gõ lại tên và SĐT; HV học thử có trong sổ điểm danh đúng ngày.
-- **Phối hợp L4:** danh sách chờ lớp (`eduDanhSachCho`) thuộc L4. D2-02a chỉ lo liên hệ đã có lớp để hẹn học thử.
-- **Phụ thuộc:** D2-00, D2-01, D2-06; L1 (sổ điểm danh, buổi hoãn/hủy). Trẻ học thử không đăng ký: **ẩn tên sau 365 ngày** (quyết định 19), lệnh dọn hồ sơ nằm ở PR này.
+- **Phối hợp L4:** danh sách chờ là học viên `cho_xep_lop` (L4-3, quyết định 16), không có bảng riêng. D2-02a chỉ lo liên hệ đã có lớp để hẹn học thử.
+- **Phụ thuộc:** D2-00, D2-01, D2-06, L4-1; L1 (sổ điểm danh, buổi hoãn/hủy). Trẻ học thử không đăng ký: **ẩn tên sau 365 ngày** (quyết định 19), lệnh dọn hồ sơ nằm ở PR này.
 
 #### D2-02b · Lịch học thử và báo cáo phễu — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[sau 31/12]` · Mốc 24–28/02 · Phụ thuộc: sau D2-02a
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[sau 31/12]` · Mốc 24–26/02 (lên production 02/03; chỉ số phễu đo ở biên bản tháng 3) · Phụ thuộc: sau D2-02a
 
 - **Server:**
   - `POST /hocThu/danhSach {tuNgay, denNgay, coSoId?, lopId?}`: HLV chỉ thấy lớp mình, không có SĐT.
@@ -1320,15 +1341,18 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 - **Xong khi:** Thầy đọc được tỉ lệ học thử → đăng ký theo cơ sở và kênh.
 - **Phụ thuộc:** D2-02a.
 
-#### D2-04 · Hàng đợi chăm sóc "Hôm nay" có SLA — L
+#### D2-04a, D2-04b · Hàng đợi chăm sóc "Hôm nay" có SLA — M + M
 
-- **Kế hoạch:** Cỡ L · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 10–20/02 · Phụ thuộc: sau D2-01
+- **Kế hoạch:**
+  - D2-04a (luật thuần `computeCareQueue`, route `/chamSoc/homNay` và `/chamSoc/dem`): Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 13–15/02 · Phụ thuộc: sau D2-01
+  - D2-04b (trang `/cham-soc`, thẻ đếm ở trang chủ): Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 17–19/02 · Phụ thuộc: sau D2-04a
+- **Cách tách:** bản D2-04 cũ cỡ L gom luật, route và trang (trái C9). D2-04a có test luật và route đứng một mình; D2-04b chỉ thêm giao diện.
 - **Theo quyết định 09/12:** Quyết định 18: QLCS kiêm chăm sóc, không thêm vai.
 
 - **Mục đích:** một danh sách ưu tiên cho QLCS biết gọi ai trước, đo được tỉ lệ làm trong SLA. Đây là "tinh hoa" của ds-crm.
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/crm/care-queues.ts`, `apps/crm/src/lib/care-sla.ts`, `apps/crm/src/lib/queue-priority.ts`, `apps/crm/src/lib/playbooks.ts`, `apps/ops/src/lib/crm/risk.ts`.
 - **Dữ liệu:** không bảng mới. Ngưỡng là hằng export ở `server/edu/cham-soc-queue.ts`. "Để sau" là một tương tác có `henLai`.
-- **Server:** `computeCareQueue(input, today)` (thuần). Các tín hiệu:
+- **Server (D2-04a):** `computeCareQueue(input, today)` (thuần). Các tín hiệu:
   - `lead_moi` (SLA 24 giờ);
   - `lead_den_hen`;
   - `hoc_thu_chua_ket_qua` (khi có D2-02);
@@ -1346,15 +1370,15 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
   - Chỉ trả SĐT khi có `edu.phuHuynh` view.
   - Mục tiêu < 0,5 giây với 2.000 HV.
 
-- **Client:** trang `/cham-soc`: thẻ theo điểm ưu tiên, có lý do, thời gian quá hạn, nút gọi, Zalo, "Ghi nhanh" và kịch bản mở lời tĩnh (i18n, không dùng LLM). Trang chủ có thẻ đếm.
+- **Client (D2-04b):** trang `/cham-soc`: thẻ theo điểm ưu tiên, có lý do, thời gian quá hạn, nút gọi, Zalo, "Ghi nhanh" và kịch bản mở lời tĩnh (i18n, không dùng LLM). Trang chủ có thẻ đếm.
 - **Quyền:** page và composite `edu.chamSoc` view. Kế toán chỉ thấy mục của nguồn họ đọc được. HLV không có trang này ở đợt này.
 - **Test:** luật thuần (từng tín hiệu, loại trừ, cooldown, SLA giờ VN); QLCS A không thấy B; không có quyền phụ huynh thì không có SĐT; 150 lead đến hạn đếm đủ; hiệu năng theo mẫu `edu-kien-thuc-perf`.
 - **Xong khi:** tỉ lệ việc làm trong SLA đo được theo tuần (đầu vào cho D2-13 và tiêu chí so sánh); trang mở trong mục tiêu thời gian.
-- **Phụ thuộc:** D2-01 (bắt buộc). D2-02, D2-06, D2-07 thêm tín hiệu khi có.
+- **Phụ thuộc:** D2-01 (bắt buộc). D2-02, D2-06, D2-07 thêm tín hiệu khi có; D2-04b sau D2-04a.
 
 #### D2-07 · Phản ánh, khiếu nại có SLA — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 10–17/02 · Phụ thuộc: sau D2-01
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 15–16/02 · Phụ thuộc: sau D2-01
 - **Theo quyết định 09/12:** Quyết định 18: QLCS kiêm xử lý phản ánh.
 
 - **Học từ:** covuaduongsinh `apps/ops/src/collections/Complaints.ts`, `apps/ops/src/lib/crm/complaints.ts`, `apps/ops/src/collections/SurveyResponses.ts`, `apps/ops/src/lib/crm/kpi.ts`.
@@ -1376,7 +1400,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### D2-08 · Luật nhắc cấu hình được — S–M
 
-- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 12–17/02 · Phụ thuộc: gộp với bot DUO-80 đợt 2
+- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 16–17/02 · Phụ thuộc: gộp với bot DUO-80 đợt 2
 
 - **Mục đích:** Quản trị tự bật, tắt nhắc và chọn mốc ngày, không cần sửa mã. Phản biện đã thu nhỏ thiết kế:
   - `reminders.ts` **đã** truyền `idempotencyKey` và đã có test chống gửi trùng, nên **không cần** bảng "đã gửi";
@@ -1398,7 +1422,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### D2-12 · Hồ sơ phụ huynh 360° và điểm rủi ro — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 15–20/02 · Phụ thuộc: sau D2-01
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 19–21/02 · Phụ thuộc: sau D2-01, D2-04a, D2-07
 
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/crm/lifecycle.ts` (giai đoạn vòng đời suy từ trạng thái các con, tính khi đọc), `apps/ops/src/lib/crm/risk.ts` (điểm 0–100 kèm lý do).
 - **Thiết kế:**
@@ -1408,11 +1432,11 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
   - Quyền: `edu.phuHuynh` view + `edu.chamSoc` view; HLV không có.
 - **Test:** thuần (từng thành phần điểm, có lý do); phạm vi.
 - **Xong khi:** mỗi điểm có lý do hiển thị; QLCS đối chiếu 10 gia đình với cảm nhận thực tế, ghi vào biên bản.
-- **Phụ thuộc:** D2-01, D2-04; D2-07 cho phần +20.
+- **Phụ thuộc:** D2-01, D2-04a, D2-07 (gộp sau cả hai; D2-07 cho phần +20).
 
 #### D2-13 · KPI chăm sóc 8 tuần — S–M
 
-- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 20–26/02 · Phụ thuộc: sau D2-04, D2-07
+- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 20–22/02 (kịp lượt production 23/02) · Phụ thuộc: sau D2-04a, D2-06, D2-07
 
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/crm/kpi.ts`.
 - **Thiết kế:**
@@ -1427,7 +1451,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### D2-09 · Quy kết nguồn marketing — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[sau 31/12]` · Mốc 25–28/02 · Phụ thuộc: sau D2-02b, L2-2
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[sau 31/12]` · Mốc 26–28/02 · Phụ thuộc: sau D2-02b, D2-03a, L2-2
 
 - **Học từ:** covuaduongsinh `apps/ops/src/collections/MarketingCampaigns.ts`, `apps/ops/src/lib/marketing/performance.ts`, `link-lead.ts`, `attribution.ts`.
 - **Dữ liệu:**
@@ -1443,11 +1467,11 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 - **Quyền:** `edu.marketing`: Quản trị: view, manage; QLCS: view chiến dịch của cơ sở mình hoặc toàn CLB; Kế toán: view.
 - **Test:** thuần; QLCS B không thấy lead A; gắn theo UTM; CSV không có tên.
 - **Xong khi:** Thầy xem được lead, học thử, đăng ký theo chiến dịch trong 30/90/180 ngày.
-- **Phụ thuộc:** D2-02b, D2-03a.
+- **Phụ thuộc:** D2-02b, D2-03a, L2-2.
 
 #### D2-05 · Gộp trùng phụ huynh — M–L
 
-- **Kế hoạch:** Cỡ M–L · Luồng Còn lại · Gộp khi `[sau 31/12]` · Mốc 22–28/02 · Phụ thuộc: sau D2-01
+- **Kế hoạch:** Cỡ M–L · Luồng Còn lại · Gộp khi `[sau 31/12]` · Mốc 27–28/02 · Phụ thuộc: sau D2-01
 
 - **Mục đích:** quy tắc hiện tại ghi "an administrator merges them" nhưng chưa có công cụ. Phụ huynh trùng làm phiếu báo, đồng ý và lịch sử chăm sóc bị chia đôi. Mức cần thiết thấp hơn mô tả ban đầu (import-lark đã ghép theo SĐT, Quản trị tạo phụ huynh cùng SĐT thì dùng lại), nên xếp sau D2-06 và D2-07. **Bỏ việc gộp liên hệ tuyển sinh** vì D2-03a đã chống trùng.
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/dedupe/keys.ts`, `refs.ts`, `service.ts`, `scope.ts`, `apps/ops/src/collections/DedupeDecisions.ts`.
@@ -1460,7 +1484,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
     - `eduDongY`: giữ nguyên dòng (là bằng chứng), tra theo chuỗi `gopVaoId`;
     - `eduTuongTac` và các bảng mới: chuyển sang bản giữ.
   - Route `/gopTrung/danhSach`, `/xemTruoc`, `/gop`, `/khongTrung`. Lệnh gộp chạy trong mutex, một transaction; bản ghi đổi sau khi xem trước thì 409 `EDU_MERGE_STALE`.
-  - **Lọc `gopVaoId is null`** ở danh sách, báo cáo và ở import-lark (`ghi.ts` dựng `parentsByPhone`; theo 5.3, chỉ sửa sau 01/01).
+  - **Lọc `gopVaoId is null`** ở danh sách, báo cáo và ở import-lark (`ghi.ts` dựng `parentsByPhone`; chỉ gộp sau 31/12, ngoài cửa sổ cấm sửa `lark/*` 16–31/12 (mục 2.2)).
   - **Endpoint ext mới, chỉ đọc**, chỉ trả mã của bản giữ (`/api/ext/phuHuynh` hiện chỉ có danh sách).
 - **Quyền:** `edu.gopTrung` (view, merge): chỉ Quản trị. Không mở cho QLCS (quyết định 12).
 - **Test:**
@@ -1473,7 +1497,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### D2-10a · Sự kiện: đăng ký có sức chứa, check-in — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 15–24/02 · Phụ thuộc: sau D2-01, D2-03a
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[chờ Thầy]` · Mốc 23–25/02; gộp khi Thầy duyệt PR (phần đăng ký công khai) · Phụ thuộc: sau D2-01, D2-03a
 
 - **Học từ:**
   - dsc-club `DscRegistrationRules.java`, `WebDscEventService.java`, `DscEventSetting.java`;
@@ -1488,7 +1512,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
   - `/suKien/dangKy` chạy dưới mutex `edu:su-kien` và kiểm lại sau khi ghi.
   - Đăng ký từ web đi qua D2-03a với `loai=su_kien`; khách tạo lead `nguon=su_kien`.
   - Danh sách công khai (trang công khai: Thầy duyệt, quyết định 25) chỉ có tên người đã đồng ý. HV lấy theo `eduDongY xep_hang_cong_khai`.
-  - Lệ phí không thu trong NocoEdu (nocofin `finTournaments`).
+  - Tài chính giải đấu ngoài phạm vi (mục 2.5).
 - **Client:** `/su-kien`: danh sách; chi tiết có tab Đăng ký và check-in; in danh sách ký tên A4. Không dựng lịch riêng (PR #61 A8).
 - **Quyền:** `edu.suKien` (view, manage, checkIn). HLV: view và check-in sự kiện thuộc cơ sở lớp mình, không thấy SĐT.
 - **Test:** hai đăng ký đồng thời vào chỗ cuối ra 1 xác nhận + 1 chờ (chạy cả Postgres); trùng đăng ký; danh sách công khai chỉ có tên đã đồng ý; HLV không thấy SĐT; CSV có log; khôi phục đúng thứ tự.
@@ -1497,7 +1521,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### D2-10b · Xuất file TRF cho giải đấu — S
 
-- **Kế hoạch:** Cỡ S · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 24–26/02 · Phụ thuộc: sau D2-10a
+- **Kế hoạch:** Cỡ S · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 25–26/02 · Phụ thuộc: sau D2-10a
 
 - **Mục đích:** NocoEdu chỉ **đăng ký sự kiện (D2-10a) và xuất file TRF** cho phần mềm xếp cặp (Swiss-Manager, ds-pair); không bốc thăm vòng tròn, không xếp hạng trong NocoEdu.
 - **Nguồn học hỏi:** erpchess `packages/chess-core/src/tournament.ts` (MIT, chỉ học ý tưởng định dạng TRF); covuaduongsinh `apps/pair/README.md`.
@@ -1511,7 +1535,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### D2-11 · Nhắc sinh nhật học viên cho nhân viên — S
 
-- **Kế hoạch:** Cỡ S · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 17–19/02 · Phụ thuộc: sau D2-08
+- **Kế hoạch:** Cỡ S · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 22–23/02 · Phụ thuộc: sau D2-08
 - **Theo quyết định 09/12:** Quyết định 22: **chỉ học viên**, không nhắc sinh nhật HLV. Là PR chắc chắn (không còn điều kiện).
 
 - **Mục đích:** Lark có automation sinh nhật; từ 01/01/2027 Lark chỉ còn để đọc nên nhắc này sẽ mất.
@@ -1521,7 +1545,6 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
   - Người nhận qua `recipientsForBranch`. Nội dung: số lượng, tên gọi ngắn, lớp; **không** có năm sinh.
   - Thẻ trang chủ cho người giữ `edu.hocVien` manage.
   - Cập nhật edu.md về đường đọc ngày-tháng sinh (DS-60 hiện chỉ cho đọc qua `/hocVien/ngaySinh`).
-  - Tuỳ chọn sinh nhật HLV.
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/crm/care-queues.ts`, `apps/ops/src/collections/Notifications.ts`.
 - **Test:** cửa sổ ngày, 29/02, giao năm; QLCS chỉ nhận cơ sở mình; không có năm sinh; chạy lại không gửi lần hai.
 - **Xong khi:** đúng danh sách sinh nhật 7 ngày tới trên fixture; nội dung không có năm sinh.
@@ -1529,7 +1552,7 @@ Chuỗi dựa nhau theo thứ tự: D2-06 (một helper đổi trạng thái, l�
 
 #### D2-03b · Trang đăng ký công khai (cờ tắt) — S–M
 
-- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 13–17/02; mở khi Thầy duyệt (T7) · Phụ thuộc: sau D2-03a
+- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[chờ Thầy]` · Mốc 11–13/02; gộp khi Thầy duyệt PR, mở trang khi Thầy duyệt trang (T7) · Phụ thuộc: sau D2-03a
 - **Theo quyết định 09/12:** Quyết định 25: làm xong ở trạng thái **cờ tắt**, mở khi Thầy duyệt trang (việc T7).
 
 - **Thiết kế:**
@@ -1547,11 +1570,11 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
 | #   | PR                                                    | Cỡ  | Luồng   | Gộp khi       | Mốc                                                          | Phụ thuộc        |
 | --- | ----------------------------------------------------- | --- | ------- | ------------- | ------------------------------------------------------------ | ---------------- |
 | 1   | L7 "Hôm nay của tôi" cho HLV (gồm D3-02)              | M   | Còn lại | `[sau 31/12]` | 02–15/03                                                     | sau L5-2, D3-01a |
-| 2   | D3-04a Quy ước kỳ nhận xét và ngữ cảnh đã lọc         | S   | Còn lại | `[ngay]`      | 02–06/03                                                     | —                |
+| 2   | D3-04a Quy ước kỳ nhận xét và ngữ cảnh đã lọc         | S   | Còn lại | `[ngay]`      | 02–06/03                                                     | sau N-03         |
 | 3   | D3-05a Thư viện bài tập cờ: máy chủ                   | M   | Còn lại | `[ngay]`      | 03–12/03                                                     | —                |
 | 4   | D3-05b Thư viện bài tập cờ: trình soạn                | M   | Còn lại | `[ngay]`      | 10–20/03                                                     | sau D3-05a       |
 | 5   | D3-07 In phiếu bài tập A4                             | S   | Còn lại | `[ngay]`      | 18–24/03                                                     | sau D3-05b       |
-| 6   | D3-06 BTVN qua link, chấm trên máy chủ (có điều kiện) | L   | Còn lại | `[ngay]`      | sau khi chốt nền tảng hoặc khi Thầy duyệt trang (T7); cờ tắt | sau D3-05b       |
+| 6   | D3-06 BTVN qua link, chấm trên máy chủ (có điều kiện) | L   | Còn lại | `[chờ Thầy]`  | sau khi chốt nền tảng hoặc khi Thầy duyệt trang (T7); cờ tắt | sau D3-05b       |
 
 #### L7 · "Hôm nay của tôi" cho HLV (gồm D3-02) — M
 
@@ -1568,7 +1591,7 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
 
 #### D3-04a · Quy ước kỳ nhận xét và ngữ cảnh đã lọc — S
 
-- **Kế hoạch:** Cỡ S · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 02–06/03 · Phụ thuộc: —
+- **Kế hoạch:** Cỡ S · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 02–06/03 · Phụ thuộc: sau N-03
 
 - **Vấn đề:**
   - `PERIOD_PATTERN` (`server/edu/nhan-xet.ts`) chỉ có K1–K9. Với nhịp "mỗi 5 buổi", HV học 2 buổi một tuần cần khoảng 18 kỳ một năm.
@@ -1631,7 +1654,7 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
 
 #### D3-06 · BTVN qua link, chấm trên máy chủ — L [có điều kiện]
 
-- **Kế hoạch:** Cỡ L · Luồng Còn lại · Gộp khi `[ngay]` · Mốc sau khi chốt nền tảng hoặc khi Thầy duyệt trang (T7); cờ tắt · Phụ thuộc: sau D3-05b · **có điều kiện**
+- **Kế hoạch:** Cỡ L · Luồng Còn lại · Gộp khi `[chờ Thầy]` · Mốc sau khi chốt nền tảng hoặc khi Thầy duyệt trang (T7); cờ tắt · Phụ thuộc: sau D3-05b · **có điều kiện**
 - **Theo quyết định 09/12:** Có điều kiện: là trang công khai, Thầy duyệt từng trang (quyết định 25) và chỉ làm khi cần; v1 là phiếu giấy D3-07.
 
 - **Lý do chờ:** bảng Phần B của PR #61 ghi ds-lms là "app học của học viên, giữ riêng, dùng dữ liệu NocoEdu qua API". Trong lúc chờ, **v1 = phiếu giấy D3-07 + ô "đã làm BTVN"**.
@@ -1657,12 +1680,12 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
 | --- | ------------------------------------------------------------------ | --- | ------- | ------------- | ------------------------------ | ------------------------- |
 | 1   | D4-02 Phát hành nhận xét tháng                                     | S   | Còn lại | `[ngay]`      | 03/2027 (được làm sớm)         | —                         |
 | 2   | D4-03a Tách dựng hồ sơ và phân bổ thành service dùng chung         | M   | Còn lại | `[ngay]`      | 03/2027                        | sau D1-04a                |
-| 3   | D4-01a Cổng phụ huynh nền: máy chủ và test                         | M   | Còn lại | `[ngay]`      | 03–04/2027; cờ tắt             | sau N-01                  |
-| 4   | D4-01b Cổng phụ huynh nền: giao diện                               | M   | Còn lại | `[ngay]`      | 03–04/2027; cờ tắt             | sau D4-01a                |
-| 5   | D4-03b Nội dung cổng phụ huynh (không tiền)                        | M   | Còn lại | `[ngay]`      | 04/2027; cờ tắt                | sau D4-01b, D4-02, D4-03a |
-| 6   | D4-07 Đồng ý trực tuyến trong cổng                                 | S–M | Còn lại | `[ngay]`      | 04/2027                        | sau D4-01b                |
-| 7   | D4-05 Yêu cầu gia hạn từ phụ huynh                                 | M   | Còn lại | `[ngay]`      | 04/2027                        | sau D4-03b                |
-| 8   | D4-06 Chứng nhận lên cấp có mã tra cứu                             | M–L | Còn lại | `[ngay]`      | 04/2027; cờ tắt                | sau D4-07                 |
+| 3   | D4-01a Cổng phụ huynh nền: máy chủ và test                         | M   | Còn lại | `[chờ Thầy]`  | 03–04/2027; cờ tắt             | sau N-01                  |
+| 4   | D4-01b Cổng phụ huynh nền: giao diện                               | M   | Còn lại | `[chờ Thầy]`  | 03–04/2027; cờ tắt             | sau D4-01a                |
+| 5   | D4-03b Nội dung cổng phụ huynh (không tiền)                        | M   | Còn lại | `[chờ Thầy]`  | 04/2027; cờ tắt                | sau D4-01b, D4-02, D4-03a |
+| 6   | D4-07 Đồng ý trực tuyến trong cổng                                 | S–M | Còn lại | `[chờ Thầy]`  | 04/2027                        | sau D4-01b                |
+| 7   | D4-05 Yêu cầu gia hạn từ phụ huynh                                 | M   | Còn lại | `[chờ Thầy]`  | 04/2027                        | sau D4-03b                |
+| 8   | D4-06 Chứng nhận lên cấp có mã tra cứu                             | M–L | Còn lại | `[chờ Thầy]`  | 04/2027; cờ tắt                | sau D4-07                 |
 | 9   | D1-09b Link thanh toán công khai theo phiếu đề nghị (có điều kiện) | M   | Tiền    | `[sau 31/12]` | sau khi chốt nền tảng; cờ tắt  | sau D1-09a, D4-01a        |
 | 10  | D4-09 Kênh Zalo ZNS (có điều kiện)                                 | M   | Còn lại | `[ngay]`      | sau khi chốt nền tảng và có OA | —                         |
 | 11  | D4-10 OTP qua plugin verification (có điều kiện)                   | S–M | Còn lại | `[ngay]`      | sau khi chốt nền tảng          | sau D4-01a, D4-09, D1-12  |
@@ -1706,8 +1729,8 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
 #### D4-01a, D4-01b · Cổng phụ huynh nền: link riêng, phiên phụ huynh, cách ly giữa các gia đình — M + M
 
 - **Kế hoạch:**
-  - D4-01a: Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 03–04/2027; cờ tắt · Phụ thuộc: sau N-01
-  - D4-01b: Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 03–04/2027; cờ tắt · Phụ thuộc: sau D4-01a
+  - D4-01a: Cỡ M · Luồng Còn lại · Gộp khi `[chờ Thầy]` · Mốc 03–04/2027; cờ tắt · Phụ thuộc: sau N-01
+  - D4-01b: Cỡ M · Luồng Còn lại · Gộp khi `[chờ Thầy]` · Mốc 03–04/2027; cờ tắt · Phụ thuộc: sau D4-01a
 - **Theo quyết định 09/12:** Quyết định 25 và 29: đóng PR #42; cổng **mở sau 01/01, Thầy duyệt**, sau khi D1-12 rà xong SĐT dùng chung. Đăng nhập chỉ bằng link riêng (OTP D4-10 ra khỏi phạm vi, quyết định 27).
 
 - **Học từ:**
@@ -1747,36 +1770,34 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
 
 #### D4-03b · Nội dung cổng phụ huynh (không tiền) — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 04/2027; cờ tắt · Phụ thuộc: sau D4-01b, D4-02, D4-03a
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[chờ Thầy]` · Mốc 04/2027; cờ tắt · Phụ thuộc: sau D4-01b, D4-02, D4-03a
 - **Theo quyết định 09/12:** Quyết định 26: **không hiện tiền** (không số tiền còn nợ, không VietQR); hiện số buổi, lịch, nhận xét tháng đã duyệt.
 
 - **Học từ:** covuaduongsinh `apps/web/src/app/[locale]/cong-phu-huynh/tien-do/[studentId]/page.tsx`, `apps/ops/src/lib/parent-portal.ts`, `parent-session-balance.ts`; dsc-club `docs/API.md` mục 2.
-- **Server:** `POST /congPhuHuynh/hocVien {hocVienId}` qua `requireChild`, trả các khối:
-  - **hồ sơ:** tên gọi ngắn (không trả `hoTen`), cấp và lộ trình 6 cấp, lớp và lịch;
-  - **tiến độ:** % kỹ năng đã học của cấp hiện tại, chỉ con số;
-  - **học phí:** kỳ hiện tại qua service D4-03a, **không có số tiền**; số buổi hiện hai số "đang học" và "chờ cộng" (U1);
+- **Server:** `POST /congPhuHuynh/hocVien {hocVienId}` qua `requireChild`, trả các khối **trong phạm vi quyết định 26 (số buổi, lịch, nhận xét tháng đã duyệt)**:
+  - **hồ sơ:** tên gọi ngắn (không trả `hoTen`), lớp và lịch;
+  - **số buổi:** kỳ hiện tại qua service D4-03a, **không có số tiền**; số buổi hiện hai số "đang học" và "chờ cộng" (U1);
   - **buổi gần đây:** 20 buổi; bỏ `keHoachDay`, `keHoachBuoiSau` và buổi đã hủy. **Điểm ý thức và nhận xét từng buổi không hiện** (quyết định 26);
   - **nhận xét tháng:** chỉ bản `da_phat_hanh`, mọi bản của tháng;
-  - **kiểm tra:** chỉ bài `da_chot`;
-  - **lên cấp:** lịch sử, kèm chứng nhận khi có D4-06;
-  - **lịch học sắp tới và buổi bị hủy hoặc dời**, từ `eduBuoiHoc`, `eduNgayNghi` và `eduLopLich` (PR này đi sau L1).
+  - **lịch học sắp tới và buổi bị hủy hoặc dời**, từ `eduBuoiHoc`, `eduNgayNghi` và `eduLopLich` (PR này đi sau L1);
+  - **Cần Thầy xác nhận thêm (việc T7), chưa làm nếu chưa có xác nhận:** % kỹ năng đã học của cấp hiện tại và lộ trình 6 cấp, kết quả kiểm tra (chỉ bài `da_chot`), lịch sử lên cấp kèm chứng nhận (D4-06). Các khối này ngoài danh sách quyết định 26.
 - **Không có VietQR và không có số tiền trên cổng** (quyết định 26).
-- **Client:** `/ph/hoc-vien/:id` gồm các khối Lộ trình, Học phí, Điểm danh gần đây, Nhận xét, Kiểm tra & lên cấp, Lịch sắp tới.
-- **Test:** mỗi khối có một test đổi id; nhận xét và bài kiểm tra `nhap` không được trả; quét JSON không có `keHoachDay`, `ghiChuHlv`, `ngaySinh`, `soTien`, `soDienThoai`; số liệu kỳ khớp `hoSo360` (so chéo).
+- **Client:** `/ph/hoc-vien/:id` gồm các khối Số buổi, Điểm danh gần đây, Nhận xét, Lịch sắp tới; khối Lộ trình và Kiểm tra & lên cấp chỉ thêm khi Thầy xác nhận (T7).
+- **Test:** mỗi khối có một test đổi id; nhận xét `nhap` không được trả; quét JSON không có `keHoachDay`, `ghiChuHlv`, `ngaySinh`, `soTien`, `soDienThoai`; số liệu kỳ khớp `hoSo360` (so chéo).
 - **Xong khi:** phụ huynh xem số buổi còn ≤ 3 chạm từ link (tiêu chí 5); 3–5 phụ huynh thử thật xác nhận đọc hiểu được.
 - **Phụ thuộc:** D4-01a, D4-01b, D4-02, D4-03a.
 
 #### D4-07 · Đồng ý trực tuyến trong cổng — S–M
 
-- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 04/2027 · Phụ thuộc: sau D4-01b
+- **Kế hoạch:** Cỡ S–M · Luồng Còn lại · Gộp khi `[chờ Thầy]` · Mốc 04/2027 · Phụ thuộc: sau D4-01b
 
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/promotions/mask-name.ts`; dsc-club `DscEventRegistration.java` (`publicNameConsent`); nocoedu `/dongY/ghiNhan`, `/dongY/rutLai`.
 - **Thiết kế:**
   - Văn bản điều khoản có phiên bản đặt trong `server/edu/dieu-khoan.ts`; **chỉ bản tiếng Việt có giá trị pháp lý**, en/zh là bản dịch.
-  - Kênh mới `cong_ph_link`, `cong_ph_otp`; người ghi nhận `ph:<id>`.
+  - Kênh mới `cong_ph_link` (`cong_ph_otp` chỉ thêm nếu D4-10 được làm sau khi chốt nền tảng); người ghi nhận `ph:<id>`.
   - **Có bước "con đã đồng ý" (`treDongY`) cho trẻ từ 7 tuổi**, theo Nghị định 13/2023.
   - **`/dongY/ghiNhan` của nhân viên cũng kiểm `phienBanDieuKhoan`** theo cùng tệp.
-  - Đồng ý `cong_khai_ten` chỉ nhận từ phiên OTP, nếu có OTP.
+  - Không có đồng ý `cong_khai_ten`: chứng nhận chỉ ghi tên viết tắt (quyết định 28), nên PR này không cần nhánh OTP.
   - Helper `dongYHieuLuc(hocVienId, mucDich)` dùng cho D4-06, báo cáo `thieuDongY` và mọi chỗ công khai.
 - **Test:** phụ huynh A ghi cho con B ra 404; phiên bản cũ 400; rút lại không xoá dòng; chuỗi đồng ý → rút → đồng ý đúng trạng thái; `thieuDongY` giảm.
 - **Xong khi:** đồng ý qua cổng xuất hiện trong hồ sơ 360° với kênh, thời điểm, phiên bản.
@@ -1784,7 +1805,7 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
 
 #### D4-05 · Yêu cầu gia hạn từ phụ huynh — M
 
-- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 04/2027 · Phụ thuộc: sau D4-03b
+- **Kế hoạch:** Cỡ M · Luồng Còn lại · Gộp khi `[chờ Thầy]` · Mốc 04/2027 · Phụ thuộc: sau D4-03b
 
 - **Học từ:** covuaduongsinh `apps/ops/src/lib/renewals/submit.ts`, `process.ts`, `apps/ops/src/collections/RenewalRequests.ts`, `apps/ops/src/access/parents.ts`, `apps/ops/src/components/parent-portal/RenewalRequestButton.tsx`.
 - **Thiết kế:**
@@ -1800,7 +1821,7 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
 
 #### D4-06 · Chứng nhận lên cấp có mã tra cứu — M–L
 
-- **Kế hoạch:** Cỡ M–L · Luồng Còn lại · Gộp khi `[ngay]` · Mốc 04/2027; cờ tắt · Phụ thuộc: sau D4-07
+- **Kế hoạch:** Cỡ M–L · Luồng Còn lại · Gộp khi `[chờ Thầy]` · Mốc 04/2027; cờ tắt · Phụ thuộc: sau D4-07
 - **Theo quyết định 09/12:** Quyết định 28: tên viết tắt, Thầy ký; mã tra cứu qua `dsc.edu.vn/xac-thuc`.
 
 - **Học từ:**
@@ -1810,12 +1831,12 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
   - **Không cấp tự động khi HLV bấm lên cấp.** HLV tự xác nhận lên cấp, không bắt buộc bài `len_cap`, có thể ghi lùi ngày. Cấp bằng bước rõ ràng `/chungNhan/cap` do QLCS hoặc Quản trị làm, tuỳ chọn yêu cầu bài `len_cap` đã chốt và đạt. Danh sách "chờ cấp" hiện các lần lên cấp chưa có chứng nhận.
   - Bảng `eduChungNhan` không chụp lại tên HV; vào `BACKUP_TABLES` sau `eduHocVienLenCap`; có `record-access`.
   - Mã sinh bằng `crypto.randomInt` cho từng ký tự, bảng chữ bỏ 0/O/1/I/L.
-  - Tra cứu công khai `/chungNhan/traCuu`: giới hạn tần suất, mã sai định dạng hay không tồn tại đều ra cùng 404. **Tên viết tắt, Thầy ký** (quyết định 28); tên đầy đủ chỉ khi có đồng ý mới.
+  - Tra cứu công khai `/chungNhan/traCuu`: giới hạn tần suất, mã sai định dạng hay không tồn tại đều ra cùng 404. **Tên viết tắt, Thầy ký** (quyết định 28); không có nhánh tên đầy đủ.
   - **URL trong QR đọc từ cấu hình**, trỏ `dsc.edu.vn/xac-thuc` chuyển hướng (quyết định 28), để mã đã in vẫn tra được nếu cuối cùng không chốt NocoEdu.
   - Thư viện QR **giấy phép MIT**, ghim phiên bản, qua bước chặn license.
   - Thêm `/xac-thuc` vào `client-routes.test.ts`.
 - **Quyền:** `edu.chungNhan` (view, manage, revoke): chỉ Quản trị thu hồi; HLV chỉ xem.
-- **Test:** mã đúng bảng chữ; cấp đúng một lần (unique theo lần lên cấp); tra cứu sai và không có ra cùng 404; thu hồi hiện `da_thu_hoi`; viết tắt khi chưa có đồng ý; 429.
+- **Test:** mã đúng bảng chữ; cấp đúng một lần (unique theo lần lên cấp); tra cứu sai và không có ra cùng 404; thu hồi hiện `da_thu_hoi`; luôn viết tắt; 429.
 - **Xong khi:** in một chứng nhận A4, quét QR trên điện thoại ra đúng trang tra cứu.
 - **Phụ thuộc:** D4-07 (mềm); việc T8.
 
@@ -1906,27 +1927,27 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
 
 ### 7.1 Việc cần Thầy cung cấp (kèm hạn)
 
-| #   | Việc                                                                                                                           | Hạn                                              | Chặn                                 |
-| --- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | ------------------------------------ |
-| T1  | **Số dư cuối ngày 31/12/2026**: đếm tiền mặt từng cơ sở và số dư tài khoản ngân hàng; nhập vào NocoEdu khi L2-1 lên (02–08/01) | 31/12 chốt, 08/01 nhập                           | L2-1 (số dư đầu từng quỹ)            |
-| T2  | **Bảng thưởng sĩ số**: dạng "từ N học viên có mặt thì thêm X đồng mỗi buổi"                                                    | 10/01/2027                                       | L5-2                                 |
-| T3  | **Xác nhận thù lao mỗi buổi đang lưu** (`eduHoSoGv.thuLaoMotBuoi`) còn đúng; **mức thù lao riêng cho trợ giảng**               | 10/01/2027                                       | L5-1, D3-01b                         |
-| T4  | **Dòng tiêu đề cột của sao kê ngân hàng** (1 tài khoản nhận học phí; chỉ cần dòng tiêu đề, không cần số liệu thật)             | 10/01/2027                                       | D1-08a, D1-08b                       |
-| T5  | **Danh sách gói nợ dở nhập từ Lark** do **kế toán** nhập "còn nợ" (số buổi giữ nguyên) sau khi màn nhập của L3-3 lên           | 3 ngày làm việc sau khi L3-3 lên (dự kiến 19/01) | Báo cáo nợ, D1-04b, D1-07 cho gói cũ |
-| T6  | Xác nhận **HLV có thật sự viết nhận xét tháng không** (cổng phụ huynh dựa vào đó)                                              | 15/02/2027                                       | Mức ưu tiên D4-02, D4-03b            |
-| T7  | **Duyệt từng trang công khai** khi mở (cổng phụ huynh, đăng ký học thử, tra chứng nhận): mỗi trang một lần duyệt, sau 01/01    | Khi từng trang sẵn sàng                          | D2-03b, D3-06, D4-01, D4-06          |
-| T8  | Chữ ký của Thầy trên mẫu chứng nhận (tên viết tắt) và domain tra cứu `dsc.edu.vn/xac-thuc`                                     | Trước khi in chứng nhận                          | D4-06                                |
-| T9  | **Duyệt bảng lệch** của DUO-80 sau lượt dry-run (đã có trong lịch DUO-80)                                                      | Theo DUO-80                                      | L1-KH                                |
+| #   | Việc                                                                                                                                       | Hạn                                                                                                          | Chặn                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| T1  | **Số dư cuối ngày 31/12/2026**: đếm tiền mặt từng cơ sở và số dư tài khoản ngân hàng; nhập vào NocoEdu sau lượt production có L2-1 (05/01) | 31/12 chốt, 08/01 nhập                                                                                       | L2-1 (số dư đầu từng quỹ)                                         |
+| T2  | **Bảng thưởng sĩ số**: dạng "từ N học viên có mặt thì thêm X đồng mỗi buổi"                                                                | 10/01/2027                                                                                                   | L5-2                                                              |
+| T3  | **Xác nhận thù lao mỗi buổi đang lưu** (`eduHoSoGv.thuLaoMotBuoi`) còn đúng; **mức thù lao riêng cho trợ giảng**                           | 10/01/2027                                                                                                   | L5-1, D3-01b                                                      |
+| T4  | **Dòng tiêu đề cột của sao kê ngân hàng** (1 tài khoản nhận học phí; chỉ cần dòng tiêu đề, không cần số liệu thật)                         | 10/01/2027                                                                                                   | D1-08a, D1-08b                                                    |
+| T5  | **Danh sách gói nợ dở nhập từ Lark** do **kế toán** nhập "còn nợ" (số buổi giữ nguyên) sau khi màn nhập của L3-3b lên                      | 3 ngày làm việc sau khi L3-3b lên (dự kiến 15/01)                                                            | Báo cáo nợ, D1-04b, D1-07 cho gói cũ                              |
+| T6  | Xác nhận **HLV có thật sự viết nhận xét tháng không** (cổng phụ huynh dựa vào đó)                                                          | 15/02/2027                                                                                                   | Mức ưu tiên D4-02, D4-03b                                         |
+| T7  | **Duyệt từng trang công khai** khi mở (cổng phụ huynh, đăng ký học thử, tra chứng nhận): mỗi trang một lần duyệt, sau 01/01                | Khi từng trang sẵn sàng                                                                                      | D2-03b, D2-10a (danh sách công khai), D3-06, D4-01, D4-06, D1-09b |
+| T8  | Chữ ký của Thầy trên mẫu chứng nhận (tên viết tắt) và domain tra cứu `dsc.edu.vn/xac-thuc`                                                 | Trước khi in chứng nhận                                                                                      | D4-06                                                             |
+| T9  | **Duyệt bảng lệch** của DUO-80 sau lượt dry-run (đã có trong lịch DUO-80)                                                                  | Theo DUO-80; Ops báo ngày dry-run thật (DUO-80 ghi 10–15/12), hạn gộp L1-KH là hết ngày trước đó (tạm 12/12) | L1-KH                                                             |
 
 ### 7.2 Việc Ops
 
-| #   | Việc                                                                                                                                                                                                                                                        | Hạn                     |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| O1  | **Kiểm nocofin và NocoCRM còn chạy không.** `nocofin.dsc.edu.vn` trả 404 ở mọi đường đã thử; tài liệu cũ ghi hai điều trái nhau (EDU-14 "không chạy", bảng so sánh "production từ 21/11"). Nếu nocofin còn đọc `thanhToan` thì phiếu hủy lọt báo cáo bên đó | Trước biên bản tháng 1  |
-| O2  | **Chuyển hướng `nocoedu.dsc.edu.vn` về `/main/`**: trang gốc trả 404 nhưng `https://nocoedu.dsc.edu.vn/main/` trả 200 (app chạy ở đường `/main/`)                                                                                                           | Trước 25/12             |
-| O3  | Điền các ô "?" ở Phụ lục A (sao lưu của covuaduongsinh và erpchess, production của nococoach, audit của nocofin/nococoach/erpchess; dữ liệu của EzyERP và EzyCRM)                                                                                           | Trước biên bản tháng 1  |
-| O4  | Chốt **ngày lên production cố định** mỗi tuần (đề xuất thứ Ba) và kiểm lịch lượt nhập Lark để tránh                                                                                                                                                         | Trước 15/12             |
-| O5  | Giữ tên miền QR `dsc.edu.vn/xac-thuc` chuyển hướng được tới nền tảng nào cuối cùng được chọn                                                                                                                                                                | Trước khi in chứng nhận |
+| #   | Việc                                                                                                                                                                                                                                                        | Hạn                          |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| O1  | **Kiểm nocofin và NocoCRM còn chạy không.** `nocofin.dsc.edu.vn` trả 404 ở mọi đường đã thử; tài liệu cũ ghi hai điều trái nhau (EDU-14 "không chạy", bảng so sánh "production từ 21/11"). Nếu nocofin còn đọc `thanhToan` thì phiếu hủy lọt báo cáo bên đó | Trước biên bản tháng 1       |
+| O2  | **Chuyển hướng `nocoedu.dsc.edu.vn` về `/main/`**: trang gốc trả 404 nhưng `https://nocoedu.dsc.edu.vn/main/` trả 200 (app chạy ở đường `/main/`)                                                                                                           | Trước 25/12                  |
+| O3  | Điền các ô "?" ở Phụ lục A (sao lưu của covuaduongsinh và erpchess, production của nococoach, audit của nocofin/nococoach/erpchess; dữ liệu của EzyERP và EzyCRM)                                                                                           | Trước biên bản tháng 1       |
+| O4  | Chốt **ngày lên production cố định** mỗi tuần (đề xuất thứ Ba) và kiểm lịch lượt nhập Lark để tránh                                                                                                                                                         | Trước 15/12 (lượt đầu 22/12) |
+| O5  | Giữ tên miền QR `dsc.edu.vn/xac-thuc` chuyển hướng được tới nền tảng nào cuối cùng được chọn                                                                                                                                                                | Trước khi in chứng nhận      |
 
 ---
 
@@ -1952,7 +1973,7 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
 | Nhịp "dừng 2 tuần dùng thử sau mỗi đợt"                                                                | Thay                                                    | Biên bản so sánh cuối mỗi tháng (quyết định 6)                                       |
 | Yêu cầu mỗi tính năng một file kế hoạch riêng                                                          | Rút gọn                                                 | Chỉ viết cho PR cỡ L, PR tiền và trang công khai; PR khác mô tả trong thân PR        |
 | Lo ngại trùng nhánh `feat/edu14-goi-mac-dinh`, `feat/edu14-trang-thai-hoc-vien`                        | Bỏ                                                      | Cả hai đã gộp vào `main` qua PR #66                                                  |
-| Lịch L1 tự mâu thuẫn (17/12 hay 08/12; bản thử 22/12 hay 29–30/12)                                     | Bỏ                                                      | Thay bằng quyết định 1 (gộp 18–23/12)                                                |
+| Lịch L1 tự mâu thuẫn (17/12 hay 08/12; bản thử 22/12 hay 29–30/12)                                     | Bỏ                                                      | Thay bằng quyết định 1 (gộp 18–21/12)                                                |
 | Phụ lục `2026-12-08-mau-so-quy-tam-thang-1-2027.md`                                                    | Không dùng                                              | Không có trong repo; sổ quỹ chạy từ 01/01 nên không cần sổ tạm                       |
 | File phác màn UX v5                                                                                    | Không dùng                                              | Chưa có trong repo; duyệt L1 trực tiếp trên bản thử                                  |
 | Zalo OA, kênh Zalo ZNS, OTP, hàng đợi thông báo tự động (D4-09, D4-10, D4-04, D4-11, D4-12)            | Ra khỏi phạm vi, **có điều kiện sau khi chốt nền tảng** | Quyết định 27: gửi tay. Thiết kế giữ ở mục 6.6 để dùng lại                           |
@@ -1967,26 +1988,26 @@ L7 gộp D3-02: một màn "Hôm nay của tôi" trên điện thoại, lưu m�
 
 ## 9. Rủi ro và cách giảm
 
-| #   | Rủi ro                                                                                                                              | Cách giảm                                                                                                                                                 |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | L1 gộp gấp (18–23/12) sát tập huấn 25/12, sót lỗi; L1 lớn (41 tệp) rebase xung đột                                                  | Mở PR L1 ngay 10/12; rebase trên `main` sau N-03, N-04; QA lại; bản thử cho Thầy 16–17/12; nút hoãn/hủy khóa tới 01/01; tách L1-KH                        |
-| R2  | PR tiền gộp dồn trong 02–15/01 đúng lúc HLV bắt đầu điểm danh (01/01) và các lượt nhập Lark: xung đột rebase, migration, seed quyền | PR nhỏ (L2 3 PR, L3 5 PR), rebase hằng tuần; số migration và `BACKUP_VERSION` lấy lúc gộp; gộp tuần tự; job Postgres sau mỗi rebase                       |
-| R3  | Lệch số dư vì hai cách cộng buổi (cũ cộng đủ ngay, mới theo đợt) khi chuyển giữa chừng                                              | Gói nhập từ Lark **giữ số buổi đã cộng**, chỉ ghi "còn nợ" (quyết định 9); U1 chỉ áp cho gói mới sau L3-3; test thu nốt gói cũ không cộng thêm buổi       |
-| R4  | Thay đổi cắt ngang mọi chỗ cộng tiền (hủy phiếu ở L3-2) bị sót                                                                      | Helper `ACTIVE_PAYMENT` + test liệt kê nguồn; hồi quy báo cáo, đối soát, CSV, AI                                                                          |
-| R5  | nocofin nhập `thanhToan` không lọc trạng thái nên phiếu hủy, gói hủy và nhiều dòng thu của một gói làm báo cáo nocofin sai          | Mục "Tác động lên nocofin" trong mỗi PR; giữ nghĩa cột, chỉ thêm cột; Ops kiểm nocofin còn chạy không (O1)                                                |
-| R6  | Đụng DUO-80: `import-lark` cập nhật tiền và ngày khoản Lark; ghép phụ huynh theo SĐT                                                | Không sửa `server/edu/lark/*` trước 01/01; PR ghi tiền/buổi chưa gộp trước lượt nhập cuối 31/12; L1-KH chỉ gộp trước dry-run                              |
-| R7  | Số dư đầu quỹ sai hoặc nhập muộn so với 01/01                                                                                       | Thầy chốt số dư cuối 31/12 (T1); màn nhập bù có xem trước và tổng kiểm; sửa bằng phiếu điều chỉnh, chỉ Quản trị; khóa sổ tháng 1 sau khi nhập             |
-| R8  | Sửa `record-access` (dạy thay, cổng) làm lộ học viên cho người khác                                                                 | Scope hẹp riêng, không mở rộng `MY_CLASSES`; test "quyền thừa" bắt buộc; chạy Postgres                                                                    |
-| R9  | Bề mặt công khai đầu tiên (cổng, chứng nhận, link thanh toán, BTVN, form) bị dò token hay spam                                      | Token băm, hạn ngắn, thu hồi, 404 đồng nhất, giới hạn tần suất qua IP thật, `noindex`, `no-store`; cờ tắt mặc định; Thầy duyệt từng trang (quyết định 25) |
-| R10 | Hiệu năng báo cáo toàn CLB (phân bổ theo lô, KPI, hàng đợi) trên VPS 6 nhân                                                         | Test hiệu năng 2.000 HV × 208.000 điểm danh; đọc theo lô id; giới hạn số dòng                                                                             |
-| R11 | Văn bản tự do (lý do, ghi chú chăm sóc, phản ánh, nhận xét) chứa thông tin nhạy cảm về trẻ                                          | Giới hạn độ dài, nhắc trên form, che trong audit, chặn MCP, không ext/AI                                                                                  |
-| R12 | Bảo lưu bị hiểu nhầm là `tam_nghi` làm hàng trăm em đang tạm nghỉ (nhập từ Lark) bị tính hạn 6 tháng rồi mất buổi                   | Bảo lưu là bản ghi riêng; `tam_nghi` không tự thành bảo lưu; test (L4-1)                                                                                  |
-| R13 | Hai thông tin trái nhau về app khác đang chạy hay không (nocofin, NocoCRM) làm sai tiêu chí 4                                       | Ops xác nhận trước biên bản tháng 1                                                                                                                       |
-| R14 | Mã chứng nhận đã in không tra được nếu cuối cùng không chốt NocoEdu                                                                 | URL QR trỏ `dsc.edu.vn/xac-thuc` chuyển hướng, đọc từ cấu hình                                                                                            |
-| R15 | Thêm việc cho QLCS (kiêm CSKH, phát hành nhận xét, hàng đợi); người duyệt có thể là người viết nên mất một lớp kiểm                 | Thao tác hàng loạt, ≤ 3 chạm, đo trong biên bản; xem lại vai mới nếu quá tải; nhận xét gửi phụ huynh vẫn qua bước phát hành riêng                         |
-| R16 | Giấy phép: vô tình kéo GPL qua phụ thuộc bắc cầu                                                                                    | CI chặn license; ghim phiên bản; chỉ dùng danh sách đã kiểm ở D3-05 và thư viện QR MIT                                                                    |
-| R17 | Bảng chấm so sánh sai trọng số hoặc thiếu dữ liệu EzyERP, EzyCRM làm quyết định lệch                                                | Giữ trọng số đề xuất, ghi "?" tới khi có dữ liệu; Ops điền ô "?"; biên bản tháng nêu rõ ô chưa có chứng cứ                                                |
-| R18 | Chốt nền tảng sớm hơn 3/2027 làm phần HLV, phụ huynh dở dang                                                                        | GĐ4, GĐ5 độc lập, mỗi PR đứng được riêng; cờ tắt; cắt từ cuối GĐ5 trở lên                                                                                 |
+| #   | Rủi ro                                                                                                                                                                                   | Cách giảm                                                                                                                                                       |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | L1 gộp gấp (18–21/12) sát tập huấn 25/12, sót lỗi; L1 lớn (41 tệp) rebase xung đột                                                                                                       | Mở PR L1 ngay 10/12; rebase trên `main` sau N-03, N-04; QA lại; bản thử cho Thầy 16–17/12; nút hoãn/hủy khóa tới 01/01; tách L1-KH                              |
+| R2  | PR tiền gộp dồn trong 02/01–13/02 (L2 và L3 trong 02–15/01, phần còn lại tới 13/02) đúng lúc HLV bắt đầu điểm danh (01/01) và các lượt nhập Lark: xung đột rebase, migration, seed quyền | PR nhỏ (L2 3 PR, L3 5 PR), rebase hằng tuần; số migration và `BACKUP_VERSION` lấy lúc gộp; gộp tuần tự; job Postgres sau mỗi rebase                             |
+| R3  | Lệch số dư vì hai cách cộng buổi (cũ cộng đủ ngay, mới theo đợt) khi chuyển giữa chừng                                                                                                   | Gói nhập từ Lark **giữ số buổi đã cộng**, chỉ ghi "còn nợ" (quyết định 9); U1 chỉ áp cho gói mới sau L3-3a; test thu nốt gói cũ không cộng thêm buổi            |
+| R4  | Thay đổi cắt ngang mọi chỗ cộng tiền (hủy phiếu ở L3-2) bị sót                                                                                                                           | Helper `ACTIVE_PAYMENT` + test liệt kê nguồn; hồi quy báo cáo, đối soát, CSV, AI                                                                                |
+| R5  | nocofin nhập `thanhToan` không lọc trạng thái nên phiếu hủy, gói hủy và nhiều dòng thu của một gói làm báo cáo nocofin sai                                                               | Mục "Tác động lên nocofin" trong mỗi PR; giữ nghĩa cột, chỉ thêm cột; Ops kiểm nocofin còn chạy không (O1)                                                      |
+| R6  | Đụng DUO-80: `import-lark` cập nhật tiền và ngày khoản Lark; ghép phụ huynh theo SĐT                                                                                                     | Không sửa `server/edu/lark/*` trong 16–31/12; PR ghi tiền/buổi chưa gộp trước lượt nhập cuối 31/12; L1-KH chỉ gộp trước dry-run (hạn tạm 12/12, quá hạn thì bỏ) |
+| R7  | Số dư đầu quỹ sai hoặc nhập muộn so với 01/01                                                                                                                                            | Thầy chốt số dư cuối 31/12 (T1); màn nhập bù có xem trước và tổng kiểm; sửa bằng phiếu điều chỉnh, chỉ Quản trị; khóa sổ tháng 1 sau khi nhập                   |
+| R8  | Sửa `record-access` (dạy thay, cổng) làm lộ học viên cho người khác                                                                                                                      | Scope hẹp riêng, không mở rộng `MY_CLASSES`; test "quyền thừa" bắt buộc; chạy Postgres                                                                          |
+| R9  | Bề mặt công khai đầu tiên (cổng, chứng nhận, link thanh toán, BTVN, form) bị dò token hay spam                                                                                           | Token băm, hạn ngắn, thu hồi, 404 đồng nhất, giới hạn tần suất qua IP thật, `noindex`, `no-store`; cờ tắt mặc định; Thầy duyệt từng trang (quyết định 25)       |
+| R10 | Hiệu năng báo cáo toàn CLB (phân bổ theo lô, KPI, hàng đợi) trên VPS 6 nhân                                                                                                              | Test hiệu năng 2.000 HV × 208.000 điểm danh; đọc theo lô id; giới hạn số dòng                                                                                   |
+| R11 | Văn bản tự do (lý do, ghi chú chăm sóc, phản ánh, nhận xét) chứa thông tin nhạy cảm về trẻ                                                                                               | Giới hạn độ dài, nhắc trên form, che trong audit, chặn MCP, không ext/AI                                                                                        |
+| R12 | Bảo lưu bị hiểu nhầm là `tam_nghi` làm hàng trăm em đang tạm nghỉ (nhập từ Lark) bị tính hạn 6 tháng rồi mất buổi                                                                        | Bảo lưu là bản ghi riêng; `tam_nghi` không tự thành bảo lưu; test (L4-1)                                                                                        |
+| R13 | Hai thông tin trái nhau về app khác đang chạy hay không (nocofin, NocoCRM) làm sai tiêu chí 4                                                                                            | Ops xác nhận trước biên bản tháng 1                                                                                                                             |
+| R14 | Mã chứng nhận đã in không tra được nếu cuối cùng không chốt NocoEdu                                                                                                                      | URL QR trỏ `dsc.edu.vn/xac-thuc` chuyển hướng, đọc từ cấu hình                                                                                                  |
+| R15 | Thêm việc cho QLCS (kiêm CSKH, phát hành nhận xét, hàng đợi); người duyệt có thể là người viết nên mất một lớp kiểm                                                                      | Thao tác hàng loạt, ≤ 3 chạm, đo trong biên bản; xem lại vai mới nếu quá tải; nhận xét gửi phụ huynh vẫn qua bước phát hành riêng                               |
+| R16 | Giấy phép: vô tình kéo GPL qua phụ thuộc bắc cầu                                                                                                                                         | CI chặn license; ghim phiên bản; chỉ dùng danh sách đã kiểm ở D3-05 và thư viện QR MIT                                                                          |
+| R17 | Bảng chấm so sánh sai trọng số hoặc thiếu dữ liệu EzyERP, EzyCRM làm quyết định lệch                                                                                                     | Giữ trọng số đề xuất, ghi "?" tới khi có dữ liệu; Ops điền ô "?"; biên bản tháng nêu rõ ô chưa có chứng cứ                                                      |
+| R18 | Chốt nền tảng sớm hơn 3/2027 làm phần HLV, phụ huynh dở dang                                                                                                                             | GĐ4, GĐ5 độc lập, mỗi PR đứng được riêng; cờ tắt; cắt từ cuối GĐ5 trở lên                                                                                       |
 
 ---
 
@@ -2168,56 +2189,56 @@ Thang 0–5 cho mỗi tiêu chí; tổng điểm = Σ (điểm × trọng số) 
 
 Đường dẫn tương đối theo gốc từng repo. "ops" là `covuaduongsinh/apps/ops`. Tất cả chỉ để học ý tưởng.
 
-| Mã                        | Nguồn học                                                                                                                                                                                                                                                                                                                                                                                  | Chỗ NocoEdu liên quan                                                                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| N-01                      | covuaduongsinh `apps/ops/src/lib/dedupe/refs.ts`                                                                                                                                                                                                                                                                                                                                           | `tests/server/edu-crm-backup.test.ts`, `BACKUP_TABLES`, `/lienHe/donQuaHan`                                                                                            |
-| N-02                      | —                                                                                                                                                                                                                                                                                                                                                                                          | `packages/app-plugin-mcp-server`, `mcp-generic-tools.ts`                                                                                                               |
-| N-03                      | —                                                                                                                                                                                                                                                                                                                                                                                          | `client/pages/edu/diem-danh/diem-danh-tab.tsx`, `server/routes/edu-nhan-xet.ts`, `client/pages/edu/format.ts`, `edu-ui-parts.tsx`                                      |
-| N-04                      | —                                                                                                                                                                                                                                                                                                                                                                                          | `client/pages/edu/home.tsx`, `server/routes/edu-crm-backup.ts`, `server/edu/reminders.ts`                                                                              |
-| D1-01                     | ops `src/collections/SessionAdjustments.ts`, `src/access/index.ts`; dsc-club `docs/huong-dan-nhan-vien.md`                                                                                                                                                                                                                                                                                 | `server/edu/balance.ts`, `phan-bo-goi.ts`, `permissions.ts`, `bao-cao.ts`                                                                                              |
-| D1-02a (gộp vào L3)       | ops `src/collections/Payments.ts`, `src/lib/payments/void.ts`, `src/lib/codes/field.ts`; erpchess `supabase/migrations/20261026000021_billing.sql`; nocofin `database/main/migrations/202611220003_create_tuition.ts`                                                                                                                                                                      | `server/routes/edu-hoc-phi.ts`, `bao-cao.ts`, `edu-doi-soat.ts`, `edu-table-views.ts`, `edu-import-universal.ts`, `server/edu/lark/nap-hoc-phi.ts`, `lark/cap-nhat.ts` |
-| D1-02b (gộp vào L3)       | ops `src/lib/payments/receipt-html.ts`, `money-words.ts`, `src/app/phieu-thu/[id]/in/route.ts`                                                                                                                                                                                                                                                                                             | `client/pages/edu/hoc-vien-chi-tiet/in-phieu.tsx`                                                                                                                      |
-| D1-03a/b                  | ops `src/lib/kpi/compute.ts`, `forRole.ts`, `report.ts`; dsc-club `.../bot/DscBotReports.java`                                                                                                                                                                                                                                                                                             | `server/edu/bao-cao.ts`, `so-du.ts`, `client/pages/edu/bao-cao.tsx`, `home.tsx`                                                                                        |
-| D1-04a/b                  | ops `src/lib/operations/teaching-stats.ts`, `src/lib/kpi/compute.ts`; dsc-club `DscBotReports.java`, `.../domain/DscTuitionAllocation.java`                                                                                                                                                                                                                                                | `server/edu/phan-bo-goi.ts`, `phan-bo-doc.ts`, `bao-cao.ts`                                                                                                            |
-| D1-05a/b (05a gộp vào L3) | erpchess `20261026000021_billing.sql`, `apps/web/src/routes/a.$slug.billing.plans.tsx`, `a.$slug.billing.discounts.tsx`; ops `src/collections/TuitionPackages.ts`; nocofin `202611220003_create_tuition.ts`, `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`; dsc-club `.../entity/DscTuitionPackage.java`                                                                               | `shared/edu-goi-chuan.ts`, `server/routes/edu-hoc-phi.ts`, `edu-data.ts`, `edu-import-universal.ts`                                                                    |
-| D1-06a/b (06b đã bỏ)      | ops `src/collections/Refunds.ts`, `src/lib/kpi/compute.ts`; erpchess `20261026000021_billing.sql`; nocofin `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`                                                                                                                                                                                                                               | `server/edu/lark/nap-hoc-phi.ts`, `phan-bo-goi.ts`, `phan-bo-doc.ts`                                                                                                   |
-| D1-07                     | ops `src/lib/operations/debt.ts`, `timetable.ts`, `src/collections/Holidays.ts`, `src/app/api/cron/notify-low-sessions`; dsc-club `DscBotReports.java`                                                                                                                                                                                                                                     | `server/edu/can-thu.ts`, `so-du.ts`, `reminders.ts`, `server/routes/edu-hoc-phi.ts`                                                                                    |
-| D1-08a/b                  | ops `src/collections/BankTransactions.ts`, `src/lib/bank/reconcile-rules.ts`, `reconcile.ts`, `src/lib/imports/bank-transactions.ts`; covuaduongsinh `docs/BanGiao_DotL08-L25_26-11-26.md`                                                                                                                                                                                                 | `server/edu/so-du.ts` (`vietQrUrl`), `client/pages/edu/hoc-phi.tsx`                                                                                                    |
-| D1-09a/b                  | erpchess `20261026000021_billing.sql`, `apps/site/src/app/pay/[token]/page.tsx`, `apps/site/src/lib/pay.ts`; ops `src/collections/TuitionNotices.ts`, `src/lib/payments/notice-idempotency.ts`                                                                                                                                                                                             | `client/pages/edu/hoc-vien-chi-tiet/phieu-bao/`, `server/routes/edu-phieu-bao.ts`                                                                                      |
-| D1-10                     | ops `src/collections/Enrollments.ts`, `src/lib/operations/enrollment.ts`, `student-enrollment.ts`; nocofin `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`                                                                                                                                                                                                                               | `server/edu/record-access.ts`, `eduHocVien.lopId`                                                                                                                      |
-| D1-11                     | ops `src/collections/TuitionNotices.ts`, `src/lib/payments/notice-idempotency.ts`                                                                                                                                                                                                                                                                                                          | `docs/plans/2026-11-19-ke-hoach-phieu-bao-ky-hoc-phi.md` mục I, `phieu-bao/model.ts`, `svg.ts`                                                                         |
-| D1-12                     | ops `lib/operations/hygiene.ts`                                                                                                                                                                                                                                                                                                                                                            | `server/edu/bao-cao.ts`                                                                                                                                                |
-| D1-13 (gộp vào L1)        | ops `lib/staff-queues.ts`                                                                                                                                                                                                                                                                                                                                                                  | `/trangChu/tomTat` (`server/routes/edu-bao-cao.ts`)                                                                                                                    |
-| D2-00                     | —                                                                                                                                                                                                                                                                                                                                                                                          | `edu-data.ts`, `edu-import-universal.ts`, `client/pages/edu/tuyen-sinh.tsx`                                                                                            |
-| D2-01                     | ops `src/collections/CareInteractions.ts`, `src/lib/crm/interactions.ts`, `src/collections/Leads.ts`, `src/collections/SurveyResponses.ts`; covuaduongsinh `apps/crm/src/app/actions/ghiNhanCham.ts`; erpchess `supabase/migrations/20261026000023_leads_chat.sql`                                                                                                                         | `server/routes/edu-lien-he.ts`, `tuyen-sinh.tsx`, `hoc-vien-chi-tiet/`                                                                                                 |
-| D2-02a/b                  | ops `src/lib/leads/convert.ts`, `src/app/api/crm/leads/[id]/convert/route.ts`, `…/class-options/route.ts`, `…/stage/route.ts`, `src/lib/crm/leads.ts`; erpchess `20261026000023_leads_chat.sql`                                                                                                                                                                                            | `shared/edu-hoc-vien-status.ts`, `diem-danh-tab.tsx`, `edu-actions.ts`                                                                                                 |
-| D2-03a/b                  | ops `src/lib/leads/web-submit.ts`, `src/lib/marketing/attribution.ts`, `src/lib/rate-limit.ts`; dsc-club `dsc-club-web-plugin/.../web/service/WebDscEventService.java`                                                                                                                                                                                                                     | `server/routes/edu-crm-backup.ts`, `server/config/api.ts`                                                                                                              |
-| D2-04                     | ops `src/lib/crm/care-queues.ts`, `risk.ts`, `onboarding.ts`; covuaduongsinh `apps/crm/src/lib/care-sla.ts`, `queue-priority.ts`, `playbooks.ts`, `apps/crm/src/app/hom-nay`                                                                                                                                                                                                               | `server/edu/reminders.ts`, `can-thu.ts`, `bao-cao.ts` (`nghiDai`), `home.tsx`                                                                                          |
-| D2-05                     | ops `src/lib/dedupe/keys.ts`, `refs.ts`, `service.ts`, `scope.ts`, `src/collections/DedupeDecisions.ts`; covuaduongsinh `apps/crm/src/app/nghi-trung/gop`                                                                                                                                                                                                                                  | `server/routes/edu-actions.ts`, `server/edu/import-web.ts`, `server/edu/lark/ghi.ts`                                                                                   |
-| D2-06                     | ops `src/collections/Students.ts`, `src/lib/students/churn.ts`, `src/lib/crm/care-queues.ts`, `kpi.ts`, `update-student-churn.ts`                                                                                                                                                                                                                                                          | `server/edu/sua-ban-ghi.ts`, `edu-data.ts`, `edu-import-universal.ts`, `import-web.ts`, `lark/cap-nhat.ts`                                                             |
-| D2-07                     | ops `src/collections/Complaints.ts`, `src/lib/crm/complaints.ts`, `src/collections/SurveyResponses.ts`, `src/lib/crm/surveys.ts`, `kpi.ts`; covuaduongsinh `apps/crm/src/app/phan-anh`                                                                                                                                                                                                     | —                                                                                                                                                                      |
-| D2-08                     | erpchess `supabase/migrations/20261026000022_notifications.sql`; ops `src/lib/crm/notifications.ts`                                                                                                                                                                                                                                                                                        | `server/edu/reminders.ts`, `server/providers/edu-reminders.ts`                                                                                                         |
-| D2-09                     | ops `src/collections/MarketingCampaigns.ts`, `src/collections/Leads.ts`, `src/lib/marketing/performance.ts`, `link-lead.ts`, `attribution.ts`; covuaduongsinh `apps/crm/src/app/bao-cao/marketing`                                                                                                                                                                                         | `tuyen-sinh.tsx`                                                                                                                                                       |
-| D2-10a/b                  | dsc-club `dsc-club-sdk/.../domain/DscRegistrationRules.java`, `.../entity/DscEventSetting.java`, `WebDscEventService.java`; ops `src/lib/events/registration.ts`, `lead-from-registration.ts`, `src/collections/TournamentRegistrations.ts`; covuaduongsinh `apps/pair/README.md`; erpchess `packages/chess-core/src/tournament.ts`                                                        | `server/routes/edu-actions.ts` (`DongYInput`)                                                                                                                          |
-| D2-11                     | ops `src/lib/crm/care-queues.ts`, `src/collections/Notifications.ts`                                                                                                                                                                                                                                                                                                                       | `server/edu/reminders.ts`, `server/providers/edu-reminders.ts`                                                                                                         |
-| D2-12                     | ops `src/lib/crm/lifecycle.ts`, `risk.ts`                                                                                                                                                                                                                                                                                                                                                  | —                                                                                                                                                                      |
-| D2-13                     | ops `src/lib/crm/kpi.ts`                                                                                                                                                                                                                                                                                                                                                                   | `server/edu/bao-cao.ts`                                                                                                                                                |
-| D3-01a/b                  | ops `src/collections/ClassSessions.ts`, `Classes.ts`, `src/lib/operations/teaching-stats.ts`; nocoedu `docs/lark/schema.md`                                                                                                                                                                                                                                                                | `server/edu/record-access.ts`, `permissions.ts`, `edu-doi-soat.ts`, `edu-ho-so-gv.ts`, `server/edu/lark/ghi.ts`                                                        |
-| D3-02 (gộp vào L7)        | ops `src/lib/operations/session-entry.ts`, `today-classes.ts`, `quick-attendance.ts`, `src/app/actions/buoiHoc.ts`                                                                                                                                                                                                                                                                         | `diem-danh-tab.tsx`, `edu-hoc-phi.ts`, `edu-noi-dung-buoi.ts`, `edu-bao-cao.ts`                                                                                        |
-| D3-03                     | ops `src/collections/CurriculumTemplates.ts`, `src/lib/operations/curriculum-templates.ts`, `session-planning.ts`; nococoach `packages/chess-core/src/lesson-plan.ts`                                                                                                                                                                                                                      | migration `202611180004_create_edu_kien_thuc.ts`                                                                                                                       |
-| D3-04a/b                  | nococoach `server/coach/ai-drafts.ts`, `ai-draft-content.ts`, `server/routes/ai-drafts.ts`, `.agents/rules/nococoach.md`                                                                                                                                                                                                                                                                   | `server/routes/edu-nhan-xet.ts`, `server/edu/nhan-xet.ts`, `server/providers/edu-agent.ts`                                                                             |
-| D3-05a/b                  | nococoach `packages/chess-core/src/fen.ts`, `puzzle.ts`, `svg.ts`, `content.ts`, `NOTICE`, `client/components/chess/chess-board.tsx`, `database/main/migrations/202611200001_create_library_items.ts`; erpchess `supabase/migrations/20261023000002_assignments_puzzles.sql`; ops `src/collections/Puzzles.ts`, `PuzzleSets.ts`, `PuzzleSetItems.ts`, `src/lib/imports/puzzles-lichess.ts` | `.github/workflows/ds-check.yml`                                                                                                                                       |
-| D3-06                     | nococoach `server/coach/share-service.ts`, `server/routes/public-shares.ts`, `server/coach/rate-limit.ts`, `database/main/migrations/202611200004_create_share_links.ts`, `client/pages/student/attempt.tsx`; erpchess `20261023000002_assignments_puzzles.sql`; ops `src/lib/operations/puzzle-grading.ts`, `src/collections/PuzzleProgress.ts`                                           | `eduBuoiHoc.giaoBtvn`, `eduDiemDanh.daLamBtvn`                                                                                                                         |
-| D3-07                     | nococoach `client/components/print/model.ts`, `print-sheet.tsx`, `client/pages/library/print.tsx`; covuaduongsinh `apps/fen2pdf/src/lib/layout.ts`, `print-model.ts`, `presets.ts`, `board-renderer.ts`                                                                                                                                                                                    | `client/pages/edu/hoc-vien-chi-tiet/in-phieu.tsx`                                                                                                                      |
-| D3-10 (gộp vào L1)        | ops `src/lib/operations/holidays.ts`, `sessions-bulk.ts`, `session-planning.ts`, `src/collections/Holidays.ts`                                                                                                                                                                                                                                                                             | LOPONE-12 L1                                                                                                                                                           |
-| D4-01a/b                  | nocoedu PR #42 (`server/routes/edu-cong-phu-huynh.ts`, `server/edu/cong-phu-huynh.ts`, `client/pages/ph/index.tsx`); ops `src/access/parents.ts`, `src/lib/parent-portal.ts`, `tests/int/parent-isolation-attack.int.spec.ts`; dsc-club `.../web/service/WebDscPortalService.java`; nococoach `server/routes/public-shares.ts`                                                             | `client/routes.ts`, `server/edu/record-access.ts`, `edu-actions.ts` (`/phuHuynh/xoa`)                                                                                  |
-| D4-02                     | ops `src/lib/progress-reports/publish.ts`, `src/collections/ProgressReports.ts`, `src/components/admin/progress-reports/PublishQueueClient.tsx`; dsc-club `docs/API.md` mục 2                                                                                                                                                                                                              | `server/routes/edu-nhan-xet.ts`                                                                                                                                        |
-| D4-03a/b                  | covuaduongsinh `apps/web/src/app/[locale]/cong-phu-huynh/tien-do/[studentId]/page.tsx`; ops `src/lib/parent-portal.ts`, `parent-session-balance.ts`; dsc-club `docs/API.md` mục 2                                                                                                                                                                                                          | `server/routes/edu-ho-so.ts`, `phieu-bao/model.ts`, `server/edu/phan-bo-doc.ts`, `edu-kiem-tra.ts`, `edu-phieu-bao.ts`                                                 |
-| D4-04                     | ops `src/collections/Notifications.ts`, `src/lib/notifications/send-core.ts`; Skill `@nocobase/app-plugin-notification` (`references/sending-notifications.md`)                                                                                                                                                                                                                            | `server/config/notification.ts`                                                                                                                                        |
-| D4-05                     | ops `src/lib/renewals/submit.ts`, `process.ts`, `src/collections/RenewalRequests.ts`, `src/access/parents.ts`, `src/components/parent-portal/RenewalRequestButton.tsx`                                                                                                                                                                                                                     | `server/edu/can-thu.ts`                                                                                                                                                |
-| D4-06                     | ops `src/collections/Certificates.ts`, `src/lib/promotions/certificate-code.ts`, `mask-name.ts`, `src/app/api/certificates/verify/route.ts`, `src/app/(payload)/admin/in-chung-nhan/[ma]/page.tsx`; erpchess `supabase/migrations/20261025000020_certificates.sql`, `apps/site/src/lib/verify.ts`, `apps/site/src/app/verify/[code]/page.tsx`                                              | `server/routes/edu-actions.ts` (`/hocVien/lenCap`), `edu-kiem-tra.ts`                                                                                                  |
-| D4-07                     | ops `src/lib/promotions/mask-name.ts`, `src/app/api/certificates/verify/route.ts`; dsc-club `dsc-club-sdk/.../entity/DscEventRegistration.java`                                                                                                                                                                                                                                            | `server/routes/edu-actions.ts` (`/dongY/*`), `server/edu/bao-cao.ts`                                                                                                   |
-| D4-09                     | ops `src/lib/notifications/zalo-provider.ts`, `token.ts`, `src/lib/otp/zalo-provider.ts`; Skill notification (`references/channel-and-provider-extensions.md`), notification-providers (`references/sms.md`)                                                                                                                                                                               | `server/config/notification.ts`, `server/config/secrets.ts`                                                                                                            |
-| D4-10                     | ops `src/app/actions/parentAuth.ts`, `src/lib/otp/codes.ts`, `provider.ts`; dsc-club `docs/API.md` mục 1; `@nocobase/app-plugin-verification`                                                                                                                                                                                                                                              | `server/plugins.ts`, `server/config/auth.ts`                                                                                                                           |
-| D4-11                     | erpchess `20261026000022_notifications.sql`; ops `src/collections/Notifications.ts`                                                                                                                                                                                                                                                                                                        | `eduLuatNhac` (D2-08)                                                                                                                                                  |
-| D4-12                     | —                                                                                                                                                                                                                                                                                                                                                                                          | edu.md (quy tắc hạn lưu)                                                                                                                                               |
+| Mã                                   | Nguồn học                                                                                                                                                                                                                                                                                                                                                                                  | Chỗ NocoEdu liên quan                                                                                                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N-01                                 | covuaduongsinh `apps/ops/src/lib/dedupe/refs.ts`                                                                                                                                                                                                                                                                                                                                           | `tests/server/edu-crm-backup.test.ts`, `BACKUP_TABLES`, `/lienHe/donQuaHan`                                                                                            |
+| N-02                                 | —                                                                                                                                                                                                                                                                                                                                                                                          | `packages/app-plugin-mcp-server`, `mcp-generic-tools.ts`                                                                                                               |
+| N-03                                 | —                                                                                                                                                                                                                                                                                                                                                                                          | `client/pages/edu/diem-danh/diem-danh-tab.tsx`, `server/routes/edu-nhan-xet.ts`, `client/pages/edu/format.ts`, `edu-ui-parts.tsx`                                      |
+| N-04                                 | —                                                                                                                                                                                                                                                                                                                                                                                          | `client/pages/edu/home.tsx`, `server/routes/edu-crm-backup.ts`, `server/edu/reminders.ts`                                                                              |
+| D1-01                                | ops `src/collections/SessionAdjustments.ts`, `src/access/index.ts`; dsc-club `docs/huong-dan-nhan-vien.md`                                                                                                                                                                                                                                                                                 | `server/edu/balance.ts`, `phan-bo-goi.ts`, `permissions.ts`, `bao-cao.ts`                                                                                              |
+| D1-02a (gộp vào L3)                  | ops `src/collections/Payments.ts`, `src/lib/payments/void.ts`, `src/lib/codes/field.ts`; erpchess `supabase/migrations/20261026000021_billing.sql`; nocofin `database/main/migrations/202611220003_create_tuition.ts`                                                                                                                                                                      | `server/routes/edu-hoc-phi.ts`, `bao-cao.ts`, `edu-doi-soat.ts`, `edu-table-views.ts`, `edu-import-universal.ts`, `server/edu/lark/nap-hoc-phi.ts`, `lark/cap-nhat.ts` |
+| D1-02b (gộp vào L3)                  | ops `src/lib/payments/receipt-html.ts`, `money-words.ts`, `src/app/phieu-thu/[id]/in/route.ts`                                                                                                                                                                                                                                                                                             | `client/pages/edu/hoc-vien-chi-tiet/in-phieu.tsx`                                                                                                                      |
+| D1-03a/b                             | ops `src/lib/kpi/compute.ts`, `forRole.ts`, `report.ts`; dsc-club `.../bot/DscBotReports.java`                                                                                                                                                                                                                                                                                             | `server/edu/bao-cao.ts`, `so-du.ts`, `client/pages/edu/bao-cao.tsx`, `home.tsx`                                                                                        |
+| D1-04a/b                             | ops `src/lib/operations/teaching-stats.ts`, `src/lib/kpi/compute.ts`; dsc-club `DscBotReports.java`, `.../domain/DscTuitionAllocation.java`                                                                                                                                                                                                                                                | `server/edu/phan-bo-goi.ts`, `phan-bo-doc.ts`, `bao-cao.ts`                                                                                                            |
+| D1-05a/b (05a gộp vào L3)            | erpchess `20261026000021_billing.sql`, `apps/web/src/routes/a.$slug.billing.plans.tsx`, `a.$slug.billing.discounts.tsx`; ops `src/collections/TuitionPackages.ts`; nocofin `202611220003_create_tuition.ts`, `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`; dsc-club `.../entity/DscTuitionPackage.java`                                                                               | `shared/edu-goi-chuan.ts`, `server/routes/edu-hoc-phi.ts`, `edu-data.ts`, `edu-import-universal.ts`                                                                    |
+| D1-06a/b (06b đã bỏ)                 | ops `src/collections/Refunds.ts`, `src/lib/kpi/compute.ts`; erpchess `20261026000021_billing.sql`; nocofin `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`                                                                                                                                                                                                                               | `server/edu/lark/nap-hoc-phi.ts`, `phan-bo-goi.ts`, `phan-bo-doc.ts`                                                                                                   |
+| D1-07                                | ops `src/lib/operations/debt.ts`, `timetable.ts`, `src/collections/Holidays.ts`, `src/app/api/cron/notify-low-sessions`; dsc-club `DscBotReports.java`                                                                                                                                                                                                                                     | `server/edu/can-thu.ts`, `so-du.ts`, `reminders.ts`, `server/routes/edu-hoc-phi.ts`                                                                                    |
+| D1-08a/b                             | ops `src/collections/BankTransactions.ts`, `src/lib/bank/reconcile-rules.ts`, `reconcile.ts`, `src/lib/imports/bank-transactions.ts`; covuaduongsinh `docs/BanGiao_DotL08-L25_26-11-26.md`                                                                                                                                                                                                 | `server/edu/so-du.ts` (`vietQrUrl`), `client/pages/edu/hoc-phi.tsx`                                                                                                    |
+| D1-09a/b                             | erpchess `20261026000021_billing.sql`, `apps/site/src/app/pay/[token]/page.tsx`, `apps/site/src/lib/pay.ts`; ops `src/collections/TuitionNotices.ts`, `src/lib/payments/notice-idempotency.ts`                                                                                                                                                                                             | `client/pages/edu/hoc-vien-chi-tiet/phieu-bao/`, `server/routes/edu-phieu-bao.ts`                                                                                      |
+| D1-10 (đã bỏ, quyết định 20)         | ops `src/collections/Enrollments.ts`, `src/lib/operations/enrollment.ts`, `student-enrollment.ts`; nocofin `docs/plans/2026-11-22-chuyen-quy-va-hoc-vien.md`                                                                                                                                                                                                                               | `server/edu/record-access.ts`, `eduHocVien.lopId`                                                                                                                      |
+| D1-11                                | ops `src/collections/TuitionNotices.ts`, `src/lib/payments/notice-idempotency.ts`                                                                                                                                                                                                                                                                                                          | `docs/plans/2026-11-19-ke-hoach-phieu-bao-ky-hoc-phi.md` mục I, `phieu-bao/model.ts`, `svg.ts`                                                                         |
+| D1-12                                | ops `lib/operations/hygiene.ts`                                                                                                                                                                                                                                                                                                                                                            | `server/edu/bao-cao.ts`                                                                                                                                                |
+| D1-13 (gộp vào L1)                   | ops `lib/staff-queues.ts`                                                                                                                                                                                                                                                                                                                                                                  | `/trangChu/tomTat` (`server/routes/edu-bao-cao.ts`)                                                                                                                    |
+| D2-00                                | —                                                                                                                                                                                                                                                                                                                                                                                          | `edu-data.ts`, `edu-import-universal.ts`, `client/pages/edu/tuyen-sinh.tsx`                                                                                            |
+| D2-01                                | ops `src/collections/CareInteractions.ts`, `src/lib/crm/interactions.ts`, `src/collections/Leads.ts`, `src/collections/SurveyResponses.ts`; covuaduongsinh `apps/crm/src/app/actions/ghiNhanCham.ts`; erpchess `supabase/migrations/20261026000023_leads_chat.sql`                                                                                                                         | `server/routes/edu-lien-he.ts`, `tuyen-sinh.tsx`, `hoc-vien-chi-tiet/`                                                                                                 |
+| D2-02a/b                             | ops `src/lib/leads/convert.ts`, `src/app/api/crm/leads/[id]/convert/route.ts`, `…/class-options/route.ts`, `…/stage/route.ts`, `src/lib/crm/leads.ts`; erpchess `20261026000023_leads_chat.sql`                                                                                                                                                                                            | `shared/edu-hoc-vien-status.ts`, `diem-danh-tab.tsx`, `edu-actions.ts`                                                                                                 |
+| D2-03a/b                             | ops `src/lib/leads/web-submit.ts`, `src/lib/marketing/attribution.ts`, `src/lib/rate-limit.ts`; dsc-club `dsc-club-web-plugin/.../web/service/WebDscEventService.java`                                                                                                                                                                                                                     | `server/routes/edu-crm-backup.ts`, `server/config/api.ts`                                                                                                              |
+| D2-04a/b                             | ops `src/lib/crm/care-queues.ts`, `risk.ts`, `onboarding.ts`; covuaduongsinh `apps/crm/src/lib/care-sla.ts`, `queue-priority.ts`, `playbooks.ts`, `apps/crm/src/app/hom-nay`                                                                                                                                                                                                               | `server/edu/reminders.ts`, `can-thu.ts`, `bao-cao.ts` (`nghiDai`), `home.tsx`                                                                                          |
+| D2-05                                | ops `src/lib/dedupe/keys.ts`, `refs.ts`, `service.ts`, `scope.ts`, `src/collections/DedupeDecisions.ts`; covuaduongsinh `apps/crm/src/app/nghi-trung/gop`                                                                                                                                                                                                                                  | `server/routes/edu-actions.ts`, `server/edu/import-web.ts`, `server/edu/lark/ghi.ts`                                                                                   |
+| D2-06                                | ops `src/collections/Students.ts`, `src/lib/students/churn.ts`, `src/lib/crm/care-queues.ts`, `kpi.ts`, `update-student-churn.ts`                                                                                                                                                                                                                                                          | `server/edu/sua-ban-ghi.ts`, `edu-data.ts`, `edu-import-universal.ts`, `import-web.ts`, `lark/cap-nhat.ts`                                                             |
+| D2-07                                | ops `src/collections/Complaints.ts`, `src/lib/crm/complaints.ts`, `src/collections/SurveyResponses.ts`, `src/lib/crm/surveys.ts`, `kpi.ts`; covuaduongsinh `apps/crm/src/app/phan-anh`                                                                                                                                                                                                     | —                                                                                                                                                                      |
+| D2-08                                | erpchess `supabase/migrations/20261026000022_notifications.sql`; ops `src/lib/crm/notifications.ts`                                                                                                                                                                                                                                                                                        | `server/edu/reminders.ts`, `server/providers/edu-reminders.ts`                                                                                                         |
+| D2-09                                | ops `src/collections/MarketingCampaigns.ts`, `src/collections/Leads.ts`, `src/lib/marketing/performance.ts`, `link-lead.ts`, `attribution.ts`; covuaduongsinh `apps/crm/src/app/bao-cao/marketing`                                                                                                                                                                                         | `tuyen-sinh.tsx`                                                                                                                                                       |
+| D2-10a/b                             | dsc-club `dsc-club-sdk/.../domain/DscRegistrationRules.java`, `.../entity/DscEventSetting.java`, `WebDscEventService.java`; ops `src/lib/events/registration.ts`, `lead-from-registration.ts`, `src/collections/TournamentRegistrations.ts`; covuaduongsinh `apps/pair/README.md`; erpchess `packages/chess-core/src/tournament.ts`                                                        | `server/routes/edu-actions.ts` (`DongYInput`)                                                                                                                          |
+| D2-11                                | ops `src/lib/crm/care-queues.ts`, `src/collections/Notifications.ts`                                                                                                                                                                                                                                                                                                                       | `server/edu/reminders.ts`, `server/providers/edu-reminders.ts`                                                                                                         |
+| D2-12                                | ops `src/lib/crm/lifecycle.ts`, `risk.ts`                                                                                                                                                                                                                                                                                                                                                  | —                                                                                                                                                                      |
+| D2-13                                | ops `src/lib/crm/kpi.ts`                                                                                                                                                                                                                                                                                                                                                                   | `server/edu/bao-cao.ts`                                                                                                                                                |
+| D3-01a/b                             | ops `src/collections/ClassSessions.ts`, `Classes.ts`, `src/lib/operations/teaching-stats.ts`; nocoedu `docs/lark/schema.md`                                                                                                                                                                                                                                                                | `server/edu/record-access.ts`, `permissions.ts`, `edu-doi-soat.ts`, `edu-ho-so-gv.ts`, `server/edu/lark/ghi.ts`                                                        |
+| D3-02 (gộp vào L7)                   | ops `src/lib/operations/session-entry.ts`, `today-classes.ts`, `quick-attendance.ts`, `src/app/actions/buoiHoc.ts`                                                                                                                                                                                                                                                                         | `diem-danh-tab.tsx`, `edu-hoc-phi.ts`, `edu-noi-dung-buoi.ts`, `edu-bao-cao.ts`                                                                                        |
+| D3-03 (đã bỏ, quyết định 23)         | ops `src/collections/CurriculumTemplates.ts`, `src/lib/operations/curriculum-templates.ts`, `session-planning.ts`; nococoach `packages/chess-core/src/lesson-plan.ts`                                                                                                                                                                                                                      | migration `202611180004_create_edu_kien_thuc.ts`                                                                                                                       |
+| D3-04a (D3-04b đã bỏ, quyết định 24) | nococoach `server/coach/ai-drafts.ts`, `ai-draft-content.ts`, `server/routes/ai-drafts.ts`, `.agents/rules/nococoach.md`                                                                                                                                                                                                                                                                   | `server/routes/edu-nhan-xet.ts`, `server/edu/nhan-xet.ts`, `server/providers/edu-agent.ts`                                                                             |
+| D3-05a/b                             | nococoach `packages/chess-core/src/fen.ts`, `puzzle.ts`, `svg.ts`, `content.ts`, `NOTICE`, `client/components/chess/chess-board.tsx`, `database/main/migrations/202611200001_create_library_items.ts`; erpchess `supabase/migrations/20261023000002_assignments_puzzles.sql`; ops `src/collections/Puzzles.ts`, `PuzzleSets.ts`, `PuzzleSetItems.ts`, `src/lib/imports/puzzles-lichess.ts` | `.github/workflows/ds-check.yml`                                                                                                                                       |
+| D3-06                                | nococoach `server/coach/share-service.ts`, `server/routes/public-shares.ts`, `server/coach/rate-limit.ts`, `database/main/migrations/202611200004_create_share_links.ts`, `client/pages/student/attempt.tsx`; erpchess `20261023000002_assignments_puzzles.sql`; ops `src/lib/operations/puzzle-grading.ts`, `src/collections/PuzzleProgress.ts`                                           | `eduBuoiHoc.giaoBtvn`, `eduDiemDanh.daLamBtvn`                                                                                                                         |
+| D3-07                                | nococoach `client/components/print/model.ts`, `print-sheet.tsx`, `client/pages/library/print.tsx`; covuaduongsinh `apps/fen2pdf/src/lib/layout.ts`, `print-model.ts`, `presets.ts`, `board-renderer.ts`                                                                                                                                                                                    | `client/pages/edu/hoc-vien-chi-tiet/in-phieu.tsx`                                                                                                                      |
+| D3-10 (gộp vào L1)                   | ops `src/lib/operations/holidays.ts`, `sessions-bulk.ts`, `session-planning.ts`, `src/collections/Holidays.ts`                                                                                                                                                                                                                                                                             | LOPONE-12 L1                                                                                                                                                           |
+| D4-01a/b                             | nocoedu PR #42 (`server/routes/edu-cong-phu-huynh.ts`, `server/edu/cong-phu-huynh.ts`, `client/pages/ph/index.tsx`); ops `src/access/parents.ts`, `src/lib/parent-portal.ts`, `tests/int/parent-isolation-attack.int.spec.ts`; dsc-club `.../web/service/WebDscPortalService.java`; nococoach `server/routes/public-shares.ts`                                                             | `client/routes.ts`, `server/edu/record-access.ts`, `edu-actions.ts` (`/phuHuynh/xoa`)                                                                                  |
+| D4-02                                | ops `src/lib/progress-reports/publish.ts`, `src/collections/ProgressReports.ts`, `src/components/admin/progress-reports/PublishQueueClient.tsx`; dsc-club `docs/API.md` mục 2                                                                                                                                                                                                              | `server/routes/edu-nhan-xet.ts`                                                                                                                                        |
+| D4-03a/b                             | covuaduongsinh `apps/web/src/app/[locale]/cong-phu-huynh/tien-do/[studentId]/page.tsx`; ops `src/lib/parent-portal.ts`, `parent-session-balance.ts`; dsc-club `docs/API.md` mục 2                                                                                                                                                                                                          | `server/routes/edu-ho-so.ts`, `phieu-bao/model.ts`, `server/edu/phan-bo-doc.ts`, `edu-kiem-tra.ts`, `edu-phieu-bao.ts`                                                 |
+| D4-04                                | ops `src/collections/Notifications.ts`, `src/lib/notifications/send-core.ts`; Skill `@nocobase/app-plugin-notification` (`references/sending-notifications.md`)                                                                                                                                                                                                                            | `server/config/notification.ts`                                                                                                                                        |
+| D4-05                                | ops `src/lib/renewals/submit.ts`, `process.ts`, `src/collections/RenewalRequests.ts`, `src/access/parents.ts`, `src/components/parent-portal/RenewalRequestButton.tsx`                                                                                                                                                                                                                     | `server/edu/can-thu.ts`                                                                                                                                                |
+| D4-06                                | ops `src/collections/Certificates.ts`, `src/lib/promotions/certificate-code.ts`, `mask-name.ts`, `src/app/api/certificates/verify/route.ts`, `src/app/(payload)/admin/in-chung-nhan/[ma]/page.tsx`; erpchess `supabase/migrations/20261025000020_certificates.sql`, `apps/site/src/lib/verify.ts`, `apps/site/src/app/verify/[code]/page.tsx`                                              | `server/routes/edu-actions.ts` (`/hocVien/lenCap`), `edu-kiem-tra.ts`                                                                                                  |
+| D4-07                                | ops `src/lib/promotions/mask-name.ts`, `src/app/api/certificates/verify/route.ts`; dsc-club `dsc-club-sdk/.../entity/DscEventRegistration.java`                                                                                                                                                                                                                                            | `server/routes/edu-actions.ts` (`/dongY/*`), `server/edu/bao-cao.ts`                                                                                                   |
+| D4-09                                | ops `src/lib/notifications/zalo-provider.ts`, `token.ts`, `src/lib/otp/zalo-provider.ts`; Skill notification (`references/channel-and-provider-extensions.md`), notification-providers (`references/sms.md`)                                                                                                                                                                               | `server/config/notification.ts`, `server/config/secrets.ts`                                                                                                            |
+| D4-10                                | ops `src/app/actions/parentAuth.ts`, `src/lib/otp/codes.ts`, `provider.ts`; dsc-club `docs/API.md` mục 1; `@nocobase/app-plugin-verification`                                                                                                                                                                                                                                              | `server/plugins.ts`, `server/config/auth.ts`                                                                                                                           |
+| D4-11                                | erpchess `20261026000022_notifications.sql`; ops `src/collections/Notifications.ts`                                                                                                                                                                                                                                                                                                        | `eduLuatNhac` (D2-08)                                                                                                                                                  |
+| D4-12                                | —                                                                                                                                                                                                                                                                                                                                                                                          | edu.md (quy tắc hạn lưu)                                                                                                                                               |
