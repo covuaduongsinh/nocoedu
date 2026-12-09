@@ -31,7 +31,13 @@ export const conflict = () =>
 
 /** The ledger reasons a route may write (`eduSoDuNhatKy.lyDo`, at most 32 characters). */
 export type BalanceReason =
-  'diem_danh' | 'diem_danh_sua' | 'mua_goi' | 'chuyen_tu_lark';
+  | 'diem_danh'
+  | 'diem_danh_sua'
+  | 'mua_goi'
+  | 'chuyen_tu_lark'
+  // L3-3a: the sessions of an instalment are credited / taken back.
+  | 'cong_dot'
+  | 'huy_dot';
 
 export async function balanceOf(
   connection: Queryable,
@@ -82,6 +88,65 @@ export async function moveBalance(
       createdAt: new Date(),
     })
     .execute();
+  // L3-3a: when attendance runs the balance out, the next instalment that is waiting is credited (exactly once: the
+  // update above is guarded by the balance, so only one of two requests at once gets here).
+  if (
+    (change.reason === 'diem_danh' || change.reason === 'diem_danh_sua') &&
+    change.after <= 0 &&
+    change.after < change.before
+  )
+    await creditNextInstalment(connection, change.hocVienId, change.userId);
+}
+
+/**
+ * Credits the oldest instalment of the student that is waiting (`cho_cong`): marks it credited and adds its sessions to
+ * the balance, with its ledger row. Nothing happens when no instalment waits. The mark names the state it was read in,
+ * and the balance move is guarded, so an instalment is never credited twice.
+ */
+export async function creditNextInstalment(
+  connection: Queryable,
+  hocVienId: number,
+  userId: string,
+): Promise<boolean> {
+  const packages = await connection.query
+    .selectFrom('eduGoiHoc')
+    .select('id')
+    .where('hocVienId', '=', hocVienId)
+    .where('chiaDot', '=', true)
+    .execute();
+  if (packages.length === 0) return false;
+  const next = await connection.query
+    .selectFrom('eduDotThu')
+    .select(['id', 'goiHocId', 'soBuoi'])
+    .where(
+      'goiHocId',
+      'in',
+      packages.map((row) => Number(row.id)),
+    )
+    .where('trangThai', '=', 'cho_cong')
+    .orderBy('id')
+    .limit(1)
+    .executeTakeFirst();
+  if (!next) return false;
+  await connection.query
+    .updateTable('eduDotThu')
+    .set({ trangThai: 'da_cong', ngayCong: todayVn() })
+    .where('id', '=', Number(next.id))
+    .where('trangThai', '=', 'cho_cong')
+    .execute();
+  const sessions = Number(next.soBuoi);
+  if (sessions > 0) {
+    const before = await balanceOf(connection, hocVienId);
+    await moveBalance(connection, {
+      hocVienId,
+      before,
+      after: before + sessions,
+      reason: 'cong_dot',
+      goiHocId: Number(next.goiHocId),
+      userId,
+    });
+  }
+  return true;
 }
 
 /**

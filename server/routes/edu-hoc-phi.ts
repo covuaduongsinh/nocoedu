@@ -40,7 +40,18 @@ import {
   recordPaymentReceipt,
 } from '../edu/so-quy.js';
 import {
+  InstalmentRefusal,
+  cancelInstalmentOfPayment,
+  dotThuCuaGoi,
+  instalmentTotals,
+  splitInstalment,
+  totalDueOf,
+  waitingSessions,
+  writeInstalment,
+} from '../edu/thu-dot.js';
+import {
   ATTENDANCE_STATUSES,
+  asBoolean,
   datesBetween,
   isLowBalance,
   LOW_BALANCE_THRESHOLD,
@@ -109,6 +120,8 @@ const PackageInput = z
     donGia: z.number().int().min(0).max(100_000_000).optional(),
     lyDo: z.string().trim().max(255).optional(),
     ngayMua: SessionDate.optional(),
+    /** Sold to be paid in instalments (L3-3a): its sessions are credited by instalment, through `/thanhToan/thuDot`. */
+    chiaDot: z.boolean().default(false),
   })
   .refine(
     (value) =>
@@ -132,6 +145,11 @@ const VoidInput = z.object({
   id: Id,
   lyDo: z.string().trim().min(3).max(1000),
 });
+/** One payment on a package sold in instalments; with `xemTruoc` nothing is written, the split is only shown. */
+const InstalmentInput = PaymentInput.extend({
+  xemTruoc: z.boolean().default(false),
+});
+
 const QrInput = z.object({ goiHocId: Id });
 const LowBalanceInput = z.object({
   trang: z.coerce.number().int().min(1).default(1),
@@ -174,6 +192,8 @@ export default [
       '/goiHoc/chiTiet',
       '/thanhToan/ghiNhan',
       '/thanhToan/huy',
+      '/thanhToan/thuDot',
+      '/goiHoc/dotThu',
       '/thanhToan/vietQr',
       '/soDu/canhBao',
     ]) {
@@ -477,6 +497,15 @@ export default [
             );
           }
           const before = await balanceOf(connection, input.hocVienId);
+          // A package sold in instalments adds its sessions by instalment (`/thanhToan/thuDot`), not now.
+          if (input.chiaDot) {
+            await connection.query
+              .updateTable('eduGoiHoc')
+              .set({ chiaDot: true })
+              .where('id', '=', id)
+              .execute();
+            return { id, thanhTien, soBuoiConLai: before };
+          }
           const after = before + input.soBuoi;
           await moveBalance(connection, {
             hocVienId: input.hocVienId,
@@ -524,6 +553,12 @@ export default [
             .findOne({ filter: { id: input.goiHocId } });
           if (!pack)
             throw notFound('EDU_PACKAGE_NOT_FOUND', 'Package not found.');
+          if (await isInstalmentPackage(connection, input.goiHocId))
+            throw eduError(
+              'FAILED_PRECONDITION',
+              'EDU_USE_INSTALMENTS',
+              'This package is paid in instalments: collect it with the instalment payment.',
+            );
           const student = await connection.query
             .selectFrom('eduHocVien')
             .select('coSoId')
@@ -598,6 +633,184 @@ export default [
       },
     );
 
+    // --- A payment on a package sold in instalments (L3-3a): the number, the instalment, the sessions, the cash book ----
+    router.post(
+      '/thanhToan/thuDot',
+      declare(
+        'Record a payment of a package paid in instalments',
+        'recordInstalment',
+      ),
+      describeAudit({
+        resource: 'eduThanhToan',
+        action: 'recordInstalment',
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.thanhToan', 'manage'),
+      apiValidator('json', InstalmentInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const userId = currentUserId(c);
+        const paymentPolicy = policyOf(c, 'eduThanhToan');
+        const packagePolicy = (await policiesOf(c, 'edu.goiHoc', 'view'))
+          .eduGoiHoc;
+        if (!packagePolicy) {
+          throw eduError(
+            'PERMISSION_DENIED',
+            'EDU_OUT_OF_SCOPE',
+            'You may not record a payment here.',
+          );
+        }
+        await ensureCounters(database.connection().query);
+        const result = await database.transaction(async (connection) => {
+          const pack = await connection
+            .repository('eduGoiHoc')
+            .withPolicy(packagePolicy)
+            .findOne({ filter: { id: input.goiHocId } });
+          if (!pack)
+            throw notFound('EDU_PACKAGE_NOT_FOUND', 'Package not found.');
+          const extra = await packageExtras(connection, input.goiHocId);
+          if (!extra.chiaDot)
+            throw eduError(
+              'FAILED_PRECONDITION',
+              'EDU_NOT_INSTALMENT_PACKAGE',
+              'This package is not paid in instalments.',
+            );
+          const student = await connection.query
+            .selectFrom('eduHocVien')
+            .select('coSoId')
+            .where('id', '=', Number(pack.hocVienId))
+            .executeTakeFirstOrThrow();
+          // The same lock a payment takes, before the instalments are read.
+          await connection.query
+            .updateTable('eduGoiHoc')
+            .set({ trangThai: asText(pack.trangThai) })
+            .where('id', '=', input.goiHocId)
+            .execute();
+          const instalmentPack = {
+            soBuoi: Number(pack.soBuoi),
+            donGia: Number(pack.donGia),
+            thanhTien: Number(pack.thanhTien),
+            tienSach: extra.tienSach,
+          };
+          const totals = await instalmentTotals(connection, input.goiHocId);
+          const due = totalDueOf(instalmentPack) - totals.paid;
+          if (input.soTien > due) {
+            throw eduError(
+              'FAILED_PRECONDITION',
+              'EDU_OVERPAYMENT',
+              'The payment is more than the amount still due.',
+              'soTien',
+            );
+          }
+          const split = splitInstalment(instalmentPack, totals, input.soTien);
+          if (input.xemTruoc) {
+            const balance = await balanceOf(connection, Number(pack.hocVienId));
+            const next =
+              (await dotThuCuaGoi(connection, input.goiHocId)).reduce(
+                (max, row) => Math.max(max, row.thuTu),
+                0,
+              ) + 1;
+            return {
+              xemTruoc: true,
+              thuTu: next,
+              ...split,
+              congNgay: split.soBuoi === 0 || next === 1 || balance <= 0,
+            };
+          }
+          const date = input.ngay ?? today();
+          const payments = connection
+            .repository('eduThanhToan')
+            .withPolicy(paymentPolicy);
+          const created = await payments.createOne({
+            values: {
+              goiHocId: input.goiHocId,
+              hocVienId: Number(pack.hocVienId),
+              coSoId: Number(student.coSoId),
+              soTien: input.soTien,
+              hinhThuc: input.hinhThuc,
+              ngay: date,
+              thang: date.slice(0, 7),
+              noiDungCk: input.noiDungCk ?? null,
+              nguoiGhiNhanId: userId,
+            },
+          });
+          const id = Number(created.record.id);
+          if (!(await payments.findOne({ filter: { id } }))) {
+            throw eduError(
+              'PERMISSION_DENIED',
+              'EDU_OUT_OF_SCOPE',
+              'You may not record a payment here.',
+            );
+          }
+          const soPhieu = await nextReceiptNumber(connection.query);
+          await connection.query
+            .updateTable('eduThanhToan')
+            .set({ soPhieu, tienSach: split.tienSach })
+            .where('id', '=', id)
+            .execute();
+          await recordPaymentReceipt(
+            connection.query,
+            {
+              id,
+              coSoId: Number(student.coSoId),
+              soTien: input.soTien,
+              hinhThuc: input.hinhThuc,
+              ngay: date,
+            },
+            userId,
+          );
+          const written = await writeInstalment(connection, {
+            goiHocId: input.goiHocId,
+            hocVienId: Number(pack.hocVienId),
+            thanhToanId: id,
+            split,
+            userId,
+          });
+          return {
+            xemTruoc: false,
+            id,
+            soPhieu,
+            ...split,
+            ...written,
+          };
+        });
+        if (!result.xemTruoc && 'id' in result)
+          noteAudit(c, 'eduThanhToan', result.id);
+        return c.json({ data: result }, result.xemTruoc ? 200 : 201);
+      },
+    );
+
+    // --- The instalments of a package, and what a student's balance holds / waits for ----------------------------
+    router.post(
+      '/goiHoc/dotThu',
+      declare('List the instalments of a package', 'listInstalments'),
+      needs('edu.goiHoc', 'view'),
+      apiValidator('json', QrInput),
+      async (c) => {
+        const { goiHocId } = c.req.valid('json');
+        const pack = await database
+          .repository('eduGoiHoc')
+          .withPolicy(policyOf(c, 'eduGoiHoc'))
+          .findOne({ filter: { id: goiHocId } });
+        if (!pack)
+          throw notFound('EDU_PACKAGE_NOT_FOUND', 'Package not found.');
+        const connection = database.connection();
+        const extra = await packageExtras(connection, goiHocId);
+        const totals = await instalmentTotals(connection, goiHocId);
+        const total = Number(pack.thanhTien) + extra.tienSach;
+        return c.json({
+          data: {
+            chiaDot: extra.chiaDot,
+            phaiThu: total,
+            daThu: totals.paid,
+            conNo: Math.max(0, total - totals.paid),
+            dot: await dotThuCuaGoi(connection, goiHocId),
+            choCong: await waitingSessions(connection, Number(pack.hocVienId)),
+          },
+        });
+      },
+    );
+
     // --- Void a payment (L3-2): the row stays, marked `da_huy` with a reason; its cash-book receipt is cancelled too ----
     router.post(
       '/thanhToan/huy',
@@ -627,6 +840,8 @@ export default [
         const result = await executeIdempotentMutation<{
           id: number;
           soPhieu: string | null;
+          /** The sessions taken back left the balance below 0: the caller warns. */
+          soDuAm: boolean;
         }>({
           connection: database.connection(),
           key,
@@ -691,6 +906,21 @@ export default [
                 );
               throw error;
             }
+            // L3-3a: the instalment of the payment leaves the queue, or its sessions are taken back.
+            const taken = await cancelInstalmentOfPayment(
+              transaction,
+              input.id,
+              userId,
+            ).catch((error: unknown) => {
+              if (error instanceof InstalmentRefusal)
+                throw eduError(
+                  'FAILED_PRECONDITION',
+                  error.code,
+                  'A later instalment of this package must be voided first.',
+                );
+              throw error;
+            });
+            const soDuAm = taken !== 'none' && taken.soDuAm;
             await transaction.query
               .updateTable('eduThanhToan')
               .set({
@@ -706,6 +936,7 @@ export default [
               id: input.id,
               soPhieu:
                 current.soPhieu === null ? null : asText(current.soPhieu),
+              soDuAm,
             };
           },
         });
@@ -742,8 +973,11 @@ export default [
           .select('ma')
           .where('id', '=', Number(pack.hocVienId))
           .executeTakeFirstOrThrow();
+        // A package paid in instalments also owes its book money.
+        const extra = await packageExtras(database.connection(), goiHocId);
         const due =
-          Number(pack.thanhTien) -
+          Number(pack.thanhTien) +
+          extra.tienSach * (extra.chiaDot ? 1 : 0) -
           (await paidFor(database.connection(), goiHocId));
         const content = `${asText(student.ma)} G${goiHocId}`;
         return c.json({
@@ -875,6 +1109,30 @@ export default [
 ];
 
 type Queryable = Parameters<typeof balanceOf>[0];
+
+/**
+ * What the policy of a package does not return: whether it is paid in instalments (`chiaDot`) and its book money.
+ * Read for a package the caller's policy already returned.
+ */
+async function packageExtras(
+  connection: Queryable,
+  goiHocId: number,
+): Promise<{ chiaDot: boolean; tienSach: number }> {
+  const row = await connection.query
+    .selectFrom('eduGoiHoc')
+    .select(['chiaDot', 'tienSach'])
+    .where('id', '=', goiHocId)
+    .executeTakeFirst();
+  return {
+    chiaDot: row ? asBoolean(row.chiaDot) : false,
+    tienSach: row?.tienSach == null ? 0 : Number(row.tienSach),
+  };
+}
+
+const isInstalmentPackage = async (
+  connection: Queryable,
+  goiHocId: number,
+): Promise<boolean> => (await packageExtras(connection, goiHocId)).chiaDot;
 
 async function paidFor(
   connection: Queryable,

@@ -39,7 +39,16 @@ export function Overview({
         <MetricCard
           title={t('edu.hoSo.kpi.conLai')}
           value={<SessionBalanceBadge balance={sum.soBuoiConLai} />}
-          subtitle={sum.canThu ? t('edu.hoSo.kpi.canThu') : undefined}
+          subtitle={
+            sum.soBuoiChoCong
+              ? t('edu.thuDot.waiting', {
+                  current: sum.soBuoiConLai,
+                  waiting: sum.soBuoiChoCong,
+                })
+              : sum.canThu
+                ? t('edu.hoSo.kpi.canThu')
+                : undefined
+          }
           icon={CalendarCheck}
           tone={sum.dai === 'binh_thuong' ? 'success' : 'warning'}
         />

@@ -23,6 +23,8 @@ export interface Profile {
   } | null;
   readonly tongHop: {
     readonly soBuoiConLai: number;
+    /** Sessions of an instalment that waits for the balance to run out; `null` without the tuition section. */
+    readonly soBuoiChoCong?: number | null;
     readonly dai: BalanceBand;
     readonly canThu: boolean;
     readonly tongSoBuoiDaMua: number | null;

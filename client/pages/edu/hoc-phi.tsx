@@ -56,9 +56,14 @@ import {
   thanhToanTableSource,
 } from '../../../shared/edu-table-sources.js';
 import { saveCsvStream } from './download.js';
+import {
+  InstalmentCheckbox,
+  PayDialog,
+  type PayState,
+} from './hoc-phi-thu-dot.js';
 import { SessionBalanceBadge } from './edu-ui-parts.js';
 import { FilterSelect } from './filter-select.js';
-import { FormDialog, SelectField, TextField } from './form-parts.js';
+import { FormDialog, TextField } from './form-parts.js';
 import { formatDay, formatDayVn, formatMoney } from './format.js';
 import { GenericImportDialog } from './generic-import-dialog.js';
 import {
@@ -488,13 +493,12 @@ function Served(props: {
     descending: true,
   });
   const classes = useRows('lop').loaded;
-  const [sell, setSell] = useState<{ soBuoi: string; donGia: string }>();
-  const [pay, setPay] = useState<{
-    goiHocId: string;
-    soTien: string;
-    hinhThuc: string;
-    noiDungCk: string;
+  const [sell, setSell] = useState<{
+    soBuoi: string;
+    donGia: string;
+    chiaDot?: boolean;
   }>();
+  const [pay, setPay] = useState<PayState>();
   const [qr, setQr] = useState<Qr | 'unset' | null>(null);
   const reload = (): void => {
     student.reload();
@@ -672,6 +676,7 @@ function Served(props: {
               soBuoi: Number(sell.soBuoi),
               donGia: Number(sell.donGia),
               ngayMua: todayVn(),
+              chiaDot: sell.chiaDot === true,
             });
             reload();
           }}
@@ -691,7 +696,9 @@ function Served(props: {
                   type='button'
                   variant={selected ? 'default' : 'outline'}
                   aria-pressed={selected}
-                  onClick={() => setSell(values)}
+                  onClick={() =>
+                    setSell({ ...values, chiaDot: sell.chiaDot === true })
+                  }
                 >
                   {t('edu.hocPhi.sellPreset', { count: pack.soBuoi })}
                 </Button>
@@ -714,6 +721,10 @@ function Served(props: {
             required
             onChange={(donGia) => setSell({ ...sell, donGia })}
           />
+          <InstalmentCheckbox
+            checked={sell.chiaDot === true}
+            onChange={(chiaDot) => setSell({ ...sell, chiaDot })}
+          />
           <SellSummary
             soBuoi={sell.soBuoi}
             donGia={sell.donGia}
@@ -723,57 +734,14 @@ function Served(props: {
       ) : null}
 
       {pay ? (
-        <FormDialog
-          open
-          title={t('edu.hocPhi.payTitle')}
-          description={t('edu.hocPhi.forStudentName', {
-            name: text(row.hoTen),
-          })}
+        <PayDialog
+          studentName={text(row.hoTen)}
+          pay={pay}
+          onChange={setPay}
           onClose={() => setPay(undefined)}
-          onSubmit={async () => {
-            await post(api, '/thanhToan/ghiNhan', {
-              goiHocId: Number(pay.goiHocId),
-              soTien: Number(pay.soTien),
-              hinhThuc: pay.hinhThuc,
-              ngay: todayVn(),
-              noiDungCk: pay.noiDungCk.trim() || undefined,
-            });
-            reload();
-          }}
-        >
-          <TextField
-            id='pay-so-tien'
-            label={t('edu.hocPhi.payAmount')}
-            type='number'
-            value={pay.soTien}
-            required
-            onChange={(soTien) => setPay({ ...pay, soTien })}
-          />
-          <SelectField
-            id='pay-hinh-thuc'
-            label={t('edu.hocPhi.method')}
-            value={pay.hinhThuc}
-            onChange={(hinhThuc) => setPay({ ...pay, hinhThuc })}
-            options={[
-              { value: 'chuyen_khoan', label: t('edu.hocPhi.transfer') },
-              { value: 'tien_mat', label: t('edu.hocPhi.cash') },
-            ]}
-          />
-          <TextField
-            id='pay-noi-dung'
-            label={t('edu.hocPhi.payNote')}
-            value={pay.noiDungCk}
-            onChange={(noiDungCk) => setPay({ ...pay, noiDungCk })}
-          />
-          <Button
-            type='button'
-            variant='outline'
-            onClick={() => void openQr(pay.goiHocId)}
-          >
-            <QrCode className='h-4 w-4' />
-            {t('edu.hocPhi.showQr')}
-          </Button>
-        </FormDialog>
+          onDone={reload}
+          onQr={(goiHocId) => void openQr(goiHocId)}
+        />
       ) : null}
 
       <Dialog open={qr !== null} onOpenChange={(open) => !open && setQr(null)}>

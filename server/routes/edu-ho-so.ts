@@ -28,6 +28,7 @@ import {
 } from '../edu/read-all.js';
 import { asBoolean } from '../edu/so-du.js';
 import { isActivePayment } from '../edu/thanh-toan.js';
+import { waitingSessions } from '../edu/thu-dot.js';
 import {
   currentUserId,
   eduError,
@@ -220,10 +221,24 @@ export default [
         const paidByPackage = new Map<number, number>();
         let unallocated = 0;
         let tongDaThanhToan = 0;
+        // The book money inside a payment (L3-3a) is not tuition: `tienSach` is not a permission field, so it is read
+        // for the payments the policy returned.
+        const bookOf = new Map<number, number>();
+        for (const part of chunksOf(
+          payments.map((payment) => Number(payment.id)),
+          200,
+        ))
+          for (const row of await query
+            .selectFrom('eduThanhToan')
+            .select(['id', 'tienSach'])
+            .where('id', 'in', part)
+            .execute())
+            bookOf.set(Number(row.id), Number(row.tienSach || 0));
         for (const payment of payments) {
           // A voided payment is not money received (L3-2); it is still listed below, marked.
           if (!isActivePayment(payment)) continue;
-          const amount = Number(payment.soTien || 0);
+          const amount =
+            Number(payment.soTien || 0) - (bookOf.get(Number(payment.id)) ?? 0);
           tongDaThanhToan += amount;
           const goiHocId =
             payment.goiHocId == null ? 0 : Number(payment.goiHocId);
@@ -590,6 +605,10 @@ export default [
         phuHuynhChinh,
         tongHop: {
           soBuoiConLai,
+          // Sessions paid in an instalment that is waiting for the balance to run out (L3-3a); tuition section only.
+          soBuoiChoCong: money
+            ? await waitingSessions({ query }, hocVienId)
+            : null,
           dai: balanceBand(soBuoiConLai),
           canThu: needsCollection(student),
           tongSoBuoiDaMua: money?.tongSoBuoiDaMua ?? null,

@@ -1073,3 +1073,33 @@ describeMigration('202612080003_create_edu_ngay_nghi', {
     await expectCollection('eduNgayNghi').not.toExist();
   },
 });
+
+describeMigration('202612090005_create_edu_dot_thu', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduDotThu').toExist();
+    // One instalment number per package.
+    await expectCollection('eduDotThu').toHaveIndex(['goiHocId', 'thuTu'], {
+      unique: true,
+    });
+    await expectCollection('eduGoiHoc').toHaveField('chiaDot', {
+      nullable: false,
+    });
+    await expectCollection('eduThanhToan').toHaveField('tienSach', {
+      nullable: false,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduDotThu').not.toExist();
+    await expectCollection('eduGoiHoc').not.toHaveField('chiaDot');
+    await expectCollection('eduThanhToan').not.toHaveField('tienSach');
+  },
+});
