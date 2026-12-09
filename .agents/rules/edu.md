@@ -297,6 +297,11 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - `eduHoSoGv.thuLaoTroGiang` (pay of one session of an assistant, dong, null = not set) is NOT in `FIELDS.hoSoGv`, so the record API and MCP never carry it. `POST /hoSoGv/thuLaoTroGiang {userId, thuLaoTroGiang}` sets it (`edu.hoSoGv` `manage`: the administrator only today; give the accountant a grant on `edu.hoSoGv` when the club wants that). `/hoSoGv/thuLao` returns `soBuoiTroGiang`, `thuLaoTroGiang`, `tongTroGiang` beside the main figures and `thamKhao: true`: the pay of the coaches is made by the pay periods of L5, these month views are for reference. L5-1 reads the roles from this table.
 - Tests: `tests/server/edu-giang-day.test.ts` (SQLite and Postgres).
 
+## Admissions states and the board (D2-00)
+
+- The states of a contact (`moi`, `dang_cham_soc`, `da_chot`, `khong_chot`) are listed once, in `shared/edu-lien-he-status.ts` (`LIEN_HE_STATUSES`, `LIEN_HE_OPEN_STATUSES`, `isLienHeStatus`, `isOpenLienHe`). The record API (`edu-data.ts`), the universal import, the reminders (`reminders.ts`), the AI tool (`agent-tools.ts`) and the admissions page read it; `tests/server/edu-lien-he-status.test.ts` fails when another file spells the list. A new state is that file plus its words `edu.status.<state>` and `edu.tuyenSinh.board.<state>` in `client/locales/edu-copy-tuyen-sinh.ts`.
+- The board and its figures count on the server (`client/pages/edu/tuyen-sinh-counts.ts`: one `lienHe/count` per state, with the search of the page), not from the page of 25 on the screen; a column shows how many of its contacts the page holds when there are more. The cards are still the page on the screen. Every string of the board is in `edu-copy-tuyen-sinh.ts` (vi, en, zh).
+
 ## Collection forecast and run-out day (`server/edu/du-bao-thu*.ts`, D1-07)
 
 - `POST /hocPhi/duBao {soTuan 1..12, coSoId?, lopId?, trang, limit}` (`server/routes/edu-du-bao-thu.ts`; gate `edu.hocVien` view, so a coach sees the days of their classes). It counts students `dang_hoc` the caller's `eduHocVien` policy returns (at most 5.000). The money (`duKienThu`, weekly `duKienThu`/`chuaCoGia`, `coTien: true`) is returned only to a caller who also holds `edu.goiHoc` and `edu.thanhToan` `view`; otherwise no amount leaves the server.
