@@ -68,6 +68,27 @@ export const EDU_TUYEN_SINH_ROWS: readonly (readonly [
     'The secret is set by the administrator in the server environment variable EDU_CRM_WEBHOOK_TOKEN (it is never shown here). NocoCRM sends it in the X-CRM-Token header; while the variable is not set the server refuses every call.',
     '密钥由管理员在服务器环境变量 EDU_CRM_WEBHOOK_TOKEN 中设置（此处不显示）。NocoCRM 在 X-CRM-Token 请求头中发送；未设置该变量时，服务器拒绝所有调用。',
   ],
+  // The intake gate (D2-03a).
+  ['tuyenSinh.colNguon', 'Nguồn', 'Source', '来源'],
+  ['tuyenSinh.nguonValue.website', 'Website', 'Website', '网站'],
+  ['tuyenSinh.nguonValue.facebook', 'Facebook', 'Facebook', 'Facebook'],
+  ['tuyenSinh.nguonValue.zalo', 'Zalo', 'Zalo', 'Zalo'],
+  ['tuyenSinh.nguonValue.gioi_thieu', 'Giới thiệu', 'Referral', '推荐'],
+  ['tuyenSinh.nguonValue.su_kien', 'Sự kiện', 'Event', '活动'],
+  ['tuyenSinh.nguonValue.nococrm', 'NocoCRM', 'NocoCRM', 'NocoCRM'],
+  ['tuyenSinh.nguonValue.khac', 'Khác', 'Other', '其他'],
+  [
+    'tuyenSinh.crm.intakeEndpoint',
+    'Cổng tiếp nhận đăng ký (máy chủ gọi)',
+    'Registration intake gate (called by a server)',
+    '报名接收入口（由服务器调用）',
+  ],
+  [
+    'tuyenSinh.crm.intakeHint',
+    'Chỉ máy chủ của website hoặc trang đích được gọi, kèm header x-edu-intake-token (giá trị do quản trị viên đặt ở biến môi trường EDU_INTAKE_TOKEN, không hiện ở đây và không bao giờ đặt trong mã chạy trên trình duyệt). Bắt buộc có hoTen, soDienThoai và dongY; nên gửi khoaTiepNhan để gửi lại không tạo trùng. Cùng số điện thoại và cơ sở còn mở trong 90 ngày chỉ ghi thêm một tương tác.',
+    'Only the web server of the site or landing page may call it, with the x-edu-intake-token header (the value is set by the administrator in the environment variable EDU_INTAKE_TOKEN, is not shown here and never goes in code that runs in a browser). hoTen, soDienThoai and dongY are required; send khoaTiepNhan so a resend makes no duplicate. The same phone and branch still open within 90 days only adds one interaction.',
+    '只有网站或落地页的服务器可调用，需带 x-edu-intake-token 请求头（值由管理员在环境变量 EDU_INTAKE_TOKEN 中设置，此处不显示，也绝不放在浏览器运行的代码里）。必须提供 hoTen、soDienThoai 和 dongY；建议发送 khoaTiepNhan，重复提交不会产生重复记录。同一电话和分校 90 天内仍未结束的联系人只追加一条互动。',
+  ],
   // The pipeline board and its figures (D2-00): counted on the server, not from the page on the screen.
   ['tuyenSinh.board.moi', '1. Mới tiếp nhận', '1. New', '1. 新接收'],
   [
