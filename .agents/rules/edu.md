@@ -393,4 +393,3 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - **No refund, no voucher**: nothing writes `eduThanhToan` or `eduSoQuy`; the debt is untouched and stays in the list of debts. A student who wants to come back goes through the waiting list (L4-3).
 - The older status change (`/hocVien/doiTrangThai`, the cell of the students table) still moves a student to `da_nghi` without the preview: the preview screen is the way that carries the choice, the old route was not narrowed.
 - Client: the "Nghỉ hẳn" button of the "Bảo lưu" tab (`StopDialog` in `client/pages/edu/bao-luu.tsx`): preview, choice, reason, confirm. Tests: `tests/server/edu-nghi-han.test.ts`, `tests/client/edu-bao-luu.test.tsx`.
-
