@@ -341,3 +341,117 @@ test('the old CRM webhook goes through the same service and keeps working withou
     ghiChu: '[NocoCRM Đồng bộ]',
   });
 });
+
+const PUBLIC = '/tiepNhan/dangKyCongKhai';
+const publicForm = (n: string, extra: Record<string, unknown> = {}) => ({
+  hoTen: `Phụ huynh Công khai ${n}`,
+  soDienThoai: `09${n.padStart(8, '0')}`,
+  coSoMa: 'CS-A',
+  dongY: true,
+  phienBanDieuKhoan: '2026-12',
+  ...extra,
+});
+const noToken = {};
+
+test('the public page is closed unless the flag is on, and then needs no secret', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  await setup(testApp, connection);
+  await withEnv({ EDU_INTAKE_PUBLIC_PAGE: undefined }, async () => {
+    expect(
+      (await send(request, publicForm('81'), noToken, PUBLIC)).status,
+    ).toBe(404);
+    const info = await request('/tiepNhan/congKhai', { method: 'GET' });
+    expect(await info.json()).toEqual({ data: { bat: false } });
+  });
+  await withEnv({ EDU_INTAKE_PUBLIC_PAGE: '0' }, async () => {
+    expect(
+      (await send(request, publicForm('81'), noToken, PUBLIC)).status,
+    ).toBe(404);
+  });
+  expect(
+    await connection.query.selectFrom('eduLienHe').select('id').execute(),
+  ).toHaveLength(0);
+
+  await withEnv({ EDU_INTAKE_PUBLIC_PAGE: '1' }, async () => {
+    const info = await request('/tiepNhan/congKhai', { method: 'GET' });
+    const body = (await info.json()) as {
+      data: { bat: boolean; phienBanDieuKhoan: string; coSo: { ma: string }[] };
+    };
+    expect(body.data.bat).toBe(true);
+    expect(body.data.phienBanDieuKhoan).toBe('2026-12');
+    expect(body.data.coSo.map((b) => b.ma)).toEqual(['CS-A', 'CS-B']);
+
+    expect(
+      (await send(request, publicForm('82'), noToken, PUBLIC)).status,
+    ).toBe(200);
+    // The wrong version of the terms, a missing consent and the honeypot write nothing.
+    expect(
+      (
+        await send(
+          request,
+          publicForm('83', { phienBanDieuKhoan: '1999' }),
+          noToken,
+          PUBLIC,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (await send(request, publicForm('84', { dongY: false }), noToken, PUBLIC))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await send(
+          request,
+          publicForm('85', { website: 'http://spam' }),
+          noToken,
+          PUBLIC,
+        )
+      ).status,
+    ).toBe(200);
+  });
+  const rows = await connection.query
+    .selectFrom('eduLienHe')
+    .select(['nguon', 'phienBanDieuKhoan', 'trangDich', 'soDienThoai'])
+    .execute();
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    nguon: 'website',
+    phienBanDieuKhoan: '2026-12',
+    trangDich: '/dang-ky',
+    soDienThoai: '0900000082',
+  });
+});
+
+test('the public page throttles one phone and never takes a sender-chosen address or source', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  await setup(testApp, connection);
+  const statuses: number[] = [];
+  await withEnv({ EDU_INTAKE_PUBLIC_PAGE: 'true' }, async () => {
+    for (let i = 0; i < 6; i += 1) {
+      statuses.push(
+        (
+          await send(
+            request,
+            publicForm('91', { nguon: 'nococrm', clientIp: `10.9.${i}.1` }),
+            noToken,
+            PUBLIC,
+          )
+        ).status,
+      );
+    }
+  });
+  expect(statuses.slice(0, 3)).toEqual([200, 200, 200]);
+  expect(statuses.slice(3).every((s) => s === 429)).toBe(true);
+  const rows = await connection.query
+    .selectFrom('eduLienHe')
+    .select('nguon')
+    .execute();
+  expect(rows).toEqual([{ nguon: 'website' }]);
+});
