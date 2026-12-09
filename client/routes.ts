@@ -13,6 +13,7 @@ import {
   Home,
   Landmark,
   Tags,
+  MessageSquareWarning,
   ListTree,
   UserPlus,
   UserCog,
@@ -54,7 +55,8 @@ function eduPage(
     | 'kienThuc'
     | 'kiemTra'
     | 'soQuy'
-    | 'bangGia',
+    | 'bangGia'
+    | 'phanAnh',
   path: string,
   icon: typeof Home,
   order: number,
@@ -164,6 +166,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       navigation: { title: 'edu.nav.lichNghi', icon: CalendarOff, order: 4 },
       path: '/lich-nghi',
     },
+    // The complaints of the parents (D2-07): not for the coach, whose page grants never include it.
+    ...eduPage(
+      'phanAnh',
+      '/phan-anh',
+      MessageSquareWarning,
+      5,
+      () => import('./pages/edu/phan-anh.js'),
+    ),
   ]),
   eduGroup('nhomHocVien', 20, [
     ...eduPage(

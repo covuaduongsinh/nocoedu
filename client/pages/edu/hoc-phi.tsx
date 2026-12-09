@@ -58,6 +58,7 @@ import {
   canThuTableSource,
   thanhToanTableSource,
 } from '../../../shared/edu-table-sources.js';
+import { DemandSection } from './de-nghi-thu.js';
 import { saveCsvStream } from './download.js';
 import { DebtList } from './hoc-phi-cong-no.js';
 import { ForecastTab } from './hoc-phi-du-bao.js';
@@ -96,7 +97,14 @@ interface Qr {
   url: string;
 }
 
-const TABS = ['cashier', 'ledger', 'can-thu', 'du-bao', 'cong-no'] as const;
+const TABS = [
+  'cashier',
+  'ledger',
+  'can-thu',
+  'du-bao',
+  'cong-no',
+  'de-nghi',
+] as const;
 type Tab = (typeof TABS)[number];
 
 /** What the tab badge reads of `/soDu/canhBao`. */
@@ -240,6 +248,10 @@ export default function HocPhiPage(): ReactElement {
             <Wallet className='h-4 w-4' />
             {t('edu.hocPhi.tab.congNo')}
           </TabsTrigger>
+          <TabsTrigger value='de-nghi'>
+            <BadgeAlert className='h-4 w-4' />
+            {t('edu.hocPhi.tab.deNghi')}
+          </TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -284,6 +296,13 @@ export default function HocPhiPage(): ReactElement {
         />
       ) : null}
       {tab === 'du-bao' ? <ForecastTab /> : null}
+      {tab === 'de-nghi' ? (
+        <DemandSection
+          studentId={url.values.hocVienId}
+          reloadKey={reloadKey}
+          onChanged={refresh}
+        />
+      ) : null}
       {tab === 'cong-no' ? (
         <div className='flex flex-col gap-8'>
           <DebtList reloadKey={reloadKey} onChanged={refresh} />

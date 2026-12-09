@@ -63,6 +63,7 @@ const SCOPED_COLLECTIONS = [
   'eduSoQuy',
   'eduTuongTac',
   'eduHocVienTrangThai',
+  'eduDeNghiThu',
   'eduPhanAnh',
 ] as const;
 
@@ -188,6 +189,7 @@ export function registerEduRecordAccess(
           ? anyOf('coSoId', scope.coSoIds)
           : false;
       case 'eduHocVienTrangThai':
+      case 'eduDeNghiThu':
       case 'eduPhanAnh':
       case 'eduTuongTac':
       case 'eduLienHe':

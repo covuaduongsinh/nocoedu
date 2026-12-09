@@ -1362,6 +1362,39 @@ describeMigration('202612110006_create_edu_ky_luong', {
   },
 });
 
+describeMigration('202612110007_create_edu_de_nghi_thu', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduDeNghiThu').toExist();
+    // A bank line is matched to one demand: the code and the transfer note are unique.
+    await expectCollection('eduDeNghiThu').toHaveIndex(['ma'], {
+      unique: true,
+    });
+    await expectCollection('eduDeNghiThu').toHaveIndex(['noiDungCk'], {
+      unique: true,
+    });
+    for (const field of ['hocVienId', 'coSoId', 'soTien', 'noiDungCk'])
+      await expectCollection('eduDeNghiThu').toHaveField(field, {
+        nullable: false,
+      });
+    for (const field of ['goiHocId', 'thanhToanId', 'hanNop', 'lyDoHuy'])
+      await expectCollection('eduDeNghiThu').toHaveField(field, {
+        nullable: true,
+      });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduDeNghiThu').not.toExist();
+  },
+});
+
 describeMigration('202612110008_create_edu_phan_anh', {
   sources: [
     {

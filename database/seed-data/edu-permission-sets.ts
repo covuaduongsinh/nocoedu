@@ -38,6 +38,7 @@ import {
   trangThaiHv,
   phanAnh,
   luong,
+  deNghiThu,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -74,7 +75,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'kienThuc' &&
       key !== 'kiemTra' &&
       key !== 'soQuy' &&
-      key !== 'bangGia',
+      key !== 'bangGia' &&
+      key !== 'phanAnh',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -95,6 +97,8 @@ const kiemTraPage = page(PAGES.kiemTra);
 const soQuyPage = page(PAGES.soQuy);
 // The price list page is the last: `202612090004_edu_bang_gia_grant` (L3-1). The coach has neither it nor its grant.
 const bangGiaPage = page(PAGES.bangGia);
+// The complaints page is the last: `202612110007_edu_phan_anh_grant` (D2-07). The coach has neither it nor its grant.
+const phanAnhPage = page(PAGES.phanAnh);
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
 const tableViewsCustomize = {
@@ -262,7 +266,12 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       finalize: { data: ALL },
     }),
   )
+  // The demands to pay (D1-09a): `202612110006_edu_de_nghi_thu_grant`.
+  .grant(
+    deNghiThu.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
+  )
   // Complaints (D2-07): the administrator does it all: `202612110007_edu_phan_anh_grant`.
+  .grant(phanAnhPage)
   .grant(
     phanAnh.reference().grant({
       view: { data: ALL },
@@ -415,6 +424,12 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       .reference()
       .grant({ view: { data: MY_BRANCHES }, record: { data: MY_BRANCHES } }),
     trangThaiHv.reference().grant({ view: { data: MY_BRANCHES } }),
+  )
+  // The demands to pay of the branch (D1-09a): the manager reads, the accountant makes them.
+  .grant(deNghiThu.reference().grant({ view: { data: MY_BRANCHES } }))
+  // Complaints (D2-07): a branch manager sees and records those of their branches: `202612110007_edu_phan_anh_grant`.
+  .grant(phanAnhPage)
+  .grant(
     phanAnh.reference().grant({
       view: { data: MY_BRANCHES },
       record: { data: MY_BRANCHES },
@@ -547,7 +562,12 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   )
   // The pay of the coaches (L5-1): the accountant reads the work and the pay: `202612110005_edu_luong_grant`.
   .grant(luong.reference().grant({ view: { data: ALL } }))
+  // The demands to pay (D1-09a): `202612110006_edu_de_nghi_thu_grant`.
+  .grant(
+    deNghiThu.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
+  )
   // Complaints (D2-07): the accountant only reads: `202612110007_edu_phan_anh_grant`.
+  .grant(phanAnhPage)
   .grant(phanAnh.reference().grant({ view: { data: ALL } }))
   .build();
 

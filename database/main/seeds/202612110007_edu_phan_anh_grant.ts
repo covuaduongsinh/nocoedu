@@ -9,6 +9,8 @@ import { defineSeed } from '@nocobase/db';
  * - the branch manager: the same three on their own branches (`edu.myBranches`);
  * - the accountant: `view` only, on every branch.
  *
+ * Each of them also gets the page `edu.phanAnh` (just before the business grant).
+ *
  * The coach and the API-document set get nothing: a complaint may be about the coach.
  *
  * Like the earlier grant seeds it adds the grant at the end of a set that exists and does not hold it yet, and assigns
@@ -56,6 +58,10 @@ export default defineSeed({
         )
       )
         continue;
+      list.push({
+        resource: { type: 'page', id: 'edu.phanAnh' },
+        actions: [{ action: 'access' }],
+      });
       list.push({
         resource: { type: 'composite', id: 'edu.phanAnh' },
         actions: plan.actions.map((action) => ({
