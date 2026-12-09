@@ -307,6 +307,21 @@ export async function insertEntry(
   return { id: num(row.id), ...voucher };
 }
 
+// --- The month lock ---------------------------------------------------------------------------------------------
+
+/** Whether the month (`YYYY-MM`) is closed: a row exists and was not reopened. */
+export async function isMonthLocked(
+  query: Query,
+  thang: string,
+): Promise<boolean> {
+  const row = await query
+    .selectFrom('eduKhoaThang')
+    .select(['id', 'moLuc'])
+    .where('thang', '=', thang)
+    .executeTakeFirst();
+  return row !== undefined && (row.moLuc === null || row.moLuc === undefined);
+}
+
 // --- Receipts generated from student payments -------------------------------------------------------------------
 
 export interface PaymentRef {
@@ -355,6 +370,8 @@ export async function recordPaymentReceipt(
   userId: string | null,
 ): Promise<ReceiptOutcome> {
   if (!isLedgerDate(payment.ngay)) return 'skipped';
+  // A closed month takes no new entry: the payment has no receipt until the month is reopened and the backfill runs.
+  if (await isMonthLocked(query, monthOf(payment.ngay))) return 'skipped';
   const existing = await query
     .selectFrom('eduSoQuy')
     .select('id')

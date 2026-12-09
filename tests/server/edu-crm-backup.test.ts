@@ -934,9 +934,18 @@ async function everyTable(
       createdAt: new Date('2027-01-02T01:00:00.000Z'),
     })
     .execute();
+  // A closed month.
+  await q
+    .insertInto('eduKhoaThang')
+    .values({
+      thang: '2027-01',
+      khoaBoiId: hlvId,
+      khoaLuc: new Date('2027-02-01T01:00:00.000Z'),
+    })
+    .execute();
 }
 
-test('a snapshot holds all 33 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 34 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -944,8 +953,8 @@ test('a snapshot holds all 33 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.5');
-  expect(before.data.tongSoBang).toBe(33);
+  expect(before.data.phienBan).toBe('2.6');
+  expect(before.data.tongSoBang).toBe(34);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,

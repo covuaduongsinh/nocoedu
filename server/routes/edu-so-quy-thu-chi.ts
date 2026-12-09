@@ -25,7 +25,9 @@ import {
   balanceOf,
   ensureCounters,
   insertEntry,
+  isMonthLocked,
   lockFund,
+  monthOf,
   type Fund,
 } from '../edu/so-quy.js';
 import { asText } from '../edu/names.js';
@@ -233,6 +235,13 @@ export default [
             ].sort((a, b) => a - b);
             const funds = new Map<number, Fund>();
             for (const id of ids) funds.set(id, await visible(id));
+            if (await isMonthLocked(transaction.query, monthOf(input.ngay)))
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_MONTH_LOCKED',
+                'The month is closed.',
+                'ngay',
+              );
             const source = funds.get(input.quyId);
             if (!source)
               throw eduError(
@@ -339,6 +348,13 @@ export default [
               const fund = await lockFund(transaction.query, id);
               if (fund) funds.set(id, fund);
             }
+            // An entry of a closed month cannot be cancelled: reopen the month first.
+            if (await isMonthLocked(transaction.query, asText(entry.thang)))
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_MONTH_LOCKED',
+                'The month of this entry is closed.',
+              );
             // Read the state again after the locks: another request may have cancelled it first.
             const current = await transaction.query
               .selectFrom('eduSoQuy')

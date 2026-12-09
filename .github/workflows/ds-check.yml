@@ -93,3 +93,4 @@ jobs:
           tests/server/edu-phieu-bao.test.ts
           tests/server/edu-so-quy.test.ts
           tests/server/edu-so-quy-thu-chi.test.ts
+          tests/server/edu-so-quy-bao-cao.test.ts
