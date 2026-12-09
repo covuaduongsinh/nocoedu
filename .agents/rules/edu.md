@@ -188,3 +188,10 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - `kpiGiuChan` is a report of `/baoCao/xem` and `/baoCao/xuatCsv` (gate `edu.thanhToan` view: administrator, accountant and branch manager, never a coach), asked by `tuThang`/`denThang` (at most 24 months). `server/edu/kpi.ts` is pure and holds the definitions (active, new, left, not settled, retention); `server/edu/kpi-bao-cao.ts` reads the register.
 - It counts sessions through the caller's `edu.buoiHoc` policy and splits them by the branch of the SESSION's class, never the student's current branch. It reads with aggregates per month (`min`/`max` of the session day by student and class), not row by row.
 - A trial or a gifted session is not a counted session (`COUNTED_STATUSES`). The first month with data has no "new" and no retention, so nobody looks new by accident. Changing a definition changes every past figure: update `tests/server/edu-kpi-rules.test.ts` and the definitions copy in `client/locales/edu-copy-kpi.ts` together.
+
+## Data to complete (`server/edu/du-lieu-thieu.ts`, D1-12)
+
+- `POST /baoCao/duLieuThieu {coSoId?}` returns eight groups with a count and at most 50 sample rows each; `/trangChu/homNay` carries the total as `duLieuThieu` for people who hold `edu.lop` `manage`. It is not a `/baoCao/xem` report: those answer columns and rows, this answers groups.
+- Every group reads through the policy of its own table (students, parents, links, packages, payments); a group whose source the caller may not read is absent from the answer, not zero, and no readable source at all is a 403. Samples carry an id and a label, never a full phone number: the shared-phone group shows the last three digits.
+- Nothing is stored, so a group that needs a date the schema lacks cannot be filtered by it: `cho_xep_lop` counts every waiting student because no column says when the status began.
+- A new group: add it to `GROUPS`, `missingData`, and the `duLieuThieu.*` and `duLieuThieu.hint.*` copy in `client/locales/edu-copy-du-lieu-thieu.ts`.

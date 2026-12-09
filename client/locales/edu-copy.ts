@@ -17,6 +17,8 @@ import { EDU_DOI_SOAT_ROWS } from './edu-copy-doi-soat.js';
 import { EDU_SO_DIEM_DANH_ROWS } from './edu-copy-so-diem-danh.js';
 import { EDU_NHOM_ROWS } from './edu-copy-nhom.js';
 import { EDU_KPI_ROWS } from './edu-copy-kpi.js';
+
+import { EDU_DU_LIEU_THIEU_ROWS } from './edu-copy-du-lieu-thieu.js';
 import { EDU_KIEN_THUC_ROWS } from './edu-copy-kien-thuc.js';
 import { EDU_KIEM_TRA_ROWS } from './edu-copy-kiem-tra.js';
 import { EDU_PHIEU_BAO_ROWS } from './edu-copy-phieu-bao.js';
@@ -382,6 +384,8 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_SO_DIEM_DANH_ROWS,
     ...EDU_NHOM_ROWS,
     ...EDU_KPI_ROWS,
+
+    ...EDU_DU_LIEU_THIEU_ROWS,
     ...EDU_KIEN_THUC_ROWS,
     ...EDU_KIEM_TRA_ROWS,
     ...EDU_PHIEU_BAO_ROWS,
