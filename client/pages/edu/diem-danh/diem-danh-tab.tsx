@@ -59,6 +59,7 @@ import { saveCsvStream } from '../download.js';
 import { addDays, daysIn, periodOf } from './periods.js';
 import { sessionLock, useHolidays } from './session-lock.js';
 import { CallOffDialog } from './session-off.js';
+import { ChangeTeacherDialog } from './session-teacher.js';
 
 const STATUSES = [
   'co_mat',
@@ -201,7 +202,16 @@ export function DiemDanhTab({
     action: 'nghi',
   });
   const holidays = useHolidays();
+  const { can: canAssign } = useCan({
+    resource: { type: 'composite', id: 'edu.buoiHoc' },
+    action: 'assignTeacher',
+  });
+  const { can: canAssignMarked } = useCan({
+    resource: { type: 'composite', id: 'edu.buoiHoc' },
+    action: 'assignTeacherMarked',
+  });
   const [callingOff, setCallingOff] = useState(false);
+  const [changingTeacher, setChangingTeacher] = useState(false);
   const { can: canGenerate } = useCan({
     resource: { type: 'composite', id: 'edu.buoiHoc' },
     action: 'manage',
@@ -687,6 +697,18 @@ export function DiemDanhTab({
                   {t('edu.diemDanh.off.button')}
                 </Button>
               ) : null}
+              {canAssign &&
+              (session.trangThai === 'du_kien' ||
+                (session.trangThai === 'da_diem_danh' && canAssignMarked)) ? (
+                <Button
+                  variant='outline'
+                  size='sm'
+                  className='text-xs'
+                  onClick={() => setChangingTeacher(true)}
+                >
+                  {t('edu.diemDanh.teacher.button')}
+                </Button>
+              ) : null}
               <Button
                 variant='outline'
                 size='sm'
@@ -894,6 +916,24 @@ export function DiemDanhTab({
                     reason: lock.reason,
                   })}
             </p>
+          ) : null}
+
+          {changingTeacher && session ? (
+            <ChangeTeacherDialog
+              sessionId={session.id}
+              title={t('edu.diemDanh.teacher.title', {
+                name: className(session.lopId),
+                time: timeOf(session),
+                date: text(session.ngay),
+              })}
+              current={text(session.hlvId)}
+              marked={session.trangThai === 'da_diem_danh'}
+              onClose={() => setChangingTeacher(false)}
+              onDone={() => {
+                setChangingTeacher(false);
+                reloadSessions();
+              }}
+            />
           ) : null}
 
           {callingOff && session ? (

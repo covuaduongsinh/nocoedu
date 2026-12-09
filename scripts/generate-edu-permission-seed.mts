@@ -31,8 +31,16 @@ const withoutLaterActions = (grants: readonly unknown[]): unknown[] =>
           ),
         }
       : g.resource.type === 'composite' && g.resource.id === 'edu.buoiHoc'
-        ? // `nghi` came later still: `202612080001_edu_buoi_nghi_grant`.
-          { ...g, actions: g.actions.filter((a) => a.action !== 'nghi') }
+        ? // `nghi` came later still: `202612080001_edu_buoi_nghi_grant`, the teacher changes with `202612100001_edu_my_sessions_grant`.
+          {
+            ...g,
+            actions: g.actions.filter(
+              (a) =>
+                !['nghi', 'assignTeacher', 'assignTeacherMarked'].includes(
+                  a.action,
+                ),
+            ),
+          }
         : g;
   });
 // The books page and the `edu.sach` grant were added later still: `202611130003_edu_sach_grant`.
@@ -52,11 +60,19 @@ const withoutSach = (grants: readonly unknown[]): unknown[] =>
       g.resource.id !== 'edu.kiemTra'
     );
   });
+// The coach set read sessions, attendance and the student list through `edu.mySessions` only from
+// `202612100001_edu_my_sessions_grant`; this seed keeps `edu.myClasses` for them.
+const withoutSessionScope = (grants: readonly unknown[]): unknown =>
+  JSON.parse(
+    JSON.stringify(grants).replaceAll('edu.mySessions', 'edu.myClasses'),
+  );
 const literal = JSON.stringify(
   EDU_PERMISSION_SETS.map(({ key, title, grants }) => ({
     key,
     title,
-    grants: withoutSach(withoutLaterActions(grants)),
+    grants: withoutSach(
+      withoutLaterActions(withoutSessionScope(grants) as unknown[]),
+    ),
   })),
   null,
   2,

@@ -189,6 +189,13 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - It counts sessions through the caller's `edu.buoiHoc` policy and splits them by the branch of the SESSION's class, never the student's current branch. It reads with aggregates per month (`min`/`max` of the session day by student and class), not row by row.
 - A trial or a gifted session is not a counted session (`COUNTED_STATUSES`). The first month with data has no "new" and no retention, so nobody looks new by accident. Changing a definition changes every past figure: update `tests/server/edu-kpi-rules.test.ts` and the definitions copy in `client/locales/edu-copy-kpi.ts` together.
 
+## Substitute teacher (`server/routes/edu-buoi-giao-vien.ts`, D3-01a)
+
+- `POST /buoiHoc/doiGiaoVien` changes `hlvId` of ONE session. Actions of `edu.buoiHoc`: `assignTeacher` (administrator: all; branch manager: `edu.myBranches`) and `assignTeacherMarked` (administrator only: the session already has a register, a reason `lyDo` is required and is redacted from the audit trail). A called-off session has no teacher to change; the new teacher must hold the coach set (`server/edu/coach.ts`).
+- The substitute reads that session through the scope `edu.mySessions` (`server/edu/record-access.ts`): the coach's classes plus the sessions given to the coach from yesterday to tomorrow (`SUBSTITUTE_WINDOW_DAYS`). Only the coach grants on `edu.buoiHoc` view, `edu.diemDanh` view and record, and `edu.hocVien` view use it; every other coach grant (notes, groups, tests, levels, balances) stays on `edu.myClasses`, so a substitute sees nothing else of the class.
+- The seed `202612100001_edu_my_sessions_grant` applies the change to an existing database; the frozen seed `202611090002` is not regenerated with it (`scripts/generate-edu-permission-seed.mts` strips the scope and actions back out).
+- `/diemDanh/giaoVien?ungVien=1` lists every coach for a person who holds `assignTeacher` (the choices of the dialog).
+
 ## Data to complete (`server/edu/du-lieu-thieu.ts`, D1-12)
 
 - `POST /baoCao/duLieuThieu {coSoId?}` returns eight groups with a count and at most 50 sample rows each; `/trangChu/homNay` carries the total as `duLieuThieu` for people who hold `edu.lop` `manage`. It is not a `/baoCao/xem` report: those answer columns and rows, this answers groups.

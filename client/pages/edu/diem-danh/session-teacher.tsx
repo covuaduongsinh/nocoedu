@@ -1,0 +1,75 @@
+import { useApiClient } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useState, type ReactElement } from 'react';
+
+import { FormDialog, SelectField, TextField } from '../form-parts.js';
+import { post, useRequest } from '../kit.js';
+
+/**
+ * Change the coach who teaches one session (D3-01a). The new coach then opens the register from yesterday to tomorrow.
+ * A session whose register was taken asks for a reason: only an administrator may change it.
+ */
+export function ChangeTeacherDialog(props: {
+  readonly sessionId: number;
+  readonly title: string;
+  readonly current: string;
+  readonly marked: boolean;
+  readonly onClose: () => void;
+  readonly onDone: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const choices = useRequest<readonly { id: string; ten: string }[]>(
+    '/diemDanh/giaoVien?ungVien=1',
+    {},
+  ).result;
+  const [coach, setCoach] = useState(props.current);
+  const [reason, setReason] = useState('');
+
+  const submit = async (): Promise<void> => {
+    await post(api, '/buoiHoc/doiGiaoVien', {
+      buoiHocId: props.sessionId,
+      hlvId: coach,
+      ...(props.marked ? { lyDo: reason } : {}),
+    });
+    props.onDone();
+  };
+
+  return (
+    <FormDialog
+      open
+      title={props.title}
+      submitLabel={t('edu.diemDanh.teacher.confirm')}
+      onClose={props.onClose}
+      onSubmit={submit}
+    >
+      <SelectField
+        id='change-teacher-coach'
+        label={t('edu.diemDanh.teacher.label')}
+        value={coach}
+        required
+        onChange={setCoach}
+        options={(choices.state === 'ready' ? choices.data : []).map((row) => ({
+          value: row.id,
+          label: row.ten || row.id,
+        }))}
+      />
+      {props.marked ? (
+        <TextField
+          id='change-teacher-reason'
+          label={t('edu.diemDanh.teacher.reason')}
+          value={reason}
+          required
+          onChange={setReason}
+        />
+      ) : null}
+      <p className='text-xs text-muted-foreground'>
+        {t(
+          props.marked
+            ? 'edu.diemDanh.teacher.effectMarked'
+            : 'edu.diemDanh.teacher.effect',
+        )}
+      </p>
+    </FormDialog>
+  );
+}

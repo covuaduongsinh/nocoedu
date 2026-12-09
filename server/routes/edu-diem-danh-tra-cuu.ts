@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { coachIds } from '../edu/coach.js';
 import { anyOfNode, anyOfText, inRanges } from '../edu/filters.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, PAGE } from '../edu/read-all.js';
@@ -33,6 +34,7 @@ import { ATTENDANCE_STATUSES } from '../edu/so-du.js';
 import {
   eduError,
   needs,
+  optionalPolicy,
   policiesOf,
   policyOf,
   type EduEnv,
@@ -464,6 +466,7 @@ export default [
         'listAttendanceTeachers',
       ),
       needs('edu.diemDanh', 'view'),
+      apiValidator('query', z.object({ ungVien: z.enum(['1']).optional() })),
       async (c) => {
         const classes = await visibleClasses(c, {});
         const ids = [
@@ -473,9 +476,23 @@ export default [
               .filter(Boolean),
           ),
         ];
-        const names = await staffNames(ids);
+        // `?ungVien=1`: the choices for "change the teacher of a session", every coach, only for a person who holds
+        // that action (D3-01a). Otherwise the list is the teachers of the classes the caller sees.
+        if (
+          c.req.valid('query').ungVien === '1' &&
+          (await optionalPolicy(
+            c,
+            'edu.buoiHoc',
+            'assignTeacher',
+            'eduBuoiHoc',
+          ))
+        ) {
+          ids.push(...(await coachIds(database)));
+        }
+        const names = await staffNames([...new Set(ids)]);
+        const listed = [...new Set(ids)];
         return c.json({
-          data: ids
+          data: listed
             .map((id) => ({ id, ten: names.get(id) ?? '' }))
             .sort((a, b) => a.ten.localeCompare(b.ten, 'vi')),
         });
