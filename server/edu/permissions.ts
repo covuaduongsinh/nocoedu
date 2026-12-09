@@ -42,6 +42,7 @@ export const COLLECTIONS = {
   ketQuaKiemTra: { name: 'eduKetQuaKiemTra', title: 'Kết quả kiểm tra' },
   quy: { name: 'eduQuy', title: 'Quỹ' },
   soQuy: { name: 'eduSoQuy', title: 'Sổ quỹ' },
+  bangGia: { name: 'eduBangGia', title: 'Bảng giá gói học' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -242,6 +243,13 @@ export const FIELDS = {
       'ngayMua',
       'trangThai',
       'nguoiTaoId',
+      'bangGiaId',
+      'tienSach',
+      'qua',
+      'giaTriQua',
+      'giaTriSachMien',
+      'giaNgoaiBang',
+      'lyDoGiaNgoai',
     ],
     write: [
       'hocVienId',
@@ -251,6 +259,13 @@ export const FIELDS = {
       'ngayMua',
       'trangThai',
       'nguoiTaoId',
+      'bangGiaId',
+      'tienSach',
+      'qua',
+      'giaTriQua',
+      'giaTriSachMien',
+      'giaNgoaiBang',
+      'lyDoGiaNgoai',
     ],
   },
   thanhToan: {
@@ -491,6 +506,26 @@ export const FIELDS = {
       'lyDoHuy',
       'huyBoiId',
       'huyLuc',
+      'nguoiTaoId',
+      'createdAt',
+    ],
+    write: [],
+  },
+  // The price list (L3-1). Written only by the routes of `edu-bang-gia.ts` (a price is a new version, never an edit), so
+  // nothing is writable through a record API.
+  bangGia: {
+    read: [
+      'id',
+      'soBuoi',
+      'hocPhi',
+      'tienSach',
+      'qua',
+      'giaTriQua',
+      'giaTriSachMien',
+      'soNgayHanNop',
+      'tuNgay',
+      'trangThai',
+      'ghiChu',
       'nguoiTaoId',
       'createdAt',
     ],
@@ -753,6 +788,21 @@ export const soQuy = defineCompositeResource('edu.soQuy', (r) =>
         .title('Hủy phiếu (cần lý do)')
         .grant('quy', quyRead)
         .grant('entry', soQuyRead),
+    ),
+);
+
+// The price list (L3-1): everyone who sells a package reads it (`view`); only `manage` (the administrator) adds a price.
+const bangGiaRead = perm('bangGia', FIELDS.bangGia);
+export const bangGia = defineCompositeResource('edu.bangGia', (r) =>
+  r
+    .title('Bảng giá gói học')
+    .action('view', (a) =>
+      a.title('Xem bảng giá').grant('bangGia', bangGiaRead),
+    )
+    .action('manage', (a) =>
+      a
+        .title('Đặt giá mới và bán gói ngoài bảng giá')
+        .grant('bangGia', bangGiaRead),
     ),
 );
 

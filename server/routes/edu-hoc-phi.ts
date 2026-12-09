@@ -20,6 +20,8 @@ import {
   moveBalance,
   saveAttendanceRow,
 } from '../edu/balance.js';
+import { donGiaOf, priceOn, snapshotOf } from '../edu/bang-gia.js';
+import { cleanText } from '../edu/kien-thuc.js';
 import { refreshTaughtKnowledge } from '../edu/kien-thuc-doc.js';
 import { asText } from '../edu/names.js';
 import { readNeedCollectionWithMarks } from '../edu/can-thu.js';
@@ -83,17 +85,28 @@ const AttendanceInput = z.object({
 /** The total is stored in a 32-bit integer column (PostgreSQL `integer`), so a package stays below its range. */
 const MAX_PACKAGE_TOTAL = 2_000_000_000;
 
+/**
+ * A package is priced by the server from the price list (`eduBangGia`, L3-1): for a session count that is on the list
+ * `donGia` is ignored. A count that is not on the list (a gift, a scholarship, a sibling discount, a special price) is
+ * sold only by who may manage the price list (the administrator), with a `lyDo` and the unit price `donGia`.
+ */
 const PackageInput = z
   .object({
     hocVienId: Id,
     soBuoi: z.number().int().min(1).max(500),
-    donGia: z.number().int().min(0).max(100_000_000),
+    donGia: z.number().int().min(0).max(100_000_000).optional(),
+    lyDo: z.string().trim().max(255).optional(),
     ngayMua: SessionDate.optional(),
   })
-  .refine((value) => value.soBuoi * value.donGia <= MAX_PACKAGE_TOTAL, {
-    path: ['donGia'],
-    message: 'The total of a package is too large.',
-  });
+  .refine(
+    (value) =>
+      value.donGia === undefined ||
+      value.soBuoi * value.donGia <= MAX_PACKAGE_TOTAL,
+    {
+      path: ['donGia'],
+      message: 'The total of a package is too large.',
+    },
+  );
 
 const PaymentInput = z.object({
   goiHocId: Id,
@@ -373,6 +386,9 @@ export default [
         const packagePolicy = policyOf(c, 'eduGoiHoc');
         const studentPolicy = (await policiesOf(c, 'edu.hocVien', 'view'))
           .eduHocVien;
+        const canPriceFreely = Boolean(
+          await optionalPolicy(c, 'edu.bangGia', 'manage', 'eduBangGia'),
+        );
         const result = await database.transaction(async (connection) => {
           const student = studentPolicy
             ? await connection
@@ -385,16 +401,54 @@ export default [
           const packages = connection
             .repository('eduGoiHoc')
             .withPolicy(packagePolicy);
-          const thanhTien = input.soBuoi * input.donGia;
+          const day = input.ngayMua ?? today();
+          const price = await priceOn(connection.query, input.soBuoi, day);
+          let donGia: number;
+          let thanhTien: number;
+          let snapshot: Record<string, unknown>;
+          if (price) {
+            donGia = donGiaOf(price);
+            thanhTien = price.hocPhi;
+            snapshot = snapshotOf(price);
+          } else {
+            // Not on the list: only who manages the price list may sell it, and says why.
+            if (!canPriceFreely)
+              throw eduError(
+                'PERMISSION_DENIED',
+                'EDU_PRICE_NOT_IN_LIST',
+                'This package is not on the price list.',
+                'soBuoi',
+              );
+            const lyDo = input.lyDo ? cleanText(input.lyDo, 255) : undefined;
+            if (
+              input.donGia === undefined ||
+              lyDo === undefined ||
+              lyDo.length < 3
+            )
+              throw eduError(
+                'INVALID_ARGUMENT',
+                'EDU_OFF_LIST_NEEDS_REASON',
+                'A package outside the price list needs a unit price and a reason.',
+                'lyDo',
+              );
+            donGia = input.donGia;
+            thanhTien = input.soBuoi * donGia;
+            snapshot = {
+              bangGiaId: null,
+              giaNgoaiBang: true,
+              lyDoGiaNgoai: lyDo,
+            };
+          }
           const created = await packages.createOne({
             values: {
               hocVienId: input.hocVienId,
               soBuoi: input.soBuoi,
-              donGia: input.donGia,
+              donGia,
               thanhTien,
-              ngayMua: input.ngayMua ?? today(),
+              ngayMua: day,
               trangThai: 'hieu_luc',
               nguoiTaoId: userId,
+              ...snapshot,
             },
           });
           const id = Number(created.record.id);

@@ -695,19 +695,22 @@ test('a package total stays inside a 32-bit column, and two payments at once nev
   testApp,
   connection,
 }) => {
-  const { keToan, ids } = await setup(testApp, connection);
+  const { admin, keToan, ids } = await setup(testApp, connection);
   await resetStudent(connection, ids.hocVienA, 0);
   expect(
     (
-      await post(keToan.session, '/goiHoc/taoMoi', {
+      await post(admin, '/goiHoc/taoMoi', {
         hocVienId: ids.hocVienA,
+        lyDo: 'Gói thử nghiệm',
         soBuoi: 500,
         donGia: 100_000_000,
       })
     ).status,
   ).toBe(400);
-  const sold = await post(keToan.session, '/goiHoc/taoMoi', {
+  // A package outside the price list is the administrator's, with a reason.
+  const sold = await post(admin, '/goiHoc/taoMoi', {
     hocVienId: ids.hocVienA,
+    lyDo: 'Gói thử nghiệm',
     soBuoi: 15,
     donGia: 100_000_000,
   });

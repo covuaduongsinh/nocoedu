@@ -234,9 +234,9 @@ test('a package import moves the balance through the ledger, in the same transac
     'hocVienMa,soBuoi,donGia,thanhTien,ngayMua,daThuTien,hinhThuc,ghiChu';
   const csv = csvOf(
     header,
-    'HS-A,12,100000,1200000,2026-11-15,true,tien_mat,Gói mẫu',
-    'HS-B,12,100000,1200000,2026-11-15,false,tien_mat,',
-    'HS-KHONG-CO,12,100000,1200000,2026-11-15,false,tien_mat,',
+    'HS-A,10,150000,1500000,2026-11-15,true,tien_mat,Gói mẫu',
+    'HS-B,10,150000,1500000,2026-11-15,false,tien_mat,',
+    'HS-KHONG-CO,10,150000,1500000,2026-11-15,false,tien_mat,',
   );
 
   // The manager holds both the package and the payment actions, but only for their own branch.
@@ -248,7 +248,7 @@ test('a package import moves the balance through the ledger, in the same transac
     'UNKNOWN_STUDENT',
     'UNKNOWN_STUDENT',
   ]);
-  expect(await balanceOf(connection, ids.hocVienA)).toBe(12);
+  expect(await balanceOf(connection, ids.hocVienA)).toBe(10);
   expect(await balanceOf(connection, ids.hocVienB)).toBe(0);
   const ledger = await connection.query
     .selectFrom('eduSoDuNhatKy')
@@ -257,8 +257,8 @@ test('a package import moves the balance through the ledger, in the same transac
   expect(ledger).toHaveLength(1);
   expect(ledger[0]).toMatchObject({
     hocVienId: ids.hocVienA,
-    thayDoi: 12,
-    soDuSau: 12,
+    thayDoi: 10,
+    soDuSau: 10,
     lyDo: 'mua_goi',
   });
   const payments = await connection.query
@@ -266,7 +266,7 @@ test('a package import moves the balance through the ledger, in the same transac
     .select(['soTien', 'coSoId', 'goiHocId'])
     .execute();
   expect(payments).toEqual([
-    { soTien: 1200000, coSoId: ids.coSoA, goiHocId: ledger[0]?.goiHocId },
+    { soTien: 1500000, coSoId: ids.coSoA, goiHocId: ledger[0]?.goiHocId },
   ]);
 
   // The accountant sees every branch.
@@ -274,8 +274,8 @@ test('a package import moves the balance through the ledger, in the same transac
     await commit(keToan.session, 'goiHoc', csv)
   ).json()) as Commit;
   expect(accountant.data.importedCount).toBe(2);
-  expect(await balanceOf(connection, ids.hocVienA)).toBe(24);
-  expect(await balanceOf(connection, ids.hocVienB)).toBe(12);
+  expect(await balanceOf(connection, ids.hocVienA)).toBe(20);
+  expect(await balanceOf(connection, ids.hocVienB)).toBe(10);
   expect(await count(connection, 'eduSoDuNhatKy')).toBe(3);
 });
 

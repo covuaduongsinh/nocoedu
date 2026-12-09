@@ -99,6 +99,8 @@ describe('app client routes', () => {
       { name: 'edu-coSo', authorizedAs: 'edu.coSo' },
       { name: 'edu-hoSoGv', authorizedAs: 'edu.hoSoGv' },
       { name: 'edu-sach', authorizedAs: 'edu.sach' },
+      // The price list (L3-1).
+      { name: 'edu-bangGia', authorizedAs: 'edu.bangGia' },
       { name: 'edu-baoCao', authorizedAs: 'edu.baoCao' },
       { name: 'settingsHome', authorizedAs: null },
       { name: 'settingsUsers', authorizedAs: 'user:*' },
