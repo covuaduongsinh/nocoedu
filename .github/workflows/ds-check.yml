@@ -96,6 +96,7 @@ jobs:
           tests/server/edu-permission-sets.test.ts
           tests/server/authorization-assignment-safety.test.ts
           tests/server/edu-phieu-bao.test.ts
+          tests/server/edu-phieu-bao-hang-loat.test.ts
           tests/server/edu-so-quy.test.ts
           tests/server/edu-so-quy-thu-chi.test.ts
           tests/server/edu-so-quy-bao-cao.test.ts
