@@ -687,6 +687,40 @@ describeMigration('202611200001_edu_co_so_tru_vang_khong_phep', {
   },
 });
 
+describeMigration('202612090001_create_edu_so_quy', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    for (const name of ['eduQuy', 'eduSoQuy', 'eduBoDem'])
+      await expectCollection(name).toExist();
+    // A voucher number and an automatic source can each be used once.
+    await expectCollection('eduSoQuy').toHaveIndex(['tienTo', 'soThuTu'], {
+      unique: true,
+    });
+    await expectCollection('eduSoQuy').toHaveIndex(['nguon', 'nguonId'], {
+      unique: true,
+    });
+    await expectCollection('eduSoQuy').toHaveIndex(['soChungTu'], {
+      unique: true,
+    });
+    await expectCollection('eduBoDem').toHaveIndex(['khoa'], { unique: true });
+    // A fund of every branch (a bank account) has no branch.
+    await expectCollection('eduQuy').toHaveField('coSoId', { nullable: true });
+  },
+  down: async ({ expectCollection }) => {
+    for (const name of ['eduQuy', 'eduSoQuy', 'eduBoDem'])
+      await expectCollection(name).not.toExist();
+    await expectCollection('eduCoSo').toExist();
+  },
+});
+
 describeMigration('202611190001_create_edu_phieu_bao', {
   sources: [
     {

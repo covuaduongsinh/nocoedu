@@ -96,6 +96,9 @@ export const BACKUP_TABLES = [
   'eduKetQuaKiemTra',
   // "The parent was told" marks of the tuition notice: they point at a student and a package.
   'eduPhieuBao',
+  // The cash book (L2-1): the funds, then the ledger that points at them (and at a branch).
+  'eduQuy',
+  'eduSoQuy',
 ] as const;
 
 /**
@@ -108,6 +111,8 @@ export const BACKUP_EXCLUDED_TABLES = {
     'Export log: a record of what was exported, not of the club.',
   eduNhapLarkNhatKy:
     'Lark import log: a record of what was imported, not of the club.',
+  eduBoDem:
+    'Voucher counters of the cash book: derived data, the next number is always above the highest one in the ledger.',
 } as const;
 
 /**
@@ -115,8 +120,8 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5) and 2.3 files (before the marks of
  * the tuition notice) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.4';
-const SUPPORTED_VERSIONS = ['1.0', '2.0', '2.1', '2.2', '2.3', '2.4'];
+export const BACKUP_VERSION = '2.5';
+const SUPPORTED_VERSIONS = ['1.0', '2.0', '2.1', '2.2', '2.3', '2.4', '2.5'];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;
 

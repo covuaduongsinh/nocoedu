@@ -23,4 +23,6 @@ export const PAGES = {
   kienThuc: 'edu.kienThuc',
   // Granted by `202611180006_edu_kiem_tra_grant` (GĐ 5): the tests of a level.
   kiemTra: 'edu.kiemTra',
+  // Granted by `202612090001_edu_so_quy_grant` (L2-1): the cash book.
+  soQuy: 'edu.soQuy',
 } as const;

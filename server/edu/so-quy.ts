@@ -1,0 +1,376 @@
+import type { DatabaseManager } from '@nocobase/db';
+
+/**
+ * The cash book (L2-1 of `docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md`). Money is whole dong.
+ *
+ * Rules that never bend (section 4.1 of the plan):
+ * - the ledger only ever grows: an entry is never edited or deleted, a wrong one is cancelled (with a reason) and a new
+ *   one is made; the balance of a fund is its opening balance plus its entries, never a stored number;
+ * - no entry is dated before `LEDGER_START` or before the day its fund started;
+ * - the voucher number comes from a counter that never goes back: the next number is always above the highest number
+ *   already in the ledger, so a restored backup continues after the numbers it holds;
+ * - a payment of a student becomes a receipt (`thu`) exactly once, whatever the number of retries (the pair
+ *   `nguon`/`nguonId` is unique).
+ */
+type Query = ReturnType<DatabaseManager['connection']>['query'];
+
+/** The first day of the ledger: nothing earlier is ever recorded in it. */
+export const LEDGER_START = '2027-01-01';
+
+export const FUND_KINDS = ['tien_mat', 'ngan_hang', 'vi'] as const;
+export type FundKind = (typeof FUND_KINDS)[number];
+export const FUND_STATUSES = ['hoat_dong', 'dong'] as const;
+
+export const ENTRY_KINDS = ['thu', 'chi', 'chuyen'] as const;
+export type EntryKind = (typeof ENTRY_KINDS)[number];
+
+/** The prefix of the voucher number of each kind of entry. */
+export const VOUCHER_PREFIX: Readonly<Record<EntryKind, string>> = {
+  thu: 'PT',
+  chi: 'PC',
+  chuyen: 'CQ',
+};
+
+/** The categories of an entry, per kind. A receipt from a student's payment is `hoc_phi`. */
+export const CATEGORIES: Readonly<Record<EntryKind, readonly string[]>> = {
+  thu: ['hoc_phi', 'sach', 'thu_khac'],
+  chi: [
+    'luong',
+    'thue_mat_bang',
+    'dien_nuoc',
+    'van_phong_pham',
+    'sach_vat_tu',
+    'marketing',
+    'chi_khac',
+  ],
+  chuyen: ['chuyen_quy'],
+};
+
+/** What generated an entry, when it was not typed by a person. */
+export const SOURCE_PAYMENT = 'thanh_toan';
+
+export const MAX_AMOUNT = 1_000_000_000;
+export const NOTE_MAX = 255;
+export const REASON_MAX = 500;
+
+export const isLedgerDate = (date: string): boolean => date >= LEDGER_START;
+export const monthOf = (date: string): string => date.slice(0, 7);
+
+const num = (value: unknown): number => Number(value);
+const text = (value: unknown): string =>
+  typeof value === 'string'
+    ? value
+    : typeof value === 'number' || typeof value === 'bigint'
+      ? String(value)
+      : '';
+
+export interface Fund {
+  readonly id: number;
+  readonly ten: string;
+  readonly loai: string;
+  readonly coSoId: number | null;
+  readonly soDuDau: number;
+  readonly ngayBatDau: string;
+  readonly trangThai: string;
+}
+
+export const fundOf = (row: Record<string, unknown>): Fund => ({
+  id: num(row.id),
+  ten: text(row.ten),
+  loai: text(row.loai),
+  coSoId:
+    row.coSoId === null || row.coSoId === undefined ? null : num(row.coSoId),
+  soDuDau: num(row.soDuDau),
+  ngayBatDau: text(row.ngayBatDau),
+  trangThai: text(row.trangThai),
+});
+
+/** The movement of one entry on the funds it touches: negative takes money out of `quyId`. */
+export interface Movement {
+  readonly loai: string;
+  readonly quyId: number;
+  readonly quyDenId: number | null;
+  readonly soTien: number;
+}
+
+/** The change of a fund's balance caused by an entry (`0` when the entry does not touch the fund). */
+export function effectOn(entry: Movement, fundId: number): number {
+  if (entry.loai === 'thu') return entry.quyId === fundId ? entry.soTien : 0;
+  if (entry.loai === 'chi') return entry.quyId === fundId ? -entry.soTien : 0;
+  if (entry.loai === 'chuyen') {
+    if (entry.quyId === fundId) return -entry.soTien;
+    if (entry.quyDenId === fundId) return entry.soTien;
+  }
+  return 0;
+}
+
+/** Balances of the given funds: opening balance plus every entry that was not cancelled. */
+export async function balancesOf(
+  query: Query,
+  funds: readonly Fund[],
+): Promise<Map<number, number>> {
+  const result = new Map(funds.map((fund) => [fund.id, fund.soDuDau]));
+  if (!funds.length) return result;
+  const ids = funds.map((fund) => fund.id);
+  const rows = await query
+    .selectFrom('eduSoQuy')
+    .select(['id', 'loai', 'quyId', 'quyDenId', 'soTien', 'ngay'])
+    .where('trangThai', '=', 'da_ghi')
+    .where('quyId', 'in', ids)
+    .execute();
+  const received = await query
+    .selectFrom('eduSoQuy')
+    .select(['id', 'loai', 'quyId', 'quyDenId', 'soTien', 'ngay'])
+    .where('trangThai', '=', 'da_ghi')
+    .where('quyDenId', 'in', ids)
+    .execute();
+  const start = new Map(funds.map((fund) => [fund.id, fund.ngayBatDau]));
+  // A transfer between two of these funds is in both lists: count each entry once.
+  const entries = new Map<number, (typeof rows)[number]>();
+  for (const row of [...rows, ...received]) entries.set(num(row.id), row);
+  for (const row of entries.values()) {
+    const movement: Movement = {
+      loai: text(row.loai),
+      quyId: num(row.quyId),
+      quyDenId:
+        row.quyDenId === null || row.quyDenId === undefined
+          ? null
+          : num(row.quyDenId),
+      soTien: num(row.soTien),
+    };
+    for (const id of ids) {
+      // An entry dated before the fund started is not part of its balance (it cannot be created, but a restore may hold one).
+      if (text(row.ngay) < (start.get(id) ?? LEDGER_START)) continue;
+      const delta = effectOn(movement, id);
+      if (delta !== 0) result.set(id, (result.get(id) ?? 0) + delta);
+    }
+  }
+  return result;
+}
+
+// --- The voucher counter ----------------------------------------------------------------------------------------
+
+/**
+ * Makes sure each counter row exists. Runs on its own (not inside the transaction that writes an entry): a counter
+ * row is only a lower bound, so creating it twice at once is harmless and a lost race is ignored.
+ */
+export async function ensureCounters(query: Query): Promise<void> {
+  for (const khoa of Object.values(VOUCHER_PREFIX)) {
+    const existing = await query
+      .selectFrom('eduBoDem')
+      .select('id')
+      .where('khoa', '=', khoa)
+      .executeTakeFirst();
+    if (existing) continue;
+    try {
+      await query.insertInto('eduBoDem').values({ khoa, giaTri: 0 }).execute();
+    } catch {
+      // Another request made it first.
+    }
+  }
+}
+
+export interface Voucher {
+  readonly tienTo: string;
+  readonly soThuTu: number;
+  readonly soChungTu: string;
+}
+
+export const voucherText = (tienTo: string, soThuTu: number): string =>
+  `${tienTo}-${String(soThuTu).padStart(6, '0')}`;
+
+/**
+ * The next voucher number of a kind. Must run inside the transaction that inserts the entry: the counter row is locked
+ * until that transaction ends, so two requests never get the same number, and a number taken by a transaction that
+ * rolls back is simply never used. The number is always above the highest one in the ledger, so it never goes back,
+ * not even after a restore (the counters are not part of a backup).
+ */
+export async function nextVoucher(
+  query: Query,
+  kind: EntryKind,
+): Promise<Voucher> {
+  const tienTo = VOUCHER_PREFIX[kind];
+  // Take the row lock first (a write to the row), then read.
+  await query
+    .updateTable('eduBoDem')
+    .set({ khoa: tienTo })
+    .where('khoa', '=', tienTo)
+    .execute();
+  const counter = await query
+    .selectFrom('eduBoDem')
+    .select('giaTri')
+    .where('khoa', '=', tienTo)
+    .executeTakeFirst();
+  if (!counter) throw new Error('The voucher counter is missing.');
+  const used = await query
+    .selectFrom('eduSoQuy')
+    .select('soThuTu')
+    .where('tienTo', '=', tienTo)
+    .orderBy('soThuTu', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  const soThuTu =
+    Math.max(num(counter.giaTri), used ? num(used.soThuTu) : 0) + 1;
+  await query
+    .updateTable('eduBoDem')
+    .set({ giaTri: soThuTu })
+    .where('khoa', '=', tienTo)
+    .execute();
+  return { tienTo, soThuTu, soChungTu: voucherText(tienTo, soThuTu) };
+}
+
+// --- Writing an entry -------------------------------------------------------------------------------------------
+
+export interface NewEntry {
+  readonly quyId: number;
+  readonly quyDenId?: number | null;
+  readonly coSoId: number | null;
+  readonly loai: EntryKind;
+  readonly danhMuc: string;
+  readonly soTien: number;
+  readonly ngay: string;
+  readonly nguon?: string | null;
+  readonly nguonId?: number | null;
+  readonly ghiChu?: string | null;
+  readonly nguoiTaoId: string | null;
+}
+
+/** Adds an entry with the next voucher number. Run it inside a transaction (see `nextVoucher`). */
+export async function insertEntry(
+  query: Query,
+  entry: NewEntry,
+): Promise<{ id: number } & Voucher> {
+  const voucher = await nextVoucher(query, entry.loai);
+  await query
+    .insertInto('eduSoQuy')
+    .values({
+      quyId: entry.quyId,
+      quyDenId: entry.quyDenId ?? null,
+      coSoId: entry.coSoId,
+      loai: entry.loai,
+      danhMuc: entry.danhMuc,
+      soTien: entry.soTien,
+      ngay: entry.ngay,
+      thang: monthOf(entry.ngay),
+      nguon: entry.nguon ?? null,
+      nguonId: entry.nguonId ?? null,
+      ghiChu: entry.ghiChu ?? null,
+      tienTo: voucher.tienTo,
+      soThuTu: voucher.soThuTu,
+      soChungTu: voucher.soChungTu,
+      trangThai: 'da_ghi',
+      nguoiTaoId: entry.nguoiTaoId,
+      createdAt: new Date(),
+    })
+    .execute();
+  const row = await query
+    .selectFrom('eduSoQuy')
+    .select('id')
+    .where('soChungTu', '=', voucher.soChungTu)
+    .executeTakeFirstOrThrow();
+  return { id: num(row.id), ...voucher };
+}
+
+// --- Receipts generated from student payments -------------------------------------------------------------------
+
+export interface PaymentRef {
+  readonly id: number;
+  readonly coSoId: number;
+  readonly soTien: number;
+  readonly hinhThuc: string;
+  readonly ngay: string;
+}
+
+/**
+ * The fund a payment goes into: cash into the cash fund of the branch, a transfer into a bank fund (the branch's own
+ * first, then a shared one). A fund that is closed, or that starts after the payment, is not used. `undefined` when
+ * there is none: the payment simply has no receipt yet and the backfill screen picks it up once a fund exists.
+ */
+export async function fundForPayment(
+  query: Query,
+  payment: Pick<PaymentRef, 'coSoId' | 'hinhThuc' | 'ngay'>,
+): Promise<Fund | undefined> {
+  const kind: FundKind =
+    payment.hinhThuc === 'tien_mat' ? 'tien_mat' : 'ngan_hang';
+  const rows = await query
+    .selectFrom('eduQuy')
+    .selectAll()
+    .where('loai', '=', kind)
+    .where('trangThai', '=', 'hoat_dong')
+    .orderBy('id')
+    .execute();
+  const usable = rows
+    .map((row) => fundOf(row as Record<string, unknown>))
+    .filter((fund) => fund.ngayBatDau <= payment.ngay);
+  return (
+    usable.find((fund) => fund.coSoId === payment.coSoId) ??
+    (kind === 'ngan_hang'
+      ? usable.find((fund) => fund.coSoId === null)
+      : undefined)
+  );
+}
+
+export type ReceiptOutcome = 'created' | 'exists' | 'skipped';
+
+/** Makes the receipt of one payment, once. Run it inside the transaction that holds the payment. */
+export async function recordPaymentReceipt(
+  query: Query,
+  payment: PaymentRef,
+  userId: string | null,
+): Promise<ReceiptOutcome> {
+  if (!isLedgerDate(payment.ngay)) return 'skipped';
+  const existing = await query
+    .selectFrom('eduSoQuy')
+    .select('id')
+    .where('nguon', '=', SOURCE_PAYMENT)
+    .where('nguonId', '=', payment.id)
+    .executeTakeFirst();
+  if (existing) return 'exists';
+  const fund = await fundForPayment(query, payment);
+  if (!fund) return 'skipped';
+  await insertEntry(query, {
+    quyId: fund.id,
+    coSoId: payment.coSoId,
+    loai: 'thu',
+    danhMuc: 'hoc_phi',
+    soTien: payment.soTien,
+    ngay: payment.ngay,
+    nguon: SOURCE_PAYMENT,
+    nguonId: payment.id,
+    nguoiTaoId: userId,
+  });
+  return 'created';
+}
+
+/** Payments (from `LEDGER_START` on) that have no receipt yet, oldest first, optionally of some branches only. */
+export async function paymentsWithoutReceipt(
+  query: Query,
+  coSoIds: readonly number[] | null,
+  limit: number,
+): Promise<PaymentRef[]> {
+  if (coSoIds && !coSoIds.length) return [];
+  let select = query
+    .selectFrom('eduThanhToan')
+    .select(['id', 'coSoId', 'soTien', 'hinhThuc', 'ngay'])
+    .where('ngay', '>=', LEDGER_START);
+  if (coSoIds) select = select.where('coSoId', 'in', [...coSoIds]);
+  const payments = await select.orderBy('id').execute();
+  if (!payments.length) return [];
+  const done = new Set<number>();
+  const receipts = await query
+    .selectFrom('eduSoQuy')
+    .select('nguonId')
+    .where('nguon', '=', SOURCE_PAYMENT)
+    .execute();
+  for (const row of receipts) done.add(num(row.nguonId));
+  return payments
+    .filter((row) => !done.has(num(row.id)))
+    .slice(0, limit)
+    .map((row) => ({
+      id: num(row.id),
+      coSoId: num(row.coSoId),
+      soTien: num(row.soTien),
+      hinhThuc: text(row.hinhThuc),
+      ngay: text(row.ngay),
+    }));
+}

@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Grid3x3,
   Home,
+  Landmark,
   ListTree,
   UserPlus,
   UserCog,
@@ -49,7 +50,8 @@ function eduPage(
     | 'hoSoGv'
     | 'chuongTrinh'
     | 'kienThuc'
-    | 'kiemTra',
+    | 'kiemTra'
+    | 'soQuy',
   path: string,
   icon: typeof Home,
   order: number,
@@ -194,6 +196,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       BookMarked,
       3,
       () => import('./pages/edu/phat-sach.js'),
+    ),
+    // The cash book (L2-1): the funds, the ledger and the backfill of receipts.
+    ...eduPage(
+      'soQuy',
+      '/so-quy',
+      Landmark,
+      4,
+      () => import('./pages/edu/so-quy.js'),
     ),
   ]),
   // The knowledge system (GĐ 4): the curriculum, and what each class and student has learned of it.

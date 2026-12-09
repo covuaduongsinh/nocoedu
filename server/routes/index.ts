@@ -23,6 +23,7 @@ import eduKienThuc from './edu-kien-thuc.js';
 import eduKiemTra from './edu-kiem-tra.js';
 import eduImportUniversal from './edu-import-universal.js';
 import eduPhieuBao from './edu-phieu-bao.js';
+import eduSoQuy from './edu-so-quy.js';
 import eduTableViews from './edu-table-views.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
@@ -47,6 +48,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   ...eduKiemTra,
   ...eduImportUniversal,
   ...eduPhieuBao,
+  ...eduSoQuy,
   ...eduTableViews,
   ...eduExt,
 ];

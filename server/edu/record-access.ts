@@ -43,6 +43,8 @@ const SCOPED_COLLECTIONS = [
   'eduNhanXetThang',
   'eduCoSoQuanLy',
   'eduXuatDuLieuNhatKy',
+  'eduQuy',
+  'eduSoQuy',
 ] as const;
 
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -129,6 +131,13 @@ export function registerEduRecordAccess(
         return scope.coSoIds.length ? anyOf('id', scope.coSoIds) : false;
       case 'eduCoSoQuanLy':
         // Only a branch manager scope can see who manages the branch; a coach has no business there.
+        return mode === 'branches' && scope.coSoIds.length
+          ? anyOf('coSoId', scope.coSoIds)
+          : false;
+      case 'eduQuy':
+      case 'eduSoQuy':
+        // The cash book: only a branch manager sees it, and only the funds and entries of their branch (a shared fund
+        // has no branch, so only an administrator or accountant with all records sees it). A coach never sees money.
         return mode === 'branches' && scope.coSoIds.length
           ? anyOf('coSoId', scope.coSoIds)
           : false;

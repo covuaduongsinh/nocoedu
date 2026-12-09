@@ -25,6 +25,7 @@ import { asText } from '../edu/names.js';
 import { readNeedCollectionWithMarks } from '../edu/can-thu.js';
 import { loadAllocation } from '../edu/phan-bo-doc.js';
 import { readCurrentMarks } from '../edu/phieu-bao.js';
+import { ensureCounters, recordPaymentReceipt } from '../edu/so-quy.js';
 import {
   ATTENDANCE_STATUSES,
   datesBetween,
@@ -444,6 +445,7 @@ export default [
             'You may not record a payment here.',
           );
         }
+        await ensureCounters(database.connection().query);
         const result = await database.transaction(async (connection) => {
           const pack = await connection
             .repository('eduGoiHoc')
@@ -498,6 +500,19 @@ export default [
               'You may not record a payment here.',
             );
           }
+          // L2-1: a payment becomes a receipt of the cash book, in the same transaction (nothing when the ledger has no
+          // fund for it yet or the payment is dated before the ledger starts: the backfill screen picks it up later).
+          await recordPaymentReceipt(
+            connection.query,
+            {
+              id,
+              coSoId: Number(student.coSoId),
+              soTien: input.soTien,
+              hinhThuc: input.hinhThuc,
+              ngay: date,
+            },
+            userId,
+          );
           return { id, conNo: due - input.soTien };
         });
         noteAudit(c, 'eduThanhToan', result.id);
