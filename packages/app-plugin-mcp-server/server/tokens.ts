@@ -80,6 +80,15 @@ export interface McpServerService {
     definition: McpToolDefinition<TInput>,
   ): () => void;
   listTools(): readonly RegisteredMcpToolInfo[];
+  /**
+   * Hides collections from every generic tool whatever the stored settings say (the settings can only add to this
+   * list, never remove from it). `apiPrefixes` are the `/api` paths of those collections' routes, also refused by
+   * `nb_call_api`. Returns a function that lifts the block. For an application's sensitive tables.
+   */
+  blockCollections(
+    names: readonly string[],
+    apiPrefixes?: readonly string[],
+  ): () => void;
   getSettings(): Promise<McpSettingsSnapshot>;
   updateSettings(patch: McpSettingsPatch): Promise<McpSettingsSnapshot>;
   handleStreamableHttp(

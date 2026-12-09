@@ -24,10 +24,12 @@ interface ToolEntry {
 export class DefaultMcpServerService implements McpServerService {
   private readonly tools = new Map<string, ToolEntry>();
   private readonly settingsStore: McpSettingsStore;
+  private readonly forcedCollections = new Set<string>();
+  private readonly forcedApiPrefixes = new Set<string>();
 
   constructor(getDatabase?: () => DatabaseManager | undefined) {
     this.settingsStore = new McpSettingsStore(getDatabase ?? (() => undefined));
-    const builtins = createBuiltinMcpTools(() => this.getSettings());
+    const builtins = createBuiltinMcpTools(() => this.effectiveSettings());
     for (const [name, definition] of Object.entries(builtins)) {
       this.tools.set(name, { source: 'builtin', definition });
     }
@@ -61,6 +63,34 @@ export class DefaultMcpServerService implements McpServerService {
       description: entry.definition.description,
       readOnly: entry.definition.readOnlyHint ?? true,
     }));
+  }
+
+  blockCollections(
+    names: readonly string[],
+    apiPrefixes: readonly string[] = [],
+  ): () => void {
+    const collections = names.map((name) => name.trim()).filter(Boolean);
+    const prefixes = apiPrefixes.map((path) => path.trim()).filter(Boolean);
+    for (const name of collections) this.forcedCollections.add(name);
+    for (const path of prefixes) this.forcedApiPrefixes.add(path);
+    return () => {
+      for (const name of collections) this.forcedCollections.delete(name);
+      for (const path of prefixes) this.forcedApiPrefixes.delete(path);
+    };
+  }
+
+  /** The stored settings plus what an application forced: what the tools judge a request by. */
+  private async effectiveSettings(): Promise<McpSettingsSnapshot> {
+    const settings = await this.getSettings();
+    return {
+      ...settings,
+      blockedCollections: [
+        ...new Set([...settings.blockedCollections, ...this.forcedCollections]),
+      ],
+      apiDenylist: [
+        ...new Set([...settings.apiDenylist, ...this.forcedApiPrefixes]),
+      ],
+    };
   }
 
   getSettings(): Promise<McpSettingsSnapshot> {
