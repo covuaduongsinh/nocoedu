@@ -11,6 +11,7 @@ import {
   GraduationCap,
   Grid3x3,
   Home,
+  Hourglass,
   Landmark,
   Tags,
   MessageSquareWarning,
@@ -194,6 +195,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       name: 'edu-hoSo360',
       navigation: { title: 'edu.nav.hoSo360', icon: ScanSearch, order: 2 },
       path: '/ho-so-360',
+    },
+    {
+      // The waiting list (L4-3) opens with the page grant of the student list; the data is guarded by `edu.choXepLop`.
+      auth: 'required' as const,
+      authz: {
+        resource: { type: 'page' as const, id: 'edu.hocVien' },
+        action: 'access',
+      },
+      componentLoader: () => import('./pages/edu/cho-xep-lop.js'),
+      name: 'edu-choXepLop',
+      navigation: { title: 'edu.nav.choXepLop', icon: Hourglass, order: 3 },
+      path: '/cho-xep-lop',
     },
   ]),
   eduGroup('nhomHocPhiSach', 30, [
