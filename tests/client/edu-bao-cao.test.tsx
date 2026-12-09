@@ -47,6 +47,26 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
         rows: [{ coSo: 'A', lop: 'Lớp Một', soHocVien: 12 }],
       },
     };
+  if (path === 'baoCao/xem' && json?.loai === 'kpiGiuChan')
+    return {
+      data: {
+        columns: [
+          { key: 'thang' },
+          { key: 'coSo' },
+          { key: 'dangHoc' },
+          { key: 'giuChan' },
+        ],
+        rows: [
+          {
+            thang: '2026-10',
+            coSo: 'Tất cả cơ sở',
+            dangHoc: 10,
+            giuChan: null,
+          },
+          { thang: '2026-11', coSo: 'Tất cả cơ sở', dangHoc: 9, giuChan: 80 },
+        ],
+      },
+    };
   if (path === 'baoCao/xem')
     return {
       data: {
@@ -108,6 +128,18 @@ describe('reports page', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: '05: 2026-05 2.000.000' }),
+    ).toBeInTheDocument();
+  });
+
+  it('draws retention by month, with its definitions, for people who see revenue and attendance', async () => {
+    await render(<BaoCaoPage />, '/bao-cao', '/bao-cao');
+    await screen.findByRole('option', { name: 'Giữ chân theo tháng' });
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'kpiGiuChan');
+    expect(
+      await screen.findByRole('img', { name: '11: 2026-11 80%' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Đang học: có ít nhất một buổi/u),
     ).toBeInTheDocument();
   });
 
