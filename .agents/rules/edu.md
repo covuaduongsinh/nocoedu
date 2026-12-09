@@ -386,3 +386,11 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Right: composite `edu.baoLuu` (`view`, `manage`; `data` = `eduBaoLuu`), seed `202612110007_edu_bao_luu_grant`: administrator and branch manager (`edu.myBranches`) `view` + `manage`; the coach and the accountant nothing.
 - Client: the "Bảo lưu" tab of `/hoc-phi` (`client/pages/edu/bao-luu.tsx`, copy `edu-copy-bao-luu.ts`): list, make with a live preview, bring back, process the expired. Tests: `tests/server/edu-bao-luu.test.ts`, `tests/client/edu-bao-luu.test.tsx`, migration `202612110008`, the snapshot row in `edu-crm-backup.test.ts`.
 
+## Stopping for good with a preview (`server/routes/edu-nghi-han.ts`, L4-2)
+
+- No new table and no new right: it reads `eduBaoLuu` and the status history, and uses the composite `edu.baoLuu` (`manage`, so the administrator and the branch manager of the branch).
+- `/nghiHan/xemTruoc` writes nothing: the sessions that would be lost (balance plus the instalments waiting), the debt that stays (`outstandingDebt`), whether a freeze can still be made. `/nghiHan/xacNhan` (`Idempotency-Key`, a reason from the D2-06 list) takes one of two choices only: `bao_luu` (the same `startFreeze` as `/baoLuu/tao`; refused with `EDU_NOTHING_TO_FREEZE` when there is nothing to freeze) or `khong_hoan` (`writeOffSessions` with the ledger reason `nghi_han`; a freeze that was running expires in the same step; the student becomes `da_nghi` through the status history).
+- **No refund, no voucher**: nothing writes `eduThanhToan` or `eduSoQuy`; the debt is untouched and stays in the list of debts. A student who wants to come back goes through the waiting list (L4-3).
+- The older status change (`/hocVien/doiTrangThai`, the cell of the students table) still moves a student to `da_nghi` without the preview: the preview screen is the way that carries the choice, the old route was not narrowed.
+- Client: the "Nghỉ hẳn" button of the "Bảo lưu" tab (`StopDialog` in `client/pages/edu/bao-luu.tsx`): preview, choice, reason, confirm. Tests: `tests/server/edu-nghi-han.test.ts`, `tests/client/edu-bao-luu.test.tsx`.
+

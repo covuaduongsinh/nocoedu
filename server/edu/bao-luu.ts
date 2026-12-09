@@ -1,9 +1,17 @@
 import type { DatabaseManager } from '@nocobase/db';
 
-import { balanceOf, lockBalance, moveBalance } from './balance.js';
+import { eduError } from '../routes/edu-support.js';
+import {
+  balanceOf,
+  lockBalance,
+  moveBalance,
+  type BalanceReason,
+} from './balance.js';
+import { cleanText } from './kien-thuc.js';
 import { asText } from './names.js';
 import { addDays } from './so-du.js';
 import { ACTIVE_PAYMENT } from './thanh-toan.js';
+import { recordStatusChange } from './trang-thai-hv.js';
 import {
   INSTALMENT_LOST,
   INSTALMENT_WAITING,
@@ -24,6 +32,9 @@ import {
  */
 type Query = ReturnType<DatabaseManager['connection']>['query'];
 type Queryable = { readonly query: Query };
+
+const refused = (reason: string, message: string, field?: string) =>
+  eduError('FAILED_PRECONDITION', reason, message, field);
 
 export const FREEZE_ACTIVE = 'dang_bao_luu';
 export const FREEZE_RETURNED = 'da_hoc_lai';
@@ -201,27 +212,21 @@ export async function previewFreeze(
 }
 
 /**
- * The deadline of a freeze passed: the sessions are lost, once. The freeze is taken first with a guarded update (only a
- * running one moves), so a second call finds nothing to do. The balance goes to 0 through `moveBalance` (a negative
- * balance is a debt of sessions and stays), and the instalments still waiting are marked `het_han` so they never credit.
+ * Takes the sessions of a student away for good, once: the instalments still waiting are marked `het_han` so they never
+ * credit, and a positive balance goes to 0 through `moveBalance` with `reason` (a debt of sessions, a negative balance,
+ * stays). Returns what was lost. No money moves: nothing is refunded and no voucher is written.
  */
-export async function expireFreeze(
+export async function writeOffSessions(
   connection: Queryable,
-  freeze: { id: number; hocVienId: number },
+  hocVienId: number,
+  reason: BalanceReason,
   userId: string,
-): Promise<{ soBuoiMat: number } | null> {
-  const taken = await connection.query
-    .updateTable('eduBaoLuu')
-    .set({ trangThai: FREEZE_EXPIRED })
-    .where('id', '=', freeze.id)
-    .where('trangThai', '=', FREEZE_ACTIVE)
-    .execute();
-  if (taken.updatedCount !== 1) return null;
-  const waiting = await waitingSessions(connection, freeze.hocVienId);
+): Promise<number> {
+  const waiting = await waitingSessions(connection, hocVienId);
   const packages = await connection.query
     .selectFrom('eduGoiHoc')
     .select('id')
-    .where('hocVienId', '=', freeze.hocVienId)
+    .where('hocVienId', '=', hocVienId)
     .where('chiaDot', '=', true)
     .execute();
   if (packages.length > 0)
@@ -235,17 +240,41 @@ export async function expireFreeze(
       )
       .where('trangThai', '=', INSTALMENT_WAITING)
       .execute();
-  const before = await lockBalance(connection, freeze.hocVienId);
+  const before = await lockBalance(connection, hocVienId);
   const lost = Math.max(0, before);
   if (lost > 0)
     await moveBalance(connection, {
-      hocVienId: freeze.hocVienId,
+      hocVienId,
       before,
       after: 0,
-      reason: 'het_han_bao_luu',
+      reason,
       userId,
     });
-  const soBuoiMat = lost + waiting;
+  return lost + waiting;
+}
+
+/**
+ * The deadline of a freeze passed: the sessions are lost, once. The freeze is taken first with a guarded update (only a
+ * running one moves), so a second call finds nothing to do.
+ */
+export async function expireFreeze(
+  connection: Queryable,
+  freeze: { id: number; hocVienId: number },
+  userId: string,
+): Promise<{ soBuoiMat: number } | null> {
+  const taken = await connection.query
+    .updateTable('eduBaoLuu')
+    .set({ trangThai: FREEZE_EXPIRED })
+    .where('id', '=', freeze.id)
+    .where('trangThai', '=', FREEZE_ACTIVE)
+    .execute();
+  if (taken.updatedCount !== 1) return null;
+  const soBuoiMat = await writeOffSessions(
+    connection,
+    freeze.hocVienId,
+    'het_han_bao_luu',
+    userId,
+  );
   await connection.query
     .updateTable('eduBaoLuu')
     .set({ soBuoiMat })
@@ -273,4 +302,113 @@ export function freezeCounts(
     else if (end <= limit) sapHetHan += 1;
   }
   return { dangBaoLuu, sapHetHan, quaHan };
+}
+
+/**
+ * Starts a freeze for a student in the caller's transaction: locks the student, refuses a second running freeze and
+ * what the preview refuses, writes the row, and sets the student to `tam_nghi` through the status history. Used by
+ * `/baoLuu/tao` and by the choice "chuyển sang bảo lưu" of `/nghiHan/xacNhan` (L4-2), so both write the same thing.
+ */
+export async function startFreeze(
+  connection: Queryable,
+  request: {
+    student: {
+      id: number;
+      coSoId: number;
+      lopId: number | null;
+      trangThai: string;
+    };
+    ngayBatDau: string;
+    hanCuoi: string;
+    lyDo: string;
+    ghiChu: string | undefined;
+    userId: string;
+  },
+): Promise<{ id: number; soBuoiDongBang: number }> {
+  const { student } = request;
+  const input = {
+    hocVienId: student.id,
+    hanCuoi: request.hanCuoi,
+    lyDo: request.lyDo,
+    ghiChu: request.ghiChu,
+  };
+  const transaction = connection;
+  const userId = request.userId;
+  const start = request.ngayBatDau;
+  if (student.trangThai === 'da_nghi')
+    throw refused(
+      'EDU_STUDENT_LEFT',
+      'A student who left has nothing to freeze.',
+    );
+  // The row of the student is locked first, so two freezes of the same student never run side by side.
+  await lockBalance(transaction, input.hocVienId);
+  const running = await transaction.query
+    .selectFrom('eduBaoLuu')
+    .select('id')
+    .where('hocVienId', '=', input.hocVienId)
+    .where('trangThai', '=', FREEZE_ACTIVE)
+    .executeTakeFirst();
+  if (running)
+    throw refused(
+      'EDU_FREEZE_ALREADY_ACTIVE',
+      'This student already has a freeze running.',
+    );
+  const preview = await previewFreeze(
+    transaction,
+    input.hocVienId,
+    start,
+    input.hanCuoi,
+  );
+  if (preview.vanDe)
+    throw refused(
+      preview.vanDe,
+      preview.vanDe === 'EDU_FREEZE_TOO_LONG'
+        ? 'The freezes since the latest payment would pass 6 months.'
+        : 'The freeze must end after it starts.',
+      'hanCuoi',
+    );
+  const note = input.ghiChu ? cleanText(input.ghiChu, 500) : undefined;
+  await transaction.query
+    .insertInto('eduBaoLuu')
+    .values({
+      hocVienId: input.hocVienId,
+      coSoId: student.coSoId,
+      lopCuId: student.lopId,
+      ngayBatDau: start,
+      hanCuoi: input.hanCuoi,
+      ngayThuGanNhat: preview.ngayThuGanNhat,
+      soBuoiDongBang: preview.soBuoiDongBang,
+      soBuoiCho: preview.soBuoiCho,
+      trangThai: FREEZE_ACTIVE,
+      lyDo: input.lyDo,
+      ghiChu: note ?? null,
+      nguoiTaoId: userId,
+      createdAt: new Date(),
+    })
+    .execute();
+  const created = await transaction.query
+    .selectFrom('eduBaoLuu')
+    .select('id')
+    .where('hocVienId', '=', input.hocVienId)
+    .where('trangThai', '=', FREEZE_ACTIVE)
+    .executeTakeFirstOrThrow();
+  await transaction.query
+    .updateTable('eduHocVien')
+    .set({ trangThai: 'tam_nghi' })
+    .where('id', '=', input.hocVienId)
+    .execute();
+  await recordStatusChange(transaction.query, {
+    hocVienId: input.hocVienId,
+    coSoId: student.coSoId,
+    tuTrangThai: student.trangThai,
+    denTrangThai: 'tam_nghi',
+    lyDo: input.lyDo,
+    ghiChu: note ?? 'Bảo lưu',
+    nguon: 'giao_dien',
+    nguoiThucHienId: userId,
+  });
+  return {
+    id: Number(created.id),
+    soBuoiDongBang: preview.soBuoiDongBang,
+  };
 }

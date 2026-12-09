@@ -61,6 +61,7 @@ export function FreezeSection(props: {
   const api = useApiClient();
   const [creating, setCreating] = useState(false);
   const [resuming, setResuming] = useState<Freeze>();
+  const [stopping, setStopping] = useState(false);
   const [note, setNote] = useState<string>();
   const { can: canManage } = useCan({
     resource: { type: 'composite', id: 'edu.baoLuu' },
@@ -107,6 +108,13 @@ export function FreezeSection(props: {
               }}
             >
               {t('edu.baoLuu.expire')}
+            </Button>
+            <Button
+              variant='outline'
+              disabled={props.studentId === ''}
+              onClick={() => setStopping(true)}
+            >
+              {t('edu.nghiHan.open')}
             </Button>
             <Button
               disabled={props.studentId === ''}
@@ -166,6 +174,13 @@ export function FreezeSection(props: {
         <CreateDialog
           studentId={props.studentId}
           onClose={() => setCreating(false)}
+          onSaved={changed}
+        />
+      ) : null}
+      {stopping ? (
+        <StopDialog
+          studentId={props.studentId}
+          onClose={() => setStopping(false)}
           onSaved={changed}
         />
       ) : null}
@@ -324,6 +339,107 @@ function ResumeDialog(props: {
         type='number'
         value={newClass}
         onChange={setNewClass}
+      />
+    </FormDialog>
+  );
+}
+
+interface StopPreview {
+  readonly trangThai: string;
+  readonly soBuoiConLai: number;
+  readonly soBuoiCho: number;
+  readonly soBuoiMat: number;
+  readonly conNo: number;
+  readonly coTheBaoLuu: boolean;
+}
+
+/**
+ * Stopping for good (L4-2): the preview of what would be lost and the debt that stays, then one of two choices (freeze
+ * the sessions, or stop with no refund) and the reason. No money moves either way.
+ */
+function StopDialog(props: {
+  readonly studentId: string;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const { result } = useRequest<StopPreview>('/nghiHan/xemTruoc', {
+    hocVienId: Number(props.studentId),
+  });
+  const preview = result.state === 'ready' ? result.data : undefined;
+  const [choice, setChoice] = useState<string>('khong_hoan');
+  const [reason, setReason] = useState<string>(LY_DO_NGHI[0]);
+  const [deadline, setDeadline] = useState('');
+  const canFreeze = preview?.coTheBaoLuu ?? false;
+  const freezing = canFreeze && choice === 'bao_luu';
+  return (
+    <FormDialog
+      open
+      title={t('edu.nghiHan.title')}
+      description={t('edu.nghiHan.hint')}
+      submitLabel={t('edu.nghiHan.confirm')}
+      onClose={props.onClose}
+      onSubmit={async () => {
+        await post(api, '/nghiHan/xacNhan', {
+          hocVienId: Number(props.studentId),
+          lua: freezing ? 'bao_luu' : 'khong_hoan',
+          lyDo: reason,
+          ...(freezing ? { hanCuoi: deadline } : {}),
+        });
+        props.onSaved();
+      }}
+    >
+      {preview ? (
+        <div className='flex flex-col gap-1 rounded-md border p-3 text-sm'>
+          <p>
+            {t('edu.nghiHan.lost', {
+              count: preview.soBuoiMat,
+              left: preview.soBuoiConLai,
+              waiting: preview.soBuoiCho,
+            })}
+          </p>
+          <p>{t('edu.nghiHan.noRefund')}</p>
+          {preview.conNo > 0 ? (
+            <p>
+              {t('edu.nghiHan.debt', { amount: formatMoney(preview.conNo) })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {canFreeze ? (
+        <SelectField
+          id='nh-lua'
+          label={t('edu.nghiHan.choice')}
+          value={choice}
+          required
+          onChange={setChoice}
+          options={[
+            { value: 'khong_hoan', label: t('edu.nghiHan.choices.khong_hoan') },
+            { value: 'bao_luu', label: t('edu.nghiHan.choices.bao_luu') },
+          ]}
+        />
+      ) : null}
+      {freezing ? (
+        <TextField
+          id='nh-han-cuoi'
+          label={t('edu.baoLuu.deadline')}
+          type='date'
+          value={deadline}
+          required
+          onChange={setDeadline}
+        />
+      ) : null}
+      <SelectField
+        id='nh-ly-do'
+        label={t('edu.lyDoNghi.label')}
+        value={reason}
+        required
+        onChange={setReason}
+        options={LY_DO_NGHI.map((key) => ({
+          value: key,
+          label: t(`edu.lyDoNghi.${key}`),
+        }))}
       />
     </FormDialog>
   );
