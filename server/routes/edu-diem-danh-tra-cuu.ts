@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { coachIds } from '../edu/coach.js';
 import { anyOfNode, anyOfText, inRanges } from '../edu/filters.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, PAGE } from '../edu/read-all.js';
@@ -33,6 +34,7 @@ import { ATTENDANCE_STATUSES } from '../edu/so-du.js';
 import {
   eduError,
   needs,
+  optionalPolicy,
   policiesOf,
   policyOf,
   type EduEnv,
@@ -118,7 +120,11 @@ export default [
     const database = app.container.resolve(databaseManagerToken);
     const router = new Hono<EduEnv>();
 
-    for (const path of ['/diemDanh/traCuu', '/diemDanh/giaoVien']) {
+    for (const path of [
+      '/diemDanh/traCuu',
+      '/diemDanh/giaoVien',
+      '/diemDanh/nhatKy',
+    ]) {
       router.use(
         path,
         auth.required(),
@@ -460,6 +466,7 @@ export default [
         'listAttendanceTeachers',
       ),
       needs('edu.diemDanh', 'view'),
+      apiValidator('query', z.object({ ungVien: z.enum(['1']).optional() })),
       async (c) => {
         const classes = await visibleClasses(c, {});
         const ids = [
@@ -469,11 +476,81 @@ export default [
               .filter(Boolean),
           ),
         ];
-        const names = await staffNames(ids);
+        // `?ungVien=1`: the choices for "change the teacher of a session", every coach, only for a person who holds
+        // that action (D3-01a). Otherwise the list is the teachers of the classes the caller sees.
+        if (
+          c.req.valid('query').ungVien === '1' &&
+          (await optionalPolicy(
+            c,
+            'edu.buoiHoc',
+            'assignTeacher',
+            'eduBuoiHoc',
+          ))
+        ) {
+          ids.push(...(await coachIds(database)));
+        }
+        const names = await staffNames([...new Set(ids)]);
+        const listed = [...new Set(ids)];
         return c.json({
-          data: ids
+          data: listed
             .map((id) => ({ id, ten: names.get(id) ?? '' }))
             .sort((a, b) => a.ten.localeCompare(b.ten, 'vi')),
+        });
+      },
+    );
+
+    // The corrections made to the register of one session, newest first, for the rows the caller may see.
+    router.post(
+      '/diemDanh/nhatKy',
+      declare(
+        'History of attendance corrections of a session',
+        'attendanceLog',
+      ),
+      needs('edu.diemDanh', 'view'),
+      apiValidator('json', z.object({ buoiHocId: Id })),
+      async (c) => {
+        const { buoiHocId } = c.req.valid('json');
+        const attendance = reader('eduDiemDanh', policyOf(c, 'eduDiemDanh'));
+        const visible = await readAll(
+          attendance,
+          buildFilter((f) => f.number('buoiHocId').eq(buoiHocId)),
+          MAX_SESSIONS,
+        );
+        if (visible.length === 0) return c.json({ data: [] });
+        const rows = await database
+          .connection()
+          .query.selectFrom('eduDiemDanhNhatKy')
+          .select([
+            'id',
+            'hocVienId',
+            'trangThaiCu',
+            'trangThaiMoi',
+            'daLamBtvnCu',
+            'daLamBtvnMoi',
+            'nhanXetCu',
+            'nhanXetMoi',
+            'nguoiSuaId',
+            'luc',
+          ])
+          .where(
+            'diemDanhId',
+            'in',
+            visible.map((row) => num(row.id)),
+          )
+          .orderBy('id', 'desc')
+          .execute();
+        const names = await staffNames(
+          rows.map((row) => asText(row.nguoiSuaId)),
+        );
+        return c.json({
+          data: rows.map((row) => ({
+            ...row,
+            id: num(row.id),
+            hocVienId: num(row.hocVienId),
+            daLamBtvnCu: Boolean(row.daLamBtvnCu),
+            daLamBtvnMoi: Boolean(row.daLamBtvnMoi),
+            nguoiSua: names.get(asText(row.nguoiSuaId)) ?? null,
+          })),
         });
       },
     );

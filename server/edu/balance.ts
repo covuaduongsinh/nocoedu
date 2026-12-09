@@ -8,9 +8,11 @@ import { eduError } from '../routes/edu-support.js';
 import {
   asBoolean,
   sessionsToDeduct,
+  todayVn,
   unexcusedAbsenceDeductsOn,
   type AttendanceStatus,
 } from './so-du.js';
+import { isHoliday } from './ngay-nghi.js';
 
 /**
  * The only code that changes `eduHocVien.soBuoiConLai`. Every route that moves a balance (attendance, selling a package,
@@ -139,9 +141,42 @@ export async function lockSessionRule(
 ): Promise<{ excusedDeducts: boolean; unexcusedDeducts: boolean }> {
   const stored = await connection.query
     .selectFrom('eduBuoiHoc')
-    .select(['ngay', 'truVangCoPhep', 'truVangKhongPhep'])
+    .select(['ngay', 'loai', 'trangThai', 'truVangCoPhep', 'truVangKhongPhep'])
     .where('id', '=', buoiHocId)
     .executeTakeFirstOrThrow();
+  // Every register save passes here first, so a session that has not happened yet never moves a balance.
+  if (String(stored.ngay).slice(0, 10) > todayVn()) {
+    throw eduError(
+      'INVALID_ARGUMENT',
+      'EDU_SESSION_IN_FUTURE',
+      'Attendance cannot be taken before the day of the session.',
+    );
+  }
+  if (stored.trangThai === 'hoan' || stored.trangThai === 'huy') {
+    throw eduError(
+      'FAILED_PRECONDITION',
+      'EDU_SESSION_CALLED_OFF',
+      'This session was postponed or cancelled; it takes no attendance.',
+    );
+  }
+  // A write that changes nothing locks the row, so calling the session off cannot slip in during this save.
+  const held = await connection.query
+    .updateTable('eduBuoiHoc')
+    .set({ loai: stored.loai })
+    .where('id', '=', buoiHocId)
+    .where('trangThai', '=', stored.trangThai)
+    .execute();
+  if (held.updatedCount !== 1) throw conflict();
+  // Read after the lock: a holiday saved at the same moment holds this row until it commits.
+  if (
+    await isHoliday(connection.query, String(stored.ngay).slice(0, 10), coSoId)
+  ) {
+    throw eduError(
+      'FAILED_PRECONDITION',
+      'EDU_SESSION_ON_HOLIDAY',
+      'This day is a holiday; its sessions take no attendance.',
+    );
+  }
   const unset = (value: unknown): boolean =>
     value === null || value === undefined;
   // The branch is read only when one of the two rules is still to be fixed.
@@ -182,6 +217,45 @@ export async function lockSessionRule(
     unexcusedDeducts = asBoolean(stored.truVangKhongPhep);
   }
   return { excusedDeducts, unexcusedDeducts };
+}
+
+/** Writes one history row when a save changes the status, homework flag or note of an existing attendance row. */
+async function logCorrection(
+  connection: DatabaseConnection,
+  entry: {
+    buoiHocId: number;
+    hocVienId: number;
+    trangThai: AttendanceStatus;
+    daLamBtvn: boolean;
+  },
+  before: Record<string, unknown>,
+  note: string | null,
+  userId: string,
+): Promise<void> {
+  const homeworkBefore = asBoolean(before.daLamBtvn);
+  const noteBefore = (before.nhanXet as string | null | undefined) || null;
+  if (
+    before.trangThai === entry.trangThai &&
+    homeworkBefore === entry.daLamBtvn &&
+    noteBefore === (note || null)
+  )
+    return;
+  await connection.query
+    .insertInto('eduDiemDanhNhatKy')
+    .values({
+      diemDanhId: Number(before.id),
+      buoiHocId: entry.buoiHocId,
+      hocVienId: entry.hocVienId,
+      trangThaiCu: String(before.trangThai),
+      trangThaiMoi: entry.trangThai,
+      daLamBtvnCu: homeworkBefore,
+      daLamBtvnMoi: entry.daLamBtvn,
+      nhanXetCu: noteBefore,
+      nhanXetMoi: note || null,
+      nguoiSuaId: userId,
+      luc: new Date().toISOString(),
+    })
+    .execute();
 }
 
 /**
@@ -230,6 +304,10 @@ export async function saveAttendanceRow(
           rule.excusedDeducts,
           rule.unexcusedDeducts,
         );
+  const note =
+    entry.keepNote && !entry.nhanXet
+      ? ((existing?.nhanXet as string | null | undefined) ?? null)
+      : (entry.nhanXet ?? null);
   let diemDanhId: number;
   let alreadyDeducted: number;
   if (existing) {
@@ -241,10 +319,7 @@ export async function saveAttendanceRow(
       .set({
         trangThai: entry.trangThai,
         daLamBtvn: entry.daLamBtvn,
-        nhanXet:
-          entry.keepNote && !entry.nhanXet
-            ? (existing.nhanXet ?? null)
-            : (entry.nhanXet ?? null),
+        nhanXet: note,
         soBuoiDaTru: target,
         nguoiDiemDanhId: userId,
       })
@@ -252,6 +327,7 @@ export async function saveAttendanceRow(
       .where('soBuoiDaTru', '=', alreadyDeducted)
       .execute();
     if (updated.updatedCount !== 1) throw conflict();
+    await logCorrection(connection, entry, existing, note, userId);
   } else {
     alreadyDeducted = 0;
     try {

@@ -5,6 +5,7 @@ import {
   BookOpen,
   Building2,
   CalendarCheck,
+  CalendarOff,
   ClipboardCheck,
   ClipboardList,
   GraduationCap,
@@ -149,6 +150,18 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       3,
       () => import('./pages/edu/tuyen-sinh.js'),
     ),
+    {
+      // Opens with the page grant of the attendance page: whoever takes a register may see when the center is closed.
+      auth: 'required' as const,
+      authz: {
+        resource: { type: 'page' as const, id: 'edu.diemDanh' },
+        action: 'access',
+      },
+      componentLoader: () => import('./pages/edu/lich-nghi.js'),
+      name: 'edu-lich-nghi',
+      navigation: { title: 'edu.nav.lichNghi', icon: CalendarOff, order: 4 },
+      path: '/lich-nghi',
+    },
   ]),
   eduGroup('nhomHocVien', 20, [
     ...eduPage(

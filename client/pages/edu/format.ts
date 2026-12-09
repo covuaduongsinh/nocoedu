@@ -43,3 +43,13 @@ export function formatDayVn(day: string): string {
 export function formatTime(value: unknown): string {
   return typeof value === 'string' ? value.slice(0, 5) : '';
 }
+
+/**
+ * Postponing or cancelling a session and the holiday calendar open on this day (mirrors `SCHEDULE_CHANGES_OPEN_FROM`
+ * of `server/edu/ngay-nghi.ts`, which the server enforces). Tests move it with `VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM`.
+ */
+export function scheduleChangesOpen(today: string): boolean {
+  const configured = (import.meta.env as Record<string, string | undefined>)
+    .VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM;
+  return today >= (configured || '2027-01-01');
+}
