@@ -148,6 +148,42 @@ export async function balancesOf(
   return result;
 }
 
+/**
+ * Locks a fund row for the rest of the transaction and returns it, so that two entries on the same fund are checked
+ * against its balance one after the other (a write to the row takes the lock on PostgreSQL; SQLite has one writer).
+ */
+export async function lockFund(
+  query: Query,
+  id: number,
+): Promise<Fund | undefined> {
+  const row = await query
+    .selectFrom('eduQuy')
+    .selectAll()
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (!row) return undefined;
+  const fund = fundOf(row);
+  await query
+    .updateTable('eduQuy')
+    .set({ trangThai: fund.trangThai })
+    .where('id', '=', id)
+    .execute();
+  return fund;
+}
+
+/** The balance of one fund now. */
+export async function balanceOf(query: Query, fund: Fund): Promise<number> {
+  return (await balancesOf(query, [fund])).get(fund.id) ?? fund.soDuDau;
+}
+
+/** Categories a person may pick for an entry of a kind: a receipt of tuition comes only from a payment. */
+export const MANUAL_CATEGORIES: Readonly<Record<EntryKind, readonly string[]>> =
+  {
+    thu: ['sach', 'thu_khac'],
+    chi: CATEGORIES.chi,
+    chuyen: CATEGORIES.chuyen,
+  };
+
 // --- The voucher counter ----------------------------------------------------------------------------------------
 
 /**

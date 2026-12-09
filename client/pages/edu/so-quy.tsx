@@ -4,6 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Landmark, Plus, ReceiptText } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
+import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 
@@ -13,6 +14,7 @@ import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { PAGE_SIZE, post, text, todayVn, useRequest, useRows } from './kit.js';
 import type { Loaded, Row } from './kit.js';
 import { ListPage } from './list-page.js';
+import { CancelDialog, EntryDialog } from './so-quy-thu-chi.js';
 import { useUrlState } from './url-state.js';
 
 /** The first day of the ledger (`server/edu/so-quy.ts`): nothing earlier is recorded in it. */
@@ -55,7 +57,16 @@ export default function SoQuyPage(): ReactElement {
     resource: { type: 'composite', id: 'edu.soQuy' },
     action: 'manage',
   });
+  const { can: canVoid } = useCan({
+    resource: { type: 'composite', id: 'edu.soQuy' },
+    action: 'void',
+  });
   const [creating, setCreating] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [cancelling, setCancelling] = useState<{
+    id: number;
+    soChungTu: string;
+  }>();
   const [backfilling, setBackfilling] = useState(false);
   const funds = useRequest<FundList>('/soQuy/quy/danhSach', {});
   const entries = useRequest<EntryList>('/soQuy/danhSach', {
@@ -140,9 +151,21 @@ export default function SoQuyPage(): ReactElement {
                 <ReceiptText className='h-4 w-4' />
                 <span>{t('edu.soQuy.backfill.button')}</span>
               </Button>
-              <Button onClick={() => setCreating(true)} className='gap-1.5'>
-                <Plus className='h-4 w-4' />
+              <Button
+                variant='outline'
+                onClick={() => setCreating(true)}
+                className='gap-1.5'
+              >
+                <Landmark className='h-4 w-4' />
                 <span>{t('edu.soQuy.newFund')}</span>
+              </Button>
+              <Button
+                onClick={() => setRecording(true)}
+                disabled={fundRows.length === 0}
+                className='gap-1.5'
+              >
+                <Plus className='h-4 w-4' />
+                <span>{t('edu.soQuy.entry.button')}</span>
               </Button>
             </div>
           ) : null
@@ -204,9 +227,48 @@ export default function SoQuyPage(): ReactElement {
             ),
           },
         ]}
+        rowActions={(row) =>
+          canVoid && row.trangThai === 'da_ghi' ? (
+            <RowActions
+              label={t('edu.soQuy.cancel.rowActions', {
+                number: text(row.soChungTu),
+              })}
+              actions={[
+                {
+                  key: 'cancel',
+                  label: t('edu.soQuy.cancel.action'),
+                  destructive: true,
+                  onClick: () =>
+                    setCancelling({
+                      id: row.id,
+                      soChungTu: text(row.soChungTu),
+                    }),
+                },
+              ]}
+            />
+          ) : row.trangThai === 'da_huy' ? (
+            <span className='text-xs text-muted-foreground'>
+              {t('edu.soQuy.cancelled', { reason: text(row.lyDoHuy) })}
+            </span>
+          ) : null
+        }
       />
       {creating ? (
         <FundDialog onClose={() => setCreating(false)} onSaved={reload} />
+      ) : null}
+      {recording ? (
+        <EntryDialog
+          funds={fundRows}
+          onClose={() => setRecording(false)}
+          onSaved={reload}
+        />
+      ) : null}
+      {cancelling ? (
+        <CancelDialog
+          entry={cancelling}
+          onClose={() => setCancelling(undefined)}
+          onSaved={reload}
+        />
       ) : null}
       {backfilling ? (
         <BackfillDialog onClose={() => setBackfilling(false)} onDone={reload} />
