@@ -23,6 +23,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduSoQuy',
   'eduBoDem',
   'eduKhoaThang',
+  // The instalments of a package (L3-3a): money, read only through the package routes.
+  'eduDotThu',
 ] as const;
 
 /** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */
