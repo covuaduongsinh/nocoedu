@@ -168,6 +168,12 @@ export default [
         const input = c.req.valid('json');
         const userId = currentUserId(c);
         const key = idempotencyKey(c.req.header('idempotency-key'));
+        const studentPolicy = await requiredPolicy(
+          c,
+          'edu.hocVien',
+          'view',
+          'eduHocVien',
+        );
         const policy = policyOf(c, 'eduBaoLuu');
         const result = await executeIdempotentMutation<{
           id: number;
@@ -189,12 +195,6 @@ export default [
             if (!seen) throw notFound();
           },
           execute: async (transaction) => {
-            const studentPolicy = await requiredPolicy(
-              c,
-              'edu.hocVien',
-              'view',
-              'eduHocVien',
-            );
             const student = await transaction
               .repository('eduHocVien')
               .withPolicy(studentPolicy)

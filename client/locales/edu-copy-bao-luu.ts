@@ -68,7 +68,7 @@ export const EDU_BAO_LUU_ROWS: readonly Row[] = [
   ['baoLuu.range', 'Thời gian', 'Period', '期间'],
   ['baoLuu.frozen', 'Số buổi đóng băng', 'Sessions frozen', '冻结课时'],
   ['baoLuu.lost', 'Số buổi mất', 'Sessions lost', '已失效课时'],
-  ['baoLuu.status', 'Trạng thái', 'Status', '状态'],
+  ['baoLuu.statusHeader', 'Trạng thái', 'Status', '状态'],
   ['baoLuu.status.dang_bao_luu', 'Đang bảo lưu', 'Frozen', '保留中'],
   ['baoLuu.status.quaHan', 'Quá hạn', 'Past deadline', '已逾期'],
   ['baoLuu.status.da_hoc_lai', 'Đã học lại', 'Back in class', '已复课'],

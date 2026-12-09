@@ -712,6 +712,13 @@ export const FIELDS = {
       'ngayNhac',
       'ghiChu',
       'ngayTao',
+      // Where it came from (D2-03a). Read only: the intake gate writes them, and the consent is not shown.
+      'nguon',
+      'utmSource',
+      'utmMedium',
+      'utmCampaign',
+      'utmContent',
+      'trangDich',
     ],
     write: [
       'hoTen',

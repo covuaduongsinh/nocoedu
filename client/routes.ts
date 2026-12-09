@@ -379,6 +379,16 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     name: 'device',
     path: '/device',
   },
+  {
+    // The public registration page (D2-03b): anyone with the link, signed in or not. `authz: 'skip'` is deliberate:
+    // there is no page grant for a visitor. The page is closed unless the server says it is open (`EDU_INTAKE_PUBLIC_PAGE`)
+    // and the server route has its own limits; the page asks for a parent's name and phone only.
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/dang-ky.js'),
+    name: 'dang-ky',
+    path: '/dang-ky',
+  },
 ]);
 
 // The System settings shell shows only the modules a viewer may open. The Users and Authorization plugins contribute

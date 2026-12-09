@@ -200,6 +200,15 @@ test('a freeze keeps the debt, counts the sessions that wait, sets the student t
     (await withKey(hlvA.session, MAKE, { ...body, hocVienId: ids.hocVienB }))
       .status,
   ).toBe(403);
+  // The manager cannot freeze a student of another branch (the student is not in their scope).
+  expect(
+    (
+      await withKey(managerA.session, MAKE, {
+        ...body,
+        hocVienId: ids.hocVienB,
+      })
+    ).status,
+  ).toBe(404);
 });
 
 test('six months are counted from the latest payment, add up over several freezes, and a new payment starts them again', async ({
@@ -343,10 +352,10 @@ test('resuming goes back to the old class or to one of the same branch, once, an
   testApp,
   connection,
 }) => {
-  const { admin, ids } = await setup(testApp, connection);
+  const { admin, managerA, ids } = await setup(testApp, connection);
   const made = (
     await json(
-      await withKey(admin, MAKE, {
+      await withKey(managerA.session, MAKE, {
         hocVienId: ids.hocVienA,
         hanCuoi: addDays(todayVn(), 30),
         lyDo: 'lich_hoc',
