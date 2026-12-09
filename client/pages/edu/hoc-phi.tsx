@@ -16,6 +16,7 @@ import {
   History,
   QrCode,
   Search,
+  Send,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Button, buttonVariants } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
 import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
 import {
   Dialog,
@@ -68,6 +70,11 @@ import { FilterSelect } from './filter-select.js';
 import { FormDialog, TextField } from './form-parts.js';
 import { formatDay, formatDayVn, formatMoney } from './format.js';
 import { GenericImportDialog } from './generic-import-dialog.js';
+import {
+  BulkNoticeDialog,
+  MAX_BULK_NOTICES,
+  type BulkStudent,
+} from './phieu-bao-hang-loat.js';
 import {
   PAGE_SIZE,
   post,
@@ -1088,6 +1095,12 @@ function NeedToPay(props: {
       filtered: views.tableProps.filtered,
       reloadKey: props.reloadKey,
     });
+  // Notices for many students at once (D1-11): who collects tuition selects rows of this page.
+  const { can: canMark } = useCan({
+    resource: { type: 'composite', id: 'edu.thanhToan' },
+    action: 'manage',
+  });
+  const [bulk, setBulk] = useState<readonly BulkStudent[] | null>(null);
   const marksSent = summary?.coBaoPhuHuynh === 1;
   // Adjusted during render: the column set follows the latest answer.
   if (summary && marksSent !== seesTold) setSeesTold(marksSent);
@@ -1096,6 +1109,36 @@ function NeedToPay(props: {
     (title: string): ColumnDef<Row>['header'] =>
     ({ column }) => <DataTableColumnHeader column={column} title={title} />;
   const columns: ColumnDef<Row>[] = [
+    ...(canMark
+      ? [
+          {
+            id: 'select',
+            enableSorting: false,
+            enableHiding: false,
+            header: ({ table }) => (
+              <Checkbox
+                aria-label={t('edu.phieuBao.bulk.selectPage')}
+                checked={table.getIsAllPageRowsSelected()}
+                indeterminate={table.getIsSomePageRowsSelected()}
+                onCheckedChange={(checked) =>
+                  table.toggleAllPageRowsSelected(checked === true)
+                }
+              />
+            ),
+            cell: ({ row }) => (
+              <Checkbox
+                aria-label={t('edu.phieuBao.bulk.select', {
+                  name: text(row.original.hoTen),
+                })}
+                checked={row.getIsSelected()}
+                onCheckedChange={(checked) =>
+                  row.toggleSelected(checked === true)
+                }
+              />
+            ),
+          } satisfies ColumnDef<Row>,
+        ]
+      : []),
     {
       id: 'ma',
       accessorKey: 'ma',
@@ -1217,6 +1260,27 @@ function NeedToPay(props: {
           views.tableProps.views.nameOf(col.id)
         }
         showSelectedCount={false}
+        toolbar={(table) => {
+          const selected = table.getSelectedRowModel().rows.map((row) => ({
+            id: Number(row.original.id),
+            hoTen: text(row.original.hoTen),
+          }));
+          return canMark && selected.length > 0 ? (
+            <Button
+              size='sm'
+              disabled={selected.length > MAX_BULK_NOTICES}
+              title={
+                selected.length > MAX_BULK_NOTICES
+                  ? t('edu.phieuBao.bulk.tooMany', { max: MAX_BULK_NOTICES })
+                  : undefined
+              }
+              onClick={() => setBulk(selected)}
+            >
+              <Send className='h-3 w-3' />
+              {t('edu.phieuBao.bulk.button', { count: selected.length })}
+            </Button>
+          ) : null;
+        }}
         emptyMessage={
           props.told === ''
             ? t('edu.hocPhi.canThuEmpty')
@@ -1224,6 +1288,13 @@ function NeedToPay(props: {
         }
         {...views.tableProps}
       />
+      {bulk ? (
+        <BulkNoticeDialog
+          students={bulk}
+          onClose={() => setBulk(null)}
+          onChanged={reload}
+        />
+      ) : null}
     </div>
   );
 }
