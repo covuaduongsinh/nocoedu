@@ -399,7 +399,8 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_BANG_GIA_ROWS,
     ...EDU_THANH_TOAN_HUY_ROWS,
     ...EDU_THU_DOT_ROWS,
-    ...EDU_CONG_NO_ROWS,    ...EDU_GOI_40_ROWS,
+    ...EDU_CONG_NO_ROWS,
+    ...EDU_GOI_40_ROWS,
     ...EDU_KHOA_TICH_HOP_ROWS,
     ...EDU_MCP_SERVER_ROWS,
   ]) {
