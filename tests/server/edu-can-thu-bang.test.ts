@@ -69,11 +69,21 @@ test('the "need to pay" table keeps the students of /soDu/canhBao and adds serve
   const all = await read('');
   expect(all.data.map((row) => row.id)).toEqual([ids.hocVienB, ids.hocVienA]);
   expect(Object.keys(all.data[0]!).sort()).toEqual(
-    ['daBao', 'hoTen', 'id', 'lopId', 'ma', 'soBuoiConLai'].sort(),
+    [
+      'daBao',
+      'hoTen',
+      'id',
+      'lopId',
+      'ma',
+      'ngayHetBuoi',
+      'soBuoiConLai',
+      'trangThaiDuBao',
+    ].sort(),
   );
   expect(all.meta.summary).toEqual({
     nguong: expect.any(Number),
     coBaoPhuHuynh: 1,
+    coLichNghi: 0,
   });
 
   const paged = await read('page=2&pageSize=1&orderBy=ma');
