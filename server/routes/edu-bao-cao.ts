@@ -172,11 +172,33 @@ export default [
           gioKetThuc: asText(s.gioKetThuc),
           daDiemDanh: s.trangThai === 'da_diem_danh',
         });
+        // A holiday session keeps its stored status, so it is left out here rather than waiting forever.
+        const { query } = database.connection();
+        const holidays = await query
+          .selectFrom('eduNgayNghi')
+          .select(['tuNgay', 'denNgay', 'coSoId'])
+          .where('trangThai', '=', 'hieu_luc')
+          .execute();
+        const lopBranches = await query
+          .selectFrom('eduLop')
+          .select(['id', 'coSoId'])
+          .execute();
+        const branchOf = new Map(
+          lopBranches.map((row) => [Number(row.id), Number(row.coSoId)]),
+        );
+        const closed = (s: (typeof pending)[number]): boolean =>
+          holidays.some(
+            (h) =>
+              asText(h.tuNgay) <= asText(s.ngay) &&
+              asText(s.ngay) <= asText(h.denNgay) &&
+              (h.coSoId === null ||
+                Number(h.coSoId) === branchOf.get(Number(s.lopId))),
+          );
         return c.json({
           data: {
             homNay: sessions.map(view),
             chuaDiemDanh: pending
-              .filter((s) => asText(s.ngay) <= today)
+              .filter((s) => asText(s.ngay) <= today && !closed(s))
               .sort((a, b) => asText(b.ngay).localeCompare(asText(a.ngay)))
               .slice(0, 50)
               .map(view),

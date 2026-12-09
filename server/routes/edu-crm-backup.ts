@@ -74,6 +74,8 @@ export const BACKUP_TABLES = [
   'eduDongY',
   'eduBuoiHoc',
   'eduDiemDanh',
+  'eduDiemDanhNhatKy',
+  'eduNgayNghi',
   'eduGoiHoc',
   'eduThanhToan',
   'eduSoDuNhatKy',
@@ -112,11 +114,20 @@ export const BACKUP_EXCLUDED_TABLES = {
 
 /**
  * Version written into a snapshot. 1.0 files (15 tables), 2.0 files (21 tables, before the groups of GĐ 3), 2.1
- * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5) and 2.3 files (before the marks of
- * the tuition notice) are still accepted by a restore: a table the file does not hold stays as it is.
+ * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
+ * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.4';
-const SUPPORTED_VERSIONS = ['1.0', '2.0', '2.1', '2.2', '2.3', '2.4'];
+export const BACKUP_VERSION = '2.6';
+const SUPPORTED_VERSIONS = [
+  '1.0',
+  '2.0',
+  '2.1',
+  '2.2',
+  '2.3',
+  '2.4',
+  '2.5',
+  '2.6',
+];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;
 

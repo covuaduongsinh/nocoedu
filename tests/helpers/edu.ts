@@ -6,6 +6,9 @@ import { createAppTest } from '@nocobase/app-testing/server';
 
 import { createStandaloneServer } from '../../server/standalone.js';
 
+// Postponing and holidays open on 2027-01-01 in production; tests run them today.
+process.env.EDU_SCHEDULE_CHANGES_OPEN_FROM ??= '2000-01-01';
+
 export const test = createAppTest({
   createServer: createStandaloneServer,
   connections: ['main'],
@@ -109,6 +112,7 @@ export async function seedSchool(
   for (const table of [
     // The marks of the tuition notice point at students and packages.
     'eduPhieuBao',
+    'eduNgayNghi',
     // The tests of a level (GĐ 5) point at students, skills and the class, so they go before everything they point at.
     'eduKetQuaKiemTra',
     'eduBaiKiemTraKyNang',

@@ -41,7 +41,7 @@ import {
 
 import { Field, FormDialog, SelectField, TextField } from '../form-parts.js';
 import { GenericImportDialog } from '../generic-import-dialog.js';
-import { balanceBand, formatTime } from '../format.js';
+import { balanceBand, formatTime, scheduleChangesOpen } from '../format.js';
 import { Pager } from '../list-page.js';
 import { SessionSkills } from '../kien-thuc/session-skills.js';
 import { groupBlocks, useClassGroups } from '../nhom.js';
@@ -57,6 +57,8 @@ import {
 } from '../kit.js';
 import { saveCsvStream } from '../download.js';
 import { addDays, daysIn, periodOf } from './periods.js';
+import { sessionLock, useHolidays } from './session-lock.js';
+import { CallOffDialog } from './session-off.js';
 
 const STATUSES = [
   'co_mat',
@@ -98,7 +100,7 @@ const EMPTY_CONTENT: Content = {
 const QUICK_TAGS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 type TimeFilter = 'today' | 'yesterday' | 'this_week' | 'all';
-type StatusFilter = 'all' | 'chua_diem_danh' | 'da_diem_danh';
+type StatusFilter = 'all' | 'chua_diem_danh' | 'da_diem_danh' | 'hoan' | 'huy';
 
 type Loading<T> =
   | { readonly state: 'loading' }
@@ -190,10 +192,16 @@ export function DiemDanhTab({
   const [params, setParams] = useSearchParams();
   const classes = useRows('lop').loaded;
 
-  const { can: canRecord } = useCan({
+  const { can: mayRecord } = useCan({
     resource: { type: 'composite', id: 'edu.diemDanh' },
     action: 'record',
   });
+  const { can: canCallOff } = useCan({
+    resource: { type: 'composite', id: 'edu.buoiHoc' },
+    action: 'nghi',
+  });
+  const holidays = useHolidays();
+  const [callingOff, setCallingOff] = useState(false);
   const { can: canGenerate } = useCan({
     resource: { type: 'composite', id: 'edu.buoiHoc' },
     action: 'manage',
@@ -252,6 +260,9 @@ export function DiemDanhTab({
     ...(filterLop !== 'all' ? { lopId: Number(filterLop) } : {}),
     ...(filterStatus === 'da_diem_danh' ? { trangThai: 'da_diem_danh' } : {}),
     ...(filterStatus === 'chua_diem_danh' ? { trangThai: 'du_kien' } : {}),
+    ...(filterStatus === 'hoan' || filterStatus === 'huy'
+      ? { trangThai: filterStatus }
+      : {}),
     ...(timeFilter === 'today' ? { ngay: todayStr } : {}),
     ...(timeFilter === 'yesterday' ? { ngay: addDays(todayStr, -1) } : {}),
   };
@@ -275,6 +286,22 @@ export function DiemDanhTab({
     sessionState.state === 'ready' && sessionState.value
       ? sessionState.value
       : undefined;
+  const lockOf = (row: Row) =>
+    sessionLock(
+      row,
+      classRows.find((item) => item.id === row.lopId)?.coSoId,
+      holidays,
+      todayStr,
+    );
+  const lock = session ? lockOf(session) : null;
+  const canRecord = mayRecord && !lock;
+  // A called-off or holiday session says so instead of "marked / not marked".
+  const offLabel = (row: Row): string | undefined => {
+    const kind = lockOf(row)?.kind;
+    return kind && kind !== 'future'
+      ? t(`edu.diemDanh.off.status.${kind}`)
+      : undefined;
+  };
   const rosterState = useRoster(session ? Number(session.lopId) : 0);
   const roster: Row[] = rosterState.state === 'ready' ? rosterState.value : [];
   // The class is taught in blocks by group: one header per group that has students, the unsorted ones last. A class
@@ -585,9 +612,10 @@ export function DiemDanhTab({
                           {className(row.lopId)}
                         </span>
                         <StatusBadge tone={isDone ? 'success' : 'warning'}>
-                          {isDone
-                            ? t('edu.diemDanh.take.marked')
-                            : t('edu.diemDanh.take.notMarked')}
+                          {offLabel(row) ??
+                            (isDone
+                              ? t('edu.diemDanh.take.marked')
+                              : t('edu.diemDanh.take.notMarked'))}
                         </StatusBadge>
                       </div>
                       <div className='mt-2 flex items-center justify-between text-xs text-muted-foreground'>
@@ -630,9 +658,10 @@ export function DiemDanhTab({
                           : 'warning'
                       }
                     >
-                      {session.trangThai === 'da_diem_danh'
-                        ? t('edu.diemDanh.take.registerSaved')
-                        : t('edu.diemDanh.take.registerUnsaved')}
+                      {offLabel(session) ??
+                        (session.trangThai === 'da_diem_danh'
+                          ? t('edu.diemDanh.take.registerSaved')
+                          : t('edu.diemDanh.take.registerUnsaved'))}
                     </StatusBadge>
                   </div>
                   <p className='mt-0.5 text-xs text-muted-foreground'>
@@ -644,6 +673,20 @@ export function DiemDanhTab({
                   </p>
                 </div>
               </div>
+              {canCallOff &&
+              scheduleChangesOpen(todayStr) &&
+              (session.trangThai === 'du_kien' ||
+                session.trangThai === 'hoan') &&
+              lock?.kind !== 'nghi_le' ? (
+                <Button
+                  variant='outline'
+                  size='sm'
+                  className='ml-auto text-xs'
+                  onClick={() => setCallingOff(true)}
+                >
+                  {t('edu.diemDanh.off.button')}
+                </Button>
+              ) : null}
               <Button
                 variant='outline'
                 size='sm'
@@ -743,6 +786,12 @@ export function DiemDanhTab({
                     <option value='da_diem_danh'>
                       {t('edu.diemDanh.take.marked')}
                     </option>
+                    <option value='hoan'>
+                      {t('edu.diemDanh.off.status.hoan')}
+                    </option>
+                    <option value='huy'>
+                      {t('edu.diemDanh.off.status.huy')}
+                    </option>
                   </select>
                 </div>
 
@@ -808,9 +857,10 @@ export function DiemDanhTab({
                               {className(row.lopId)}
                             </span>
                             <StatusBadge tone={isDone ? 'success' : 'warning'}>
-                              {isDone
-                                ? t('edu.diemDanh.take.savedShort')
-                                : t('edu.diemDanh.take.unsavedShort')}
+                              {offLabel(row) ??
+                                (isDone
+                                  ? t('edu.diemDanh.take.savedShort')
+                                  : t('edu.diemDanh.take.unsavedShort'))}
                             </StatusBadge>
                           </div>
                           <div className='mt-1 flex items-center justify-between text-xs text-muted-foreground'>
@@ -832,6 +882,33 @@ export function DiemDanhTab({
               </div>
             </div>
           )}
+
+          {lock ? (
+            <p
+              role='status'
+              className='rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm'
+            >
+              {lock.kind === 'future'
+                ? t('edu.diemDanh.off.future')
+                : t(`edu.diemDanh.off.banner.${lock.kind}`, {
+                    reason: lock.reason,
+                  })}
+            </p>
+          ) : null}
+
+          {callingOff && session ? (
+            <CallOffDialog
+              sessionId={session.id}
+              title={t('edu.diemDanh.off.title', {
+                name: className(session.lopId),
+                time: timeOf(session),
+                date: text(session.ngay),
+              })}
+              students={roster.length}
+              onClose={() => setCallingOff(false)}
+              onDone={reloadSessions}
+            />
+          ) : null}
 
           {/* 3. Bảng điểm danh */}
           {session ? (
