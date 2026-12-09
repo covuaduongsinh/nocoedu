@@ -858,6 +858,16 @@ export const buoiHoc = defineCompositeResource('edu.buoiHoc', (r) =>
             .create([...FIELDS.buoiHoc.write, 'buoiBuChoId'])
             .update(['trangThai', 'lyDoNghi', 'nguoiNghiId', 'nghiLuc']),
         ),
+    )
+    .action('assignTeacher', (a) =>
+      a
+        .title('Đổi giáo viên của buổi')
+        .grant('data', buoiHocRead.update(['hlvId'])),
+    )
+    .action('assignTeacherMarked', (a) =>
+      a
+        .title('Đổi giáo viên của buổi đã điểm danh')
+        .grant('data', buoiHocRead.update(['hlvId'])),
     ),
 );
 

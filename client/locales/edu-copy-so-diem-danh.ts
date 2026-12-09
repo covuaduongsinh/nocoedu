@@ -26,6 +26,38 @@ export const EDU_SO_DIEM_DANH_ROWS: readonly (readonly [
 
   // --- Tab "Điểm danh" ---------------------------------------------------------------------------------------------
   ['diemDanh.off.button', 'Hoãn / hủy buổi', 'Postpone / cancel', '延期/取消'],
+  ['diemDanh.teacher.button', 'Đổi giáo viên', 'Change teacher', '更换教练'],
+  [
+    'diemDanh.teacher.title',
+    'Đổi giáo viên: {{name}}, {{time}} ngày {{date}}',
+    'Change teacher: {{name}}, {{time}} on {{date}}',
+    '更换教练：{{name}}，{{date}} {{time}}',
+  ],
+  [
+    'diemDanh.teacher.label',
+    'Giáo viên dạy buổi này',
+    'Teacher of this session',
+    '本节教练',
+  ],
+  ['diemDanh.teacher.reason', 'Lý do đổi', 'Reason for the change', '更换原因'],
+  [
+    'diemDanh.teacher.confirm',
+    'Xác nhận đổi giáo viên',
+    'Confirm the change',
+    '确认更换',
+  ],
+  [
+    'diemDanh.teacher.effect',
+    'Giáo viên mới mở được sổ điểm danh của buổi này từ hôm qua đến ngày mai; chỉ buổi này, không phải cả lớp.',
+    'The new teacher can open this session from yesterday to tomorrow; only this session, not the whole class.',
+    '新教练可在前一天至后一天打开本节点名；仅限本节，不含整个班级。',
+  ],
+  [
+    'diemDanh.teacher.effectMarked',
+    'Buổi đã điểm danh: đổi giáo viên làm đổi người được tính công cho buổi này. Chỉ quản trị viên đổi được, và phải ghi lý do.',
+    'The register was taken: changing the teacher changes who is paid for this session. Only an administrator may, with a reason.',
+    '本节已点名：更换教练会改变计酬对象。仅管理员可操作，并须填写原因。',
+  ],
   [
     'diemDanh.off.title',
     'Hoãn / hủy buổi · {{name}}, {{time}} ngày {{date}}',
