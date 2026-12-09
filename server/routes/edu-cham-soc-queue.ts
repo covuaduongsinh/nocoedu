@@ -25,6 +25,7 @@ import {
   type QueueStudent,
   type QueueTalk,
 } from '../edu/cham-soc-queue.js';
+import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
 import { asText } from '../edu/names.js';
 import { readCurrentMarks } from '../edu/phieu-bao.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
@@ -102,7 +103,7 @@ export default [
 
       const contactRows = (
         await Promise.all(
-          ['moi', 'dang_cham_soc'].map((trangThai) =>
+          LIEN_HE_OPEN_STATUSES.map((trangThai) =>
             rowsOf(database, 'eduLienHe', contactPolicy, { trangThai }),
           ),
         )
