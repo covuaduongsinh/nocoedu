@@ -85,6 +85,7 @@ const calls = (path: string) =>
 
 describe('holiday page', () => {
   beforeEach(() => {
+    vi.stubEnv('VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM', '2000-01-01');
     api.mockClear();
     startsOn = '2999-01-01';
     permissions = { unrestricted: true, permissions: [] };
@@ -92,6 +93,18 @@ describe('holiday page', () => {
 
   it('lists holidays and offers no change without the permission', async () => {
     permissions = { unrestricted: false, permissions: [] };
+    await open();
+    expect(await screen.findByText('Nghỉ Tết mẫu')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Thêm ngày nghỉ/u }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Hủy lịch nghỉ' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers no change before the calendar opens, even to an administrator', async () => {
+    vi.stubEnv('VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM', '2999-01-01');
     await open();
     expect(await screen.findByText('Nghỉ Tết mẫu')).toBeInTheDocument();
     expect(

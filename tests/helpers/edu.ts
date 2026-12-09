@@ -6,6 +6,9 @@ import { createAppTest } from '@nocobase/app-testing/server';
 
 import { createStandaloneServer } from '../../server/standalone.js';
 
+// Postponing and holidays open on 2027-01-01 in production; tests run them today.
+process.env.EDU_SCHEDULE_CHANGES_OPEN_FROM ??= '2000-01-01';
+
 export const test = createAppTest({
   createServer: createStandaloneServer,
   connections: ['main'],

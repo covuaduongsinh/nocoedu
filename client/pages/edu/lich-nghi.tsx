@@ -17,6 +17,7 @@ import {
 } from '#components/ui/table';
 
 import { FormDialog, SelectField, TextField } from './form-parts.js';
+import { scheduleChangesOpen } from './format.js';
 import { post, text, todayVn, useRequest, useRows } from './kit.js';
 
 interface Holiday {
@@ -44,6 +45,7 @@ export default function LichNghiPage(): ReactElement {
     resource: { type: 'composite', id: 'edu.coSo' },
     action: 'manage',
   });
+  const open = scheduleChangesOpen(todayVn());
   const [adding, setAdding] = useState(false);
   const [cancelling, setCancelling] = useState<Holiday>();
 
@@ -58,7 +60,7 @@ export default function LichNghiPage(): ReactElement {
         title={t('edu.lichNghi.title')}
         description={t('edu.lichNghi.description')}
         actions={
-          canClose ? (
+          canClose && open ? (
             <Button size='sm' onClick={() => setAdding(true)}>
               {t('edu.lichNghi.add')}
             </Button>
@@ -106,6 +108,7 @@ export default function LichNghiPage(): ReactElement {
                   </TableCell>
                   <TableCell className='text-right'>
                     {canClose &&
+                    open &&
                     item.trangThai === 'hieu_luc' &&
                     item.tuNgay >= todayVn() &&
                     (item.coSoId !== null || canCloseAll) ? (

@@ -15,7 +15,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { asText } from '../edu/names.js';
-import { isHoliday } from '../edu/ngay-nghi.js';
+import { assertScheduleChangesOpen, isHoliday } from '../edu/ngay-nghi.js';
 import { todayVn } from '../edu/so-du.js';
 import {
   auditedTargets,
@@ -83,6 +83,7 @@ export default [
       needs('edu.buoiHoc', 'nghi'),
       apiValidator('json', Input),
       async (c) => {
+        assertScheduleChangesOpen();
         const input = c.req.valid('json');
         if (input.loai === 'huy' && input.buoiBu) {
           throw eduError(

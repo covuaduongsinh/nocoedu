@@ -41,7 +41,7 @@ import {
 
 import { Field, FormDialog, SelectField, TextField } from '../form-parts.js';
 import { GenericImportDialog } from '../generic-import-dialog.js';
-import { balanceBand, formatTime } from '../format.js';
+import { balanceBand, formatTime, scheduleChangesOpen } from '../format.js';
 import { Pager } from '../list-page.js';
 import { SessionSkills } from '../kien-thuc/session-skills.js';
 import { groupBlocks, useClassGroups } from '../nhom.js';
@@ -674,6 +674,7 @@ export function DiemDanhTab({
                 </div>
               </div>
               {canCallOff &&
+              scheduleChangesOpen(todayStr) &&
               (session.trangThai === 'du_kien' ||
                 session.trangThai === 'hoan') &&
               lock?.kind !== 'nghi_le' ? (

@@ -14,6 +14,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { assertScheduleChangesOpen } from '../edu/ngay-nghi.js';
 import { asText } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
 import {
@@ -146,6 +147,7 @@ export default [
       needs('edu.buoiHoc', 'nghi'),
       apiValidator('json', Create),
       async (c) => {
+        assertScheduleChangesOpen();
         const { xemTruoc, ...input } = c.req.valid('json');
         await assertScope(c, database, input.coSoId);
         if (input.tuNgay < todayVn()) {
@@ -266,6 +268,7 @@ export default [
       needs('edu.buoiHoc', 'nghi'),
       apiValidator('json', Cancel),
       async (c) => {
+        assertScheduleChangesOpen();
         const { id } = c.req.valid('json');
         const holiday = await database
           .connection()

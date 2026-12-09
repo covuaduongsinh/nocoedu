@@ -219,6 +219,7 @@ const where = () => screen.getByTestId('where').textContent ?? '';
 
 describe('attendance tab', () => {
   beforeEach(() => {
+    vi.stubEnv('VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM', '2000-01-01');
     api.mockClear();
     registerTotal = 1;
     registerFails = false;
@@ -489,6 +490,7 @@ describe('called-off, holiday and future sessions', () => {
 
 describe('attendance register tab', () => {
   beforeEach(() => {
+    vi.stubEnv('VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM', '2000-01-01');
     api.mockClear();
     registerTotal = 1;
     registerFails = false;
@@ -666,6 +668,7 @@ describe('attendance register tab', () => {
 
 describe('report page', () => {
   beforeEach(() => {
+    vi.stubEnv('VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM', '2000-01-01');
     api.mockClear();
     permissions = { unrestricted: false, permissions: [] };
   });
