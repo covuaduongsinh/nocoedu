@@ -1361,3 +1361,40 @@ describeMigration('202612110006_create_edu_ky_luong', {
     await expectCollection('eduChiLuong').not.toExist();
   },
 });
+
+describeMigration('202612110008_create_edu_phan_anh', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduPhanAnh').toExist();
+    for (const field of ['ma', 'coSoId', 'noiDung', 'mucDo', 'hanXuLy'])
+      await expectCollection('eduPhanAnh').toHaveField(field, {
+        nullable: false,
+      });
+    for (const field of [
+      'phuHuynhId',
+      'hocVienId',
+      'nguyenNhan',
+      'diemHaiLong',
+    ])
+      await expectCollection('eduPhanAnh').toHaveField(field, {
+        nullable: true,
+      });
+    await expectCollection('eduPhanAnh').toHaveIndex(['ma'], { unique: true });
+    // The care log points at a complaint (the survey of a complaint).
+    await expectCollection('eduTuongTac').toHaveField('phanAnhId', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduPhanAnh').not.toExist();
+    await expectCollection('eduTuongTac').not.toHaveField('phanAnhId');
+  },
+});

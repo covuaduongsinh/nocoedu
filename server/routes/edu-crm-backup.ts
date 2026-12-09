@@ -111,7 +111,10 @@ export const BACKUP_TABLES = [
   'eduDotThu',
   // The assistants and co-teachers of a session (D3-01b): no foreign keys (they remember the ids of a session and an account).
   'eduBuoiHocGiaoVien',
-  // The care log (D2-01): it points at a branch, a prospect, a parent and a student, so it comes after all of them.
+  // Complaints (D2-07): they point at a branch, a parent and a student; the care log points at them (`phanAnhId`), so they
+  // come before it.
+  'eduPhanAnh',
+  // The care log (D2-01): it points at a branch, a prospect, a parent, a student and a complaint, so it comes after all of them.
   'eduTuongTac',
   // The work record of the coaches (L5-1): ids of coaches and sessions, no foreign key.
   'eduChamCong',
@@ -140,7 +143,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.15';
+export const BACKUP_VERSION = '2.16';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -159,6 +162,7 @@ const SUPPORTED_VERSIONS = [
   '2.13',
   '2.14',
   '2.15',
+  '2.16',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;

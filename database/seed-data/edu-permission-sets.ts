@@ -36,6 +36,7 @@ import {
   sachHoc,
   chamSoc,
   trangThaiHv,
+  phanAnh,
   luong,
 } from '../../server/edu/permissions.js';
 import {
@@ -261,6 +262,14 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       finalize: { data: ALL },
     }),
   )
+  // Complaints (D2-07): the administrator does it all: `202612110007_edu_phan_anh_grant`.
+  .grant(
+    phanAnh.reference().grant({
+      view: { data: ALL },
+      record: { data: ALL },
+      downgrade: { data: ALL },
+    }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -406,6 +415,11 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       .reference()
       .grant({ view: { data: MY_BRANCHES }, record: { data: MY_BRANCHES } }),
     trangThaiHv.reference().grant({ view: { data: MY_BRANCHES } }),
+    phanAnh.reference().grant({
+      view: { data: MY_BRANCHES },
+      record: { data: MY_BRANCHES },
+      downgrade: { data: MY_BRANCHES },
+    }),
   )
   .build();
 
@@ -533,6 +547,8 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   )
   // The pay of the coaches (L5-1): the accountant reads the work and the pay: `202612110005_edu_luong_grant`.
   .grant(luong.reference().grant({ view: { data: ALL } }))
+  // Complaints (D2-07): the accountant only reads: `202612110007_edu_phan_anh_grant`.
+  .grant(phanAnh.reference().grant({ view: { data: ALL } }))
   .build();
 
 export const eduApiDoc = definePermissionSet('edu_api_doc')
