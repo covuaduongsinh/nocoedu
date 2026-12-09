@@ -13,6 +13,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { missingData } from '../edu/du-lieu-thieu.js';
 import { asText } from '../edu/names.js';
 import {
   ABSENT_STATUSES,
@@ -228,6 +229,30 @@ export default [
           };
         }
 
+        // The records the import left incomplete (D1-12): one number for the people who manage a branch; the groups and
+        // the rows are on the report page. Each group counts through its own table's policy.
+        let duLieuThieu: { tong: number } | null = null;
+        if (manage) {
+          const [parents, links] = await Promise.all([
+            optionalPolicy(c, 'edu.phuHuynh', 'view', 'eduPhuHuynh'),
+            optionalPolicy(c, 'edu.lienKet', 'view', 'eduHocVienPhuHuynh'),
+          ]);
+          const groups = await missingData(
+            connection,
+            {
+              students: studentPolicy,
+              parents,
+              links,
+              packages: packagePolicy,
+              payments: payPolicy,
+            },
+            coSoId,
+          );
+          duLieuThieu = {
+            tong: groups.reduce((sum, group) => sum + group.soLuong, 0),
+          };
+        }
+
         // What a branch still lacks before it can run; worked out from the data, nothing is stored.
         const thietLap: { coSoId: number; ten: string; buoc: object }[] = [];
         if (manage && branches.length) {
@@ -277,6 +302,7 @@ export default [
             },
             nghiNhieu: { tong: often.length, hocVien: often.slice(0, 50) },
             canThu,
+            duLieuThieu,
             thietLap,
           },
         });

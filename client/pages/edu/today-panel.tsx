@@ -50,6 +50,7 @@ interface Today {
     hocVien: { id: number; hoTen: string; soBuoiVang: number }[];
   };
   canThu: { tong: number; chuaBao: number } | null;
+  duLieuThieu?: { tong: number } | null;
   thietLap: {
     coSoId: number;
     ten: string;
@@ -143,6 +144,16 @@ export function TodayPanel(): ReactElement | null {
             icon={Wallet}
             tone='info'
             onClick={() => void navigate(toCollect)}
+          />
+        ) : null}
+        {data.duLieuThieu ? (
+          <MetricCard
+            title={t('edu.homNay.dataGaps')}
+            value={data.duLieuThieu.tong}
+            subtitle={t('edu.homNay.dataGapsHint')}
+            icon={AlertCircle}
+            tone={data.duLieuThieu.tong > 0 ? 'warning' : 'neutral'}
+            onClick={() => void navigate('/bao-cao?kind=duLieuThieu')}
           />
         ) : null}
         <MetricCard

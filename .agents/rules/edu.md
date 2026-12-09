@@ -182,3 +182,10 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 ## Postponing and holidays open on 2027-01-01 (`server/edu/ngay-nghi.ts`)
 
 `/buoiHoc/hoanHuy`, `/lichNghi/tao` and `/lichNghi/huy` answer 400 `EDU_SCHEDULE_CHANGES_NOT_OPEN` before `SCHEDULE_CHANGES_OPEN_FROM` (2027-01-01, Vietnam time; override `EDU_SCHEDULE_CHANGES_OPEN_FROM`), because the Lark import still writes attendance weekly until then. The client hides the buttons with `scheduleChangesOpen()` (`format.ts`; tests move it with `VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM`). Server tests set the variable to 2000-01-01 in `tests/helpers/edu.ts`.
+
+## Data to complete (`server/edu/du-lieu-thieu.ts`, D1-12)
+
+- `POST /baoCao/duLieuThieu {coSoId?}` returns eight groups with a count and at most 50 sample rows each; `/trangChu/homNay` carries the total as `duLieuThieu` for people who hold `edu.lop` `manage`. It is not a `/baoCao/xem` report: those answer columns and rows, this answers groups.
+- Every group reads through the policy of its own table (students, parents, links, packages, payments); a group whose source the caller may not read is absent from the answer, not zero, and no readable source at all is a 403. Samples carry an id and a label, never a full phone number: the shared-phone group shows the last three digits.
+- Nothing is stored, so a group that needs a date the schema lacks cannot be filtered by it: `cho_xep_lop` counts every waiting student because no column says when the status began.
+- A new group: add it to `GROUPS`, `missingData`, and the `duLieuThieu.*` and `duLieuThieu.hint.*` copy in `client/locales/edu-copy-du-lieu-thieu.ts`.
