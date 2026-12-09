@@ -14,7 +14,7 @@ interface Grant {
 }
 
 export default defineSeed({
-  name: '202612110002_edu_goi_hoc_huy_grant',
+  name: '202612110003_edu_goi_hoc_huy_grant',
   transaction: true,
   async run({ query }) {
     const row = await query

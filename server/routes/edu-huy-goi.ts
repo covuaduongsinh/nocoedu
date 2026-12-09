@@ -17,7 +17,6 @@ import { z } from 'zod';
 
 import { lockBalance, moveBalance } from '../edu/balance.js';
 import { cleanText } from '../edu/kien-thuc.js';
-import { asText } from '../edu/names.js';
 import { loadAllocations } from '../edu/phan-bo-doc.js';
 import { ACTIVE_PAYMENT } from '../edu/thanh-toan.js';
 import { INSTALMENT_VOIDED, INSTALMENT_WAITING } from '../edu/thu-dot.js';
@@ -142,23 +141,20 @@ export default [
               .findOne({ filter: { id: input.goiHocId } });
             if (!pack) throw notFound();
             const hocVienId = Number(pack.hocVienId);
-            // The same lock a new payment takes, then the balance of the student; the state is read again after both.
-            await transaction.query
+            // The lock of the package row, guarded by the state it must be in: a request that waited here while another
+            // voided the package matches no row (a plain write of the state read would put it back on PostgreSQL).
+            const locked = await transaction.query
               .updateTable('eduGoiHoc')
-              .set({ trangThai: asText(pack.trangThai) })
+              .set({ trangThai: 'hieu_luc' })
               .where('id', '=', input.goiHocId)
+              .where('trangThai', '=', 'hieu_luc')
               .execute();
-            const before = await lockBalance(transaction, hocVienId);
-            const current = await transaction.query
-              .selectFrom('eduGoiHoc')
-              .select('trangThai')
-              .where('id', '=', input.goiHocId)
-              .executeTakeFirstOrThrow();
-            if (asText(current.trangThai) !== 'hieu_luc')
+            if (locked.updatedCount !== 1)
               throw refused(
                 'EDU_PACKAGE_ALREADY_VOIDED',
                 'The package is already voided.',
               );
+            const before = await lockBalance(transaction, hocVienId);
             const payments = await transaction.query
               .selectFrom('eduThanhToan')
               .select('trangThai')

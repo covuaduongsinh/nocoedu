@@ -37,6 +37,7 @@ import {
   tuyenSinh,
   thanhToan,
 } from '../edu/permissions.js';
+import { isLienHeStatus } from '../../shared/edu-lien-he-status.js';
 import { cleanGroupName, GROUP_LOCK, GROUP_STATUSES } from '../edu/nhom.js';
 import { checkUpdate } from '../edu/sua-ban-ghi.js';
 import { isCoach } from '../edu/coach.js';
@@ -144,14 +145,14 @@ const EXPOSURES: readonly Exposure[] = [
     create: true,
     update: ['tenVietTat', 'viTri', 'tinhTrang', 'thuLaoMotBuoi'],
   },
-  // Admissions: a family that has not enrolled; created, edited and deleted through the record API.
+  // Admissions: a family that has not enrolled; created and edited through the record API. It is deleted by
+  // `POST /lienHe/xoa`, which removes the care log of the contact first (a foreign key points at the contact).
   {
     name: 'lienHe',
     key: 'lienHe',
     resource: tuyenSinh,
     create: true,
     update: FIELDS.lienHe.write,
-    remove: true,
   },
   // The books catalogue: a book is withdrawn by its status, never deleted.
   {
@@ -174,8 +175,6 @@ const PARENT_OF_CREATE = {
   lopNhom: { field: 'lopId', resource: 'edu.lop', collection: 'eduLop' },
   lienHe: { field: 'coSoId', resource: 'edu.coSo', collection: 'eduCoSo' },
 } as const;
-
-const LIEN_HE_STATUSES = ['moi', 'dang_cham_soc', 'da_chot', 'khong_chot'];
 
 const repositoryRoutes = defineRepositoryApiRoutes({
   repositories: EXPOSURES.map((e) => ({
@@ -444,10 +443,7 @@ export default [
             'The value is not valid.',
             field,
           );
-        if (
-          values.trangThai !== undefined &&
-          !LIEN_HE_STATUSES.includes(values.trangThai as never)
-        )
+        if (values.trangThai !== undefined && !isLienHeStatus(values.trangThai))
           throw bad('trangThai', 'EDU_INVALID_STATUS');
         if (
           typeof values.soDienThoai === 'string' &&

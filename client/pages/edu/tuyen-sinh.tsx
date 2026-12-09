@@ -27,12 +27,15 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 
+import {
+  LIEN_HE_STATUSES,
+  isOpenLienHe,
+} from '../../../shared/edu-lien-he-status.js';
 import { InitialsAvatar } from './edu-ui-parts.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { GenericImportDialog } from './generic-import-dialog.js';
 import {
   createOne,
-  deleteOne,
   post,
   text,
   todayVn,
@@ -42,8 +45,10 @@ import {
   useRows,
 } from './kit.js';
 import { ListPage } from './list-page.js';
+import { CareLogButton } from './tuong-tac/cham-soc.js';
+import { useLienHeCounts } from './tuyen-sinh-counts.js';
 
-const STATUSES = ['moi', 'dang_cham_soc', 'da_chot', 'khong_chot'] as const;
+const STATUSES = LIEN_HE_STATUSES;
 
 interface Form {
   id?: number;
@@ -91,12 +96,22 @@ export default function TuyenSinhPage(): ReactElement {
   const list = useListState();
   const [viewMode, setViewMode] = useState<'kanban' | 'table'>('kanban');
 
-  const { loaded, total, reload } = usePagedRows('lienHe', {
+  const [countsVersion, setCountsVersion] = useState(0);
+  const {
+    loaded,
+    total,
+    reload: reloadPage,
+  } = usePagedRows('lienHe', {
     page: list.page,
     search: list.applied,
     searchFields: ['hoTen', 'soDienThoai'],
     descending: true,
   });
+  const reload = (): void => {
+    reloadPage();
+    setCountsVersion((value) => value + 1);
+  };
+  const counts = useLienHeCounts(list.applied, countsVersion);
   const { can: canManage } = useCan({
     resource: { type: 'composite', id: 'edu.tuyenSinh' },
     action: 'manage',
@@ -141,40 +156,43 @@ export default function TuyenSinhPage(): ReactElement {
     }
   };
 
-  const kanbanColumns = [
-    {
-      id: 'moi',
-      title: '1. Mới tiếp nhận',
-      count: moiRows.length,
-      rows: moiRows,
+  const COLUMN_TONES: Record<
+    (typeof STATUSES)[number],
+    { tone: string; badgeTone: string }
+  > = {
+    moi: {
       tone: 'border-blue-500/30 bg-blue-500/5',
       badgeTone: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
     },
-    {
-      id: 'dang_cham_soc',
-      title: '2. Đang tư vấn / Test',
-      count: dangChamSocRows.length,
-      rows: dangChamSocRows,
+    dang_cham_soc: {
       tone: 'border-amber-500/30 bg-amber-500/5',
       badgeTone: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
     },
-    {
-      id: 'da_chot',
-      title: '3. Đã chốt nhập học',
-      count: daChotRows.length,
-      rows: daChotRows,
+    da_chot: {
       tone: 'border-emerald-500/30 bg-emerald-500/5',
       badgeTone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     },
-    {
-      id: 'khong_chot',
-      title: '4. Tạm ngưng / Hẹn sau',
-      count: khongChotRows.length,
-      rows: khongChotRows,
+    khong_chot: {
       tone: 'border-muted bg-muted/20',
       badgeTone: 'bg-muted text-muted-foreground',
     },
-  ];
+  };
+  const rowsOf: Record<(typeof STATUSES)[number], typeof rows> = {
+    moi: moiRows,
+    dang_cham_soc: dangChamSocRows,
+    da_chot: daChotRows,
+    khong_chot: khongChotRows,
+  };
+  // The figure of a column is the server's count of the whole list; the cards are those of the page on the screen.
+  const kanbanColumns = STATUSES.map((status) => ({
+    id: status,
+    title: t(`edu.tuyenSinh.board.${status}`),
+    count: counts?.[status] ?? rowsOf[status].length,
+    rows: rowsOf[status],
+    ...COLUMN_TONES[status],
+  }));
+  const countOf = (status: (typeof STATUSES)[number]): number =>
+    counts?.[status] ?? rowsOf[status].length;
 
   return (
     <>
@@ -187,30 +205,30 @@ export default function TuyenSinhPage(): ReactElement {
         onRetry={reload}
         metrics={[
           {
-            label: 'Tổng Leads tiếp nhận',
+            label: t('edu.tuyenSinh.metric.total'),
             value: total,
-            sub: 'Khách hàng tiềm năng',
+            sub: t('edu.tuyenSinh.metric.totalSub'),
             icon: Users,
             tone: 'primary',
           },
           {
-            label: 'Chờ liên hệ',
-            value: moiRows.length,
-            sub: 'Chưa bắt đầu tư vấn',
+            label: t('edu.tuyenSinh.metric.moi'),
+            value: countOf('moi'),
+            sub: t('edu.tuyenSinh.metric.moiSub'),
             icon: Clock,
             tone: 'info',
           },
           {
-            label: 'Đang theo sát',
-            value: dangChamSocRows.length,
-            sub: 'Hẹn test & cân nhắc',
+            label: t('edu.tuyenSinh.metric.dangChamSoc'),
+            value: countOf('dang_cham_soc'),
+            sub: t('edu.tuyenSinh.metric.dangChamSocSub'),
             icon: MessageCircle,
             tone: 'warning',
           },
           {
-            label: 'Đã nhập học',
-            value: daChotRows.length,
-            sub: 'Ghi danh thành công',
+            label: t('edu.tuyenSinh.metric.daChot'),
+            value: countOf('da_chot'),
+            sub: t('edu.tuyenSinh.metric.daChotSub'),
             icon: CheckCircle2,
             tone: 'success',
           },
@@ -224,7 +242,7 @@ export default function TuyenSinhPage(): ReactElement {
               onClick={() => setViewMode('kanban')}
             >
               <Kanban className='h-3.5 w-3.5' />
-              <span>Bảng Kanban</span>
+              <span>{t('edu.tuyenSinh.view.board')}</span>
             </Button>
             <Button
               size='sm'
@@ -233,7 +251,7 @@ export default function TuyenSinhPage(): ReactElement {
               onClick={() => setViewMode('table')}
             >
               <LayoutList className='h-3.5 w-3.5' />
-              <span>Dạng bảng</span>
+              <span>{t('edu.tuyenSinh.view.table')}</span>
             </Button>
           </div>
         }
@@ -241,8 +259,8 @@ export default function TuyenSinhPage(): ReactElement {
           <div className='flex items-center gap-2'>
             <GenericImportDialog
               entity='tuyenSinh'
-              title='Nhập Dữ liệu Tuyển Sinh từ CSV'
-              buttonLabel='Nhập Tuyển sinh CSV'
+              title={t('edu.tuyenSinh.importTitle')}
+              buttonLabel={t('edu.tuyenSinh.importButton')}
               onSuccess={reload}
             />
             {canManage ? (
@@ -253,7 +271,7 @@ export default function TuyenSinhPage(): ReactElement {
                   onClick={() => setCrmOpen(true)}
                   className='gap-1.5 border-violet-500/30 text-violet-700 hover:bg-violet-50 dark:text-violet-300'
                 >
-                  🔗 Kết nối NocoCRM
+                  🔗 {t('edu.tuyenSinh.crmButton')}
                 </Button>
                 <Button
                   variant='outline'
@@ -315,8 +333,7 @@ export default function TuyenSinhPage(): ReactElement {
             label: t('edu.tuyenSinh.ngayNhac'),
             render: (row) => {
               const day = text(row.ngayNhac);
-              const open =
-                row.trangThai === 'moi' || row.trangThai === 'dang_cham_soc';
+              const open = isOpenLienHe(row.trangThai);
               return day && open && day <= today ? (
                 <StatusBadge tone='warning'>{day}</StatusBadge>
               ) : (
@@ -400,10 +417,18 @@ export default function TuyenSinhPage(): ReactElement {
                   </Badge>
                 </div>
 
+                {col.count > col.rows.length && col.rows.length > 0 ? (
+                  <p className='mb-2 text-[11px] text-muted-foreground'>
+                    {t('edu.tuyenSinh.board.partial', {
+                      shown: col.rows.length,
+                      total: col.count,
+                    })}
+                  </p>
+                ) : null}
                 <div className='flex flex-1 flex-col gap-3'>
                   {col.rows.length === 0 ? (
                     <div className='flex flex-1 items-center justify-center rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground'>
-                      Chưa có liên hệ nào
+                      {t('edu.tuyenSinh.board.empty')}
                     </div>
                   ) : (
                     col.rows.map((row) => {
@@ -411,8 +436,7 @@ export default function TuyenSinhPage(): ReactElement {
                       const cleanPhone = phone.replace(/\D/g, '');
                       const isReminderDue =
                         text(row.ngayNhac) &&
-                        (row.trangThai === 'moi' ||
-                          row.trangThai === 'dang_cham_soc') &&
+                        isOpenLienHe(row.trangThai) &&
                         text(row.ngayNhac) <= today;
 
                       return (
@@ -445,7 +469,7 @@ export default function TuyenSinhPage(): ReactElement {
                                     <a
                                       href={`tel:${phone}`}
                                       className='rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-primary'
-                                      title='Gọi điện thoại'
+                                      title={t('edu.tuyenSinh.call')}
                                     >
                                       <Phone className='h-3.5 w-3.5' />
                                     </a>
@@ -454,7 +478,7 @@ export default function TuyenSinhPage(): ReactElement {
                                       target='_blank'
                                       rel='noopener noreferrer'
                                       className='rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-cyan-600'
-                                      title='Nhắn tin Zalo'
+                                      title={t('edu.tuyenSinh.zalo')}
                                     >
                                       <MessageCircle className='h-3.5 w-3.5' />
                                     </a>
@@ -465,7 +489,10 @@ export default function TuyenSinhPage(): ReactElement {
 
                             {/* Campus and Reminder Date */}
                             <div className='flex items-center justify-between text-xs text-muted-foreground'>
-                              <span>{branchName(row.coSoId) || 'Cơ sở'}</span>
+                              <span>
+                                {branchName(row.coSoId) ||
+                                  t('edu.tuyenSinh.branchFallback')}
+                              </span>
                               {text(row.ngayNhac) ? (
                                 <span
                                   className={
@@ -486,6 +513,11 @@ export default function TuyenSinhPage(): ReactElement {
                               </p>
                             ) : null}
 
+                            <CareLogButton
+                              subject={{ lienHeId: Number(row.id) }}
+                              name={text(row.hoTen)}
+                            />
+
                             {/* Quick pipeline move & action buttons */}
                             {canManage ? (
                               <div className='flex items-center justify-between border-t pt-2.5'>
@@ -505,7 +537,7 @@ export default function TuyenSinhPage(): ReactElement {
                                     );
                                   }}
                                 >
-                                  + Ghi danh
+                                  {t('edu.tuyenSinh.board.enroll')}
                                 </Button>
 
                                 <div className='flex items-center gap-1'>
@@ -521,7 +553,7 @@ export default function TuyenSinhPage(): ReactElement {
                                         )
                                       }
                                     >
-                                      Tư vấn →
+                                      {t('edu.tuyenSinh.move.advise')}
                                     </Button>
                                   ) : col.id === 'dang_cham_soc' ? (
                                     <>
@@ -536,7 +568,7 @@ export default function TuyenSinhPage(): ReactElement {
                                           )
                                         }
                                       >
-                                        Chốt ✓
+                                        {t('edu.tuyenSinh.move.close')}
                                       </Button>
                                       <Button
                                         size='sm'
@@ -549,7 +581,7 @@ export default function TuyenSinhPage(): ReactElement {
                                           )
                                         }
                                       >
-                                        Hẹn sau
+                                        {t('edu.tuyenSinh.move.later')}
                                       </Button>
                                     </>
                                   ) : (
@@ -564,7 +596,7 @@ export default function TuyenSinhPage(): ReactElement {
                                         )
                                       }
                                     >
-                                      Mở lại
+                                      {t('edu.tuyenSinh.move.reopen')}
                                     </Button>
                                   )}
                                 </div>
@@ -670,7 +702,7 @@ export default function TuyenSinhPage(): ReactElement {
           description={t('edu.tuyenSinh.confirmDelete')}
           onClose={() => setRemoving(undefined)}
           onSubmit={async () => {
-            await deleteOne(api, 'lienHe', removing);
+            await post(api, '/lienHe/xoa', { id: removing });
             reload();
           }}
         >
@@ -701,18 +733,17 @@ export default function TuyenSinhPage(): ReactElement {
         <DialogContent className='max-w-lg'>
           <DialogHeader>
             <DialogTitle className='flex items-center gap-2 text-lg font-bold'>
-              🔗 Tích Hợp Đồng Bộ Lead NocoCRM
+              🔗 {t('edu.tuyenSinh.crm.title')}
             </DialogTitle>
             <DialogDescription>
-              Khi có khách hàng tiềm năng mới trên NocoCRM, webhook tự động đẩy
-              hồ sơ về phễu tuyển sinh NocoEdu.
+              {t('edu.tuyenSinh.crm.description')}
             </DialogDescription>
           </DialogHeader>
 
           <div className='flex flex-col gap-4 py-3 text-sm'>
             <div className='rounded-lg border bg-muted/30 p-3 flex flex-col gap-1.5'>
               <span className='text-xs font-semibold uppercase text-muted-foreground'>
-                Webhook Endpoint
+                {t('edu.tuyenSinh.crm.endpoint')}
               </span>
               <code className='rounded bg-muted px-2 py-1 font-mono text-xs text-primary select-all break-all'>
                 https://nocoedu.dsc.edu.vn/api/edu/crm/lead-sync
@@ -721,7 +752,7 @@ export default function TuyenSinhPage(): ReactElement {
 
             <div className='rounded-lg border bg-muted/30 p-3 flex flex-col gap-1.5'>
               <span className='text-xs font-semibold uppercase text-muted-foreground'>
-                X-CRM-Token (Header)
+                {t('edu.tuyenSinh.crm.token')}
               </span>
               <p className='text-xs text-muted-foreground'>
                 {t('edu.tuyenSinh.crmTokenHint')}
@@ -730,30 +761,32 @@ export default function TuyenSinhPage(): ReactElement {
 
             <div className='rounded-lg border p-3 text-xs text-muted-foreground space-y-1.5'>
               <p className='font-semibold text-foreground'>
-                📋 Các trường dữ liệu nhận từ CRM:
+                📋 {t('edu.tuyenSinh.crm.fields')}
               </p>
               <ul className='list-disc pl-4 space-y-0.5'>
                 <li>
-                  <code>hoTen</code>: Tên phụ huynh hoặc học viên (bắt buộc)
+                  <code>hoTen</code>: {t('edu.tuyenSinh.crm.field.hoTen')}
                 </li>
                 <li>
-                  <code>soDienThoai</code>: Số điện thoại liên hệ (bắt buộc)
+                  <code>soDienThoai</code>:{' '}
+                  {t('edu.tuyenSinh.crm.field.soDienThoai')}
                 </li>
                 <li>
-                  <code>coSoId</code>: ID cơ sở muốn đăng ký (tùy chọn)
+                  <code>coSoId</code>: {t('edu.tuyenSinh.crm.field.coSoId')}
                 </li>
                 <li>
-                  <code>ghiChu</code>: Ghi chú nhu cầu từ CRM
+                  <code>ghiChu</code>: {t('edu.tuyenSinh.crm.field.ghiChu')}
                 </li>
                 <li>
-                  <code>ngayHenHocThu</code>: Ngày hẹn học thử (YYYY-MM-DD)
+                  <code>ngayHenHocThu</code>:{' '}
+                  {t('edu.tuyenSinh.crm.field.ngayHenHocThu')}
                 </li>
               </ul>
             </div>
 
             <div className='flex items-center justify-end pt-2 border-t'>
               <Button size='sm' onClick={() => setCrmOpen(false)}>
-                Đóng
+                {t('edu.tuyenSinh.crm.close')}
               </Button>
             </div>
           </div>

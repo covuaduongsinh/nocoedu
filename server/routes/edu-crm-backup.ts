@@ -107,6 +107,10 @@ export const BACKUP_TABLES = [
   'eduBangGia',
   // The instalments of a package paid in parts (L3-3a): no foreign keys (they remember the ids of a package and a payment).
   'eduDotThu',
+  // The assistants and co-teachers of a session (D3-01b): no foreign keys (they remember the ids of a session and an account).
+  'eduBuoiHocGiaoVien',
+  // The care log (D2-01): it points at a branch, a prospect, a parent and a student, so it comes after all of them.
+  'eduTuongTac',
 ] as const;
 
 /**
@@ -128,7 +132,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.10';
+export const BACKUP_VERSION = '2.12';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -142,6 +146,8 @@ const SUPPORTED_VERSIONS = [
   '2.8',
   '2.9',
   '2.10',
+  '2.11',
+  '2.12',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;

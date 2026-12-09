@@ -297,3 +297,27 @@ test('a voided package leaves the package list of the student and no longer take
   const body = (await json(detail)).data;
   expect([body.daDung, body.vuotSoDu]).toEqual([0, 0]);
 });
+
+test('two voids of the same package at the same moment take the sessions back once', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids, q, sell, balanceOf } = await setup(testApp, connection);
+  const before = await balanceOf(ids.hocVienA);
+  const goiHocId = await sell(ids.hocVienA, 5, '2026-11-01');
+  const results = await Promise.all([
+    voidPackage(admin, goiHocId),
+    voidPackage(admin, goiHocId),
+  ]);
+  const statuses = results.map((r) => r.status).sort();
+  expect(statuses.filter((s) => s === 200)).toHaveLength(1);
+  for (const s of statuses) expect([200, 400, 409]).toContain(s);
+  expect(await balanceOf(ids.hocVienA)).toBe(before);
+  const rows = await q
+    .selectFrom('eduSoDuNhatKy')
+    .select('thayDoi')
+    .where('lyDo', '=', 'huy_goi')
+    .where('goiHocId', '=', goiHocId)
+    .execute();
+  expect(rows).toHaveLength(1);
+});

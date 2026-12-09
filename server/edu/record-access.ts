@@ -61,6 +61,7 @@ const SCOPED_COLLECTIONS = [
   'eduXuatDuLieuNhatKy',
   'eduQuy',
   'eduSoQuy',
+  'eduTuongTac',
 ] as const;
 
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -125,10 +126,20 @@ async function sessionScope(query: Query, userId: string) {
     .where('ngay', '>=', addDays(today, -SUBSTITUTE_WINDOW_DAYS))
     .where('ngay', '<=', addDays(today, SUBSTITUTE_WINDOW_DAYS))
     .execute();
+  // An assistant or co-teacher (D3-01b) opens the same sessions in the same window, and nothing else of the class.
+  const assisting = await query
+    .selectFrom('eduBuoiHocGiaoVien')
+    .select(['buoiHocId', 'lopId'])
+    .where('userId', '=', userId)
+    .where('ngay', '>=', addDays(today, -SUBSTITUTE_WINDOW_DAYS))
+    .where('ngay', '<=', addDays(today, SUBSTITUTE_WINDOW_DAYS))
+    .execute();
   return {
     ...own,
-    buoiHocIds: ids(given),
-    givenLopIds: [...new Set(ids(given, 'lopId'))],
+    buoiHocIds: [...new Set([...ids(given), ...ids(assisting, 'buoiHocId')])],
+    givenLopIds: [
+      ...new Set([...ids(given, 'lopId'), ...ids(assisting, 'lopId')]),
+    ],
   };
 }
 
@@ -174,8 +185,10 @@ export function registerEduRecordAccess(
         return mode === 'branches' && scope.coSoIds.length
           ? anyOf('coSoId', scope.coSoIds)
           : false;
+      case 'eduTuongTac':
       case 'eduLienHe':
-        // Admissions belong to a branch; a coach (class scope) has no business with a family that has not enrolled.
+        // Admissions and the care log belong to a branch (a column of the row itself, so a row made in this request is
+        // in scope); a coach (class scope) has no business with a family that has not enrolled.
         return mode === 'branches' && scope.coSoIds.length
           ? anyOf('coSoId', scope.coSoIds)
           : false;

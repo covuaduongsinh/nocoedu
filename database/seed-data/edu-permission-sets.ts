@@ -34,6 +34,7 @@ import {
   tuyenSinh,
   hoSoGv,
   sachHoc,
+  chamSoc,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -242,7 +243,11 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(
     soDuDieuChinh.reference().grant({ adjust: { data: ALL, students: ALL } }),
   )
-  // Voiding a package sold by mistake (D1-06a): the administrator alone, `202612110002_edu_goi_hoc_huy_grant`.
+  // The care log (D2-01): `202612110002_edu_cham_soc_grant`.
+  .grant(
+    chamSoc.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
+  )
+  // Voiding a package sold by mistake (D1-06a): the administrator alone, `202612110003_edu_goi_hoc_huy_grant`.
   .grant(goiHocHuy.reference().grant({ void: { data: ALL } }))
   .build();
 
@@ -383,6 +388,12 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
   .grant(bangGiaPage)
   .grant(bangGia.reference().grant({ view: { bangGia: ALL } }))
   .grant(goiHocChuyen.reference().grant({ convert: { data: MY_BRANCHES } }))
+  // The care log of the branch (D2-01): `202612110002_edu_cham_soc_grant`.
+  .grant(
+    chamSoc
+      .reference()
+      .grant({ view: { data: MY_BRANCHES }, record: { data: MY_BRANCHES } }),
+  )
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -501,6 +512,10 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   .grant(bangGia.reference().grant({ view: { bangGia: ALL } }))
   .grant(
     soDuDieuChinh.reference().grant({ adjust: { data: ALL, students: ALL } }),
+  )
+  // The care log (D2-01): the accountant reads and writes it for every branch: `202612110002_edu_cham_soc_grant`.
+  .grant(
+    chamSoc.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
   )
   .build();
 

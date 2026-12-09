@@ -43,6 +43,7 @@ export const COLLECTIONS = {
   quy: { name: 'eduQuy', title: 'Quỹ' },
   soQuy: { name: 'eduSoQuy', title: 'Sổ quỹ' },
   bangGia: { name: 'eduBangGia', title: 'Bảng giá gói học' },
+  tuongTac: { name: 'eduTuongTac', title: 'Tương tác chăm sóc' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -346,6 +347,45 @@ export const FIELDS = {
   sachHoc: {
     read: ['id', 'hocVienId', 'sachId', 'trangThai'],
     write: [],
+  },
+  // The care log (D2-01): written only by `POST /tuongTac/ghi`, which sets the branch and the author on the server;
+  // the log only grows (no update, no delete through a record API).
+  tuongTac: {
+    read: [
+      'id',
+      'coSoId',
+      'lienHeId',
+      'phuHuynhId',
+      'hocVienId',
+      'kenh',
+      'chieu',
+      'ketQua',
+      'loai',
+      'diemHaiLong',
+      'noiDung',
+      'ngay',
+      'gio',
+      'henLai',
+      'nguoiGhiId',
+      'createdAt',
+    ],
+    write: [
+      'coSoId',
+      'lienHeId',
+      'phuHuynhId',
+      'hocVienId',
+      'kenh',
+      'chieu',
+      'ketQua',
+      'loai',
+      'diemHaiLong',
+      'noiDung',
+      'ngay',
+      'gio',
+      'henLai',
+      'nguoiGhiId',
+      'createdAt',
+    ],
   },
   // A group of one class: hidden (`an`), never deleted. The class of a group never changes.
   lopNhom: {
@@ -816,6 +856,22 @@ export const bangGia = defineCompositeResource('edu.bangGia', (r) =>
       a
         .title('Đặt giá mới và bán gói ngoài bảng giá')
         .grant('bangGia', bangGiaRead),
+    ),
+);
+
+// The care log (D2-01): `view` reads it, `record` adds an interaction (never edits or deletes one). The data scope is the
+// branch of the row (`coSoId`).
+const tuongTacRead = perm('tuongTac', FIELDS.tuongTac);
+export const chamSoc = defineCompositeResource('edu.chamSoc', (r) =>
+  r
+    .title('Chăm sóc phụ huynh')
+    .action('view', (a) =>
+      a.title('Xem lịch sử chăm sóc').grant('data', tuongTacRead),
+    )
+    .action('record', (a) =>
+      a
+        .title('Ghi một tương tác chăm sóc')
+        .grant('data', tuongTacRead.create([...FIELDS.tuongTac.write])),
     ),
 );
 
