@@ -17,7 +17,7 @@ import { anyOf } from '../edu/filters.js';
 import { asText, shortName } from '../edu/names.js';
 import { chunksOf, PAGE, readAllRows, type Row } from '../edu/read-all.js';
 import { eduMessage, PERIOD_PATTERN } from '../edu/nhan-xet.js';
-import { asBoolean, isPresentStatus } from '../edu/so-du.js';
+import { ABSENT_STATUSES, asBoolean, isPresentStatus } from '../edu/so-du.js';
 import {
   currentUserId,
   eduError,
@@ -392,9 +392,8 @@ export default [
         const soBuoiCoMat = rows.filter((r) =>
           isPresentStatus(String(r.trangThai)),
         ).length;
-        const soBuoiVang = rows.filter(
-          (r) =>
-            r.trangThai === 'vang_co_phep' || r.trangThai === 'vang_khong_phep',
+        const soBuoiVang = rows.filter((r) =>
+          (ABSENT_STATUSES as readonly string[]).includes(String(r.trangThai)),
         ).length;
         const soLamBtvn = rows.filter((r) => Boolean(r.daLamBtvn)).length;
         const tyLeLamBtvn =
@@ -446,8 +445,8 @@ export default [
           20,
         );
         const name = shortName(asText(student.hoTen));
-        const coMat = rows.filter(
-          (r) => r.trangThai === 'co_mat' || r.trangThai === 'hoc_bu',
+        const coMat = rows.filter((r) =>
+          isPresentStatus(String(r.trangThai)),
         ).length;
         const tongBuoi = rows.length;
         const vang = tongBuoi - coMat;

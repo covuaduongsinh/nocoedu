@@ -41,7 +41,7 @@ import {
 
 import { Field, FormDialog, SelectField, TextField } from '../form-parts.js';
 import { GenericImportDialog } from '../generic-import-dialog.js';
-import { formatTime } from '../format.js';
+import { balanceBand, formatTime } from '../format.js';
 import { Pager } from '../list-page.js';
 import { SessionSkills } from '../kien-thuc/session-skills.js';
 import { groupBlocks, useClassGroups } from '../nhom.js';
@@ -954,7 +954,7 @@ export function DiemDanhTab({
                                     })}
                                   </span>
                                 )}
-                                {num >= 0 && num <= 2 && (
+                                {balanceBand(num) === 'sap_het' && (
                                   <span className='inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400'>
                                     ⚠️{' '}
                                     {t('edu.diemDanh.take.lowWarn', {
@@ -1074,7 +1074,7 @@ export function DiemDanhTab({
                                     count: Math.abs(num),
                                   })}
                                 </span>
-                              ) : num <= 2 ? (
+                              ) : balanceBand(num) === 'sap_het' ? (
                                 <span className='inline-block rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-400'>
                                   🟡{' '}
                                   {t('edu.diemDanh.take.balanceLeft', {

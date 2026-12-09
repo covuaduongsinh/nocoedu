@@ -8,6 +8,10 @@ import type { DatabaseManager } from '@nocobase/db';
 import { asText } from './names.js';
 import { LOW_BALANCE_THRESHOLD, todayVn } from './so-du.js';
 
+/*
+ * Reminders carry counts only. A notification shows on a locked phone screen (web push), and the names are children
+ * and parents, so no name or code is put in the title, the body or the data.
+ */
 export const ADMISSIONS_REMINDER_KIND = 'edu.admissions-due';
 export const TUITION_REMINDER_KIND = 'edu.tuition-collection-due';
 
@@ -15,23 +19,12 @@ export interface BranchReminderGroup {
   readonly coSoId: number;
   readonly branchName: string;
   readonly count: number;
-  readonly sampleNames: readonly string[];
 }
 
 export interface DispatchSummary {
   readonly notificationsSent: number;
   readonly branchesNotified: number;
   readonly totalRecords: number;
-}
-
-const MAX_SAMPLE_NAMES = 3;
-
-function formatSampleNames(names: readonly string[]): string {
-  const unique = [...new Set(names.filter(Boolean))];
-  if (unique.length === 0) return '';
-  if (unique.length <= MAX_SAMPLE_NAMES) return unique.join(', ');
-  const head = unique.slice(0, MAX_SAMPLE_NAMES).join(', ');
-  return `${head} (+${unique.length - MAX_SAMPLE_NAMES})`;
 }
 
 export function renderAdmissionsReminderContent({
@@ -43,28 +36,21 @@ export function renderAdmissionsReminderContent({
 }): NotificationTemplateContent {
   const branchName = asText(data.branchName);
   const count = asText(data.count ?? 0);
-  const names = asText(data.names);
   if (locale.startsWith('zh')) {
     return {
       title: `[${branchName}] ${count} 条招生回访已到期`,
-      body: names
-        ? `今日需联系 ${count} 位家长：${names}。`
-        : `今日有 ${count} 条招生线索需要跟进回访。`,
+      body: `今日有 ${count} 条招生线索需要跟进回访。`,
     };
   }
   if (locale.startsWith('en')) {
     return {
       title: `[${branchName}] ${count} admissions follow-ups due`,
-      body: names
-        ? `${count} parent contact(s) due today: ${names}.`
-        : `${count} admissions follow-up(s) are due today.`,
+      body: `${count} admissions follow-up(s) are due today.`,
     };
   }
   return {
     title: `[${branchName}] ${count} đơn tuyển sinh đến hạn nhắc`,
-    body: names
-      ? `Hôm nay có ${count} liên hệ cần chăm sóc lại: ${names}.`
-      : `Hôm nay có ${count} liên hệ tuyển sinh đến hạn chăm sóc lại.`,
+    body: `Hôm nay có ${count} liên hệ tuyển sinh đến hạn chăm sóc lại.`,
   };
 }
 
@@ -77,28 +63,21 @@ export function renderTuitionReminderContent({
 }): NotificationTemplateContent {
   const branchName = asText(data.branchName);
   const count = asText(data.count ?? 0);
-  const names = asText(data.names);
   if (locale.startsWith('zh')) {
     return {
       title: `[${branchName}] ${count} 名学员待催收学费`,
-      body: names
-        ? `以下学员剩余课时不足或已超课时：${names}。`
-        : `目前有 ${count} 名在读学员需要尽快收取下一期学费。`,
+      body: `目前有 ${count} 名在读学员需要尽快收取下一期学费。`,
     };
   }
   if (locale.startsWith('en')) {
     return {
       title: `[${branchName}] ${count} student(s) due for tuition`,
-      body: names
-        ? `Low or negative session balance: ${names}.`
-        : `${count} active student(s) have low or negative session balances and need collection.`,
+      body: `${count} active student(s) have low or negative session balances and need collection.`,
     };
   }
   return {
     title: `[${branchName}] ${count} học viên cần thu học phí`,
-    body: names
-      ? `Còn ít hoặc vượt số buổi học: ${names}.`
-      : `Hiện có ${count} học viên đang học sắp hết buổi hoặc nợ buổi cần thu phí.`,
+    body: `Hiện có ${count} học viên đang học sắp hết buổi hoặc nợ buổi cần thu phí.`,
   };
 }
 
@@ -127,21 +106,20 @@ export async function findDueAdmissionsByBranch(
   const rows = await database
     .connection()
     .query.selectFrom('eduLienHe')
-    .select(['id', 'hoTen', 'coSoId', 'ngayNhac', 'trangThai'])
+    .select(['id', 'coSoId', 'ngayNhac', 'trangThai'])
     .where('trangThai', 'in', ['moi', 'dang_cham_soc'])
     .where('ngayNhac', 'is not', null)
     .where('ngayNhac', '<=', today)
     .orderBy('ngayNhac', 'asc')
     .execute();
 
-  const grouped = new Map<number, { count: number; names: string[] }>();
+  const grouped = new Map<number, { count: number }>();
   for (const row of rows) {
     const due = asText(row.ngayNhac).trim();
     if (!due) continue;
     const coSoId = Number(row.coSoId);
-    const entry = grouped.get(coSoId) ?? { count: 0, names: [] };
+    const entry = grouped.get(coSoId) ?? { count: 0 };
     entry.count += 1;
-    entry.names.push(asText(row.hoTen));
     grouped.set(coSoId, entry);
   }
   const names = await branchNamesMap(database, [...grouped.keys()]);
@@ -149,7 +127,6 @@ export async function findDueAdmissionsByBranch(
     coSoId,
     branchName: names.get(coSoId) || `#${coSoId}`,
     count: entry.count,
-    sampleNames: entry.names,
   }));
 }
 
@@ -159,18 +136,17 @@ export async function findTuitionDueByBranch(
   const rows = await database
     .connection()
     .query.selectFrom('eduHocVien')
-    .select(['id', 'ma', 'hoTen', 'coSoId', 'soBuoiConLai'])
+    .select(['id', 'coSoId', 'soBuoiConLai'])
     .where('trangThai', '=', 'dang_hoc')
     .where('soBuoiConLai', '<=', LOW_BALANCE_THRESHOLD)
     .orderBy('soBuoiConLai', 'asc')
     .execute();
 
-  const grouped = new Map<number, { count: number; names: string[] }>();
+  const grouped = new Map<number, { count: number }>();
   for (const row of rows) {
     const coSoId = Number(row.coSoId);
-    const entry = grouped.get(coSoId) ?? { count: 0, names: [] };
+    const entry = grouped.get(coSoId) ?? { count: 0 };
     entry.count += 1;
-    entry.names.push(`${asText(row.hoTen)} (${asText(row.ma)})`);
     grouped.set(coSoId, entry);
   }
   const names = await branchNamesMap(database, [...grouped.keys()]);
@@ -178,7 +154,6 @@ export async function findTuitionDueByBranch(
     coSoId,
     branchName: names.get(coSoId) || `#${coSoId}`,
     count: entry.count,
-    sampleNames: entry.names,
   }));
 }
 
@@ -247,7 +222,6 @@ export async function dispatchAdmissionsReminders(
       data: {
         branchName: group.branchName,
         count: group.count,
-        names: formatSampleNames(group.sampleNames),
         today,
       },
       target: { type: 'route', path: '/tuyen-sinh' },
@@ -288,7 +262,6 @@ export async function dispatchTuitionReminders(
       data: {
         branchName: group.branchName,
         count: group.count,
-        names: formatSampleNames(group.sampleNames),
         today,
       },
       target: { type: 'route', path: '/hoc-phi?tab=can-thu' },

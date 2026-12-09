@@ -166,3 +166,7 @@ Each signed-in person creates, lists and revokes **their own** API keys on `/kho
 ## Backup guard (`tests/server/edu-backup-guard.test.ts`)
 
 Every `edu*` table is in `BACKUP_TABLES` (parents before children, no self-pointing key) or in `BACKUP_EXCLUDED_TABLES` with the reason (`server/routes/edu-crm-backup.ts`); the test reads the real tables and foreign keys of the migrated database on SQLite and PostgreSQL. A table with a foreign key to `eduLienHe` must be named in `CONTACT_DEPENDENTS` (`server/routes/edu-lien-he.ts`) and cleared by `/lienHe/donQuaHan`. A new table adds itself to one list in the same change.
+
+## Reminders (`server/edu/reminders.ts`)
+
+The admissions and tuition reminders carry **counts only**: no parent or student name or code in the title, body or `data` of the notification. A web push shows on a locked phone and these are children and parents (`tests/server/edu-reminders.test.ts` fails if a name appears). The CRM webhook `/edu/crm/lead-sync` cuts a note to fit `eduLienHe.ghiChu` (`string(500)`) with `leadNote`; Postgres rejects a longer value. The home card of due call-backs reads open contacts sorted by `ngayNhac` and pages until one passes today, because the text column has no range operator.
