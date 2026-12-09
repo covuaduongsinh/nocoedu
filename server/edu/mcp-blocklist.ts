@@ -1,0 +1,24 @@
+/**
+ * The NocoEdu tables the generic MCP tools (`nb_query_records`, `nb_get_record`, `nb_list_collections`,
+ * `nb_describe_collection`, `nb_call_api`, ...) never touch, whatever a person's permissions allow: records about
+ * children and families, bank lines, and logs. Domain tools (`edu_*`) read what the business needs through their own
+ * policies.
+ *
+ * A change that adds a table of this kind adds its name here in the same change (and, when the table has record
+ * routes, their `/api` paths to `EDU_MCP_BLOCKED_API_PREFIXES`); `tests/server/edu-mcp-blocklist.test.ts` fails when a
+ * name is dropped. A name that has no table yet is harmless.
+ */
+export const EDU_MCP_BLOCKED_COLLECTIONS = [
+  // Logs: what was exported and imported, not data of the club.
+  'eduXuatDuLieuNhatKy',
+  'eduNhapLarkNhatKy',
+  // Planned tables about families and money (docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md).
+  'eduTuongTac',
+  'eduPhanAnh',
+  'eduHocVienTrangThai',
+  'eduGiaoDichNganHang',
+  'eduGopTrung',
+] as const;
+
+/** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */
+export const EDU_MCP_BLOCKED_API_PREFIXES: readonly string[] = [];

@@ -162,3 +162,7 @@ Each signed-in person creates, lists and revokes **their own** API keys on `/kho
 - **`/list-sessions` is closed to API keys** by `hooks.before` in `server/config/auth.ts`: keys here carry no scope, and with `bearer()` that endpoint's session token would replay as the owner's full sign-in. Keep the hook while `bearer()` is enabled and keys are unscoped.
 - A key is its owner: it carries every permission set the owner holds. The data-owner rule at the top of this file still applies to what a service account may hold.
 - Tests: `tests/client/khoa-tich-hop.test.tsx` (real server), `tests/server/edu-khoa-tich-hop.test.ts`; screenshot fixture `tests/fixtures/khoa-tich-hop.html`.
+
+## MCP block list (`server/edu/mcp-blocklist.ts`)
+
+The generic MCP tools (`nb_*`) read any collection the caller's policy allows, so sensitive NocoEdu tables are forced out of them: `EduAgentProvider` calls `mcpServerService.blockCollections(...)`, which the stored settings cannot undo. A table about children, families, bank lines or a log adds its name to `EDU_MCP_BLOCKED_COLLECTIONS` in the change that creates it (its `/api` record-route prefixes go to `EDU_MCP_BLOCKED_API_PREFIXES`); `tests/server/edu-mcp-blocklist.test.ts` pins the list. Domain tools (`edu_*`) and `/api/ext` are separate and read through their own policies.

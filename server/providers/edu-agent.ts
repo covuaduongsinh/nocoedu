@@ -6,6 +6,10 @@ import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
+  EDU_MCP_BLOCKED_API_PREFIXES,
+  EDU_MCP_BLOCKED_COLLECTIONS,
+} from '../edu/mcp-blocklist.js';
+import {
   createEduTools,
   EDU_AGENT_SYSTEM_PROMPT,
   EDU_AGENT_TOOLS,
@@ -52,6 +56,12 @@ export default class EduAgentProvider extends ServiceProvider<AppPluginApplicati
 
     if (this.app.container.has(mcpServerServiceToken)) {
       const mcp = this.app.container.resolve(mcpServerServiceToken);
+      this.unregisterMcpTools.push(
+        mcp.blockCollections(
+          EDU_MCP_BLOCKED_COLLECTIONS,
+          EDU_MCP_BLOCKED_API_PREFIXES,
+        ),
+      );
       for (const tool of tools) {
         this.unregisterMcpTools.push(
           mcp.registerTool(tool.name, {
