@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 
 import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
-import { buttonVariants } from '#components/ui/button';
+import { Button, buttonVariants } from '#components/ui/button';
 import {
   Table,
   TableBody,
@@ -23,6 +23,7 @@ import { RowsTable } from '../list-page.js';
 import { ReceiptPrint, type ReceiptFormat } from './bien-nhan.js';
 import type { Payment, Term } from './types.js';
 import { termLabel } from './terms.js';
+import { AdjustButton, ReverseDialog } from './dieu-chinh.js';
 
 const signed = (value: unknown): string =>
   Number(value) > 0 ? `+${Number(value)}` : String(Number(value));
@@ -157,7 +158,7 @@ export function Tuition(props: {
         )}
       </section>
       <Payments payments={props.payments} onChanged={props.onChanged} />
-      <Ledger studentId={props.studentId} />
+      <Ledger studentId={props.studentId} onChanged={props.onChanged} />
     </div>
   );
 }
@@ -340,8 +341,20 @@ function VoidDialog(props: {
   );
 }
 
-function Ledger({ studentId }: { readonly studentId: number }): ReactElement {
+function Ledger({
+  studentId,
+  onChanged,
+}: {
+  readonly studentId: number;
+  readonly onChanged: () => void;
+}): ReactElement {
   const { t } = useTranslation();
+  // The administrator and the accountant adjust (`edu.soDuDieuChinh` `adjust`); the server checks it again.
+  const { can: canAdjust } = useCan({
+    resource: { type: 'composite', id: 'edu.soDuDieuChinh' },
+    action: 'adjust',
+  });
+  const [reversing, setReversing] = useState<number>();
   const [page, setPage] = useState(1);
   const ledger = usePagedRows('soDuNhatKy', {
     page,
@@ -350,7 +363,31 @@ function Ledger({ studentId }: { readonly studentId: number }): ReactElement {
   });
   return (
     <section className='flex flex-col gap-3'>
-      <h2 className='text-base font-semibold'>{t('edu.hocVien.tab.ledger')}</h2>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <h2 className='text-base font-semibold'>
+          {t('edu.hocVien.tab.ledger')}
+        </h2>
+        {canAdjust ? (
+          <AdjustButton
+            studentId={studentId}
+            onChanged={() => {
+              ledger.reload();
+              onChanged();
+            }}
+          />
+        ) : null}
+      </div>
+      {reversing !== undefined ? (
+        <ReverseDialog
+          rowId={reversing}
+          onClose={() => setReversing(undefined)}
+          onSaved={() => {
+            setReversing(undefined);
+            ledger.reload();
+            onChanged();
+          }}
+        />
+      ) : null}
       <RowsTable
         loaded={ledger.loaded}
         onRetry={ledger.reload}
@@ -386,6 +423,27 @@ function Ledger({ studentId }: { readonly studentId: number }): ReactElement {
             label: t('edu.hocVien.ghiChuSo'),
             render: (row) => text(row.ghiChu),
           },
+          ...(canAdjust
+            ? [
+                {
+                  key: 'dao',
+                  label: t('edu.common.actions'),
+                  render: (row: Record<string, unknown>) =>
+                    // Only a manual adjustment that is not itself a reversal; the server refuses a second reversal.
+                    text(row.lyDo) === 'dieu_chinh' &&
+                    row.goiHocId == null &&
+                    row.daoNguocId == null ? (
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        onClick={() => setReversing(Number(row.id))}
+                      >
+                        {t('edu.dieuChinh.reverse')}
+                      </Button>
+                    ) : null,
+                },
+              ]
+            : []),
         ]}
       />
     </section>

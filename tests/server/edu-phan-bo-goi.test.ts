@@ -119,6 +119,29 @@ test('an opening package is used like any other and a manual adjustment is a ded
   expect(result.cacGoi[1].cacLanTru[0].diemDanhId).toBeNull();
 });
 
+test('an adjustment and the row that reverses it cancel each other and take no part in the allocation (D1-01)', () => {
+  const reversal: LedgerRowInput = {
+    ...mark(4, -2, null, 'dieu_chinh'),
+    daoNguocId: 3,
+  };
+  const { deductions, adjustments } = fromLedger(
+    [mark(1, -1, 1), mark(3, 2, null, 'dieu_chinh'), reversal],
+    times,
+  );
+  expect(adjustments).toEqual([]);
+  expect(deductions.map((d) => d.diemDanhId)).toEqual([1]);
+  // A reversed negative adjustment leaves no deduction behind either.
+  const negative = fromLedger(
+    [
+      mark(5, -3, null, 'dieu_chinh'),
+      { ...mark(6, 3, null, 'dieu_chinh'), daoNguocId: 5 },
+    ],
+    times,
+  );
+  expect(negative.deductions).toEqual([]);
+  expect(negative.adjustments).toEqual([]);
+});
+
 test('a deduction beyond everything paid is over the balance, and a cancelled package has no room', () => {
   const { deductions } = fromLedger(
     [mark(1, -1, 1), mark(2, -1, 2), mark(3, -1, 3), mark(4, -1, 4)],

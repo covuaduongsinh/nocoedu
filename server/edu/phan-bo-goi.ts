@@ -49,6 +49,8 @@ export interface LedgerRowInput {
   readonly diemDanhId: number | null;
   /** `YYYY-MM-DD` of the ledger row. */
   readonly ngay: string;
+  /** D1-01: on a reversing row, the id of the adjustment it reverses. */
+  readonly daoNguocId?: number | null;
 }
 
 export interface Allocation {
@@ -80,7 +82,16 @@ export function fromLedger(
   const byAttendance = new Map<number, number>();
   const deductions: DeductionInput[] = [];
   const adjustments: PackageInput[] = [];
+  // D1-01: an adjustment and the row that reverses it cancel each other and take no part in the allocation, so after the
+  // pair every package has the room it had before.
+  const cancelled = new Set<number>();
+  for (const row of ledger)
+    if (row.daoNguocId != null) {
+      cancelled.add(row.id);
+      cancelled.add(row.daoNguocId);
+    }
   for (const row of ledger) {
+    if (cancelled.has(row.id)) continue;
     if (row.diemDanhId !== null) {
       byAttendance.set(
         row.diemDanhId,
