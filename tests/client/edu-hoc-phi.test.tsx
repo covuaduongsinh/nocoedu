@@ -119,6 +119,48 @@ const api = vi.fn(({ method, path, json, query }: ApiCall) => {
       },
     };
   }
+  if (path === 'hocPhi/duBao') {
+    const { soTuan } = json as { soTuan: number };
+    return {
+      data: {
+        soTuan,
+        coTien: seesTold,
+        coLichNghi: false,
+        quaHan: 1,
+        khongCoLich: 0,
+        tuan: [
+          {
+            tuan: '2026-12-07',
+            soHocVien: 1,
+            ...(seesTold ? { duKienThu: 3000000, chuaCoGia: 0 } : {}),
+          },
+        ],
+        tong: 2,
+        hocVien: [
+          {
+            id: 8,
+            ma: 'HS8',
+            hoTen: 'Học viên Mẫu 02',
+            lopId: 1,
+            soBuoiConLai: -2,
+            choCong: 0,
+            ngayHetBuoi: null,
+            ...(seesTold ? { duKienThu: 3000000 } : {}),
+          },
+          {
+            id: 7,
+            ma: 'HS7',
+            hoTen: 'Học viên Mẫu 01',
+            lopId: 1,
+            soBuoiConLai: 3,
+            choCong: 0,
+            ngayHetBuoi: '2026-12-15',
+            ...(seesTold ? { duKienThu: 3000000 } : {}),
+          },
+        ],
+      },
+    };
+  }
   if (path.startsWith('tableViewSettings'))
     return {
       data: {
@@ -377,6 +419,42 @@ describe('tuition page', () => {
         donGia: 137500,
       }),
     );
+  });
+
+  it('shows the forecast by week with the money, the run-out day and a link to the notice (D1-07)', async () => {
+    await render(<HocPhiPage />, '/hoc-phi?tab=du-bao', '/hoc-phi');
+    expect(await screen.findByText('Học viên Mẫu 01')).toBeInTheDocument();
+    expect(screen.getByText('15/12/2026')).toBeInTheDocument();
+    expect(screen.getByText('Quá hạn')).toBeInTheDocument();
+    expect(screen.getAllByText('3.000.000').length).toBeGreaterThan(0);
+    // No holiday has been entered: the page says the days do not count them yet.
+    expect(
+      screen.getByText('Chưa tính ngày nghỉ: cơ sở chưa nhập lịch nghỉ.'),
+    ).toBeInTheDocument();
+    expect(callsTo('hocPhi/duBao')[0]?.json).toMatchObject({ soTuan: 4 });
+    await userEvent.selectOptions(screen.getByLabelText('Số tuần'), '12');
+    await waitFor(() =>
+      expect(callsTo('hocPhi/duBao').at(-1)?.json).toMatchObject({
+        soTuan: 12,
+      }),
+    );
+    expect(
+      screen.getAllByRole('link', { name: 'Phiếu báo' })[0],
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('/hoc-vien/8?tab=hoc-phi&phieu=hien-tai'),
+    );
+  });
+
+  it('shows a coach the days and no money in the forecast', async () => {
+    seesTold = false;
+    await render(<HocPhiPage />, '/hoc-phi?tab=du-bao', '/hoc-phi');
+    expect(await screen.findByText('Học viên Mẫu 01')).toBeInTheDocument();
+    expect(screen.queryByText('3.000.000')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dự kiến thu (đồng)')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Phiếu báo' }),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the tab in the address', async () => {

@@ -33,7 +33,8 @@ import { STUDENT_GROUP_FIELDS } from '../../shared/edu-table-plus.js';
 import { readNeedCollectionWithMarks } from '../edu/can-thu.js';
 import { asText } from '../edu/names.js';
 import { readCurrentMarks } from '../edu/phieu-bao.js';
-import { LOW_BALANCE_THRESHOLD } from '../edu/so-du.js';
+import { LOW_BALANCE_THRESHOLD, todayVn } from '../edu/so-du.js';
+import { withRunOutDay } from '../edu/du-bao-thu-doc.js';
 import { needs, optionalPolicy, policyOf, type EduEnv } from './edu-support.js';
 
 const StudentListQuery = z.object({
@@ -467,8 +468,14 @@ export default [
             : undefined,
         );
 
+        // The day each student runs out of sessions (D1-07); the day only, never money.
+        const withDay = await withRunOutDay(
+          database.connection().query,
+          rows,
+          todayVn(),
+        );
         return c.json({
-          data: rows,
+          data: withDay.rows,
           meta: {
             page: q.page,
             pageSize: q.pageSize,
@@ -476,6 +483,7 @@ export default [
             summary: {
               nguong: LOW_BALANCE_THRESHOLD,
               coBaoPhuHuynh: seesMarks ? 1 : 0,
+              coLichNghi: withDay.coLichNghi ? 1 : 0,
             },
           },
         });

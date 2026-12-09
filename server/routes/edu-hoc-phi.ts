@@ -32,6 +32,7 @@ import { cleanText } from '../edu/kien-thuc.js';
 import { refreshTaughtKnowledge } from '../edu/kien-thuc-doc.js';
 import { asText } from '../edu/names.js';
 import { readNeedCollectionWithMarks } from '../edu/can-thu.js';
+import { withRunOutDay } from '../edu/du-bao-thu-doc.js';
 import { loadAllocation } from '../edu/phan-bo-doc.js';
 import { readCurrentMarks } from '../edu/phieu-bao.js';
 import {
@@ -1138,12 +1139,19 @@ export default [
             ? (ids) => readCurrentMarks(database.connection(), ids)
             : undefined,
         );
+        // The day each of them runs out of sessions (D1-07): a coach sees the day, never the money.
+        const withDay = await withRunOutDay(
+          database.connection().query,
+          rows,
+          todayVn(),
+        );
         return c.json({
           data: {
             nguong: LOW_BALANCE_THRESHOLD,
             tong: total,
             coBaoPhuHuynh: seesMarks,
-            hocVien: rows,
+            coLichNghi: withDay.coLichNghi,
+            hocVien: withDay.rows,
           },
         });
       },
