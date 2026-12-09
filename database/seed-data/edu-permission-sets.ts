@@ -30,6 +30,7 @@ import {
   thanhToanHuy,
   goiHocChuyen,
   soDuDieuChinh,
+  goiHocHuy,
   tuyenSinh,
   hoSoGv,
   sachHoc,
@@ -247,6 +248,8 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(
     chamSoc.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
   )
+  // Voiding a package sold by mistake (D1-06a): the administrator alone, `202612110003_edu_goi_hoc_huy_grant`.
+  .grant(goiHocHuy.reference().grant({ void: { data: ALL } }))
   // The pay of the coaches (L5-1, L5-2): the administrator views, adjusts and closes: `202612110005_edu_luong_grant`.
   .grant(
     luong.reference().grant({

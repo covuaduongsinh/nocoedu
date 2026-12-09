@@ -252,6 +252,10 @@ export const FIELDS = {
       'giaTriSachMien',
       'giaNgoaiBang',
       'lyDoGiaNgoai',
+      // D1-06a: a package sold by mistake stays, marked `da_huy`, with who voided it and why.
+      'lyDoHuy',
+      'huyBoiId',
+      'huyLuc',
     ],
     write: [
       'hocVienId',
@@ -1178,6 +1182,18 @@ export const phatSach = defineCompositeResource('edu.phatSach', (r) =>
       a
         .title('Phát sách cho học viên')
         .grant('data', phatSachRead.create([...FIELDS.phatSach.write])),
+    ),
+);
+
+/**
+ * Voiding a package sold by mistake (D1-06a): the administrator alone (decision 12). The voiding is `/goiHoc/huy`, never a
+ * record API; the accountant and the branch manager cannot do it.
+ */
+export const goiHocHuy = defineCompositeResource('edu.goiHocHuy', (r) =>
+  r
+    .title('Hủy gói bán nhầm')
+    .action('void', (a) =>
+      a.title('Hủy gói chưa dùng (cần lý do)').grant('data', goiHocRead),
     ),
 );
 

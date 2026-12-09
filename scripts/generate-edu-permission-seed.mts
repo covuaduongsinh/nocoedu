@@ -64,6 +64,7 @@ const withoutSach = (grants: readonly unknown[]): unknown[] =>
       g.resource.id !== 'edu.thanhToanHuy' &&
       g.resource.id !== 'edu.goiHocChuyen' &&
       g.resource.id !== 'edu.soDuDieuChinh' &&
+      g.resource.id !== 'edu.goiHocHuy' &&
       g.resource.id !== 'edu.luong'
     );
   });
