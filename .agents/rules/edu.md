@@ -162,3 +162,7 @@ Each signed-in person creates, lists and revokes **their own** API keys on `/kho
 - **`/list-sessions` is closed to API keys** by `hooks.before` in `server/config/auth.ts`: keys here carry no scope, and with `bearer()` that endpoint's session token would replay as the owner's full sign-in. Keep the hook while `bearer()` is enabled and keys are unscoped.
 - A key is its owner: it carries every permission set the owner holds. The data-owner rule at the top of this file still applies to what a service account may hold.
 - Tests: `tests/client/khoa-tich-hop.test.tsx` (real server), `tests/server/edu-khoa-tich-hop.test.ts`; screenshot fixture `tests/fixtures/khoa-tich-hop.html`.
+
+## Backup guard (`tests/server/edu-backup-guard.test.ts`)
+
+Every `edu*` table is in `BACKUP_TABLES` (parents before children, no self-pointing key) or in `BACKUP_EXCLUDED_TABLES` with the reason (`server/routes/edu-crm-backup.ts`); the test reads the real tables and foreign keys of the migrated database on SQLite and PostgreSQL. A table with a foreign key to `eduLienHe` must be named in `CONTACT_DEPENDENTS` (`server/routes/edu-lien-he.ts`) and cleared by `/lienHe/donQuaHan`. A new table adds itself to one list in the same change.

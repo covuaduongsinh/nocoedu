@@ -19,6 +19,13 @@ import { needs, policyOf, type EduEnv } from './edu-support.js';
 /** A contact of the admissions is kept for a year at most (`.agents/rules/edu.md`): older ones are deleted on request. */
 export const RETENTION_DAYS = 365;
 
+/**
+ * The tables with a foreign key to `eduLienHe`, whose rows must go before a contact is deleted. None yet. A table that
+ * adds such a key is added here and handled by `/lienHe/donQuaHan` in the same change:
+ * `tests/server/edu-backup-guard.test.ts` fails when a foreign key points at a contact and the table is missing here.
+ */
+export const CONTACT_DEPENDENTS: readonly string[] = [];
+
 export default [
   defineApiRoutes<AppPluginApplication>((app) => {
     const auth = app.container.resolve(authenticationToken);
