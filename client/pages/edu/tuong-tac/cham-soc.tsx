@@ -228,7 +228,7 @@ export function QuickLog({
     >
       <Choice
         name='kenh'
-        label={t('edu.chamSoc.kenh')}
+        label={t('edu.chamSoc.field.kenh')}
         value={kenh}
         onChange={setKenh}
         options={TUONG_TAC_KENH.map((value) => ({
@@ -238,7 +238,7 @@ export function QuickLog({
       />
       <Choice
         name='ket-qua'
-        label={t('edu.chamSoc.ketQua')}
+        label={t('edu.chamSoc.field.ketQua')}
         value={ketQua}
         onChange={setKetQua}
         options={TUONG_TAC_KET_QUA.map((value) => ({
@@ -248,7 +248,7 @@ export function QuickLog({
       />
       <SelectField
         id='cs-loai'
-        label={t('edu.chamSoc.loai')}
+        label={t('edu.chamSoc.field.loai')}
         value={loai}
         onChange={(value) => setLoai(value as typeof loai)}
         options={TUONG_TAC_LOAI.map((value) => ({
