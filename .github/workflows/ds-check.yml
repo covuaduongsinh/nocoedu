@@ -101,3 +101,4 @@ jobs:
           tests/server/edu-bang-gia.test.ts
           tests/server/edu-thanh-toan-huy.test.ts
           tests/server/edu-thu-dot.test.ts
+          tests/server/edu-cong-no.test.ts

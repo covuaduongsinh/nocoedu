@@ -1103,3 +1103,29 @@ describeMigration('202612090005_create_edu_dot_thu', {
     await expectCollection('eduThanhToan').not.toHaveField('tienSach');
   },
 });
+
+describeMigration('202612090006_edu_goi_hoc_da_thu_truoc', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    // Every old package collected nothing before the ledger.
+    await expectCollection('eduGoiHoc').toHaveField('daThuTruoc', {
+      nullable: false,
+    });
+    for (const field of ['nhapNoBoiId', 'nhapNoLuc'])
+      await expectCollection('eduGoiHoc').toHaveField(field, {
+        nullable: true,
+      });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduGoiHoc').toExist();
+    await expectCollection('eduGoiHoc').not.toHaveField('daThuTruoc');
+  },
+});

@@ -56,6 +56,7 @@ import {
   thanhToanTableSource,
 } from '../../../shared/edu-table-sources.js';
 import { saveCsvStream } from './download.js';
+import { DebtList } from './hoc-phi-cong-no.js';
 import {
   InstalmentCheckbox,
   PayDialog,
@@ -85,7 +86,7 @@ interface Qr {
   url: string;
 }
 
-const TABS = ['cashier', 'ledger', 'can-thu'] as const;
+const TABS = ['cashier', 'ledger', 'can-thu', 'cong-no'] as const;
 type Tab = (typeof TABS)[number];
 
 /** What the tab badge reads of `/soDu/canhBao`. */
@@ -221,6 +222,10 @@ export default function HocPhiPage(): ReactElement {
               </StatusBadge>
             ) : null}
           </TabsTrigger>
+          <TabsTrigger value='cong-no'>
+            <Wallet className='h-4 w-4' />
+            {t('edu.hocPhi.tab.congNo')}
+          </TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -263,6 +268,9 @@ export default function HocPhiPage(): ReactElement {
             )
           }
         />
+      ) : null}
+      {tab === 'cong-no' ? (
+        <DebtList reloadKey={reloadKey} onChanged={refresh} />
       ) : null}
     </PageContainer>
   );

@@ -260,14 +260,27 @@ export default [
         ))
           for (const row of await query
             .selectFrom('eduGoiHoc')
-            .select(['id', 'ghiChu', 'loai'])
+            .select(['id', 'ghiChu', 'loai', 'daThuTruoc'])
             .where('id', 'in', part)
-            .execute())
+            .execute()) {
+            // What a package collected before the ledger (L3-3b) is tuition paid, with no payment row.
+            const prior = Number(row.daThuTruoc || 0);
+            if (
+              prior > 0 &&
+              asText(packageById.get(Number(row.id))?.trangThai) === 'hieu_luc'
+            ) {
+              paidByPackage.set(
+                Number(row.id),
+                (paidByPackage.get(Number(row.id)) ?? 0) + prior,
+              );
+              tongDaThanhToan += prior;
+            }
             if (
               asText(row.ghiChu) === 'chuyen_tu_lark' &&
               asText(row.loai) === 'mua'
             )
               fromLark.add(Number(row.id));
+          }
         // A cancelled package (an opening balance replaced by the terms of Lark) is not a term of the student.
         const inEffect = (id: number | null) =>
           id === null || asText(packageById.get(id)?.trangThai) === 'hieu_luc';
