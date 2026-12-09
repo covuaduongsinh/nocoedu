@@ -39,6 +39,7 @@ import {
   luong,
   deNghiThu,
   baoLuu,
+  choXepLop,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -271,6 +272,10 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(
     baoLuu.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
   )
+  // The waiting list (L4-3): `202612110008_edu_cho_xep_lop_grant`.
+  .grant(
+    choXepLop.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -422,6 +427,12 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
   // The freeze of the sessions of the branch (L4-1): the manager makes and resumes them.
   .grant(
     baoLuu
+      .reference()
+      .grant({ view: { data: MY_BRANCHES }, manage: { data: MY_BRANCHES } }),
+  )
+  // The waiting list of the branch (L4-3): the manager puts students on it and places them in a class.
+  .grant(
+    choXepLop
       .reference()
       .grant({ view: { data: MY_BRANCHES }, manage: { data: MY_BRANCHES } }),
   )
