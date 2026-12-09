@@ -34,6 +34,7 @@ import {
   hoSoGv,
   sachHoc,
   chamSoc,
+  luong,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -245,6 +246,14 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   // The care log (D2-01): `202612110002_edu_cham_soc_grant`.
   .grant(
     chamSoc.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
+  )
+  // The pay of the coaches (L5-1, L5-2): the administrator views, adjusts and closes: `202612110005_edu_luong_grant`.
+  .grant(
+    luong.reference().grant({
+      view: { data: ALL },
+      manage: { data: ALL },
+      finalize: { data: ALL },
+    }),
   )
   .build();
 
@@ -514,6 +523,8 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   .grant(
     chamSoc.reference().grant({ view: { data: ALL }, record: { data: ALL } }),
   )
+  // The pay of the coaches (L5-1): the accountant reads the work and the pay: `202612110005_edu_luong_grant`.
+  .grant(luong.reference().grant({ view: { data: ALL } }))
   .build();
 
 export const eduApiDoc = definePermissionSet('edu_api_doc')

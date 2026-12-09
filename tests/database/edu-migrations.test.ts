@@ -1240,3 +1240,32 @@ describeMigration('202612110002_edu_so_du_dieu_chinh', {
     await expectCollection('eduSoDuNhatKy').not.toHaveField('lyDoDieuChinh');
   },
 });
+
+describeMigration('202612110004_create_edu_cham_cong', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduChamCong').toExist();
+    for (const field of ['thang', 'userId', 'soBuoi', 'donGia', 'nguoiGhiId'])
+      await expectCollection('eduChamCong').toHaveField(field, {
+        nullable: false,
+      });
+    await expectCollection('eduChamCong').toHaveField('buoiHocId', {
+      nullable: true,
+    });
+    // A manual row is reversed at most once.
+    await expectCollection('eduChamCong').toHaveIndex(['daoNguocId'], {
+      unique: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduChamCong').not.toExist();
+  },
+});
