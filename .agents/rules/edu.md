@@ -260,3 +260,9 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - `docSoTien(n)`: "Một triệu năm trăm nghìn đồng"; `linh`, `mốt`, `lăm`, "không trăm", billions as `tỷ`. A non-integer or negative number throws.
 - Client: row actions "In biên nhận 80 mm" / "In biên nhận A5" on each payment of the student's tuition tab (`bien-nhan.tsx`), printed like the reconciliation sheet (`data-print-sheet`, `@page` set per format). A voided payment prints with the "Đã hủy" stamp. The palette (`--receipt-navy`, `--receipt-green` in `client/styles.css`) is the one fixed-colour exception, because paper has no dark mode.
 - Tests: `tests/server/edu-doc-so-tien.test.ts`, `tests/server/edu-bien-nhan.test.ts`.
+
+## Allocation for many students (`server/edu/phan-bo-doc.ts`, D1-04a)
+
+- `loadAllocations(database, hocVienIds, source)` reads the packages, the ledger and the sessions behind it once for a set of students (at most `MAX_ALLOCATION_BATCH` = 20.000) and applies the rules of `phan-bo-goi.ts` to each student on their own rows; every asked id has an entry. `loadAllocation` (one student: `/goiHoc/chiTiet`, `/hocVien/hoSo360`) is its special case, so the three can never disagree. Never write a second computation of the allocation: a report that needs it for a club calls this.
+- `source`: `{ kind: 'policy', packages, ledger }` reads through the policies of the caller (a student the caller may not see simply has no rows); `{ kind: 'checked' }` reads raw rows for ids the caller has already checked and is for reports: the caller must have passed `edu.goiHoc` + `edu.soDu` view and narrowed the ids to the scope of the caller first.
+- Tests: `tests/server/edu-phan-bo-lo.test.ts` (batch equals one student at a time, no leak between students), `tests/server/edu-phan-bo-lo-hieu-nang.test.ts` (2.000 students, 20 classes, a year: under 20 s).
