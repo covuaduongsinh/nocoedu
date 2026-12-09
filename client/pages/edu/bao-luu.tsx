@@ -134,7 +134,7 @@ export function FreezeSection(props: {
               <TableHead>{t('edu.baoLuu.range')}</TableHead>
               <TableHead>{t('edu.baoLuu.frozen')}</TableHead>
               <TableHead>{t('edu.baoLuu.lost')}</TableHead>
-              <TableHead>{t('edu.baoLuu.status')}</TableHead>
+              <TableHead>{t('edu.baoLuu.statusHeader')}</TableHead>
               {canManage ? (
                 <TableHead>{t('edu.common.actions')}</TableHead>
               ) : null}

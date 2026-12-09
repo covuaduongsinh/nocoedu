@@ -350,6 +350,15 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Client: "Công giáo viên theo tháng" under the coach profiles page (`client/pages/edu/cham-cong.tsx`, copy `edu-copy-cham-cong.ts`); the page itself is the administrator's (`edu.hoSoGv`), so the accountant reads the work through the API only until L5-2 gives the pay periods their own page.
 - Tests: `tests/server/edu-cham-cong.test.ts`, `tests/client/edu-cham-cong.test.tsx`, migration `202612110004`.
 
+## Intake gate (`server/routes/edu-tiep-nhan.ts`, `server/edu/tiep-nhan.ts`, D2-03a)
+
+- One door for every form (dsc.edu.vn, a landing page, NocoCRM): `POST /tiepNhan/dangKy`, **for servers only**. The secret is `EDU_INTAKE_TOKEN` (deployment configuration, no default, never shown, never in code that runs in a browser), sent in `x-edu-intake-token` and compared in constant time: not set = 403 `INTAKE_NOT_CONFIGURED`, wrong = 401. Body limit 8 KB. Fields: `hoTen`, `soDienThoai`, `dongY: true` (required), `coSoMa` (the branch **code**, never an id; with none, `EDU_INTAKE_DEFAULT_CO_SO`; with neither, 400), `nguon`, `utm*`, `trangDich` (only the path is kept), `phienBanDieuKhoan`, `khoaTiepNhan` (the sender's idempotency key), `website` (honeypot: filled = answered 200, nothing written), `clientIp` (the visitor's address as the sender saw it: used to count only, never stored).
+- Limits (memory of one process, `server/edu/gioi-han.ts`): per client address 30 and per phone 5 in 10 minutes (`EDU_INTAKE_RATE_IP`, `EDU_INTAKE_RATE_PHONE`), beyond that 429 `EDU_INTAKE_RATE_LIMITED`. The answer is always `{ ok: true }` for a new family, a known family and a repeat.
+- **Duplicates:** the same phone in the same branch with a contact still open (`moi`, `dang_cham_soc`) made in the last 90 days makes no new contact: one incoming care-log row (`system:tiep-nhan`, `externalId = tn:<key>`) and the call-back day is today. Same `khoaTiepNhan` = nothing happens.
+- **Alias** `/edu/crm/lead-sync` calls the same `receiveRegistration` (L6 uses this gate; there is no second webhook). It keeps its own secret `EDU_CRM_WEBHOOK_TOKEN`, takes no consent (`chapNhanLienHeLuc` stays null) and, as before, falls back to the first branch when no branch is named.
+- `eduLienHe` gained `nguon`, `utmSource|Medium|Campaign|Content`, `trangDich`, `chapNhanLienHeLuc`, `phienBanDieuKhoan`, `khoaTiepNhan` (unique). The source and marks are readable (the admissions table shows them); the consent and the key are not.
+- The log of the audit hides the name, phone, note and address. Tests: `tests/server/edu-tiep-nhan.test.ts`.
+
 ## Demands to pay (`server/routes/edu-de-nghi-thu.ts`, `server/edu/de-nghi-thu.ts`, `server/edu/ban-goi.ts`, D1-09a)
 
 - Table `eduDeNghiThu` (migration `202612110007`, `BACKUP_VERSION` `2.16`, no foreign key, never deleted from): `ma` `DN-YYYY-NNNNN` (a counter row `DN-YYYY` of `eduBoDem`, locked until the transaction ends, always above the highest code in the table), `noiDungCk` `HP <student code> <ma>`, one instalment's `soTien`/`tienSach`, `dotThu`, `hanNop`, `trangThai` `mo` / `da_thu` / `da_huy` (`het_han` is reserved: "overdue" is `quaHan`, worked out when read, never written). Both `ma` and `noiDungCk` are unique so D1-08 can match a bank line to one demand.
@@ -369,6 +378,13 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - A payout is one `chi` entry of the cash book (category `luong`, `nguon = luong`) written by `insertEntry` in the same transaction as `eduChiLuong`: the fund must hold the amount (`EDU_INSUFFICIENT_FUND`), the ledger month must be open (`EDU_MONTH_LOCKED`), the date is from `LEDGER_START`. The voucher number is the cash book's own.
 - Client: `client/pages/edu/ky-luong.tsx` (copy `edu-copy-ky-luong.ts`) under the work record on the coach profiles page.
 - Tests: `tests/server/edu-ky-luong.test.ts`, `tests/client/edu-ky-luong.test.tsx`, migration `202612110006`.
+
+## Public registration page (`client/pages/dang-ky.tsx`, D2-03b) — OFF by default
+
+- `/dang-ky` (`auth: 'optional'`, `authz: 'skip'`, pinned in `tests/client/client-routes.test.ts`) and `GET /tiepNhan/congKhai`, `POST /tiepNhan/dangKyCongKhai`. **Closed unless the administrator sets `EDU_INTAKE_PUBLIC_PAGE` to `1` or `true` in the deployment**: closed, the info route answers `{ bat: false }` (the page says it is not open) and the POST answers 404 `EDU_INTAKE_PUBLIC_OFF` before reading the body. Turn it on only when the owner has approved the page.
+- No token. What protects it: the honeypot field `website`, a body limit of 4 KB, limits tighter than the gate (10 per real client address and 3 per phone in 10 minutes, `EDU_INTAKE_PUBLIC_RATE_IP`, `EDU_INTAKE_PUBLIC_RATE_PHONE`; 429 `EDU_INTAKE_RATE_LIMITED`) counted by the **connection** address (`Auth.clientAddress` with the configured trusted proxies, never a header or body field the visitor chose) and the same duplicate rule as the gate. The source is always `website` and the landing path `/dang-ky`.
+- It asks for a parent's name, a phone and the branch (a list of branch codes and names is shown, nothing else), **never anything about the child**. The consent is a box with the version of its text (`PHIEN_BAN_DIEU_KHOAN` in `shared/edu-tiep-nhan.ts`; change the words and the constant together); the server refuses any other version and stores it with the contact. A captcha (Turnstile) is an outside service and is left for later.
+- Tests: `tests/server/edu-tiep-nhan.test.ts`, `tests/client/edu-dang-ky.test.tsx`.
 
 ## Voiding a package sold by mistake (`server/routes/edu-huy-goi.ts`, D1-06a)
 
