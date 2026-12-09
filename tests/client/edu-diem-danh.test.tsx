@@ -285,6 +285,8 @@ describe('attendance tab', () => {
     const [save] = await screen.findAllByRole('button', {
       name: 'Lưu điểm danh',
     });
+    // 3 sessions left is above the shared threshold (2): no warning until the save leaves 2.
+    expect(screen.queryByText(/Sắp hết buổi/u)).not.toBeInTheDocument();
     await userEvent.click(save as HTMLElement);
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(

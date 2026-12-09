@@ -99,6 +99,18 @@ export const BACKUP_TABLES = [
 ] as const;
 
 /**
+ * The tables the application owns that a snapshot deliberately leaves out, each with the reason. A new `edu*` table
+ * is either in `BACKUP_TABLES` (parents before children) or here: `tests/server/edu-backup-guard.test.ts` fails
+ * otherwise. Operational tables (rate limits, links, sessions, tokens, queues) and logs belong here, not in a backup.
+ */
+export const BACKUP_EXCLUDED_TABLES = {
+  eduXuatDuLieuNhatKy:
+    'Export log: a record of what was exported, not of the club.',
+  eduNhapLarkNhatKy:
+    'Lark import log: a record of what was imported, not of the club.',
+} as const;
+
+/**
  * Version written into a snapshot. 1.0 files (15 tables), 2.0 files (21 tables, before the groups of GĐ 3), 2.1
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5) and 2.3 files (before the marks of
  * the tuition notice) are still accepted by a restore: a table the file does not hold stays as it is.
@@ -119,6 +131,15 @@ const CrmLeadInput = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/u)
     .optional(),
 });
+
+/** `eduLienHe.ghiChu` is `string(500)`; Postgres rejects a longer value, so a long CRM note is cut and marked. */
+const LEAD_NOTE_MAX = 500;
+export function leadNote(note: string | undefined): string {
+  if (!note) return '[NocoCRM Đồng bộ]';
+  const prefixed = `[NocoCRM] ${note}`;
+  if (prefixed.length <= LEAD_NOTE_MAX) return prefixed;
+  return `${prefixed.slice(0, LEAD_NOTE_MAX - 1)}…`;
+}
 
 const BackupImportInput = z.object({
   data: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))),
@@ -291,9 +312,7 @@ export default [
             coSoId: Number(branch.id),
             trangThai: 'moi',
             kenh: input.kenhTiepNhan,
-            ghiChu: input.ghiChu
-              ? `[NocoCRM] ${input.ghiChu}`
-              : '[NocoCRM Đồng bộ]',
+            ghiChu: leadNote(input.ghiChu),
             ngayNhac: input.ngayHenHocThu ?? null,
             ngayTao: todayVn(),
           })
