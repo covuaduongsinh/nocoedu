@@ -312,6 +312,17 @@ export default function TuyenSinhPage(): ReactElement {
             render: (row) => (row.kenh ? channelBadge(text(row.kenh)) : '–'),
           },
           {
+            key: 'nguon',
+            label: t('edu.tuyenSinh.colNguon'),
+            render: (row) => {
+              const source = text(row.nguon);
+              if (!source) return '–';
+              const campaign = text(row.utmCampaign);
+              const label = t(`edu.tuyenSinh.nguonValue.${source}`);
+              return campaign ? `${label} · ${campaign}` : label;
+            },
+          },
+          {
             key: 'trangThai',
             label: t('edu.tuyenSinh.trangThai'),
             render: (row) => (
@@ -748,6 +759,18 @@ export default function TuyenSinhPage(): ReactElement {
               <code className='rounded bg-muted px-2 py-1 font-mono text-xs text-primary select-all break-all'>
                 https://nocoedu.dsc.edu.vn/api/edu/crm/lead-sync
               </code>
+            </div>
+
+            <div className='rounded-lg border bg-muted/30 p-3 flex flex-col gap-1.5'>
+              <span className='text-xs font-semibold uppercase text-muted-foreground'>
+                {t('edu.tuyenSinh.crm.intakeEndpoint')}
+              </span>
+              <code className='rounded bg-muted px-2 py-1 font-mono text-xs text-primary select-all break-all'>
+                https://nocoedu.dsc.edu.vn/api/tiepNhan/dangKy
+              </code>
+              <p className='text-xs text-muted-foreground'>
+                {t('edu.tuyenSinh.crm.intakeHint')}
+              </p>
             </div>
 
             <div className='rounded-lg border bg-muted/30 p-3 flex flex-col gap-1.5'>
