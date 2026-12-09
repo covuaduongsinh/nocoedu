@@ -10,6 +10,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import {
   ArrowRight,
   BadgeAlert,
+  CalendarClock,
   CreditCard,
   DollarSign,
   Download,
@@ -59,6 +60,7 @@ import {
 } from '../../../shared/edu-table-sources.js';
 import { saveCsvStream } from './download.js';
 import { DebtList } from './hoc-phi-cong-no.js';
+import { ForecastTab } from './hoc-phi-du-bao.js';
 import { FortySection } from './hoc-phi-goi-40.js';
 import {
   InstalmentCheckbox,
@@ -94,7 +96,7 @@ interface Qr {
   url: string;
 }
 
-const TABS = ['cashier', 'ledger', 'can-thu', 'cong-no'] as const;
+const TABS = ['cashier', 'ledger', 'can-thu', 'du-bao', 'cong-no'] as const;
 type Tab = (typeof TABS)[number];
 
 /** What the tab badge reads of `/soDu/canhBao`. */
@@ -230,6 +232,10 @@ export default function HocPhiPage(): ReactElement {
               </StatusBadge>
             ) : null}
           </TabsTrigger>
+          <TabsTrigger value='du-bao'>
+            <CalendarClock className='h-4 w-4' />
+            {t('edu.hocPhi.tab.duBao')}
+          </TabsTrigger>
           <TabsTrigger value='cong-no'>
             <Wallet className='h-4 w-4' />
             {t('edu.hocPhi.tab.congNo')}
@@ -277,6 +283,7 @@ export default function HocPhiPage(): ReactElement {
           }
         />
       ) : null}
+      {tab === 'du-bao' ? <ForecastTab /> : null}
       {tab === 'cong-no' ? (
         <div className='flex flex-col gap-8'>
           <DebtList reloadKey={reloadKey} onChanged={refresh} />
@@ -1071,6 +1078,7 @@ function NeedToPay(props: {
         })),
       },
       { id: 'soBuoiConLai', label: t('edu.diemDanh.balance') },
+      { id: 'ngayHetBuoi', label: t('edu.hocPhi.canThuCol.ngayHetBuoi') },
       ...(showsTold
         ? [{ id: 'daBao', label: t('edu.phieuBao.told.column') }]
         : []),
@@ -1176,6 +1184,20 @@ function NeedToPay(props: {
         />
       ),
     },
+    {
+      id: 'ngayHetBuoi',
+      accessorKey: 'ngayHetBuoi',
+      enableSorting: false,
+      header: t('edu.hocPhi.canThuCol.ngayHetBuoi'),
+      cell: ({ row }) => {
+        const day = row.original.ngayHetBuoi;
+        if (typeof day === 'string' && day !== '') return formatDayVn(day);
+        const why = text(row.original.trangThaiDuBao);
+        if (why === 'qua_han') return t('edu.duBao.overdue');
+        if (why === 'khong_lich') return t('edu.duBao.runOut.khongLich');
+        return why === 'xa' ? t('edu.duBao.runOut.xa') : '—';
+      },
+    } satisfies ColumnDef<Row>,
     ...(showsTold
       ? [
           {
@@ -1230,6 +1252,9 @@ function NeedToPay(props: {
           {summary ? (
             <p className='mt-0.5 text-xs text-muted-foreground'>
               {t('edu.hocPhi.canThuHint', { count: summary.nguong })}
+              {summary.coLichNghi === 0
+                ? ` ${t('edu.hocPhi.canThuNoHoliday')}`
+                : ''}
             </p>
           ) : null}
         </div>

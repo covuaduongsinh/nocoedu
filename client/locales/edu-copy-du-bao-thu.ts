@@ -1,0 +1,101 @@
+/**
+ * NocoEdu wording for the collection forecast and the run-out day (D1-07). Same shape as `./edu-copy.ts`:
+ * `[key, Tiếng Việt, English, 中文]`.
+ */
+export const EDU_DU_BAO_THU_ROWS: readonly (readonly [
+  string,
+  string,
+  string,
+  string,
+])[] = [
+  ['hocPhi.tab.duBao', 'Dự báo thu', 'Forecast', '收费预测'],
+  [
+    'duBao.title',
+    'Học viên sắp hết buổi theo tuần',
+    'Students running out of sessions, by week',
+    '按周预计课时用完的学员',
+  ],
+  [
+    'duBao.hint',
+    'Ngày hết buổi tính từ lịch lớp, trừ ngày nghỉ và buổi hoãn/hủy; số buổi gồm cả đợt học phí đang chờ cộng.',
+    'The run-out day follows the class timetable minus holidays and postponed or cancelled sessions; the sessions include instalments waiting to be credited.',
+    '用完日期按班级课表计算，扣除假期及延期/取消的课；课时包含待计入的分期。',
+  ],
+  ['duBao.weeks', 'Số tuần', 'Weeks', '周数'],
+  ['duBao.weeksOption', '{{count}} tuần', '{{count}} weeks', '{{count}} 周'],
+  ['duBao.week', 'Tuần từ {{day}}', 'Week of {{day}}', '{{day}} 起的一周'],
+  [
+    'duBao.chartTitle',
+    'Số học viên hết buổi mỗi tuần',
+    'Students out of sessions each week',
+    '每周课时用完的学员数',
+  ],
+  [
+    'duBao.chartTitleMoney',
+    'Số học viên hết buổi và tiền dự kiến thu mỗi tuần',
+    'Students out of sessions and expected collection each week',
+    '每周课时用完的学员数及预计收款',
+  ],
+  ['duBao.col.tuan', 'Tuần', 'Week', '周'],
+  ['duBao.col.soHocVien', 'Học viên', 'Students', '学员'],
+  [
+    'duBao.col.duKienThu',
+    'Dự kiến thu (đồng)',
+    'Expected (VND)',
+    '预计收款（越南盾）',
+  ],
+  ['duBao.col.chuaCoGia', 'Chưa rõ giá', 'Price unknown', '价格未知'],
+  ['duBao.col.ma', 'Mã', 'Code', '编号'],
+  ['duBao.col.hoTen', 'Học viên', 'Student', '学员'],
+  ['duBao.col.lop', 'Lớp', 'Class', '班级'],
+  ['duBao.col.conLai', 'Còn lại', 'Left', '剩余'],
+  ['duBao.col.choCong', 'Đợt chờ cộng', 'Waiting instalment', '待计入分期'],
+  [
+    'duBao.col.ngayHetBuoi',
+    'Dự kiến hết buổi',
+    'Expected run-out',
+    '预计用完日期',
+  ],
+  ['duBao.col.tien', 'Dự kiến thu', 'Expected', '预计收款'],
+  ['duBao.col.phieu', 'Phiếu báo', 'Notice', '通知单'],
+  ['duBao.overdue', 'Quá hạn', 'Overdue', '已逾期'],
+  [
+    'duBao.summary',
+    '{{count}} học viên hết buổi trong {{weeks}} tuần tới, {{overdue}} học viên đã hết buổi.',
+    '{{count}} students run out within the next {{weeks}} weeks, {{overdue}} already have.',
+    '未来 {{weeks}} 周内 {{count}} 名学员课时用完，{{overdue}} 名已用完。',
+  ],
+  [
+    'duBao.noHoliday',
+    'Chưa tính ngày nghỉ: cơ sở chưa nhập lịch nghỉ.',
+    'Holidays are not counted yet: no holiday has been entered.',
+    '尚未计入假期：未录入假期安排。',
+  ],
+  [
+    'duBao.noSchedule',
+    '{{count}} học viên thuộc lớp chưa có lịch học nên chưa tính được ngày.',
+    '{{count}} students are in classes without a timetable, so no day can be worked out.',
+    '{{count}} 名学员所在班级没有课表，无法计算日期。',
+  ],
+  [
+    'duBao.empty',
+    'Không có học viên nào hết buổi trong khoảng này.',
+    'Nobody runs out of sessions in this period.',
+    '此期间没有学员用完课时。',
+  ],
+  ['duBao.runOut.none', '—', '—', '—'],
+  ['duBao.runOut.khongLich', 'Lớp chưa có lịch', 'No timetable', '班级无课表'],
+  ['duBao.runOut.xa', 'Xa hơn 26 tuần', 'Beyond 26 weeks', '超过 26 周'],
+  [
+    'hocPhi.canThuCol.ngayHetBuoi',
+    'Dự kiến hết buổi',
+    'Expected run-out',
+    '预计用完日期',
+  ],
+  [
+    'hocPhi.canThuNoHoliday',
+    'Ngày dự kiến chưa tính ngày nghỉ vì cơ sở chưa nhập lịch nghỉ.',
+    'The expected day does not count holidays yet: none has been entered.',
+    '预计日期尚未计入假期：未录入假期安排。',
+  ],
+];
