@@ -32,10 +32,12 @@ import eduBienNhan from './edu-bien-nhan.js';
 import eduGoi40 from './edu-goi-40.js';
 import eduBuoiGiaoVien from './edu-buoi-giao-vien.js';
 import eduDieuChinh from './edu-dieu-chinh.js';
+import eduGiangDay from './edu-giang-day.js';
 import eduBuoiNghi from './edu-buoi-nghi.js';
 import eduLichNghi from './edu-lich-nghi.js';
 import eduHomNay from './edu-hom-nay.js';
 import eduTableViews from './edu-table-views.js';
+import eduDuBaoThu from './edu-du-bao-thu.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
   ...eduData,
@@ -69,9 +71,11 @@ const routes: readonly AppRouteContribution<Application>[] = [
   ...eduBuoiNghi,
   ...eduBuoiGiaoVien,
   ...eduDieuChinh,
+  ...eduGiangDay,
   ...eduLichNghi,
   ...eduHomNay,
   ...eduTableViews,
+  ...eduDuBaoThu,
   ...eduExt,
 ];
 

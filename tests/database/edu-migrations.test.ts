@@ -1160,6 +1160,31 @@ describeMigration('202612090007_edu_goi_hoc_goi_40', {
   },
 });
 
+describeMigration('202612110001_create_edu_buoi_hoc_giao_vien', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    for (const field of ['buoiHocId', 'lopId', 'ngay', 'userId', 'vaiTro'])
+      await expectCollection('eduBuoiHocGiaoVien').toHaveField(field, {
+        nullable: false,
+      });
+    await expectCollection('eduHoSoGv').toHaveField('thuLaoTroGiang', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduBuoiHocGiaoVien').not.toExist();
+    await expectCollection('eduHoSoGv').not.toHaveField('thuLaoTroGiang');
+  },
+});
+
 describeMigration('202612110002_edu_so_du_dieu_chinh', {
   sources: [
     {

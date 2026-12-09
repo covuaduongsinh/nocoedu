@@ -24,11 +24,23 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 
 let permissions: AuthorizationSnapshot;
 const getSession = vi.fn(async () => ({ data: null }));
-const api = vi.fn(({ method, path }: ApiCall) => {
+/** What the server counts per state: far more than one page of 25. */
+const COUNTS: Record<string, number> = {
+  moi: 70,
+  dang_cham_soc: 45,
+  da_chot: 30,
+  khong_chot: 5,
+};
+const api = vi.fn(({ method, path, json }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: permissions };
   if (path === 'lienHe/findMany') return { data: [] };
-  if (path === 'lienHe/count') return { data: 0 };
+  if (path === 'lienHe/count') {
+    const status = Object.keys(COUNTS).find((key) =>
+      JSON.stringify(json).includes(`"${key}"`),
+    );
+    return { data: status ? COUNTS[status] : 150 };
+  }
   if (path === 'coSo/findMany')
     return { data: [{ id: 1, ma: 'CS1', ten: 'Cơ sở Mẫu 1' }] };
   if (path === 'lienHe/donQuaHan') return { data: { daXoa: 0 } };
@@ -84,6 +96,22 @@ describe('admissions page', () => {
     expect(
       api.mock.calls.some(([request]) => request.path === 'lienHe/donDep'),
     ).toBe(false);
+  });
+
+  it('counts the board and its figures by state on the server, not from the page on the screen', async () => {
+    await render();
+    // 150 contacts over several pages: the figures are the server's counts, the page itself is empty here.
+    // The figure of a column and the figure of the strip above say the same number.
+    expect((await screen.findAllByText('70')).length).toBe(2);
+    expect(screen.getAllByText('45').length).toBe(2);
+    expect(screen.getAllByText('30').length).toBe(2);
+    expect(screen.getByText('1. Mới tiếp nhận')).toBeInTheDocument();
+    expect(screen.getByText('Chờ liên hệ')).toBeInTheDocument();
+    const asked = api.mock.calls
+      .map(([call]) => JSON.stringify(call.json ?? null))
+      .filter((body) => body.includes('trangThai'));
+    for (const status of ['moi', 'dang_cham_soc', 'da_chot', 'khong_chot'])
+      expect(asked.some((body) => body.includes(`"${status}"`))).toBe(true);
   });
 
   it('shows how the CRM webhook is guarded without ever showing a secret', async () => {

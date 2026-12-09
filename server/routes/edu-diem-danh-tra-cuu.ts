@@ -268,6 +268,19 @@ export default [
         }
 
         const classIds = classes.map((row) => num(row.id));
+        // A teacher filter also matches the sessions where that teacher assisted or co-taught (D3-01b).
+        const helped = input.hlvId
+          ? (
+              await database
+                .connection()
+                .query.selectFrom('eduBuoiHocGiaoVien')
+                .select('buoiHocId')
+                .where('userId', '=', input.hlvId)
+                .where('ngay', '>=', input.tuNgay)
+                .where('ngay', '<=', input.denNgay)
+                .execute()
+            ).map((row) => num(row.buoiHocId))
+          : [];
         const sessions: Session[] = (
           await readAll(
             reader('eduBuoiHoc', sessionsPolicy),
@@ -277,7 +290,14 @@ export default [
                 ...(input.coSoId || input.lopId
                   ? [anyOfNode(f, 'lopId', classIds)]
                   : []),
-                ...(input.hlvId ? [f.string('hlvId').eq(input.hlvId)] : []),
+                ...(input.hlvId
+                  ? [
+                      f.or([
+                        f.string('hlvId').eq(input.hlvId),
+                        ...(helped.length ? [anyOfNode(f, 'id', helped)] : []),
+                      ]),
+                    ]
+                  : []),
               ]),
             ),
             MAX_SESSIONS,
@@ -376,16 +396,30 @@ export default [
         if (input.cheDo === 'giaoVien') {
           const perTeacher = new Map<
             string,
-            { soCa: number; soCaDaDiemDanh: number; counts: Counts }
+            {
+              soCa: number;
+              soCaChinh: number;
+              soCaTroGiang: number;
+              soCaDaDiemDanh: number;
+              counts: Counts;
+            }
           >();
-          for (const session of kept) {
-            const key = session.hlvId ?? '';
+          const entryOf = (key: string) => {
             const entry = perTeacher.get(key) ?? {
               soCa: 0,
+              soCaChinh: 0,
+              soCaTroGiang: 0,
               soCaDaDiemDanh: 0,
               counts: emptyCounts(),
             };
+            perTeacher.set(key, entry);
+            return entry;
+          };
+          for (const session of kept) {
+            if (input.hlvId && session.hlvId !== input.hlvId) continue;
+            const entry = entryOf(session.hlvId ?? '');
             entry.soCa += 1;
+            entry.soCaChinh += 1;
             if (session.trangThai === 'da_diem_danh') entry.soCaDaDiemDanh += 1;
             const counts = marks.get(session.id);
             if (counts) {
@@ -394,7 +428,32 @@ export default [
               entry.counts.vangKhongPhep += counts.vangKhongPhep;
               entry.counts.hocBu += counts.hocBu;
             }
-            perTeacher.set(key, entry);
+          }
+          // Assistants and co-teachers of those sessions (D3-01b): they count the session under their own role, and the
+          // marks stay with the main teacher. The sessions were found through the caller's own policy.
+          const keptById = new Map(
+            kept.map((session) => [session.id, session]),
+          );
+          const hasTeacherFilter = Boolean(input.hlvId);
+          for (const part of chunksOf([...keptById.keys()], SESSION_CHUNK)) {
+            const helpers = await database
+              .connection()
+              .query.selectFrom('eduBuoiHocGiaoVien')
+              .select(['buoiHocId', 'userId', 'vaiTro'])
+              .where('buoiHocId', 'in', part)
+              .execute();
+            for (const helper of helpers) {
+              const session = keptById.get(num(helper.buoiHocId));
+              if (!session) continue;
+              if (hasTeacherFilter && asText(helper.userId) !== input.hlvId)
+                continue;
+              const entry = entryOf(asText(helper.userId));
+              entry.soCa += 1;
+              if (helper.vaiTro === 'chinh') entry.soCaChinh += 1;
+              else entry.soCaTroGiang += 1;
+              if (session.trangThai === 'da_diem_danh')
+                entry.soCaDaDiemDanh += 1;
+            }
           }
           const ordered = [...perTeacher.entries()].sort(
             (a, b) => b[1].soCa - a[1].soCa || a[0].localeCompare(b[0]),
@@ -408,6 +467,8 @@ export default [
               hlvId: id || null,
               hlvTen: id ? (names.get(id) ?? '') : '',
               soCa: entry.soCa,
+              soCaChinh: entry.soCaChinh,
+              soCaTroGiang: entry.soCaTroGiang,
               soCaDaDiemDanh: entry.soCaDaDiemDanh,
               soLuot: totalOf(entry.counts),
               ...entry.counts,

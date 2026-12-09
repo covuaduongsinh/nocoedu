@@ -5,6 +5,7 @@ import type {
 } from '@nocobase/app-plugin-notification/server';
 import type { DatabaseManager } from '@nocobase/db';
 
+import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
 import { asText } from './names.js';
 import { LOW_BALANCE_THRESHOLD, todayVn } from './so-du.js';
 
@@ -107,7 +108,7 @@ export async function findDueAdmissionsByBranch(
     .connection()
     .query.selectFrom('eduLienHe')
     .select(['id', 'coSoId', 'ngayNhac', 'trangThai'])
-    .where('trangThai', 'in', ['moi', 'dang_cham_soc'])
+    .where('trangThai', 'in', [...LIEN_HE_OPEN_STATUSES])
     .where('ngayNhac', 'is not', null)
     .where('ngayNhac', '<=', today)
     .orderBy('ngayNhac', 'asc')
