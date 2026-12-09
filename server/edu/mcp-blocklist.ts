@@ -33,6 +33,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduDeNghiThu',
   // The freeze of the sessions of a student (L4-1): read only through `/baoLuu` and its permission.
   'eduBaoLuu',
+  // The waiting list (L4-3): read only through `/choXepLop` and its permission.
+  'eduChoXepLop',
   // The pay periods, the bonus table and the payouts of the coaches (L5-2): pay, private to the administrator and the accountant.
   'eduKyLuong',
   'eduBacThuong',

@@ -65,6 +65,7 @@ const SCOPED_COLLECTIONS = [
   'eduHocVienTrangThai',
   'eduDeNghiThu',
   'eduBaoLuu',
+  'eduChoXepLop',
 ] as const;
 
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -191,6 +192,7 @@ export function registerEduRecordAccess(
       case 'eduHocVienTrangThai':
       case 'eduDeNghiThu':
       case 'eduBaoLuu':
+      case 'eduChoXepLop':
       case 'eduTuongTac':
       case 'eduLienHe':
         // Admissions and the care log belong to a branch (a column of the row itself, so a row made in this request is

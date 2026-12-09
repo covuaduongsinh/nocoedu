@@ -46,6 +46,7 @@ export const COLLECTIONS = {
   tuongTac: { name: 'eduTuongTac', title: 'Tương tác chăm sóc' },
   deNghiThu: { name: 'eduDeNghiThu', title: 'Đề nghị thu' },
   baoLuu: { name: 'eduBaoLuu', title: 'Bảo lưu' },
+  choXepLop: { name: 'eduChoXepLop', title: 'Danh sách chờ xếp lớp' },
   trangThaiHv: {
     name: 'eduHocVienTrangThai',
     title: 'Lịch sử trạng thái học viên',
@@ -481,6 +482,24 @@ export const FIELDS = {
       'ngayHocLai',
       'nguoiTaoId',
       'nguoiHocLaiId',
+      'createdAt',
+    ],
+    write: [],
+  },
+  // The waiting list (L4-3): where a waiting student came from and since when; written only by `/choXepLop/*`.
+  choXepLop: {
+    read: [
+      'id',
+      'hocVienId',
+      'coSoId',
+      'nguon',
+      'ngayVaoCho',
+      'ghiChu',
+      'trangThai',
+      'lopId',
+      'ngayXepLop',
+      'nguoiTaoId',
+      'nguoiXepId',
       'createdAt',
     ],
     write: [],
@@ -1026,6 +1045,20 @@ export const baoLuu = defineCompositeResource('edu.baoLuu', (r) =>
       a
         .title('Làm, cho học lại và xử lý hết hạn bảo lưu')
         .grant('data', baoLuuRead),
+    ),
+);
+
+// The waiting list (L4-3): `view` reads it, `manage` puts a student on it and places one in a class. The data scope is the
+// branch of the row; the coach has none.
+const choXepLopRead = perm('choXepLop', FIELDS.choXepLop);
+export const choXepLop = defineCompositeResource('edu.choXepLop', (r) =>
+  r
+    .title('Danh sách chờ xếp lớp')
+    .action('view', (a) =>
+      a.title('Xem danh sách chờ xếp lớp').grant('data', choXepLopRead),
+    )
+    .action('manage', (a) =>
+      a.title('Đưa vào danh sách chờ và xếp lớp').grant('data', choXepLopRead),
     ),
 );
 
