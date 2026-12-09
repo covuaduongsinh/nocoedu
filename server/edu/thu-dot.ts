@@ -32,6 +32,27 @@ export interface InstalmentPackage {
   readonly thanhTien: number;
   /** The book money of the package; empty for a package sold before the price list. */
   readonly tienSach: number;
+  /**
+   * The 40-session package (L3-4) has a fixed first instalment: exactly `soTien` of money, which unlocks exactly
+   * `soBuoi` sessions (not what the unit price would give). Empty for every other package.
+   */
+  readonly dotDau?: { readonly soTien: number; readonly soBuoi: number };
+}
+
+/** The first instalment of the 40-session package: 3.000.000 dong, 20 sessions (decision of 07/12/2026). */
+export const GOI_40_SESSIONS = 40;
+export const GOI_40_FIRST = { soTien: 3_000_000, soBuoi: 20 } as const;
+
+/** A package has a fixed first instalment when it carries a deadline for the second (only the 40 does). */
+export const isForty = (pack: {
+  readonly soNgayHanNop: number | null;
+}): boolean => pack.soNgayHanNop !== null;
+
+/** Adds `days` to a `YYYY-MM-DD` day. */
+export function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 export interface InstalmentSplit {
@@ -63,11 +84,14 @@ export function splitInstalment(
   const tuition = amount - book;
   const cuoi = amount === remaining;
   const left = Math.max(0, pack.soBuoi - already.allocated);
+  const isFirst = already.paid === 0 && already.allocated === 0;
   const sessions = cuoi
     ? left
-    : pack.donGia > 0
-      ? Math.min(left, Math.floor(tuition / pack.donGia))
-      : 0;
+    : pack.dotDau && isFirst
+      ? Math.min(left, pack.dotDau.soBuoi)
+      : pack.donGia > 0
+        ? Math.min(left, Math.floor(tuition / pack.donGia))
+        : 0;
   return {
     soTien: amount,
     hocPhi: tuition,
@@ -268,6 +292,19 @@ export async function cancelInstalmentOfPayment(
     .set({ trangThai: INSTALMENT_VOIDED })
     .where('id', '=', Number(row.id))
     .execute();
+  // The deadline of the second instalment of a 40 starts with the first one: with none left, it starts over.
+  const stillCounts = await connection.query
+    .selectFrom('eduDotThu')
+    .select('id')
+    .where('goiHocId', '=', Number(row.goiHocId))
+    .where('trangThai', '!=', INSTALMENT_VOIDED)
+    .executeTakeFirst();
+  if (!stillCounts)
+    await connection.query
+      .updateTable('eduGoiHoc')
+      .set({ hanNopDot2: null })
+      .where('id', '=', Number(row.goiHocId))
+      .execute();
   const bookRow = await connection.query
     .selectFrom('eduNopSach')
     .select(['hocVienId', 'coSoId', 'soTien'])

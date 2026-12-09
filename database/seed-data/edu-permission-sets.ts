@@ -28,6 +28,7 @@ import {
   bangGia,
   thanhToan,
   thanhToanHuy,
+  goiHocChuyen,
   tuyenSinh,
   hoSoGv,
   sachHoc,
@@ -233,6 +234,8 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   )
   // Voiding a payment (L3-2): the administrator alone: `202612090005_edu_thanh_toan_huy_grant`.
   .grant(thanhToanHuy.reference().grant({ void: { data: ALL } }))
+  // Turning an overdue 40 into a 20 (L3-4): `202612100002_edu_goi_hoc_chuyen_grant`.
+  .grant(goiHocChuyen.reference().grant({ convert: { data: ALL } }))
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -371,6 +374,7 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
   // The price list (L3-1): a branch manager reads it to sell a package.
   .grant(bangGiaPage)
   .grant(bangGia.reference().grant({ view: { bangGia: ALL } }))
+  .grant(goiHocChuyen.reference().grant({ convert: { data: MY_BRANCHES } }))
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')

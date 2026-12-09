@@ -1033,6 +1033,18 @@ export const goiHoc = defineCompositeResource('edu.goiHoc', (r) =>
     ),
 );
 
+/**
+ * Turning an overdue 40-session package into a 20 (L3-4): the right of the administrator and of the branch manager, not
+ * of the accountant. The conversion is `/goi40/chuyenGoi20`, never a record API.
+ */
+export const goiHocChuyen = defineCompositeResource('edu.goiHocChuyen', (r) =>
+  r
+    .title('Chuyển gói 40 thành gói 20')
+    .action('convert', (a) =>
+      a.title('Chuyển gói 40 quá hạn thành gói 20').grant('data', goiHocRead),
+    ),
+);
+
 /** Payments: view, and manage (record). A payment is never edited or deleted here. */
 export const thanhToan = defineCompositeResource('edu.thanhToan', (r) =>
   r
