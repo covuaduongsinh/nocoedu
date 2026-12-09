@@ -17,15 +17,14 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { LY_DO_NGHI } from '../../shared/edu-ly-do-nghi.js';
-import { lockBalance } from '../edu/balance.js';
 import {
   FREEZE_ACTIVE,
   FREEZE_RETURNED,
   FREEZE_STATUSES,
   expireFreeze,
   previewFreeze,
+  startFreeze,
 } from '../edu/bao-luu.js';
-import { cleanText } from '../edu/kien-thuc.js';
 import { asText } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
 import { recordStatusChange } from '../edu/trang-thai-hv.js';
@@ -211,83 +210,22 @@ export default [
                 'EDU_STUDENT_LEFT',
                 'A student who left has nothing to freeze.',
               );
-            // The row of the student is locked first, so two freezes of the same student never run side by side.
-            await lockBalance(transaction, input.hocVienId);
-            const running = await transaction.query
-              .selectFrom('eduBaoLuu')
-              .select('id')
-              .where('hocVienId', '=', input.hocVienId)
-              .where('trangThai', '=', FREEZE_ACTIVE)
-              .executeTakeFirst();
-            if (running)
-              throw refused(
-                'EDU_FREEZE_ALREADY_ACTIVE',
-                'This student already has a freeze running.',
-              );
-            const start = input.ngayBatDau ?? todayVn();
-            const preview = await previewFreeze(
-              transaction,
-              input.hocVienId,
-              start,
-              input.hanCuoi,
-            );
-            if (preview.vanDe)
-              throw refused(
-                preview.vanDe,
-                preview.vanDe === 'EDU_FREEZE_TOO_LONG'
-                  ? 'The freezes since the latest payment would pass 6 months.'
-                  : 'The freeze must end after it starts.',
-                'hanCuoi',
-              );
-            const note = input.ghiChu
-              ? cleanText(input.ghiChu, 500)
-              : undefined;
-            await transaction.query
-              .insertInto('eduBaoLuu')
-              .values({
-                hocVienId: input.hocVienId,
+            return startFreeze(transaction, {
+              student: {
+                id: input.hocVienId,
                 coSoId: Number(student.coSoId),
-                lopCuId:
+                lopId:
                   student.lopId === null || student.lopId === undefined
                     ? null
                     : Number(student.lopId),
-                ngayBatDau: start,
-                hanCuoi: input.hanCuoi,
-                ngayThuGanNhat: preview.ngayThuGanNhat,
-                soBuoiDongBang: preview.soBuoiDongBang,
-                soBuoiCho: preview.soBuoiCho,
-                trangThai: FREEZE_ACTIVE,
-                lyDo: input.lyDo,
-                ghiChu: note ?? null,
-                nguoiTaoId: userId,
-                createdAt: new Date(),
-              })
-              .execute();
-            const created = await transaction.query
-              .selectFrom('eduBaoLuu')
-              .select('id')
-              .where('hocVienId', '=', input.hocVienId)
-              .where('trangThai', '=', FREEZE_ACTIVE)
-              .executeTakeFirstOrThrow();
-            await transaction.query
-              .updateTable('eduHocVien')
-              .set({ trangThai: 'tam_nghi' })
-              .where('id', '=', input.hocVienId)
-              .execute();
-            await recordStatusChange(transaction.query, {
-              hocVienId: input.hocVienId,
-              coSoId: Number(student.coSoId),
-              tuTrangThai: asText(student.trangThai),
-              denTrangThai: 'tam_nghi',
+                trangThai: asText(student.trangThai),
+              },
+              ngayBatDau: input.ngayBatDau ?? todayVn(),
+              hanCuoi: input.hanCuoi,
               lyDo: input.lyDo,
-              ghiChu: note ?? 'Bảo lưu',
-              nguon: 'giao_dien',
-              nguoiThucHienId: userId,
+              ghiChu: input.ghiChu,
+              userId,
             });
-            return {
-              id: Number(created.id),
-              soBuoiDongBang: preview.soBuoiDongBang,
-            };
           },
         });
         noteAudit(c, 'eduBaoLuu', result.data.id);

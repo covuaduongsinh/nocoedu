@@ -44,7 +44,9 @@ export type BalanceReason =
   // D1-06a: the sessions a voided package had credited are taken back.
   | 'huy_goi'
   // L4-1: the sessions of a freeze that ran out without the student coming back.
-  | 'het_han_bao_luu';
+  | 'het_han_bao_luu'
+  // L4-2: the sessions a student who stops for good leaves behind (no refund).
+  | 'nghi_han';
 
 /** What a manual adjustment adds to its ledger row (D1-01). The reason is kept apart from the readable `ghiChu`. */
 export interface BalanceAdjustment {
