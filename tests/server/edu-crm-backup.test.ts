@@ -179,6 +179,40 @@ test('the CRM webhook refuses a branch that does not exist and validates the bod
   });
 });
 
+test('the CRM webhook cuts a 1,000-character note to fit the 500-character column (Postgres rejects a longer one)', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  await setup(testApp, connection);
+  await withCrmToken('test-crm-secret-value', async () => {
+    const response = await request(LEAD, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost',
+        'x-crm-token': 'test-crm-secret-value',
+      },
+      body: JSON.stringify({
+        hoTen: 'Phụ huynh Ghi Chú Dài',
+        soDienThoai: '0900000999',
+        ghiChu: 'a'.repeat(1000),
+      }),
+    });
+    expect(response.status).toBeLessThan(300);
+  });
+  const rows = await connection.query
+    .selectFrom('eduLienHe')
+    .select('ghiChu')
+    .where('soDienThoai', '=', '0900000999')
+    .execute();
+  expect(rows).toHaveLength(1);
+  const note = String(rows[0]?.ghiChu);
+  expect(note.length).toBe(500);
+  expect(note.startsWith('[NocoCRM] a')).toBe(true);
+  expect(note.endsWith('…')).toBe(true);
+});
+
 test('backup and restore: 401 without a session, 403 for everybody but the administrator', async ({
   testApp,
   connection,

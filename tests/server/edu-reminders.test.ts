@@ -132,6 +132,23 @@ test('reminders register notification kinds, scope recipients by role and branch
   const ktItems = await itemsFor(keToan.id);
   const hlvItems = await itemsFor(hlvA.id);
 
+  // A notification shows on a locked phone: it carries counts, never a parent's or a student's name or code.
+  const shown = await q
+    .selectFrom('notificationInAppItems')
+    .select(['title', 'body'])
+    .where('userId', '=', managerA.id)
+    .execute();
+  const shownText = JSON.stringify(shown);
+  expect(shownText).not.toContain('Phụ huynh Nhắc Việc');
+  const students = await q
+    .selectFrom('eduHocVien')
+    .select(['hoTen', 'ma'])
+    .execute();
+  for (const student of students) {
+    expect(shownText).not.toContain(String(student.hoTen));
+    if (student.ma) expect(shownText).not.toContain(String(student.ma));
+  }
+
   expect(qlItems.some((i) => i.kind === ADMISSIONS_REMINDER_KIND)).toBe(true);
   expect(qlItems.some((i) => i.kind === TUITION_REMINDER_KIND)).toBe(true);
   await expect
