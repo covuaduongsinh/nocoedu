@@ -1,0 +1,309 @@
+import { useApiClient } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useState, type ReactElement } from 'react';
+
+import { Button } from '#components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#components/ui/table';
+
+import { formatMoney } from './format.js';
+import { FormDialog, SelectField, TextField } from './form-parts.js';
+import { post, todayVn, useRequest } from './kit.js';
+
+interface PayRow {
+  readonly userId: string;
+  readonly ten: string;
+  readonly thuong: number;
+  readonly tong: number;
+}
+
+interface PeriodView {
+  readonly daKhoa: boolean;
+  readonly khoaLuc: string | null;
+  readonly batDauTu: string;
+  readonly rows: readonly PayRow[];
+  readonly tong: number;
+  readonly bacDangDung: readonly {
+    readonly tuHocVien: number;
+    readonly tienMotBuoi: number;
+  }[];
+  readonly daChi: readonly {
+    readonly userId: string;
+    readonly soTien: number;
+    readonly soChungTu: string;
+  }[];
+}
+
+interface Fund {
+  readonly id: number;
+  readonly ten: string;
+  readonly soDu: number;
+}
+
+/**
+ * The pay period of a month (L5-2): the bonus by headcount, closing the month (the administrator), paying a coach from a
+ * fund (the accountant) and the CSV for the accounting export. Every figure comes from the server; this screen only
+ * collects the month, the fund and the date.
+ */
+export function PayPeriodSection(): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const [month, setMonth] = useState(() => todayVn().slice(0, 7));
+  const [closing, setClosing] = useState(false);
+  const [paying, setPaying] = useState<PayRow>();
+  const [tiers, setTiers] = useState(false);
+  const { can: canFinalize } = useCan({
+    resource: { type: 'composite', id: 'edu.luong' },
+    action: 'finalize',
+  });
+  const { can: canManage } = useCan({
+    resource: { type: 'composite', id: 'edu.luong' },
+    action: 'manage',
+  });
+  const { can: canPay } = useCan({
+    resource: { type: 'composite', id: 'edu.soQuy' },
+    action: 'manage',
+  });
+  const { result, reload } = useRequest<PeriodView>('/kyLuong/xem', {
+    thang: month,
+  });
+  const data = result.state === 'ready' ? result.data : undefined;
+  const open = data !== undefined && month >= data.batDauTu;
+  const paidBy = (userId: string) =>
+    data?.daChi.find((row) => row.userId === userId);
+  const download = async (): Promise<void> => {
+    const answer = (await post(api, '/kyLuong/xuatCsv', { thang: month })) as {
+      data: { tenTep: string; csv: string };
+    };
+    const url = URL.createObjectURL(
+      new Blob([`﻿${answer.data.csv}`], { type: 'text/csv' }),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = answer.data.tenTep;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <section className='mx-auto w-full max-w-6xl px-4 pb-8'>
+      <h2 className='mb-1 text-lg font-semibold'>{t('edu.kyLuong.title')}</h2>
+      <p className='mb-3 text-sm text-muted-foreground'>
+        {t('edu.kyLuong.hint')}
+      </p>
+      <div className='mb-3 flex flex-wrap items-end gap-3'>
+        <div className='max-w-48'>
+          <TextField
+            id='ky-luong-thang'
+            label={t('edu.hoSoGv.thang')}
+            type='month'
+            value={month}
+            onChange={setMonth}
+          />
+        </div>
+        {data ? (
+          <p className='text-sm'>
+            {data.daKhoa ? t('edu.kyLuong.closed') : t('edu.kyLuong.notClosed')}
+          </p>
+        ) : null}
+        {open && canManage && !data.daKhoa ? (
+          <Button variant='outline' onClick={() => setTiers(true)}>
+            {t('edu.kyLuong.tiers')}
+          </Button>
+        ) : null}
+        {open && canFinalize && !data.daKhoa ? (
+          <Button onClick={() => setClosing(true)}>
+            {t('edu.kyLuong.close')}
+          </Button>
+        ) : null}
+        {data ? (
+          <Button variant='outline' onClick={() => void download()}>
+            {t('edu.kyLuong.csv')}
+          </Button>
+        ) : null}
+      </div>
+      {data && data.bacDangDung.length > 0 ? (
+        <p className='mb-3 text-sm text-muted-foreground'>
+          {t('edu.kyLuong.tiersNow', {
+            steps: data.bacDangDung
+              .map(
+                (step) =>
+                  `${step.tuHocVien}+: ${formatMoney(step.tienMotBuoi)}`,
+              )
+              .join('; '),
+          })}
+        </p>
+      ) : null}
+      {data && data.rows.length > 0 ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('edu.hoSoGv.tenVietTat')}</TableHead>
+              <TableHead>{t('edu.kyLuong.bonus')}</TableHead>
+              <TableHead>{t('edu.hoSoGv.tong')}</TableHead>
+              <TableHead>{t('edu.kyLuong.paid')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.rows.map((row) => (
+              <TableRow key={row.userId}>
+                <TableCell>{row.ten}</TableCell>
+                <TableCell>{formatMoney(row.thuong)}</TableCell>
+                <TableCell>{formatMoney(row.tong)}</TableCell>
+                <TableCell>
+                  {paidBy(row.userId) ? (
+                    paidBy(row.userId)?.soChungTu
+                  ) : data.daKhoa && canPay && row.tong > 0 ? (
+                    <Button
+                      size='sm'
+                      variant='outline'
+                      onClick={() => setPaying(row)}
+                    >
+                      {t('edu.kyLuong.pay')}
+                    </Button>
+                  ) : null}
+                </TableCell>
+              </TableRow>
+            ))}
+            <TableRow>
+              <TableCell colSpan={2}>{t('edu.hoSoGv.tongCong')}</TableCell>
+              <TableCell colSpan={2}>{formatMoney(data.tong)}</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      ) : null}
+      {closing ? (
+        <FormDialog
+          open
+          title={t('edu.kyLuong.closeTitle', { month })}
+          description={t('edu.kyLuong.closeHint')}
+          submitLabel={t('edu.kyLuong.close')}
+          onClose={() => setClosing(false)}
+          onSubmit={async () => {
+            await post(api, '/kyLuong/khoa', { thang: month });
+            reload();
+          }}
+        />
+      ) : null}
+      {tiers ? (
+        <TiersDialog
+          thang={month}
+          onClose={() => setTiers(false)}
+          onSaved={reload}
+        />
+      ) : null}
+      {paying ? (
+        <PayDialog
+          thang={month}
+          row={paying}
+          onClose={() => setPaying(undefined)}
+          onSaved={reload}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function TiersDialog(props: {
+  readonly thang: string;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const [text, setText] = useState('');
+  return (
+    <FormDialog
+      open
+      title={t('edu.kyLuong.tiersTitle', { month: props.thang })}
+      description={t('edu.kyLuong.tiersHint')}
+      onClose={props.onClose}
+      onSubmit={async () => {
+        // One step per line: "6 20000" is 20.000 more per session from 6 students.
+        const bac = text
+          .split('\n')
+          .map((line) => line.trim())
+          .filter((line) => line !== '')
+          .map((line) => {
+            const [from, amount] = line.split(/[\s:;,]+/u);
+            return {
+              tuHocVien: Number(from),
+              tienMotBuoi: Number(amount),
+            };
+          });
+        await post(api, '/kyLuong/bac/dat', { tuThang: props.thang, bac });
+        props.onSaved();
+      }}
+    >
+      <TextField
+        id='ky-luong-bac'
+        label={t('edu.kyLuong.tiersField')}
+        hint={t('edu.kyLuong.tiersFieldHint')}
+        value={text}
+        required
+        onChange={setText}
+      />
+    </FormDialog>
+  );
+}
+
+function PayDialog(props: {
+  readonly thang: string;
+  readonly row: PayRow;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const [fund, setFund] = useState('');
+  const [date, setDate] = useState(() => todayVn());
+  const funds = useRequest<{ quy: readonly Fund[] }>('/soQuy/quy/danhSach', {});
+  const list = funds.result.state === 'ready' ? funds.result.data.quy : [];
+  return (
+    <FormDialog
+      open
+      title={t('edu.kyLuong.payTitle', {
+        name: props.row.ten,
+        amount: formatMoney(props.row.tong),
+      })}
+      description={t('edu.kyLuong.payHint')}
+      submitLabel={t('edu.kyLuong.pay')}
+      onClose={props.onClose}
+      onSubmit={async () => {
+        await post(api, '/kyLuong/chi', {
+          thang: props.thang,
+          userId: props.row.userId,
+          quyId: Number(fund),
+          ngay: date,
+        });
+        props.onSaved();
+      }}
+    >
+      <SelectField
+        id='ky-luong-quy'
+        label={t('edu.kyLuong.fund')}
+        value={fund}
+        required
+        onChange={setFund}
+        options={list.map((item) => ({
+          value: String(item.id),
+          label: `${item.ten} (${formatMoney(item.soDu)})`,
+        }))}
+      />
+      <TextField
+        id='ky-luong-ngay'
+        label={t('edu.kyLuong.date')}
+        type='date'
+        value={date}
+        required
+        onChange={setDate}
+      />
+    </FormDialog>
+  );
+}

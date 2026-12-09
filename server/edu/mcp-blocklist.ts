@@ -31,6 +31,10 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduChamCong',
   // The demands to pay (D1-09a): money asked of a family, read only through `/deNghiThu` and its permission.
   'eduDeNghiThu',
+  // The pay periods, the bonus table and the payouts of the coaches (L5-2): pay, private to the administrator and the accountant.
+  'eduKyLuong',
+  'eduBacThuong',
+  'eduChiLuong',
 ] as const;
 
 /** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */

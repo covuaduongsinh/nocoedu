@@ -1,0 +1,613 @@
+import { describeAudit } from '@nocobase/audit';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  executeIdempotentMutation,
+} from '@nocobase/app-server/router';
+import { databaseManagerToken } from '@nocobase/db';
+import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { z } from 'zod';
+
+import {
+  bonusStepsOf,
+  closedPeriodOf,
+  linesToFreeze,
+  MONTH_PATTERN,
+  WORK_START_MONTH,
+  workOfMonth,
+} from '../edu/cham-cong.js';
+import { asText } from '../edu/names.js';
+import {
+  balanceOf,
+  ensureCounters,
+  insertEntry,
+  isMonthLocked,
+  LEDGER_START,
+  lockFund,
+  monthOf,
+} from '../edu/so-quy.js';
+import {
+  auditedTargets,
+  currentUserId,
+  eduError,
+  needs,
+  noteAudit,
+  policyOf,
+  requiredPolicy,
+  type EduEnv,
+} from './edu-support.js';
+
+/**
+ * Pay periods, the headcount bonus and the payout of the coaches (L5-2 of
+ * `docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md`).
+ *
+ * - `/kyLuong/xem {thang}` is the pay of a month: the work, the bonus table in force, who was paid (`edu.luong` `view`).
+ * - `/kyLuong/bac/dat {tuThang, bac}` sets the bonus table from a month on (`edu.luong` `manage`); it only applies to months
+ *   that are not closed, so closing a month never has to be worked out again.
+ * - `/kyLuong/khoa {thang}` closes the month (`edu.luong` `finalize`: the administrator alone): the lines of the month are
+ *   frozen and the work, the attendance and who taught its sessions can no longer change.
+ * - `/kyLuong/chi {thang, userId, quyId, ngay}` pays one coach of a closed month from a fund, as a `luong` payment entry of
+ *   the cash book made in the same transaction, with the next voucher number; the fund must hold enough (`edu.soQuy`
+ *   `manage` and `edu.luong` `view`: the accountant).
+ * - `/kyLuong/xuatCsv {thang}` is the month as a CSV text for the accounting export (`edu.luong` `view`).
+ * All the writes need an `Idempotency-Key`.
+ */
+const Month = z
+  .string()
+  .regex(MONTH_PATTERN)
+  .refine((value) => value >= WORK_START_MONTH, {
+    message: `The pay periods start from ${WORK_START_MONTH}.`,
+  });
+const ViewMonth = z.string().regex(MONTH_PATTERN);
+
+const MAX_STEPS = 10;
+const MAX_BONUS = 10_000_000;
+
+const BonusInput = z.object({
+  tuThang: Month,
+  bac: z
+    .array(
+      z.object({
+        tuHocVien: z.number().int().min(1).max(200),
+        tienMotBuoi: z.number().int().min(1).max(MAX_BONUS),
+      }),
+    )
+    .min(1)
+    .max(MAX_STEPS)
+    .refine(
+      (steps) =>
+        new Set(steps.map((step) => step.tuHocVien)).size === steps.length,
+      { message: 'Each step starts from a different number of students.' },
+    ),
+});
+
+const PayInput = z.object({
+  thang: Month,
+  userId: z.string().min(1).max(64),
+  quyId: z.coerce.number().int().positive(),
+  ngay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+});
+
+const declare = (summary: string, operationId: string) =>
+  describeRoute({
+    tags: ['NocoEdu'],
+    summary,
+    operationId,
+    responses: {
+      '200': dataResponse(z.object({}).passthrough()),
+      ...apiErrorResponses,
+    },
+  });
+
+const isDuplicate = (error: unknown, name: string): boolean =>
+  error instanceof Error &&
+  new RegExp(`${name}|UNIQUE constraint failed|duplicate key`, 'iu').test(
+    error.message,
+  );
+
+/** One CSV cell: quoted when needed, and a text that would be read as a formula is made plain text. */
+const cell = (value: string | number): string => {
+  const raw = String(value);
+  const safe = /^[=+\-@\t\r]/u.test(raw) ? `'${raw}` : raw;
+  return /[",\n\r]/u.test(safe) ? `"${safe.replace(/"/gu, '""')}"` : safe;
+};
+
+export default [
+  defineApiRoutes<AppPluginApplication>((app) => {
+    const auth = app.container.resolve(authenticationToken);
+    const authz = app.container.resolve(authorizationToken);
+    const database = app.container.resolve(databaseManagerToken);
+    const router = new Hono<EduEnv>();
+
+    router.use(
+      '/kyLuong/*',
+      auth.required(),
+      authz.middleware(),
+      bodyLimit({ maxSize: 4 * 1024 }),
+    );
+
+    const idempotencyKey = (header: string | undefined): string => {
+      if (!header)
+        throw eduError(
+          'INVALID_ARGUMENT',
+          'EDU_IDEMPOTENCY_KEY_REQUIRED',
+          'An Idempotency-Key is required.',
+        );
+      return header;
+    };
+
+    /** Who was paid for a month, with the voucher of the payment. */
+    const payoutsOf = async (thang: string) => {
+      const q = database.connection().query;
+      const period = await closedPeriodOf(q, thang);
+      if (!period) return [];
+      const rows = await q
+        .selectFrom('eduChiLuong')
+        .select(['id', 'userId', 'soTien', 'soQuyId', 'ngay'])
+        .where('kyLuongId', '=', period.id)
+        .orderBy('id')
+        .execute();
+      const entries = rows.length
+        ? await q
+            .selectFrom('eduSoQuy')
+            .select(['id', 'soChungTu'])
+            .where(
+              'id',
+              'in',
+              rows.map((row) => Number(row.soQuyId)),
+            )
+            .execute()
+        : [];
+      const voucher = new Map(
+        entries.map((entry) => [Number(entry.id), asText(entry.soChungTu)]),
+      );
+      return rows.map((row) => ({
+        userId: asText(row.userId),
+        soTien: Number(row.soTien),
+        ngay: asText(row.ngay),
+        soChungTu: voucher.get(Number(row.soQuyId)) ?? '',
+      }));
+    };
+
+    router.post(
+      '/kyLuong/xem',
+      declare('Pay of the coaches for a month', 'payPeriod'),
+      needs('edu.luong', 'view'),
+      apiValidator('json', z.object({ thang: ViewMonth })),
+      async (c) => {
+        const { thang } = c.req.valid('json');
+        const q = database.connection().query;
+        const work = await workOfMonth(q, thang);
+        const period = await closedPeriodOf(q, thang);
+        const closedRow = period
+          ? await q
+              .selectFrom('eduKyLuong')
+              .select(['khoaLuc'])
+              .where('id', '=', period.id)
+              .executeTakeFirst()
+          : undefined;
+        return c.json({
+          data: {
+            ...work,
+            batDauTu: WORK_START_MONTH,
+            khoaLuc: closedRow
+              ? closedRow.khoaLuc instanceof Date
+                ? closedRow.khoaLuc.toISOString()
+                : asText(closedRow.khoaLuc)
+              : null,
+            bacDangDung: await bonusStepsOf(q, thang),
+            daChi: await payoutsOf(thang),
+          },
+        });
+      },
+    );
+
+    router.post(
+      '/kyLuong/bac/dat',
+      declare('Set the headcount bonus table from a month', 'setBonusTable'),
+      describeAudit({
+        resource: 'eduBacThuong',
+        action: 'set',
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.luong', 'manage'),
+      apiValidator('json', BonusInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const userId = currentUserId(c);
+        const key = idempotencyKey(c.req.header('idempotency-key'));
+        const result = await executeIdempotentMutation<{
+          tuThang: string;
+          soBac: number;
+        }>({
+          connection: database.connection(),
+          key,
+          principal: userId,
+          operation: 'kyLuong/bac/dat',
+          input,
+          authorize: async () => {
+            await requiredPolicy(c, 'edu.luong', 'manage', 'eduChamCong');
+          },
+          authorizeReplay: async () => {
+            await requiredPolicy(c, 'edu.luong', 'manage', 'eduChamCong');
+          },
+          execute: async (transaction) => {
+            // The table of a closed month is never changed: a new table starts after the last closed month.
+            const last = await transaction.query
+              .selectFrom('eduKyLuong')
+              .select('thang')
+              .orderBy('thang', 'desc')
+              .limit(1)
+              .executeTakeFirst();
+            if (last && input.tuThang <= asText(last.thang))
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_TIER_PERIOD_CLOSED',
+                'The bonus table applies only to months that are not closed.',
+                'tuThang',
+              );
+            await transaction.query
+              .deleteFrom('eduBacThuong')
+              .where('tuThang', '=', input.tuThang)
+              .execute();
+            for (const step of input.bac)
+              await transaction.query
+                .insertInto('eduBacThuong')
+                .values({
+                  tuThang: input.tuThang,
+                  tuHocVien: step.tuHocVien,
+                  tienMotBuoi: step.tienMotBuoi,
+                  nguoiGhiId: userId,
+                  createdAt: new Date(),
+                })
+                .execute();
+            return { tuThang: input.tuThang, soBac: input.bac.length };
+          },
+        });
+        const first = await database
+          .connection()
+          .query.selectFrom('eduBacThuong')
+          .select('id')
+          .where('tuThang', '=', input.tuThang)
+          .executeTakeFirst();
+        if (first) noteAudit(c, 'eduBacThuong', Number(first.id));
+        return c.json({ data: result.data });
+      },
+    );
+
+    router.post(
+      '/kyLuong/khoa',
+      declare('Close the pay period of a month', 'closePayPeriod'),
+      describeAudit({
+        resource: 'eduKyLuong',
+        action: 'close',
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.luong', 'finalize'),
+      apiValidator('json', z.object({ thang: Month })),
+      async (c) => {
+        const { thang } = c.req.valid('json');
+        const userId = currentUserId(c);
+        const key = idempotencyKey(c.req.header('idempotency-key'));
+        const alreadyClosed = () =>
+          eduError(
+            'FAILED_PRECONDITION',
+            'EDU_PAY_PERIOD_ALREADY_CLOSED',
+            'This pay period is already closed.',
+          );
+        const result = await executeIdempotentMutation<{
+          id: number;
+          thang: string;
+          tongTien: number;
+          soDong: number;
+        }>({
+          connection: database.connection(),
+          key,
+          principal: userId,
+          operation: 'kyLuong/khoa',
+          input: { thang },
+          authorize: async () => {
+            await requiredPolicy(c, 'edu.luong', 'finalize', 'eduChamCong');
+          },
+          authorizeReplay: async () => {
+            await requiredPolicy(c, 'edu.luong', 'finalize', 'eduChamCong');
+          },
+          execute: async (transaction) => {
+            if (await closedPeriodOf(transaction.query, thang))
+              throw alreadyClosed();
+            const lines = await linesToFreeze(transaction.query, thang);
+            try {
+              await transaction.query
+                .insertInto('eduKyLuong')
+                .values({
+                  thang,
+                  tongTien: 0,
+                  khoaBoiId: userId,
+                  khoaLuc: new Date(),
+                })
+                .execute();
+            } catch (error) {
+              if (isDuplicate(error, 'uq_edu_ky_luong_thang'))
+                throw alreadyClosed();
+              throw error;
+            }
+            for (const line of lines)
+              await transaction.query
+                .insertInto('eduChamCong')
+                .values({
+                  thang,
+                  userId: line.userId,
+                  buoiHocId: line.buoiHocId,
+                  soBuoi: 1,
+                  vaiTro: line.vaiTro,
+                  donGia: line.donGia,
+                  nguon: 'tu_dong',
+                  soCoMat: line.soCoMat,
+                  thuong: line.thuong,
+                  nguoiGhiId: userId,
+                  createdAt: new Date(),
+                })
+                .execute();
+            // The month is closed now, so this reads the frozen lines: the total is what will be paid, whatever happens later.
+            const frozen = await workOfMonth(transaction.query, thang);
+            await transaction.query
+              .updateTable('eduKyLuong')
+              .set({ tongTien: frozen.tong })
+              .where('thang', '=', thang)
+              .execute();
+            const row = await transaction.query
+              .selectFrom('eduKyLuong')
+              .select('id')
+              .where('thang', '=', thang)
+              .executeTakeFirstOrThrow();
+            return {
+              id: Number(row.id),
+              thang,
+              tongTien: frozen.tong,
+              soDong: lines.length,
+            };
+          },
+        });
+        noteAudit(c, 'eduKyLuong', result.data.id);
+        return c.json({ data: result.data });
+      },
+    );
+
+    router.post(
+      '/kyLuong/chi',
+      declare('Pay a coach of a closed period from a fund', 'payCoach'),
+      describeAudit({
+        resource: 'eduChiLuong',
+        action: 'pay',
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.soQuy', 'manage'),
+      apiValidator('json', PayInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const userId = currentUserId(c);
+        const key = idempotencyKey(c.req.header('idempotency-key'));
+        if (input.ngay < LEDGER_START)
+          throw eduError(
+            'FAILED_PRECONDITION',
+            'EDU_BEFORE_LEDGER_START',
+            `The ledger starts on ${LEDGER_START}.`,
+            'ngay',
+          );
+        const fundPolicy = policyOf(c, 'eduQuy');
+        const connection = database.connection();
+        await ensureCounters(connection.query);
+        const result = await executeIdempotentMutation<{
+          id: number;
+          soChungTu: string;
+          soTien: number;
+          soDuSau: number;
+        }>({
+          connection,
+          key,
+          principal: userId,
+          operation: 'kyLuong/chi',
+          input,
+          authorize: async () => {
+            await requiredPolicy(c, 'edu.soQuy', 'manage', 'eduSoQuy');
+            await requiredPolicy(c, 'edu.luong', 'view', 'eduChamCong');
+          },
+          authorizeReplay: async () => {
+            await requiredPolicy(c, 'edu.soQuy', 'manage', 'eduSoQuy');
+            await requiredPolicy(c, 'edu.luong', 'view', 'eduChamCong');
+          },
+          execute: async (transaction) => {
+            const period = await closedPeriodOf(transaction.query, input.thang);
+            if (!period)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_PAY_PERIOD_NOT_CLOSED',
+                'Close the pay period before paying it.',
+                'thang',
+              );
+            const seen = await transaction
+              .repository('eduQuy')
+              .withPolicy(fundPolicy)
+              .findOne({ filter: { id: input.quyId } });
+            const fund = seen
+              ? await lockFund(transaction.query, input.quyId)
+              : undefined;
+            if (!fund)
+              throw eduError(
+                'NOT_FOUND',
+                'EDU_FUND_NOT_FOUND',
+                'Fund not found.',
+                'quyId',
+              );
+            if (fund.trangThai !== 'hoat_dong')
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_FUND_CLOSED',
+                'The fund is closed.',
+                'quyId',
+              );
+            if (input.ngay < fund.ngayBatDau)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_BEFORE_FUND_START',
+                'The entry is dated before the fund started.',
+                'ngay',
+              );
+            if (await isMonthLocked(transaction.query, monthOf(input.ngay)))
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_MONTH_LOCKED',
+                'The month is closed.',
+                'ngay',
+              );
+            // One payout per coach per period, read under the fund lock so two requests do not both pass.
+            const paid = await transaction.query
+              .selectFrom('eduChiLuong')
+              .select('id')
+              .where('kyLuongId', '=', period.id)
+              .where('userId', '=', input.userId)
+              .executeTakeFirst();
+            if (paid)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_ALREADY_PAID',
+                'This coach was already paid for this period.',
+              );
+            const work = await workOfMonth(
+              transaction.query,
+              input.thang,
+              input.userId,
+            );
+            const row = work.rows[0];
+            if (!row)
+              throw eduError(
+                'NOT_FOUND',
+                'EDU_COACH_NOT_FOUND',
+                'The coach has no profile.',
+                'userId',
+              );
+            if (row.tong <= 0)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_NOTHING_TO_PAY',
+                'There is nothing to pay this coach for this period.',
+              );
+            const balance = await balanceOf(transaction.query, fund);
+            if (row.tong > balance)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_INSUFFICIENT_FUND',
+                'The fund does not hold that much.',
+                'quyId',
+              );
+            const entry = await insertEntry(transaction.query, {
+              quyId: fund.id,
+              coSoId: fund.coSoId,
+              loai: 'chi',
+              danhMuc: 'luong',
+              soTien: row.tong,
+              ngay: input.ngay,
+              nguon: 'luong',
+              nguonId: period.id,
+              ghiChu: `Lương ${input.thang} - ${row.ten}`.slice(0, 255),
+              nguoiTaoId: userId,
+            });
+            try {
+              await transaction.query
+                .insertInto('eduChiLuong')
+                .values({
+                  kyLuongId: period.id,
+                  userId: input.userId,
+                  soTien: row.tong,
+                  quyId: fund.id,
+                  soQuyId: entry.id,
+                  ngay: input.ngay,
+                  nguoiChiId: userId,
+                  createdAt: new Date(),
+                })
+                .execute();
+            } catch (error) {
+              if (isDuplicate(error, 'uq_edu_chi_luong_ky_user'))
+                throw eduError(
+                  'FAILED_PRECONDITION',
+                  'EDU_ALREADY_PAID',
+                  'This coach was already paid for this period.',
+                );
+              throw error;
+            }
+            return {
+              id: entry.id,
+              soChungTu: entry.soChungTu,
+              soTien: row.tong,
+              soDuSau: balance - row.tong,
+            };
+          },
+        });
+        noteAudit(c, 'eduSoQuy', result.data.id);
+        c.header('Idempotency-Replayed', String(result.replayed));
+        return c.json({ data: result.data }, result.replayed ? 200 : 201);
+      },
+    );
+
+    router.post(
+      '/kyLuong/xuatCsv',
+      declare('The pay of a month as a CSV text', 'payPeriodCsv'),
+      needs('edu.luong', 'view'),
+      apiValidator('json', z.object({ thang: ViewMonth })),
+      async (c) => {
+        const { thang } = c.req.valid('json');
+        const q = database.connection().query;
+        const work = await workOfMonth(q, thang);
+        const paid = new Map(
+          (await payoutsOf(thang)).map((row) => [row.userId, row]),
+        );
+        const header = [
+          'userId',
+          'ten',
+          'soBuoiChinh',
+          'soBuoiTroGiang',
+          'soBuoiChinhTay',
+          'tienBuoi',
+          'tienChinhTay',
+          'thuong',
+          'tong',
+          'daChi',
+          'soChungTu',
+        ];
+        const lines = work.rows.map((row) =>
+          [
+            row.userId,
+            row.ten,
+            row.soBuoiChinh,
+            row.soBuoiTroGiang,
+            row.chinhTayChinh + row.chinhTayTroGiang,
+            row.tienChinh + row.tienTroGiang,
+            row.tienChinhTay,
+            row.thuong,
+            row.tong,
+            paid.has(row.userId) ? 'co' : 'khong',
+            paid.get(row.userId)?.soChungTu ?? '',
+          ]
+            .map(cell)
+            .join(','),
+        );
+        return c.json({
+          data: {
+            tenTep: `luong-${thang}.csv`,
+            daKhoa: work.daKhoa,
+            csv: [header.join(','), ...lines].join('\r\n') + '\r\n',
+          },
+        });
+      },
+    );
+
+    return new Hono().route('/', router);
+  }),
+];
