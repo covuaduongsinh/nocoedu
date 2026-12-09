@@ -182,3 +182,9 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 ## Postponing and holidays open on 2027-01-01 (`server/edu/ngay-nghi.ts`)
 
 `/buoiHoc/hoanHuy`, `/lichNghi/tao` and `/lichNghi/huy` answer 400 `EDU_SCHEDULE_CHANGES_NOT_OPEN` before `SCHEDULE_CHANGES_OPEN_FROM` (2027-01-01, Vietnam time; override `EDU_SCHEDULE_CHANGES_OPEN_FROM`), because the Lark import still writes attendance weekly until then. The client hides the buttons with `scheduleChangesOpen()` (`format.ts`; tests move it with `VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM`). Server tests set the variable to 2000-01-01 in `tests/helpers/edu.ts`.
+
+## Retention by month (`server/edu/kpi.ts`, D1-03a)
+
+- `kpiGiuChan` is a report of `/baoCao/xem` and `/baoCao/xuatCsv` (gate `edu.thanhToan` view: administrator, accountant and branch manager, never a coach), asked by `tuThang`/`denThang` (at most 24 months). `server/edu/kpi.ts` is pure and holds the definitions (active, new, left, not settled, retention); `server/edu/kpi-bao-cao.ts` reads the register.
+- It counts sessions through the caller's `edu.buoiHoc` policy and splits them by the branch of the SESSION's class, never the student's current branch. It reads with aggregates per month (`min`/`max` of the session day by student and class), not row by row.
+- A trial or a gifted session is not a counted session (`COUNTED_STATUSES`). The first month with data has no "new" and no retention, so nobody looks new by accident. Changing a definition changes every past figure: update `tests/server/edu-kpi-rules.test.ts` and the definitions copy in `client/locales/edu-copy-kpi.ts` together.

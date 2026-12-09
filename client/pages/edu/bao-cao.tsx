@@ -138,6 +138,23 @@ function ReportChart(props: {
       />
     );
   }
+  if (props.kind === 'kpiGiuChan')
+    return (
+      <BarChart
+        title={t('edu.baoCao.kpiGiuChanChart')}
+        max={100}
+        bars={props.rows
+          .filter(
+            (row) => text(row.coSo) === 'Tất cả cơ sở' && row.giuChan != null,
+          )
+          .map((row) => ({
+            label: text(row.thang).slice(5),
+            value: Number(row.giuChan),
+            shown: `${Number(row.giuChan)}%`,
+            full: `${text(row.thang)} ${Number(row.giuChan)}%`,
+          }))}
+      />
+    );
   if (props.kind === 'siSo')
     return (
       <BarChart
@@ -196,6 +213,8 @@ export default function BaoCaoPage(): ReactElement {
     'thieuDongY',
     ...(canAttendance ? ['chuyenCan', 'nghiDai'] : []),
     ...(canRevenue ? ['doanhThu'] : []),
+    // Retention by month (D1-03a): the people who see the revenue, and only when they may read attendance.
+    ...(canRevenue && canAttendance ? ['kpiGiuChan'] : []),
     // The gaps to make up (GĐ 4): offered to whoever may view the knowledge of students.
     ...(canKnowledge && canAttendance ? ['loHongKienThuc'] : []),
   ];
@@ -236,17 +255,17 @@ export default function BaoCaoPage(): ReactElement {
     setSelectedBar(null);
   };
 
+  // Revenue and retention are asked by month; the other reports by day.
+  const byMonth = kind === 'doanhThu' || kind === 'kpiGiuChan';
   const hasFilters = Boolean(
-    coSoId ||
-    lopId ||
-    (kind === 'doanhThu' ? tuThang || denThang : tuNgay || denNgay),
+    coSoId || lopId || (byMonth ? tuThang || denThang : tuNgay || denNgay),
   );
 
   const requestParams = {
     loai: kind,
     ...(coSoId ? { coSoId: Number(coSoId) } : {}),
     ...(lopId ? { lopId: Number(lopId) } : {}),
-    ...(kind === 'doanhThu'
+    ...(byMonth
       ? {
           ...(tuThang ? { tuThang } : {}),
           ...(denThang ? { denThang } : {}),
@@ -363,7 +382,7 @@ export default function BaoCaoPage(): ReactElement {
           </div>
         ) : null}
 
-        {availableClasses.length > 0 && kind !== 'doanhThu' ? (
+        {availableClasses.length > 0 && !byMonth ? (
           <div className='w-44'>
             <SelectField
               id='bc-lop'
@@ -381,7 +400,7 @@ export default function BaoCaoPage(): ReactElement {
           </div>
         ) : null}
 
-        {kind === 'doanhThu' ? (
+        {byMonth ? (
           <>
             <div className='w-36'>
               <TextField
@@ -486,6 +505,11 @@ export default function BaoCaoPage(): ReactElement {
               </TableBody>
             </Table>
           </div>
+          {kind === 'kpiGiuChan' ? (
+            <p className='mt-3 text-xs text-muted-foreground'>
+              {t('edu.baoCao.kpiDefinitions')}
+            </p>
+          ) : null}
         </>
       )}
     </PageContainer>
