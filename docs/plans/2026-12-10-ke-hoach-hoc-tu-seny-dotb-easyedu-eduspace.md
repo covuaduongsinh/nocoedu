@@ -20,23 +20,23 @@ Kế hoạch gồm **25 hạng mục, ước lượng 41 PR**, theo hướng vá
 
 ## 3. Quyết định của Thầy (10/12/2026)
 
-| Mã  | Nội dung                              | Quyết định                                                                                                 |
-| --- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Q1  | Bảo lưu quá hạn mà chưa báo phụ huynh | **Chưa trả lời.** Tới khi Thầy trả lời: không để lịch tự trừ của PR #132 chạy trên production              |
-| Q2  | Ca học                                | Mỗi em một hoặc nhiều ca cố định theo lịch định kỳ; thêm bớt thì phụ huynh báo trước. Làm V-06             |
-| Q3  | Lịch, HLV chính, sĩ số                | Linh hoạt, có thể thay đổi. Bật tự tạo buổi sau 01/01/2027                                                 |
-| Q4  | Thông tin Thầy gửi                    | Bảng thưởng sĩ số, mức thù lao, tiêu đề cột sao kê: trước 10/01/2027. Số dư quỹ: chốt cuối ngày 31/12/2026 |
-| Q5  | Hạn báo nghỉ có phép                  | Trước giờ học 2 giờ                                                                                        |
-| Q6  | Trừ buổi vắng không phép              | Từ 01/01/2027, mọi cơ sở                                                                                   |
-| Q7  | Mốc hỏi tái tục                       | Mọi gói: còn 2 buổi                                                                                        |
-| Q8  | Nhận xét định kỳ                      | Mỗi tháng một lần. Làm V-17                                                                                |
-| Q9  | Dạy ở trường học                      | Chưa dạy. Bỏ V-25                                                                                          |
-| Q10 | Dẫn giải, trọng tài, ứng lương        | Có cả ba. Làm V-24 (đưa vào bảng lương là lựa chọn của người lập kế hoạch, vì ứng lương phải trừ lại)      |
-| Q11 | Nhóm Zalo phụ huynh                   | Lập theo cơ sở                                                                                             |
-| Q12 | Tin nhắc nội bộ                       | Bật tin 21:00 cho HLV và tin sáng thứ Hai cho Thầy                                                         |
-| Q13 | Phần tiến bộ trên cổng                | Chưa hiện ở lần mở đầu                                                                                     |
-| Q14 | Tồn sách                              | Để riêng từng cơ sở, có người ghi nhập xuất. Làm V-23                                                      |
-| Q15 | Điểm thưởng đổi quà                   | Làm ngay. Làm V-26                                                                                         |
+| Mã  | Nội dung                              | Quyết định                                                                                                                                       |
+| --- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Q1  | Bảo lưu quá hạn mà chưa báo phụ huynh | Không còn phải quyết gấp: PR #132 đã chạy trên production từ 11/12 và lúc đếm (10/12) chưa có bảo lưu nào. Làm V-13 trước khi có bảo lưu tới hạn |
+| Q2  | Ca học                                | Mỗi em một hoặc nhiều ca cố định theo lịch định kỳ; thêm bớt thì phụ huynh báo trước. Làm V-06                                                   |
+| Q3  | Lịch, HLV chính, sĩ số                | Linh hoạt, có thể thay đổi. Bật tự tạo buổi sau 01/01/2027                                                                                       |
+| Q4  | Thông tin Thầy gửi                    | Bảng thưởng sĩ số, mức thù lao, tiêu đề cột sao kê: trước 10/01/2027. Số dư quỹ: chốt cuối ngày 31/12/2026                                       |
+| Q5  | Hạn báo nghỉ có phép                  | Trước giờ học 2 giờ                                                                                                                              |
+| Q6  | Trừ buổi vắng không phép              | Từ 01/01/2027, mọi cơ sở                                                                                                                         |
+| Q7  | Mốc hỏi tái tục                       | Mọi gói: còn 2 buổi                                                                                                                              |
+| Q8  | Nhận xét định kỳ                      | Mỗi tháng một lần. Làm V-17                                                                                                                      |
+| Q9  | Dạy ở trường học                      | Chưa dạy. Bỏ V-25                                                                                                                                |
+| Q10 | Dẫn giải, trọng tài, ứng lương        | Có cả ba. Làm V-24 (đưa vào bảng lương là lựa chọn của người lập kế hoạch, vì ứng lương phải trừ lại)                                            |
+| Q11 | Nhóm Zalo phụ huynh                   | Lập theo cơ sở                                                                                                                                   |
+| Q12 | Tin nhắc nội bộ                       | Bật tin 21:00 cho HLV và tin sáng thứ Hai cho Thầy                                                                                               |
+| Q13 | Phần tiến bộ trên cổng                | Chưa hiện ở lần mở đầu                                                                                                                           |
+| Q14 | Tồn sách                              | Để riêng từng cơ sở, có người ghi nhập xuất. Làm V-23                                                                                            |
+| Q15 | Điểm thưởng đổi quà                   | Làm ngay. Làm V-26                                                                                                                               |
 
 Q2 thay quyết định số 20 của kế hoạch cũ. Các quyết định khác của kế hoạch cũ giữ nguyên.
 
@@ -70,12 +70,12 @@ Q2 thay quyết định số 20 của kế hoạch cũ. Các quyết định kh�
 
 - **Mức:** cốt lõi; 1 PR; không đụng tiền, số buổi
 - **Học từ:** Seny ý 20; DotB ý 4; EduSpace ý 3 (bảo lưu có ngày hẹn quay lại); QĐ17
-- **Vấn đề:** Trang chủ đã đếm số em sắp hết bảo lưu trong 14 ngày, nhưng không có việc gọi từng em và không biết ai đã báo phụ huynh. Hàng đợi chăm sóc không đọc em tạm nghỉ. PR #132 mỗi đêm đưa số buổi của em quá hạn về 0, đêm đầu xử lý mọi em đang tồn.
+- **Vấn đề:** Trang chủ đã đếm số em sắp hết bảo lưu trong 14 ngày, nhưng không có việc gọi từng em và không biết ai đã báo phụ huynh. Hàng đợi chăm sóc không đọc em tạm nghỉ. PR #132 (đã chạy trên production) mỗi đêm đưa số buổi của em quá hạn về 0; ngày 10/12 chưa có bảo lưu nào nên chưa em nào bị ảnh hưởng.
 - **Quy tắc:**
   - Hiện việc gọi khi còn 14 ngày, mở lại khi còn 7 ngày. 'Đã báo' chỉ tính khi kết quả là liên lạc được hoặc từ chối; tin đã nhắn chỉ tính khi phụ huynh trả lời và nhân viên ghi nhận; gọi không nghe, hẹn lại không tính. Phần đọc kết quả liên lạc làm ngay trong mục này, V-10 dùng lại. Còn 3 ngày mà chưa báo thì nhắc Quản trị. Em đã quá hạn mà chưa xử lý hiện thành một danh sách riêng để gọi trước. Có ngày hẹn quay lại tùy chọn, quá hẹn thì hiện việc. Giữ nguyên QĐ17: không tự nới hạn, không đổi số buổi.
 - **Nơi sửa:** server/edu/cham-soc-queue.ts và route của nó (đọc thêm em tam_nghi có bảo lưu và ketQua), hồ sơ bảo lưu, cột ngày hẹn quay lại, edu-reminders.ts
-- **Phụ thuộc:** Không chờ V-10. PR #132 phải đi sau mục này, hoặc gộp với lịch 00:15 tạm dừng sẵn, cho tới khi Thầy trả lời Q1
-- **Công tắc:** Việc trong hàng đợi không cần công tắc. Lịch của PR #132 để tạm dừng tới khi Thầy trả lời Q1
+- **Phụ thuộc:** Không chờ V-10. Phải lên production trước khi có bảo lưu đầu tiên tới hạn
+- **Công tắc:** Việc trong hàng đợi không cần công tắc. Lịch của PR #132 giữ nguyên; nếu có bảo lưu sắp tới hạn mà mục này chưa xong thì báo Thầy
 - **Xong khi:** Em còn 14 ngày hiện trong hàng đợi; gọi không ai nghe thì hôm sau vẫn còn việc; gửi tin chưa có trả lời không tính là đã báo; liên lạc được thì ẩn tới mốc 7 ngày; còn 3 ngày chưa báo thì Quản trị nhận nhắc; số buổi không đổi vì mục này.
 
 #### V-01. Chứng từ quỹ tự sinh chỉ hủy từ nơi gốc, phiếu chi ghi rõ cơ sở chịu chi
@@ -387,14 +387,13 @@ Q2 thay quyết định số 20 của kế hoạch cũ. Các quyết định kh�
 
 ## 7. Việc của Thầy
 
-| Việc                                                                                                     | Hạn                              |
-| -------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Trả lời Q1: tạm dừng hay cho chạy phần tự trừ buổi bảo lưu quá hạn                                       | Trước khi PR #132 lên production |
-| Báo phụ huynh qua nhóm Zalo từng cơ sở: từ 01/01 vắng không phép bị trừ buổi, báo trước 2 giờ là có phép | Nên trước 25/12/2026             |
-| Danh mục quà (tên, số điểm, số lượng từng cơ sở) và xác nhận mức điểm ở V-26                             | Khi muốn bật điểm thưởng         |
-| Số dư tiền mặt từng cơ sở và ngân hàng                                                                   | Chốt cuối ngày 31/12/2026        |
-| Bảng thưởng sĩ số, mức thù lao HLV và trợ giảng, tiêu đề cột sao kê                                      | Trước 10/01/2027                 |
-| Đếm sách hiện có ở từng cơ sở                                                                            | Khi V-23 xong                    |
+| Việc                                                                                                     | Hạn                       |
+| -------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Báo phụ huynh qua nhóm Zalo từng cơ sở: từ 01/01 vắng không phép bị trừ buổi, báo trước 2 giờ là có phép | Nên trước 25/12/2026      |
+| Danh mục quà (tên, số điểm, số lượng từng cơ sở) và xác nhận mức điểm ở V-26                             | Khi muốn bật điểm thưởng  |
+| Số dư tiền mặt từng cơ sở và ngân hàng                                                                   | Chốt cuối ngày 31/12/2026 |
+| Bảng thưởng sĩ số, mức thù lao HLV và trợ giảng, tiêu đề cột sao kê                                      | Trước 10/01/2027          |
+| Đếm sách hiện có ở từng cơ sở                                                                            | Khi V-23 xong             |
 
 ## 8. Để người triển khai tự quyết
 
@@ -419,7 +418,7 @@ Tên bảng, cột, route; bố cục màn hình; cách chia tệp và test; l�
 - Lên cấp, ma trận kỹ năng, bài kiểm tra lên cấp có ngưỡng đạt (EasyEdu ý 19), bài tập về nhà (sau cờ)
 - Phát sách và ghi nộp sách (chưa nối quỹ, xem V-04)
 - Nhập CSV có xem trước, sao lưu và khôi phục
-- Sẽ có từ phiên khác: màn Hôm nay và lưu buổi một lần (#142), phát hành nhận xét (#145, D4-02), tự xử lý bảo lưu hết hạn (#132, xem Q1), báo cáo rời bỏ (#141), phản ánh có nhắc (#136)
+- Đã có từ phiên khác (lên production 11/12): màn Hôm nay và lưu buổi một lần (#142), phát hành nhận xét (#145, D4-02), tự xử lý bảo lưu hết hạn (#132), báo cáo rời bỏ (#141), phản ánh có nhắc (#136)
 - Sẽ có từ phiên khác: cổng phụ huynh nhiều con một link (D4-01a/b), nội dung cổng gồm số buổi, lịch sắp tới và buổi bị dời (D4-03a/b), yêu cầu gia hạn (D4-05), giấy chứng nhận (D4-06), đồng ý trực tuyến (D4-07)
 - Đã duyệt trong kế hoạch cũ, chờ Thầy gửi tiêu đề cột sao kê: đối soát chuyển khoản (D1-08a/b). Phần chuyển khoản của EasyEdu ý 6 và hàng chờ không khớp của DotB ý 16 thuộc mục này. Thiết kế D1-08 chưa có quy tắc người thu không tự xác nhận phiếu của mình; nên chuyển ý này cho người làm D1-08, không mở mục mới
 
