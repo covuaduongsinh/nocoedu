@@ -1466,7 +1466,39 @@ describeMigration('202612110008_create_edu_bao_luu', {
   },
 });
 
-describeMigration('202612110009_create_edu_phan_anh', {
+describeMigration('202612110009_create_edu_cho_xep_lop', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduChoXepLop').toExist();
+    for (const field of [
+      'hocVienId',
+      'coSoId',
+      'nguon',
+      'ngayVaoCho',
+      'trangThai',
+    ])
+      await expectCollection('eduChoXepLop').toHaveField(field, {
+        nullable: false,
+      });
+    for (const field of ['lopId', 'ngayXepLop', 'ghiChu'])
+      await expectCollection('eduChoXepLop').toHaveField(field, {
+        nullable: true,
+      });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduChoXepLop').not.toExist();
+  },
+});
+
+describeMigration('202612110010_create_edu_phan_anh', {
   sources: [
     {
       packageName: 'nocoedu-migrations-test',
@@ -1503,7 +1535,7 @@ describeMigration('202612110009_create_edu_phan_anh', {
   },
 });
 
-describeMigration('202612110010_create_edu_luat_nhac', {
+describeMigration('202612110011_create_edu_luat_nhac', {
   sources: [
     {
       packageName: 'nocoedu-migrations-test',

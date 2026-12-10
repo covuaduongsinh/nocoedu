@@ -36,7 +36,7 @@ const SETS: readonly { key: string; scope: string; actions: string[] }[] = [
 ];
 
 export default defineSeed({
-  name: '202612110007_edu_phan_anh_grant',
+  name: '202612110009_edu_phan_anh_grant',
   transaction: true,
   async run({ query }) {
     for (const plan of SETS) {

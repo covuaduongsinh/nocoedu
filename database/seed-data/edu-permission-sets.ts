@@ -41,6 +41,7 @@ import {
   luong,
   deNghiThu,
   baoLuu,
+  choXepLop,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -100,9 +101,9 @@ const kiemTraPage = page(PAGES.kiemTra);
 const soQuyPage = page(PAGES.soQuy);
 // The price list page is the last: `202612090004_edu_bang_gia_grant` (L3-1). The coach has neither it nor its grant.
 const bangGiaPage = page(PAGES.bangGia);
-// The complaints page is the last: `202612110007_edu_phan_anh_grant` (D2-07). The coach has neither it nor its grant.
+// The complaints page is the last: `202612110009_edu_phan_anh_grant` (D2-07). The coach has neither it nor its grant.
 const phanAnhPage = page(PAGES.phanAnh);
-// The reminder rules page is the last: `202612110010_edu_luat_nhac_grant` (D2-08). Administrator only.
+// The reminder rules page is the last: `202612110012_edu_luat_nhac_grant` (D2-08). Administrator only.
 const luatNhacPage = page(PAGES.luatNhac);
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
@@ -279,7 +280,11 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(
     baoLuu.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
   )
-  // Complaints (D2-07): the administrator does it all: `202612110007_edu_phan_anh_grant`.
+  // The waiting list (L4-3): `202612110008_edu_cho_xep_lop_grant`.
+  .grant(
+    choXepLop.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
+  )
+  // Complaints (D2-07): the administrator does it all: `202612110009_edu_phan_anh_grant`.
   .grant(phanAnhPage)
   .grant(
     phanAnh.reference().grant({
@@ -288,7 +293,7 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       downgrade: { data: ALL },
     }),
   )
-  // The reminder rules (D2-08): only the administrator reads and changes them: `202612110010_edu_luat_nhac_grant`.
+  // The reminder rules (D2-08): only the administrator reads and changes them: `202612110012_edu_luat_nhac_grant`.
   .grant(luatNhacPage)
   .grant(
     luatNhac
@@ -449,7 +454,13 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       .reference()
       .grant({ view: { data: MY_BRANCHES }, manage: { data: MY_BRANCHES } }),
   )
-  // Complaints (D2-07): a branch manager sees and records those of their branches: `202612110007_edu_phan_anh_grant`.
+  // The waiting list of the branch (L4-3): the manager puts students on it and places them in a class.
+  .grant(
+    choXepLop
+      .reference()
+      .grant({ view: { data: MY_BRANCHES }, manage: { data: MY_BRANCHES } }),
+  )
+  // Complaints (D2-07): a branch manager sees and records those of their branches: `202612110009_edu_phan_anh_grant`.
   .grant(phanAnhPage)
   .grant(
     phanAnh.reference().grant({
@@ -588,7 +599,7 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   .grant(
     deNghiThu.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
   )
-  // Complaints (D2-07): the accountant only reads: `202612110007_edu_phan_anh_grant`.
+  // Complaints (D2-07): the accountant only reads: `202612110009_edu_phan_anh_grant`.
   .grant(phanAnhPage)
   .grant(phanAnh.reference().grant({ view: { data: ALL } }))
   .build();

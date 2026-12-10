@@ -9,7 +9,7 @@ import { defineMigration, type MigrationDefinition } from '@nocobase/db';
  * the default written in code, which is what the reminders did before this table existed.
  */
 const migration: MigrationDefinition = defineMigration({
-  name: '202612110010_create_edu_luat_nhac',
+  name: '202612110011_create_edu_luat_nhac',
 
   async up({ builder }) {
     await builder.createCollection('eduLuatNhac', (c) => {
