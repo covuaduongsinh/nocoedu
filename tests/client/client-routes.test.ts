@@ -109,6 +109,8 @@ describe('app client routes', () => {
       { name: 'edu-kienThuc', authorizedAs: 'edu.kienThuc' },
       // The tests of a level (GĐ 5).
       { name: 'edu-kiemTra', authorizedAs: 'edu.kiemTra' },
+      // The chess exercise library (D3-05b).
+      { name: 'edu-baiTapCo', authorizedAs: 'edu.baiTapCo' },
       { name: 'edu-lop', authorizedAs: 'edu.lop' },
       { name: 'edu-coSo', authorizedAs: 'edu.coSo' },
       { name: 'edu-hoSoGv', authorizedAs: 'edu.hoSoGv' },
