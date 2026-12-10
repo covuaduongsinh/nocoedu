@@ -567,6 +567,119 @@ test('two families are marked once; a merge that fails half way changes nothing'
   expect(row.gopVaoId).toBeNull();
 });
 
+interface Raw {
+  raw: (sql: string) => Promise<unknown>;
+}
+
+/**
+ * Makes the database keep the parent a contact names whatever an update says: the same as a row written for the parent
+ * that goes after the merge read them. Returns the function that removes the trigger again.
+ */
+async function pinContactParent(connection: any): Promise<() => Promise<void>> {
+  const client = (await connection.client()) as Raw;
+  const physical = await connection.collections.getPhysical('eduLienHe');
+  if (connection.dialect === 'postgres') {
+    const table = `"${physical.schema}"."${physical.tableName}"`;
+    const fn = `"${physical.schema}"."edu_test_pin_parent"`;
+    await client.raw(
+      `create function ${fn}() returns trigger language plpgsql as
+       $$ begin new.phu_huynh_id := old.phu_huynh_id; return new; end $$`,
+    );
+    await client.raw(
+      `create trigger edu_test_pin_parent before update on ${table}
+       for each row execute function ${fn}()`,
+    );
+    return async () => {
+      await client.raw(`drop trigger edu_test_pin_parent on ${table}`);
+      await client.raw(`drop function ${fn}()`);
+    };
+  }
+  await client.raw(
+    `create trigger edu_test_pin_parent after update of phu_huynh_id on ${physical.tableName}
+     begin update ${physical.tableName} set phu_huynh_id = old.phu_huynh_id where id = old.id; end`,
+  );
+  return async () => {
+    await client.raw(`drop trigger edu_test_pin_parent`);
+  };
+}
+
+test('a row still naming the parent that goes after the moves stops the merge, and nothing is written', async ({
+  testApp,
+  connection,
+}) => {
+  const admin = await adminSession(testApp);
+  const ids = await seedSchool(connection, {
+    hlvA: 'none',
+    hlvB: 'none',
+    managerA: 'none',
+  });
+  const q = connection.query;
+  await insertParent(q, 'PH-E', '0900000501');
+  await insertParent(q, 'PH-F', '0900000501');
+  const e = await idByMa(connection, 'eduPhuHuynh', 'PH-E');
+  const f = await idByMa(connection, 'eduPhuHuynh', 'PH-F');
+  await q
+    .insertInto('eduHocVienPhuHuynh')
+    .values({
+      hocVienId: ids.hocVienA,
+      phuHuynhId: f,
+      quanHe: 'me',
+      lienHeChinh: true,
+    })
+    .execute();
+  await q
+    .insertInto('eduLienHe')
+    .values({
+      hoTen: 'Phụ huynh Mẫu',
+      soDienThoai: '0900000501',
+      coSoId: ids.coSoA,
+      kenh: 'Facebook',
+      trangThai: 'moi',
+      ngayTao: '2027-01-01',
+      phuHuynhId: f,
+    })
+    .execute();
+  process.env.EDU_PARENT_MERGE = '1';
+  const preview = await dataOf(
+    await post(admin, '/gopTrung/xemTruoc', { giuId: e, boId: f }),
+  );
+  const body = {
+    giuId: e,
+    boId: f,
+    phienBan: preview.phienBan,
+    xacNhanMa: 'PH-F',
+  };
+
+  // The fingerprint still matches, so only the check after the moves can see it.
+  const unpin = await pinContactParent(connection);
+  try {
+    const stale = await post(admin, '/gopTrung/gop', body);
+    expect(stale.status).toBe(409);
+    expect(await reasonOf(stale)).toBe('EDU_MERGE_STALE');
+  } finally {
+    await unpin();
+  }
+  const link = await q
+    .selectFrom('eduHocVienPhuHuynh')
+    .select('phuHuynhId')
+    .where('hocVienId', '=', ids.hocVienA)
+    .executeTakeFirstOrThrow();
+  expect(Number(link.phuHuynhId)).toBe(f);
+  expect(
+    (
+      await q
+        .selectFrom('eduPhuHuynh')
+        .select('gopVaoId')
+        .where('id', '=', f)
+        .executeTakeFirstOrThrow()
+    ).gopVaoId,
+  ).toBeNull();
+  expect(await q.selectFrom('eduGopTrung').select('id').execute()).toEqual([]);
+
+  // Without it, the very same preview merges.
+  expect((await post(admin, '/gopTrung/gop', body)).status).toBe(200);
+});
+
 test('a phone only a merged parent has stands for the parent kept; nothing new is written on a merged parent', async ({
   testApp,
   connection,
