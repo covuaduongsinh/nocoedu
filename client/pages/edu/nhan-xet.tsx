@@ -26,6 +26,9 @@ import {
   type Row,
 } from './kit.js';
 
+/** The periodic reviews of a year: one after every five attended sessions. */
+const ROUNDS = Array.from({ length: 99 }, (_, index) => String(index + 1));
+
 /**
  * Monthly comments. A coach writes one comment per student for the month; "Export text" builds the message to paste
  * into Zalo (there is no Zalo integration) and the export is logged on the server.
@@ -39,7 +42,7 @@ export default function NhanXetPage(): ReactElement {
     resource: { type: 'composite', id: 'edu.nhanXet' },
     action: 'write',
   });
-  // What the comment is about: a month, the periodic review after five sessions (`K1`…`K9`) or the year-end summary
+  // What the comment is about: a month, the periodic review after five sessions (`K1`…`K99`) or the year-end summary
   // (`CN`). The server keeps it in one key (`2026-05`, `2026-K3`, `2026-CN`).
   const [kind, setKind] = useState<'thang' | 'dinhKy' | 'cuoiNam'>('thang');
   const [monthValue, setMonthValue] = useState(() => todayVn().slice(0, 7));
@@ -51,7 +54,7 @@ export default function NhanXetPage(): ReactElement {
       : kind === 'dinhKy'
         ? `${year}-K${round}`
         : `${year}-CN`;
-  const periodValid = /^\d{4}-(0[1-9]|1[0-2]|K[1-9]|CN)$/u.test(month);
+  const periodValid = /^\d{4}-(0[1-9]|1[0-2]|K[1-9]\d?|CN)$/u.test(month);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [status, setStatus] = useState<Record<number, 'saved' | 'error'>>({});
   const [exported, setExported] = useState<{ ma: string; vanBan: string }[]>();
@@ -238,10 +241,7 @@ export default function NhanXetPage(): ReactElement {
             label={t('edu.nhanXet.round')}
             value={round}
             onChange={setRound}
-            options={['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((n) => ({
-              value: n,
-              label: n,
-            }))}
+            options={ROUNDS.map((n) => ({ value: n, label: n }))}
           />
         ) : null}
       </div>
