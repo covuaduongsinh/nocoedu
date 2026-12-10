@@ -135,3 +135,4 @@ jobs:
           tests/server/edu-hoc-thu-tuan.test.ts
           tests/server/edu-sinh-nhat.test.ts
           tests/server/edu-su-kien.test.ts
+          tests/server/edu-su-kien-trf.test.ts

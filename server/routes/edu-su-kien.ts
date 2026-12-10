@@ -37,6 +37,7 @@ import {
 } from '../edu/su-kien.js';
 import { promoteWaiting, readSeats, register } from '../edu/su-kien-ghi.js';
 import { receiveRegistration } from '../edu/tiep-nhan.js';
+import { buildTrf } from '../edu/trf.js';
 import {
   auditedTargets,
   currentUserId,
@@ -166,6 +167,7 @@ export default [
       '/suKien/huy',
       '/suKien/checkIn',
       '/suKien/xuatCsv',
+      '/suKien/xuatTrf',
       '/suKien/donKhach',
     ]) {
       router.use(
@@ -668,6 +670,57 @@ export default [
             },
           },
         );
+      },
+    );
+
+    // The players for the pairing software (D2-10b): the confirmed ones only, one per registration.
+    router.post(
+      '/suKien/xuatTrf',
+      describeRoute({
+        tags: ['NocoEdu'],
+        summary: 'Export the confirmed players of an event as a TRF file',
+        operationId: 'exportEventTrf',
+        responses: {
+          '200': { description: 'A TRF-16 text file' },
+          ...apiErrorResponses,
+        },
+      }),
+      needs('edu.suKien', 'manage'),
+      apiValidator('json', EventInput),
+      async (c) => {
+        const { suKienId } = c.req.valid('json');
+        const event = await readEvent(policyOf(c, 'eduSuKien'), suKienId);
+        const userId = currentUserId(c);
+        const players = (await participants(suKienId, false)).filter(
+          (row) =>
+            row.trangThai === DANG_KY_XAC_NHAN ||
+            row.trangThai === DANG_KY_DA_DEN,
+        );
+        if (players.length === 0) {
+          throw eduError(
+            'FAILED_PRECONDITION',
+            'EDU_EVENT_NO_PLAYER',
+            'Nobody is confirmed yet.',
+          );
+        }
+        await database
+          .connection()
+          .query.insertInto('eduXuatDuLieuNhatKy')
+          .values({
+            userId,
+            loai: 'su_kien_trf',
+            boLoc: { suKienId },
+            soDong: players.length,
+            createdAt: new Date(),
+          })
+          .execute();
+        return new Response(buildTrf(event, players), {
+          headers: {
+            'content-type': 'text/plain; charset=utf-8',
+            'content-disposition': `attachment; filename="su-kien-${suKienId}.trf"`,
+            'cache-control': 'no-store',
+          },
+        });
       },
     );
 
