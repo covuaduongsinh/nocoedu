@@ -36,6 +36,13 @@ import {
 } from '../edu/bai-tap-co.js';
 import { toCsv } from '../edu/csv.js';
 import { cleanText } from '../edu/kien-thuc.js';
+import {
+  LICHESS_ID,
+  MAX_LICHESS_IDS,
+  fetchLichessPuzzle,
+  type LichessProblem,
+  type LichessPuzzle,
+} from '../edu/lichess-puzzle.js';
 import { asText } from '../edu/names.js';
 import { readAllRows, readRowsByIds, type Row } from '../edu/read-all.js';
 import { asBoolean } from '../edu/so-du.js';
@@ -112,6 +119,9 @@ const ListInput = z.object({
 
 const OneInput = z.object({ id: Id });
 const CsvBody = z.object({ csv: z.string().max(MAX_EXERCISE_CHARS) });
+const LichessInput = z.object({
+  ma: z.array(z.string().trim().regex(LICHESS_ID)).min(1).max(MAX_LICHESS_IDS),
+});
 
 const declare = (summary: string, operationId: string) =>
   describeRoute({
@@ -131,6 +141,7 @@ const PATHS = [
   '/baiTapCo/nhapCsv/mau',
   '/baiTapCo/nhapCsv/xemTruoc',
   '/baiTapCo/nhapCsv/xacNhan',
+  '/baiTapCo/lichess',
   '/boBaiTap/danhSach',
   '/boBaiTap/chiTiet',
   '/boBaiTap/luu',
@@ -588,6 +599,52 @@ export default [
         });
         return c.json({
           data: { ...plan.report, written: plan.rows.length },
+        });
+      },
+    );
+
+    // --- Lichess --------------------------------------------------------------------------------------------------
+    router.post(
+      '/baiTapCo/lichess',
+      declare(
+        'Read puzzles of Lichess by id, one after another; nothing is written',
+        'readLichessPuzzles',
+      ),
+      needs('edu.baiTapCo', 'manage'),
+      apiValidator('json', LichessInput),
+      async (c) => {
+        const ids = [...new Set(c.req.valid('json').ma)];
+        const userId = currentUserId(c);
+        // The puzzles the caller already has, so the page can say so before they save one twice.
+        const owned = new Set(
+          (
+            await database
+              .connection()
+              .query.selectFrom('eduBaiTapCo')
+              .select('nguonMa')
+              .where('nguoiTaoId', '=', userId)
+              .where('nguonMa', 'in', ids)
+              .execute()
+          ).map((row) => asText(row.nguonMa)),
+        );
+        const found: (LichessPuzzle & { daCo: boolean })[] = [];
+        const problems: { ma: string; code: LichessProblem }[] = [];
+        let stopped = false;
+        // One request at a time; a 429 stops the run and the ids not asked are reported as such.
+        for (const id of ids) {
+          if (stopped) {
+            problems.push({ ma: id, code: 'RATE_LIMITED' });
+            continue;
+          }
+          const read = await fetchLichessPuzzle(id);
+          if (read.ok) found.push({ ...read.puzzle, daCo: owned.has(id) });
+          else {
+            problems.push({ ma: id, code: read.code });
+            if (read.code === 'RATE_LIMITED') stopped = true;
+          }
+        }
+        return c.json({
+          data: { baiTap: found, loi: problems, dungLai: stopped },
         });
       },
     );

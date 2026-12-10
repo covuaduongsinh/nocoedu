@@ -26,6 +26,7 @@ import {
   Ticket,
   Sprout,
   Megaphone,
+  Puzzle,
 } from 'lucide-react';
 import personalSettingsRoutes from './pages/me/routes.js';
 import eduSettingsRoutes from './pages/settings/edu-routes.js';
@@ -65,7 +66,8 @@ function eduPage(
     | 'chamSoc'
     | 'suKien'
     | 'hocThu'
-    | 'marketing',
+    | 'marketing'
+    | 'baiTapCo',
   path: string,
   icon: typeof Home,
   order: number,
@@ -307,6 +309,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       ClipboardList,
       3,
       () => import('./pages/edu/kiem-tra/index.js'),
+    ),
+    // The chess exercise library (D3-05b): exercises and sets tied to the skills of the curriculum.
+    ...eduPage(
+      'baiTapCo',
+      '/bai-tap-co',
+      Puzzle,
+      4,
+      () => import('./pages/edu/bai-tap-co/index.js'),
     ),
   ]),
   eduGroup('nhomDanhMuc', 40, [
