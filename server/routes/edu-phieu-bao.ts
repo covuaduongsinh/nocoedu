@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { DEMAND_OPEN } from '../edu/de-nghi-thu.js';
 import { asText } from '../edu/names.js';
 import { latestPackageId } from '../edu/phieu-bao.js';
 import { readAllRows, readRowsByIds } from '../edu/read-all.js';
@@ -56,6 +57,8 @@ const UnmarkInput = z.object({ id: Id });
 const QrInput = z.object({
   hocVienId: Id,
   soTien: z.number().int().min(1).max(1_000_000_000).optional(),
+  /** An open demand to pay: the code then carries its amount and its transfer note (D1-09a). */
+  deNghiThuId: Id.optional(),
 });
 
 const declare = (summary: string, operationId: string) =>
@@ -335,7 +338,11 @@ export default [
       needs('edu.goiHoc', 'view'),
       apiValidator('json', QrInput),
       async (c) => {
-        const { hocVienId, soTien: asked } = c.req.valid('json');
+        const {
+          hocVienId,
+          soTien: asked,
+          deNghiThuId,
+        } = c.req.valid('json');
         const studentPolicy = await requiredPolicy(
           c,
           'edu.hocVien',
@@ -363,9 +370,38 @@ export default [
             : Number(
                 priced.find((pack) => Number(pack.id) === latest)?.thanhTien,
               );
+        let demand: Record<string, unknown> | null = null;
+        if (deNghiThuId !== undefined) {
+          const demandPolicy = await requiredPolicy(
+            c,
+            'edu.deNghiThu',
+            'view',
+            'eduDeNghiThu',
+          );
+          const found = (await database
+            .repository('eduDeNghiThu')
+            .withPolicy(demandPolicy)
+            .findOne({ filter: { id: deNghiThuId } })) as Record<
+            string,
+            unknown
+          > | null;
+          if (
+            !found ||
+            Number(found.hocVienId) !== hocVienId ||
+            found.trangThai !== DEMAND_OPEN
+          )
+            throw eduError(
+              'NOT_FOUND',
+              'EDU_DEMAND_NOT_FOUND',
+              'Demand not found.',
+            );
+          demand = found;
+        }
         const config = vietQrConfig(process.env);
-        const soTien = asked ?? suggested;
-        const noiDungCk = `HP ${asText(student.ma)}`;
+        const soTien = demand ? Number(demand.soTien) : (asked ?? suggested);
+        const noiDungCk = demand
+          ? asText(demand.noiDungCk)
+          : `HP ${asText(student.ma)}`;
         return c.json({
           data: {
             cauHinh: config !== null,

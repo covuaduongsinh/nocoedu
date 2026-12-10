@@ -23,6 +23,7 @@ import { formatDayVn } from '../../format.js';
 import { post, todayVn, useErrorMessage, useRequest } from '../../kit.js';
 import { termLabel } from '../terms.js';
 import type { NoticeMark, Profile } from '../types.js';
+import { NoticeDemand, type OpenDemand } from './demand.js';
 import {
   canCopyImage,
   canShareImage,
@@ -50,15 +51,23 @@ interface QrAnswer {
   readonly url: string | null;
 }
 
-/** The code that is drawn for one amount, or the fact that it could not be fetched. */
+/**
+ * The code that is drawn for one amount (of one demand to pay, `0` for none), or the fact that it could not be
+ * fetched.
+ */
 type Code =
   | {
       readonly amount: number;
+      readonly demandId: number;
       readonly state: 'ready';
       readonly image: NoticeQr;
       readonly noiDungCk: string;
     }
-  | { readonly amount: number; readonly state: 'error' };
+  | {
+      readonly amount: number;
+      readonly demandId: number;
+      readonly state: 'error';
+    };
 
 const MAX_AMOUNT = 1_000_000_000;
 /** The statuses in which the parent is asked to pay: the transfer code is drawn unless the person turns it off. */
@@ -126,6 +135,7 @@ export function NoticeDialog(props: {
         <NoticeBody
           key={props.kySo}
           notice={notice}
+          term={notice.term}
           studentId={profile.hocVien.id}
           balance={profile.tongHop.soBuoiConLai}
           qr={qr.result.state === 'ready' ? qr.result.data : null}
@@ -142,6 +152,7 @@ export function NoticeDialog(props: {
 
 function NoticeBody(props: {
   readonly notice: Notice;
+  readonly term: Notice['term'];
   readonly studentId: number;
   readonly balance: number;
   readonly qr: QrAnswer | null;
@@ -167,14 +178,28 @@ function NoticeBody(props: {
   const [typedAmount, setTypedAmount] = useState<string | null>(null);
   const [code, setCode] = useState<Code | null>(null);
   const configured = qr?.cauHinh === true;
-  const wantsQr = configured && (withQr ?? ASKS_TO_PAY.includes(notice.status));
+  const { can: canSeeDemands } = useCan({
+    resource: { type: 'composite', id: 'edu.deNghiThu' },
+    action: 'view',
+  });
+  const [demand, setDemand] = useState<OpenDemand | null>(null);
+  const [useDemand, setUseDemand] = useState(true);
+  // With an open demand in use, the amount and the transfer note are the demand's, not typed here.
+  const applied = useDemand ? demand : null;
+  const demandId = applied?.id ?? 0;
+  const wantsQr =
+    configured &&
+    (withQr ?? (applied !== null || ASKS_TO_PAY.includes(notice.status)));
   const amountText =
     typedAmount ?? (qr?.soTienGoiY ? String(qr.soTienGoiY) : '');
-  const amount = /^\d{1,10}$/u.test(amountText.trim())
-    ? Number(amountText.trim())
-    : 0;
+  const amount = applied
+    ? applied.soTien
+    : /^\d{1,10}$/u.test(amountText.trim())
+      ? Number(amountText.trim())
+      : 0;
   const validAmount = amount >= 1 && amount <= MAX_AMOUNT;
-  const suggestedUrl = qr && amount === qr.soTien ? qr.url : null;
+  const suggestedUrl =
+    !applied && qr && amount === qr.soTien ? qr.url : null;
   const transferNote = qr?.noiDungCk ?? '';
   useEffect(() => {
     if (!wantsQr || !validAmount) return;
@@ -187,7 +212,11 @@ function NoticeBody(props: {
             .request<{ data: QrAnswer }>({
               path: '/phieuBao/vietQr',
               method: 'POST',
-              json: { hocVienId: studentId, soTien: amount },
+              json: {
+                hocVienId: studentId,
+                soTien: amount,
+                ...(demandId ? { deNghiThuId: demandId } : {}),
+              },
             })
             .then((response) => response.data);
       address
@@ -197,13 +226,14 @@ function NoticeBody(props: {
           if (!stale)
             setCode({
               amount,
+              demandId,
               state: 'ready',
               image,
               noiDungCk: answer.noiDungCk,
             });
         })
         .catch(() => {
-          if (!stale) setCode({ amount, state: 'error' });
+          if (!stale) setCode({ amount, demandId, state: 'error' });
         });
     }, 400);
     return () => {
@@ -215,17 +245,17 @@ function NoticeBody(props: {
     wantsQr,
     validAmount,
     amount,
+    demandId,
     suggestedUrl,
     transferNote,
     studentId,
   ]);
+  const current =
+    code?.amount === amount && code.demandId === demandId ? code : null;
   const drawn =
-    wantsQr && validAmount && code?.amount === amount && code.state === 'ready'
-      ? code
-      : null;
-  const qrFailed =
-    wantsQr && validAmount && code?.amount === amount && code.state === 'error';
-  const qrLoading = wantsQr && validAmount && code?.amount !== amount;
+    wantsQr && validAmount && current?.state === 'ready' ? current : null;
+  const qrFailed = wantsQr && validAmount && current?.state === 'error';
+  const qrLoading = wantsQr && validAmount && current === null;
 
   // --- The picture and the message ----------------------------------------------------------------------------
   const picture = useMemo(() => {
@@ -365,6 +395,16 @@ function NoticeBody(props: {
             {t('edu.phieuBao.copyMessage')}
           </Button>
 
+          {canSeeDemands ? (
+            <NoticeDemand
+              studentId={studentId}
+              term={props.term}
+              used={useDemand}
+              onUsed={setUseDemand}
+              onDemand={setDemand}
+            />
+          ) : null}
+
           {configured ? (
             <div className='flex flex-col gap-2 border-t pt-3'>
               <label className='flex items-center gap-2 text-sm'>
@@ -374,7 +414,7 @@ function NoticeBody(props: {
                 />
                 {t('edu.phieuBao.qr.toggle')}
               </label>
-              {wantsQr ? (
+              {wantsQr && !applied ? (
                 <Field
                   id='phieu-bao-so-tien'
                   label={t('edu.phieuBao.qr.amount')}

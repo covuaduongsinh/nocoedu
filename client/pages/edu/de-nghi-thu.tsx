@@ -140,7 +140,7 @@ export function DemandSection(props: {
         </p>
       )}
       {creating ? (
-        <CreateDialog
+        <CreateDemandDialog
           studentId={props.studentId}
           onClose={() => setCreating(false)}
           onSaved={changed}
@@ -164,15 +164,18 @@ export function DemandSection(props: {
   );
 }
 
-function CreateDialog(props: {
+/** Also opened from the tuition notice (`phieu-bao/demand.tsx`), with the package filled in. */
+export function CreateDemandDialog(props: {
   readonly studentId: string;
+  readonly initialPackageId?: string;
+  readonly initialSessions?: string;
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
-  const [packageId, setPackageId] = useState('');
-  const [sessions, setSessions] = useState('');
+  const [packageId, setPackageId] = useState(props.initialPackageId ?? '');
+  const [sessions, setSessions] = useState(props.initialSessions ?? '');
   const [deadline, setDeadline] = useState('');
   return (
     <FormDialog
