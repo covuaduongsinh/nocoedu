@@ -144,12 +144,27 @@ const address = (amount: number): string =>
 
 let permissions: AuthorizationSnapshot;
 let qrAnswer: Record<string, unknown>;
+let demands: readonly Record<string, unknown>[] = [];
 const getSession = vi.fn(async () => ({ data: null }));
 const api = vi.fn(({ method, path, json }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: permissions };
+  if (path === 'deNghiThu/danhSach')
+    return { data: { tong: demands.length, rows: demands } };
   if (path === 'phieuBao/vietQr') {
-    const asked = (json as { soTien?: number }).soTien;
+    const { soTien: asked, deNghiThuId } = json as {
+      soTien?: number;
+      deNghiThuId?: number;
+    };
+    if (deNghiThuId !== undefined)
+      return {
+        data: {
+          ...qrAnswer,
+          soTien: asked,
+          noiDungCk: 'HP HS00007 DN-2027-00001',
+          url: address(asked ?? 0),
+        },
+      };
     return {
       data:
         asked === undefined
@@ -536,5 +551,47 @@ describe('notice dialog: the parent was told', () => {
     expect(
       screen.queryByRole('button', { name: 'Đánh dấu đã báo' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('notice dialog: the demand to pay', () => {
+  beforeEach(() => {
+    image.qrOk = true;
+    image.renderOk = true;
+    api.mockClear();
+    permissions = { unrestricted: true, permissions: [] };
+    qrAnswer = {
+      cauHinh: true,
+      soTienGoiY: 300000,
+      soTien: 300000,
+      noiDungCk: 'HP HS00007',
+      url: address(300000),
+    };
+    demands = [];
+  });
+
+  it('offers to make one when none is open', async () => {
+    await render(2);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Tạo đề nghị thu' }),
+    );
+    // The size of the term that ended is filled in for the next package.
+    expect(await screen.findByLabelText('Số buổi của gói')).toHaveValue(2);
+  });
+
+  it('puts the amount and the DN code of the open demand on the picture', async () => {
+    demands = [{ id: 5, ma: 'DN-2027-00001', soTien: 3000000 }];
+    await render(2);
+    await waitFor(() => expect(pictureText()).toContain('DN-2027-00001'));
+    expect(pictureText()).toContain('3.000.000 đ');
+    expect(callsTo('phieuBao/vietQr').at(-1)?.json).toEqual({
+      hocVienId: 7,
+      soTien: 3000000,
+      deNghiThuId: 5,
+    });
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /Thu theo đề nghị DN-2027-00001/u }),
+    );
+    await waitFor(() => expect(pictureText()).not.toContain('DN-2027-00001'));
   });
 });

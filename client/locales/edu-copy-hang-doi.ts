@@ -65,6 +65,12 @@ export const EDU_HANG_DOI_ROWS: readonly Row[] = [
   ['hangDoi.signal.win_back', 'Mời quay lại', 'Win back', '邀请回归'],
   ['hangDoi.signal.hv_moi', 'Học viên mới', 'New student', '新学员'],
   [
+    'hangDoi.signal.hoc_thu_chua_ket_qua',
+    'Học thử chưa có kết quả',
+    'Trial without outcome',
+    '试听未记录结果',
+  ],
+  [
     'hangDoi.signal.phan_anh_qua_han',
     'Phản ánh quá hạn',
     'Overdue complaint',
@@ -114,6 +120,12 @@ export const EDU_HANG_DOI_ROWS: readonly Row[] = [
     '{{day}} 入学，应在首周回访。',
   ],
   [
+    'hangDoi.why.hoc_thu_chua_ket_qua',
+    'Học thử ngày {{day}}, chưa ghi kết quả.',
+    'Tried a lesson on {{day}}, no outcome written yet.',
+    '{{day}} 试听，尚未记录结果。',
+  ],
+  [
     'hangDoi.why.phan_anh_qua_han',
     'Phản ánh đã quá hạn xử lý từ ngày {{day}}, chưa giải quyết.',
     'The complaint has been past its deadline since {{day}} and is not resolved.',
@@ -161,6 +173,12 @@ export const EDU_HANG_DOI_ROWS: readonly Row[] = [
     'Chào anh/chị, bé đã bắt đầu học được ít ngày. Em hỏi thăm xem bé có quen lớp và anh/chị có góp ý gì cho buổi đầu không ạ?',
     'Hello, your child started a few days ago. How are they settling in, and do you have any feedback on the first sessions?',
     '您好，孩子入学几天了。适应得怎么样，对前几节课有什么建议吗？',
+  ],
+  [
+    'hangDoi.script.hoc_thu_chua_ket_qua',
+    'Chào anh/chị, bé vừa học thử ở trung tâm. Em hỏi thăm bé thấy buổi học thế nào và anh/chị có muốn em giữ chỗ cho bé không ạ?',
+    'Hello, your child tried a lesson with us. How did they find it, and shall I keep a place for them?',
+    '您好，孩子刚来试听过。孩子感觉如何，需要为他保留名额吗？',
   ],
   [
     'hangDoi.script.phan_anh_qua_han',

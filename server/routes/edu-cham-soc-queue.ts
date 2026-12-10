@@ -29,6 +29,7 @@ import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
 import { asText } from '../edu/names.js';
 import { readCurrentMarks } from '../edu/phieu-bao.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
+import { INSTALMENT_WAITING } from '../edu/thu-dot.js';
 import {
   ABSENT_STATUSES,
   LOW_BALANCE_THRESHOLD,
@@ -90,6 +91,7 @@ export default [
         parentPolicy,
         reviewPolicy,
         complaintPolicy,
+        trialPolicy,
       ] = await Promise.all([
         optionalPolicy(c, 'edu.tuyenSinh', 'view', 'eduLienHe'),
         optionalPolicy(c, 'edu.hocVien', 'view', 'eduHocVien'),
@@ -97,6 +99,7 @@ export default [
         optionalPolicy(c, 'edu.phuHuynh', 'view', 'eduPhuHuynh'),
         optionalPolicy(c, 'edu.nhanXet', 'view', 'eduNhanXetThang'),
         optionalPolicy(c, 'edu.phanAnh', 'view', 'eduPhanAnh'),
+        optionalPolicy(c, 'edu.hocThu', 'view', 'eduHocThu'),
       ]);
       // The talks are read for the people this caller can already see, so they open nothing new.
       policyOf(c, 'eduTuongTac');
@@ -114,7 +117,7 @@ export default [
         .filter((row) => inBranch(row.coSoId));
       const studentRows = (
         await Promise.all(
-          ['dang_hoc', 'da_nghi'].map((trangThai) =>
+          ['dang_hoc', 'da_nghi', 'hoc_thu'].map((trangThai) =>
             rowsOf(database, 'eduHocVien', studentPolicy, { trangThai }),
           ),
         )
@@ -258,6 +261,31 @@ export default [
         hanXuLy: new Date(asText(row.hanXuLy)),
       }));
 
+      const trials = (
+        await rowsOf(database, 'eduHocThu', trialPolicy, {
+          trangThai: 'da_hen',
+        })
+      ).map((row) => ({
+        hocVienId: num(row.hocVienId),
+        ngay: asText(row.ngay),
+        trangThai: asText(row.trangThai),
+        ketQua: asText(row.ketQua) || null,
+      }));
+
+      // Sessions paid for and not yet credited (U1): such a student is not running out.
+      const waiting = new Set<number>();
+      for (const part of chunksOf(collecting, 400)) {
+        const rows = await q
+          .selectFrom('eduDotThu')
+          .innerJoin('eduGoiHoc', 'eduGoiHoc.id', 'eduDotThu.goiHocId')
+          .select(['eduGoiHoc.hocVienId as hocVienId', 'eduDotThu.soBuoi'])
+          .where('eduGoiHoc.hocVienId', 'in', part)
+          .where('eduDotThu.trangThai', '=', INSTALMENT_WAITING)
+          .execute();
+        for (const row of rows)
+          if (num(row.soBuoi) > 0) waiting.add(num(row.hocVienId));
+      }
+
       const queue: QueueInput = {
         contacts,
         students,
@@ -269,6 +297,8 @@ export default [
         told,
         reviews,
         complaints,
+        trials,
+        waiting,
       };
       return {
         items: computeCareQueue(queue, now),

@@ -212,6 +212,28 @@ export async function previewFreeze(
 }
 
 /**
+ * Whether stopping this student for good would have to decide what happens to sessions: some are left or waiting to be
+ * credited, or a freeze is running. Such a stop only goes through `/nghiHan/xacNhan` (L4-2), which shows what is lost
+ * and offers the two choices. Locks the student for the caller's transaction, so a package sold at the same moment is
+ * seen.
+ */
+export async function stopNeedsDecision(
+  connection: Queryable,
+  hocVienId: number,
+): Promise<boolean> {
+  const balance = await lockBalance(connection, hocVienId);
+  if (balance > 0) return true;
+  if ((await waitingSessions(connection, hocVienId)) > 0) return true;
+  const running = await connection.query
+    .selectFrom('eduBaoLuu')
+    .select('id')
+    .where('hocVienId', '=', hocVienId)
+    .where('trangThai', '=', FREEZE_ACTIVE)
+    .executeTakeFirst();
+  return Boolean(running);
+}
+
+/**
  * Takes the sessions of a student away for good, once: the instalments still waiting are marked `het_han` so they never
  * credit, and a positive balance goes to 0 through `moveBalance` with `reason` (a debt of sessions, a negative balance,
  * stays). Returns what was lost. No money moves: nothing is refunded and no voucher is written.
