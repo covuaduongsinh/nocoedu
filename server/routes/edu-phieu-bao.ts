@@ -338,11 +338,7 @@ export default [
       needs('edu.goiHoc', 'view'),
       apiValidator('json', QrInput),
       async (c) => {
-        const {
-          hocVienId,
-          soTien: asked,
-          deNghiThuId,
-        } = c.req.valid('json');
+        const { hocVienId, soTien: asked, deNghiThuId } = c.req.valid('json');
         const studentPolicy = await requiredPolicy(
           c,
           'edu.hocVien',

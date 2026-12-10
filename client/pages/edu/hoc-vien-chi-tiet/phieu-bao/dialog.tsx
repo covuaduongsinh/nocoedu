@@ -198,8 +198,7 @@ function NoticeBody(props: {
       ? Number(amountText.trim())
       : 0;
   const validAmount = amount >= 1 && amount <= MAX_AMOUNT;
-  const suggestedUrl =
-    !applied && qr && amount === qr.soTien ? qr.url : null;
+  const suggestedUrl = !applied && qr && amount === qr.soTien ? qr.url : null;
   const transferNote = qr?.noiDungCk ?? '';
   useEffect(() => {
     if (!wantsQr || !validAmount) return;

@@ -592,8 +592,6 @@ describe('notice dialog: the demand to pay', () => {
     await userEvent.click(
       screen.getByRole('checkbox', { name: /Thu theo đề nghị DN-2027-00001/u }),
     );
-    await waitFor(() =>
-      expect(pictureText()).not.toContain('DN-2027-00001'),
-    );
+    await waitFor(() => expect(pictureText()).not.toContain('DN-2027-00001'));
   });
 });
