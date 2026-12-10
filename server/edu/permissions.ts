@@ -58,6 +58,9 @@ export const COLLECTIONS = {
   suKien: { name: 'eduSuKien', title: 'Sự kiện' },
   suKienDangKy: { name: 'eduSuKienDangKy', title: 'Đăng ký sự kiện' },
   chienDich: { name: 'eduChienDich', title: 'Chiến dịch marketing' },
+  baiTapCo: { name: 'eduBaiTapCo', title: 'Bài tập cờ' },
+  boBaiTap: { name: 'eduBoBaiTap', title: 'Bộ bài tập cờ' },
+  boBaiTapMuc: { name: 'eduBoBaiTapMuc', title: 'Bài trong bộ bài tập' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -600,6 +603,46 @@ export const FIELDS = {
       'chiPhiUocTinh',
       'maPhieuChi',
     ],
+    write: [],
+  },
+  // The chess exercise library (D3-05a): written only by `/baiTapCo/*` and `/boBaiTap/*`, which check the author.
+  baiTapCo: {
+    read: [
+      'id',
+      'ten',
+      'fen',
+      'nuocMoDau',
+      'loiGiai',
+      'goiY',
+      'giaiThich',
+      'kyNangId',
+      'doKho',
+      'nguon',
+      'nguonMa',
+      'chiaSe',
+      'trangThai',
+      'nguoiTaoId',
+      'createdAt',
+      'updatedAt',
+    ],
+    write: [],
+  },
+  boBaiTap: {
+    read: [
+      'id',
+      'ten',
+      'moTa',
+      'kyNangId',
+      'chiaSe',
+      'trangThai',
+      'nguoiTaoId',
+      'createdAt',
+      'updatedAt',
+    ],
+    write: [],
+  },
+  boBaiTapMuc: {
+    read: ['id', 'boBaiTapId', 'baiTapCoId', 'thuTu'],
     write: [],
   },
   hocThu: {
@@ -1273,6 +1316,32 @@ export const marketing = defineCompositeResource('edu.marketing', (r) =>
     )
     .action('manage', (a) =>
       a.title('Thêm và sửa chiến dịch').grant('data', chienDichRead),
+    ),
+);
+
+// The chess exercise library (D3-05a): `view` reads the exercises and sets the caller may see (shared ones and their
+// own), `manage` writes them. The scope is every record for whoever holds it; the routes of `edu-bai-tap-co.ts` add the
+// author rule (a coach's exercise is private until shared, only its author edits it). Three collections: used with
+// `needs()` only, never through a record API.
+const baiTapCoRead = perm('baiTapCo', FIELDS.baiTapCo);
+const boBaiTapRead = perm('boBaiTap', FIELDS.boBaiTap);
+const boBaiTapMucRead = perm('boBaiTapMuc', FIELDS.boBaiTapMuc);
+export const baiTapCo = defineCompositeResource('edu.baiTapCo', (r) =>
+  r
+    .title('Thư viện bài tập cờ')
+    .action('view', (a) =>
+      a
+        .title('Xem bài tập và bộ bài')
+        .grant('bai', baiTapCoRead)
+        .grant('bo', boBaiTapRead)
+        .grant('muc', boBaiTapMucRead),
+    )
+    .action('manage', (a) =>
+      a
+        .title('Soạn bài tập, bộ bài và nhập CSV')
+        .grant('bai', baiTapCoRead)
+        .grant('bo', boBaiTapRead)
+        .grant('muc', boBaiTapMucRead),
     ),
 );
 

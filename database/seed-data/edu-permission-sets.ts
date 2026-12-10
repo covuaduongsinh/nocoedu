@@ -45,6 +45,7 @@ import {
   hocThu,
   suKien,
   marketing,
+  baiTapCo,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -87,7 +88,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'luatNhac' &&
       key !== 'suKien' &&
       key !== 'hocThu' &&
-      key !== 'marketing',
+      key !== 'marketing' &&
+      key !== 'baiTapCo',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -120,6 +122,12 @@ const suKienPage = page(PAGES.suKien);
 const hocThuPage = page(PAGES.hocThu);
 // The campaigns page is the last: `202612110019_edu_marketing_grant` (D2-09).
 const marketingPage = page(PAGES.marketing);
+// The exercise library is the last: `202612110024_edu_bai_tap_co_grant` (D3-05a). The accountant has neither.
+const baiTapCoPage = page(PAGES.baiTapCo);
+const baiTapCoGrant = baiTapCo.reference().grant({
+  view: { bai: ALL, bo: ALL, muc: ALL },
+  manage: { bai: ALL, bo: ALL, muc: ALL },
+});
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
 const tableViewsCustomize = {
@@ -341,6 +349,9 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(
     marketing.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
   )
+  // The exercise library (D3-05a): `202612110024_edu_bai_tap_co_grant`.
+  .grant(baiTapCoPage)
+  .grant(baiTapCoGrant)
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -534,6 +545,9 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
   // The marketing campaigns (D2-09): `202612110019_edu_marketing_grant`.
   .grant(marketingPage)
   .grant(marketing.reference().grant({ view: { data: MY_BRANCHES } }))
+  // The exercise library (D3-05a): `202612110024_edu_bai_tap_co_grant`.
+  .grant(baiTapCoPage)
+  .grant(baiTapCoGrant)
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -616,6 +630,9 @@ export const eduHlv = definePermissionSet('edu_hlv')
   )
   // The trial lessons page (D2-02b): `202612110017_edu_hoc_thu_page_grant`.
   .grant(hocThuPage)
+  // The exercise library (D3-05a): `202612110024_edu_bai_tap_co_grant`.
+  .grant(baiTapCoPage)
+  .grant(baiTapCoGrant)
   .build();
 
 export const eduKeToan = definePermissionSet('edu_ke_toan')
