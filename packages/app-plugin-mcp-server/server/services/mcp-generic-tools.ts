@@ -90,6 +90,14 @@ function normalizeApiPath(rawPath: string): string | null {
       ? '/api/'
       : `/api${pathname}`;
   if (normalizedPath.includes('//')) return null;
+  // The denylist compares the text, so the path must be exactly what the router will see: no percent-encoding, and
+  // nothing the URL parser would rewrite (`.` segments, tabs, newlines, a fragment).
+  if (
+    normalizedPath.includes('%') ||
+    new URL(normalizedPath, 'http://internal').pathname !== normalizedPath
+  ) {
+    return null;
+  }
   return query ? `${normalizedPath}?${query}` : normalizedPath;
 }
 

@@ -234,3 +234,58 @@ test('a call to the family takes the "not cared for" reason away', async ({
   ).json()) as Answer;
   expect(answer.data.lyDo.map((l) => l.ma)).not.toContain('lau_khong_cham_soc');
 });
+
+type List = {
+  data: {
+    rows: { phuHuynhId: number; diem: number; muc: string; lyDo: string[] }[];
+    tong: number;
+  };
+};
+
+test('the list gives the same score as the file, keeps only who needs attention, and refuses a coach', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, phuHuynhId } = await setup(testApp, connection);
+  // A family with no child: score 0.
+  await connection.query
+    .insertInto('eduPhuHuynh')
+    .values({
+      ma: 'PH-361',
+      hoTen: 'Phụ huynh Mẫu 361',
+      soDienThoai: '0900000361',
+    })
+    .execute();
+  const quietId = await idByMa(connection, 'eduPhuHuynh', 'PH-361');
+
+  const one = (await (
+    await post(admin, '/phuHuynh/hoSo360', { phuHuynhId })
+  ).json()) as Answer;
+  const asked = (await (
+    await post(admin, '/phuHuynh/ruiRo', {
+      phuHuynhIds: [phuHuynhId, quietId],
+    })
+  ).json()) as List;
+  expect(asked.data.rows).toHaveLength(2);
+  expect(
+    asked.data.rows.find((row) => row.phuHuynhId === phuHuynhId),
+  ).toMatchObject({
+    diem: one.data.diem,
+    muc: one.data.muc,
+    lyDo: one.data.lyDo.map((line) => line.ma),
+  });
+  expect(
+    asked.data.rows.find((row) => row.phuHuynhId === quietId),
+  ).toMatchObject({ diem: 0, muc: 'thap' });
+
+  const response = await post(admin, '/phuHuynh/ruiRo', {});
+  expect(JSON.stringify(await response.clone().json())).not.toContain(
+    '0900000360',
+  );
+  const attention = (await response.json()) as List;
+  const listed = attention.data.rows.map((row) => row.phuHuynhId);
+  expect(listed).not.toContain(quietId);
+  expect(attention.data.rows.every((row) => row.muc !== 'thap')).toBe(true);
+
+  expect((await post(hlvA.session, '/phuHuynh/ruiRo', {})).status).toBe(403);
+});

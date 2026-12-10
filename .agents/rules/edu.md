@@ -170,7 +170,7 @@ Each signed-in person creates, lists and revokes **their own** API keys on `/kho
 
 ## MCP block list (`server/edu/mcp-blocklist.ts`)
 
-The generic MCP tools (`nb_*`) read any collection the caller's policy allows, so sensitive NocoEdu tables are forced out of them: `EduAgentProvider` calls `mcpServerService.blockCollections(...)`, which the stored settings cannot undo. A table about children, families, bank lines or a log adds its name to `EDU_MCP_BLOCKED_COLLECTIONS` in the change that creates it (its `/api` record-route prefixes go to `EDU_MCP_BLOCKED_API_PREFIXES`); `tests/server/edu-mcp-blocklist.test.ts` pins the list. Domain tools (`edu_*`) and `/api/ext` are separate and read through their own policies.
+The generic MCP tools (`nb_*`) read any collection the caller's policy allows, so sensitive NocoEdu tables are forced out of them: `EduAgentProvider` calls `mcpServerService.blockCollections(...)`, which the stored settings cannot undo. A table about children, families, bank lines or a log adds its name to `EDU_MCP_BLOCKED_COLLECTIONS` in the change that creates it (its `/api` record-route prefixes go to `EDU_MCP_BLOCKED_API_PREFIXES`); `tests/server/edu-mcp-blocklist.test.ts` pins the list. Domain tools (`edu_*`) and `/api/ext` are separate and read through their own policies. `nb_call_api` also refuses `/api/baoCao` (some reports name children and say why they left; the assistant uses `edu_bao_cao_tong_hop`) and `/api/hocVien/lichSuTrangThai`; the MCP plugin rejects a path with percent-encoding or anything the URL parser would rewrite, so the prefix cannot be written around. Other domain routes of the blocked tables are still reachable by a person who may call them.
 
 ## Backup guard (`tests/server/edu-backup-guard.test.ts`)
 
@@ -434,7 +434,8 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - The stage of the family is the most advanced status of its children (`dang_hoc`, `tam_nghi`, `cho_xep_lop`, `hoc_thu`, `da_nghi`, `chua_co_con`).
 - A caller without `edu.phanAnh` `view` still gets a score, but `thieu` lists `phan_anh` (and `con` when children cannot be read) so the page says that part was left out; the score is never presented as complete. The file never carries the words of a complaint or a phone number.
 - Client: the "Rủi ro" button on each row of `/phu-huynh` (`client/pages/edu/phu-huynh-360.tsx`), shown to who holds `edu.chamSoc` `view`. Tests: `tests/server/edu-phu-huynh-360.test.ts`, `tests/client/edu-phu-huynh-360.test.tsx`.
-- Not done: the 10-family comparison with the branch manager's feeling (a record in the minutes, by people), and a "risk" column or filter in lists.
+- The parents list shows a "Mức rủi ro" column and a "Cần quan tâm" tab (medium risk or above, highest first, at most 200), both from `POST /phuHuynh/ruiRo` (same rights and the same `computeRisk`; `server/edu/risk-list.ts` reads many families at once). With `phuHuynhIds` it answers for those parents; without, the ones that need attention. No phone number in the answer.
+- Not done: the 10-family comparison with the branch manager's feeling (a record in the minutes, by people).
 
 ## Freezing the sessions (`server/routes/edu-bao-luu.ts`, `server/edu/bao-luu.ts`, L4-1)
 
@@ -537,3 +538,15 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - **Retention** (`server/edu/btvn-don.ts`, schedule `edu.homework-cleanup` at 02:45 Vietnam time, `server/providers/edu-btvn-don.ts`; it runs with the switch on or off and only deletes). A link revoked or expired more than `LINK_KEEP_DAYS` (30) days ago is deleted. The work rows of a homework (every move a child tried) are deleted when it has no working link and was last used more than `WORK_KEEP_DAYS` (180) days ago (the latest of: given, closed, due day, end of any link still on record, last move). `eduBtvn` stays: it names no child. Closing a homework (`dong`) revokes every link.
 - **Pages.** `/bt` (`client/pages/bt.tsx`, `auth: 'optional'`, `authz: 'skip'`, pinned in `tests/client/client-routes.test.ts`): the board (`ChessBoard`), the exercises, promotion choice, the hint and, when allowed, the solution step by step. In the library (`client/pages/edu/bai-tap-co/btvn.tsx`, `btvn-on.ts`): the tab "BTVN qua link" (`?tab=btvn`) and "Giao BTVN" on a set row, shown only with `edu.btvn` and when `/btvn/danhSach` answers.
 - Tests: `tests/server/edu-btvn.test.ts` (on), `tests/server/edu-btvn-tat.test.ts` (off), `tests/client/edu-btvn.test.tsx`, migration `202612110028`.
+
+## "Hôm nay của tôi" (`/hom-nay`, `server/routes/edu-buoi-hom-nay.ts`, L7 with D3-02)
+
+- The phone screen of a coach (`client/pages/edu/hom-nay-cua-toi/`). It opens with the page grant of the attendance page (`edu.diemDanh`): no new permission, migration or seed.
+- **One body per write.** The register, the content with the awareness scores, and the skills of a session are written by `writeRegister`, `writeSessionContent` and `writeTaughtSkills` (`server/edu/luu-buoi.ts`), used by `/diemDanh/luu`, `/buoiHoc/noiDung/luu`, `/buoiHoc/kyNang/luu` and by `POST /buoiHoc/luuTron`, which runs them in one transaction. Change a rule there, never in one route; `tests/server/edu-buoi-hom-nay.test.ts` compares the balances and the ledger of both ways.
+- **A create is not limited by the record scope.** A substitute or assistant sees the session and its students (`edu.mySessions`) but not the class, so `writeTaughtSkills` and `/kienThuc/cham` read every row back through their write policy and answer 403 `EDU_OUT_OF_SCOPE`. Do the same for any new write that is reached through a session.
+- `/buoiHoc/luuTron` is all or nothing (a student out of scope is 404 for the whole request). Sending it again moves no balance; an `Idempotency-Key` is optional and replays the first answer. Its audit entry holds no body (remarks about children).
+- `POST /homNay/cuaToi` lists today's sessions the person teaches: teacher of the session, assistant (`eduBuoiHocGiaoVien`), or coach of the class when the session names nobody. A session given to a substitute leaves the class coach's list. Postponed, cancelled and holiday sessions are shown without a register.
+- `POST /buoiHoc/soanGhi` suggests the plan of the previous taught session of the class and the latest remark per student, only from sessions the caller may read (a substitute gets nothing). It writes nothing.
+- **Draft in the browser** (`draft.ts`): student id, status and homework tick only, for the current day, removed on save, one per signed-in user. Never a name, remark, score or lesson content.
+- The month card reads `/chamCong/cuaToi` and shows session counts only, no money.
+- Browser check at 375, 390 and 412 px: `tests/playwright/hom-nay-cua-toi.test.ts` (fixture `tests/fixtures/hom-nay-cua-toi.tsx`).

@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { OFTEN_ABSENT_DAYS } from '../edu/cham-soc-queue.js';
 import { asText } from '../edu/names.js';
 import { readAllRows, type Row } from '../edu/read-all.js';
+import { familyRisks } from '../edu/risk-list.js';
 import { computeRisk, type RiskChild } from '../edu/risk-score.js';
 import { ABSENT_STATUSES, addDays, todayVn } from '../edu/so-du.js';
 import {
@@ -36,6 +37,12 @@ import {
  * already reads.
  */
 const Input = z.object({ phuHuynhId: z.coerce.number().int().positive() });
+/** The parents of one page of the list, or none to ask for the families that need attention. */
+const ListInput = z.object({
+  phuHuynhIds: z.array(z.coerce.number().int().positive()).max(200).optional(),
+});
+/** The "needs attention" tab shows the worst first, no more than this. */
+const ATTENTION_MAX = 200;
 
 const READ_MAX = 5000;
 const num = (value: unknown): number => Number(value);
@@ -48,11 +55,66 @@ export default [
     const database = app.container.resolve(databaseManagerToken);
     const router = new Hono<EduEnv>();
 
-    router.use(
-      '/phuHuynh/hoSo360',
-      auth.required(),
-      authz.middleware(),
-      bodyLimit({ maxSize: 4 * 1024 }),
+    for (const path of ['/phuHuynh/hoSo360', '/phuHuynh/ruiRo'])
+      router.use(
+        path,
+        auth.required(),
+        authz.middleware(),
+        bodyLimit({ maxSize: 4 * 1024 }),
+      );
+
+    router.post(
+      '/phuHuynh/ruiRo',
+      describeRoute({
+        tags: ['NocoEdu'],
+        summary:
+          'The risk score of the families asked for, or of those that need attention',
+        operationId: 'familyRisks',
+        responses: {
+          '200': dataResponse(z.object({}).passthrough()),
+          ...apiErrorResponses,
+        },
+      }),
+      needs('edu.chamSoc', 'view'),
+      apiValidator('json', ListInput),
+      async (c) => {
+        const { phuHuynhIds } = c.req.valid('json');
+        policyOf(c, 'eduTuongTac');
+        const parent = await requiredPolicy(
+          c,
+          'edu.phuHuynh',
+          'view',
+          'eduPhuHuynh',
+        );
+        const [link, student, complaint] = await Promise.all([
+          optionalPolicy(c, 'edu.lienKet', 'view', 'eduHocVienPhuHuynh'),
+          optionalPolicy(c, 'edu.hocVien', 'view', 'eduHocVien'),
+          optionalPolicy(c, 'edu.phanAnh', 'view', 'eduPhanAnh'),
+        ]);
+        const all = await familyRisks(
+          database,
+          { parent, link, student, complaint },
+          phuHuynhIds,
+        );
+        const rows = phuHuynhIds
+          ? all
+          : all
+              .filter((family) => family.muc !== 'thap')
+              .sort(
+                (a, b) =>
+                  b.diem - a.diem || a.hoTen.localeCompare(b.hoTen, 'vi'),
+              );
+        return c.json({
+          data: {
+            rows: phuHuynhIds ? rows : rows.slice(0, ATTENTION_MAX),
+            tong: rows.length,
+            thieu: [
+              ...(link && student ? [] : ['con']),
+              ...(complaint ? [] : ['phan_anh']),
+            ],
+          },
+        });
+      },
     );
 
     router.post(

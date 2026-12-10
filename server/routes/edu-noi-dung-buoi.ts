@@ -13,6 +13,13 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import {
+  assertEachStudentOnce,
+  AwarenessList,
+  CONTENT_FIELDS,
+  SessionContent,
+  writeSessionContent,
+} from '../edu/luu-buoi.js';
 import { asText } from '../edu/names.js';
 import {
   eduError,
@@ -34,36 +41,13 @@ import {
  *   who already has an attendance row in that session. It never touches the balance or the attendance status.
  */
 const Id = z.coerce.number().int().positive();
-const Text = z.string().trim().max(2000).nullish();
 
 const ViewInput = z.object({ buoiHocId: Id });
 const SaveInput = z.object({
   buoiHocId: Id,
-  noiDung: z
-    .object({
-      keHoachDay: Text,
-      kienThucMoi: Text,
-      giaoBtvn: Text,
-      keHoachBuoiSau: Text,
-    })
-    .optional(),
-  yThuc: z
-    .array(
-      z.object({
-        hocVienId: Id,
-        diem: z.number().int().min(0).max(10).nullable(),
-      }),
-    )
-    .max(200)
-    .optional(),
+  noiDung: SessionContent.optional(),
+  yThuc: AwarenessList.optional(),
 });
-
-const CONTENT_FIELDS = [
-  'keHoachDay',
-  'kienThucMoi',
-  'giaoBtvn',
-  'keHoachBuoiSau',
-] as const;
 
 const declare = (summary: string, operationId: string) =>
   describeRoute({
@@ -177,57 +161,10 @@ export default [
         const input = c.req.valid('json');
         await visibleSession(c, input.buoiHocId);
         const attendancePolicy = policyOf(c, 'eduDiemDanh');
-        const scores = input.yThuc ?? [];
-        if (new Set(scores.map((s) => s.hocVienId)).size !== scores.length) {
-          throw eduError(
-            'INVALID_ARGUMENT',
-            'EDU_DUPLICATE_STUDENT',
-            'A student appears twice in the list.',
-            'yThuc',
-          );
-        }
-        await database.transaction(async (connection) => {
-          if (input.noiDung) {
-            // Only the fields that were sent change; an empty text clears a field.
-            const values: Record<string, string | null> = {};
-            for (const field of CONTENT_FIELDS) {
-              const value = input.noiDung[field];
-              if (value !== undefined) values[field] = value || null;
-            }
-            if (Object.keys(values).length > 0) {
-              await connection.query
-                .updateTable('eduBuoiHoc')
-                .set(values)
-                .where('id', '=', input.buoiHocId)
-                .execute();
-            }
-          }
-          const attendance = connection
-            .repository('eduDiemDanh')
-            .withPolicy(attendancePolicy);
-          for (const score of scores) {
-            const row = await attendance.findOne({
-              filter: (f) =>
-                f.and([
-                  f.number('buoiHocId').eq(input.buoiHocId),
-                  f.number('hocVienId').eq(score.hocVienId),
-                ]),
-            });
-            if (!row) {
-              throw eduError(
-                'NOT_FOUND',
-                'EDU_ATTENDANCE_NOT_FOUND',
-                'Take the attendance of this student first.',
-                'yThuc',
-              );
-            }
-            await connection.query
-              .updateTable('eduDiemDanh')
-              .set({ yThucDiem: score.diem })
-              .where('id', '=', Number(row.id))
-              .execute();
-          }
-        });
+        assertEachStudentOnce(input.yThuc ?? [], 'yThuc');
+        await database.transaction((connection) =>
+          writeSessionContent(connection, input, attendancePolicy),
+        );
         return c.json({ data: { buoiHocId: input.buoiHocId } });
       },
     );

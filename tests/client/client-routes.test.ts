@@ -82,6 +82,8 @@ describe('app client routes', () => {
       { name: 'edu-phuHuynh', authorizedAs: 'edu.phuHuynh' },
       { name: 'khoa-tich-hop', authorizedAs: null },
       // The sidebar sections, in menu order. Grouping the menu never changes the grant of a page.
+      // "Hôm nay của tôi" (L7) opens with the grant of the attendance page.
+      { name: 'edu-homNayCuaToi', authorizedAs: 'edu.diemDanh' },
       { name: 'edu-diemDanh', authorizedAs: 'edu.diemDanh' },
       { name: 'edu-nhanXet', authorizedAs: 'edu.nhanXet' },
       { name: 'edu-tuyenSinh', authorizedAs: 'edu.tuyenSinh' },
