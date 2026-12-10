@@ -42,6 +42,7 @@ import {
   deNghiThu,
   baoLuu,
   choXepLop,
+  hocThu,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -305,6 +306,14 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       .reference()
       .grant({ view: { luatNhac: ALL }, manage: { luatNhac: ALL } }),
   )
+  // The trial lessons (D2-02a): `202612110014_edu_hoc_thu_grant`.
+  .grant(
+    hocThu.reference().grant({
+      view: { data: ALL },
+      manage: { data: ALL },
+      ghiNhanXet: { data: ALL },
+    }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -476,6 +485,14 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
   )
   // The care queue page (D2-04b): `202612110011_edu_cham_soc_page_grant`.
   .grant(chamSocPage)
+  // The trial lessons of the branch (D2-02a): `202612110014_edu_hoc_thu_grant`.
+  .grant(
+    hocThu.reference().grant({
+      view: { data: MY_BRANCHES },
+      manage: { data: MY_BRANCHES },
+      ghiNhanXet: { data: MY_BRANCHES },
+    }),
+  )
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -539,6 +556,13 @@ export const eduHlv = definePermissionSet('edu_hlv')
     kiemTra.reference().grant({
       view: { bai: MY_CLASSES, ketQua: MY_CLASSES },
       manage: { bai: MY_CLASSES, ketQua: MY_CLASSES, mucDo: MY_CLASSES },
+    }),
+  )
+  // The trial lessons of the coach's classes (D2-02a): see them and write a note, never the contact or the phone.
+  .grant(
+    hocThu.reference().grant({
+      view: { data: MY_CLASSES },
+      ghiNhanXet: { data: MY_CLASSES },
     }),
   )
   .build();

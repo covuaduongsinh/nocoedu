@@ -24,10 +24,15 @@ describe('the states of an admissions contact', () => {
     expect([...LIEN_HE_STATUSES]).toEqual([
       'moi',
       'dang_cham_soc',
+      'hen_hoc_thu',
       'da_chot',
       'khong_chot',
     ]);
-    expect([...LIEN_HE_OPEN_STATUSES]).toEqual(['moi', 'dang_cham_soc']);
+    expect([...LIEN_HE_OPEN_STATUSES]).toEqual([
+      'moi',
+      'dang_cham_soc',
+      'hen_hoc_thu',
+    ]);
     expect(isLienHeStatus('da_chot')).toBe(true);
     expect(isLienHeStatus('la')).toBe(false);
     expect(isLienHeStatus(undefined)).toBe(false);

@@ -131,6 +131,8 @@ export const BACKUP_TABLES = [
   'eduBaoLuu',
   // The waiting list (L4-3): ids of a student, a branch and a class, no foreign key.
   'eduChoXepLop',
+  // The trial lessons (D2-02a): ids of a contact, a student, a class and a branch, no foreign key; after the contacts.
+  'eduHocThu',
 ] as const;
 
 /**
@@ -152,7 +154,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.20';
+export const BACKUP_VERSION = '2.21';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -176,6 +178,7 @@ const SUPPORTED_VERSIONS = [
   '2.18',
   '2.19',
   '2.20',
+  '2.21',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;

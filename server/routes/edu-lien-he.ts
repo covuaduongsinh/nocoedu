@@ -88,6 +88,12 @@ export default [
             .deleteFrom('eduTuongTac')
             .where('lienHeId', '=', id)
             .execute();
+          // The trial lessons stay (they belong to the student); they only forget the contact.
+          await connection.query
+            .updateTable('eduHocThu')
+            .set({ lienHeId: null })
+            .where('lienHeId', '=', id)
+            .execute();
           await contacts.deleteOne({ filter: { id } });
         });
         noteAudit(c, 'eduLienHe', id);
@@ -122,6 +128,11 @@ export default [
             // The care log of a contact goes with it (a foreign key points at the contact).
             await connection.query
               .deleteFrom('eduTuongTac')
+              .where('lienHeId', '=', Number(row.id))
+              .execute();
+            await connection.query
+              .updateTable('eduHocThu')
+              .set({ lienHeId: null })
               .where('lienHeId', '=', Number(row.id))
               .execute();
             await contacts.deleteOne({ filter: { id: Number(row.id) } });

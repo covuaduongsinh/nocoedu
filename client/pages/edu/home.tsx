@@ -24,6 +24,7 @@ import {
   LevelBadge,
   SessionBalanceBadge,
 } from './edu-ui-parts.js';
+import { LIEN_HE_OPEN_STATUSES } from '../../../shared/edu-lien-he-status.js';
 import { TodayPanel } from './today-panel.js';
 import { CareCountCard } from './cham-soc-the.js';
 import { LEVEL_KEYS, text, todayVn, useRequest, type Row } from './kit.js';
@@ -323,10 +324,11 @@ function CallBacks(): ReactElement | null {
         const batch = (await api.repository('lienHe').findMany({
           filter: buildFilter((f) =>
             f.and([
-              f.or([
-                f.string('trangThai').eq('moi'),
-                f.string('trangThai').eq('dang_cham_soc'),
-              ]),
+              f.or(
+                LIEN_HE_OPEN_STATUSES.map((status) =>
+                  f.string('trangThai').eq(status),
+                ),
+              ),
               f.string('ngayNhac').notEmpty(),
             ]),
           ),

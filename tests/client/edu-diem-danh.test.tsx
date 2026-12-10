@@ -30,6 +30,7 @@ let registerTotal = 1;
 let registerFails = false;
 let sessionPatch: Record<string, string> = {};
 let holidays: unknown[] = [];
+let trialStudents: unknown[] = [];
 const getSession = vi.fn(async () => ({ data: null }));
 const session = {
   id: 5,
@@ -77,6 +78,7 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
       ],
     };
   if (path === 'hocVien/count') return { data: 1 };
+  if (path === 'hocThu/theoBuoi') return { data: { hocVien: trialStudents } };
   if (path === 'diemDanh/findMany') return { data: [] };
   if (path === 'diemDanh/luu')
     return {
@@ -358,6 +360,52 @@ describe('attendance tab', () => {
       ),
     );
   });
+  it('adds the trial children of the day, marked as trial so nothing is deducted', async () => {
+    permissions = {
+      unrestricted: false,
+      permissions: [
+        {
+          resource: { type: 'composite', id: 'edu.diemDanh' },
+          actions: ['record'],
+        },
+      ],
+    };
+    trialStudents = [
+      {
+        id: 8,
+        ma: 'HS00008',
+        hoTen: 'Bé Học Thử 02',
+        soBuoiConLai: 0,
+        nhomId: null,
+        trangThai: 'hoc_thu',
+      },
+    ];
+    await render(<DiemDanhPage />, '/diem-danh?buoi=5', '/diem-danh');
+    expect(await screen.findByText('Bé Học Thử 02')).toBeInTheDocument();
+    const statuses = screen.getAllByRole('combobox', { name: 'Trạng thái' });
+    expect(
+      within(statuses[1] as HTMLElement)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Học thử', 'Vắng có phép', 'Vắng không phép']);
+    const [save] = screen.getAllByRole('button', { name: 'Lưu điểm danh' });
+    await userEvent.click(save as HTMLElement);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'diemDanh/luu',
+          json: expect.objectContaining({
+            danhSach: [
+              expect.objectContaining({ hocVienId: 7, trangThai: 'co_mat' }),
+              expect.objectContaining({ hocVienId: 8, trangThai: 'hoc_thu' }),
+            ],
+          }),
+        }),
+      ),
+    );
+    trialStudents = [];
+  });
+
   it('offers the attendance CSV only to a person who holds the export action of the reports', async () => {
     await render(<DiemDanhPage />, '/diem-danh?buoi=5', '/diem-danh');
     await screen.findByText('Học viên Mẫu 01');

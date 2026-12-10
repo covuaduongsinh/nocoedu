@@ -54,6 +54,7 @@ export const COLLECTIONS = {
   chamCong: { name: 'eduChamCong', title: 'Công giáo viên' },
   phanAnh: { name: 'eduPhanAnh', title: 'Phản ánh của phụ huynh' },
   luatNhac: { name: 'eduLuatNhac', title: 'Luật nhắc việc' },
+  hocThu: { name: 'eduHocThu', title: 'Học thử' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -546,6 +547,24 @@ export const FIELDS = {
     ],
     write: [],
   },
+  // A trial lesson (D2-02a): written only by the routes of `edu-hoc-thu.ts`. The contact it came from is not a field of
+  // it, so a coach who reads it learns nothing about the family.
+  hocThu: {
+    read: [
+      'id',
+      'hocVienId',
+      'lopId',
+      'coSoId',
+      'ngay',
+      'gio',
+      'trangThai',
+      'ketQua',
+      'nhanXetNgan',
+      'nguoiTaoId',
+      'createdAt',
+    ],
+    write: [],
+  },
   // A group of one class: hidden (`an`), never deleted. The class of a group never changes.
   lopNhom: {
     read: ['id', 'lopId', 'ten', 'thuTu', 'trangThai'],
@@ -761,6 +780,9 @@ export const FIELDS = {
       'utmCampaign',
       'utmContent',
       'trangDich',
+      // The student made from it when a trial lesson was booked (D2-02a): the link to the file.
+      'hocVienId',
+      'chuyenDoiLuc',
     ],
     write: [
       'hoTen',
@@ -1139,6 +1161,24 @@ export const choXepLop = defineCompositeResource('edu.choXepLop', (r) =>
     )
     .action('manage', (a) =>
       a.title('Đưa vào danh sách chờ và xếp lớp').grant('data', choXepLopRead),
+    ),
+);
+
+// The trial lessons (D2-02a): `view` reads them, `manage` books, cancels and settles one, `ghiNhanXet` writes the short
+// note after the lesson (a coach holds `view` and `ghiNhanXet` over their classes). The data scope is the branch or the
+// class of the row.
+const hocThuRead = perm('hocThu', FIELDS.hocThu);
+export const hocThu = defineCompositeResource('edu.hocThu', (r) =>
+  r
+    .title('Học thử')
+    .action('view', (a) =>
+      a.title('Xem lịch học thử').grant('data', hocThuRead),
+    )
+    .action('manage', (a) =>
+      a.title('Hẹn, hủy và chốt kết quả học thử').grant('data', hocThuRead),
+    )
+    .action('ghiNhanXet', (a) =>
+      a.title('Ghi nhận xét sau buổi học thử').grant('data', hocThuRead),
     ),
 );
 

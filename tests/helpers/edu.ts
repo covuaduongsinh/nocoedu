@@ -127,6 +127,7 @@ export async function seedSchool(
     'eduKyNang',
     'eduChuDe',
     'eduSachHoc',
+    'eduHocThu',
     'eduTuongTac',
     'eduPhanAnh',
     'eduLuatNhac',

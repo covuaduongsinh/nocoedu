@@ -465,3 +465,12 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Right: composite `edu.choXepLop` (`view`, `manage`; `data` = `eduChoXepLop`), seed `202612110008_edu_cho_xep_lop_grant`: administrator and branch manager (own branches); coach and accountant nothing. The page `/cho-xep-lop` (`client/pages/edu/cho-xep-lop.tsx`, copy `edu-copy-cho-xep-lop.ts`) opens with the page grant of the student list.
 - Routes that run inside `executeIdempotentMutation` take `requiredPolicy(...)` **before** it, never inside `execute`: for a branch manager the policy needs a second connection, and inside the transaction that deadlocks the pool.
 - Tests: `tests/server/edu-cho-xep-lop.test.ts`, `tests/client/edu-cho-xep-lop.test.tsx`, migration `202612110009`, the snapshot row in `edu-crm-backup.test.ts`.
+
+## Trial lessons (`server/routes/edu-hoc-thu.ts`, `server/edu/hoc-thu.ts`, `eduHocThu`, D2-02a)
+
+- `/lienHe/henHocThu` turns a contact into one student (`hoc_thu`, no balance) and one parent, under the lock `edu:chuyen-doi`; a second press changes the same booking. A parent is reused only when the caller already sees one with that phone number. It writes the consent `hoc_tap` and refuses without it.
+- One lesson per child per day (unique). `trangThai` is `da_hen` or `huy`. Whether the child came is never stored: `readArrivals` reads the attendance of that day.
+- The register loads `/hocThu/theoBuoi` beside the class list (no phone, no contact) and marks those children `hoc_thu`; the select offers only trial and absent. `/diemDanh/luu` deducts nothing from a trial child who is absent.
+- `/hocVien/batDauHoc` enrols through the status history and closes the contact as `da_chot` in the same transaction. Selling a package stays a separate step.
+- `/hocThu/anTen` (run together with the admissions purge, never by itself) hides the name of a child who tried more than 365 days ago and never studied or bought anything.
+- `eduHocThu.lienHeId` has no foreign key: deleting or purging a contact sets it to null.
