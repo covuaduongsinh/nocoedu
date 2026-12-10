@@ -431,7 +431,8 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - The stage of the family is the most advanced status of its children (`dang_hoc`, `tam_nghi`, `cho_xep_lop`, `hoc_thu`, `da_nghi`, `chua_co_con`).
 - A caller without `edu.phanAnh` `view` still gets a score, but `thieu` lists `phan_anh` (and `con` when children cannot be read) so the page says that part was left out; the score is never presented as complete. The file never carries the words of a complaint or a phone number.
 - Client: the "Rủi ro" button on each row of `/phu-huynh` (`client/pages/edu/phu-huynh-360.tsx`), shown to who holds `edu.chamSoc` `view`. Tests: `tests/server/edu-phu-huynh-360.test.ts`, `tests/client/edu-phu-huynh-360.test.tsx`.
-- Not done: the 10-family comparison with the branch manager's feeling (a record in the minutes, by people), and a "risk" column or filter in lists.
+- The parents list shows a "Mức rủi ro" column and a "Cần quan tâm" tab (medium risk or above, highest first, at most 200), both from `POST /phuHuynh/ruiRo` (same rights and the same `computeRisk`; `server/edu/risk-list.ts` reads many families at once). With `phuHuynhIds` it answers for those parents; without, the ones that need attention. No phone number in the answer.
+- Not done: the 10-family comparison with the branch manager's feeling (a record in the minutes, by people).
 
 ## Freezing the sessions (`server/routes/edu-bao-luu.ts`, `server/edu/bao-luu.ts`, L4-1)
 
