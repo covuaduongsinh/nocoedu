@@ -1,6 +1,6 @@
 # Kế hoạch học từ Seny, DotB, EasyEdu, EduSpace đưa vào NocoEdu
 
-Mã: PLAN-DSC-EDU-4PM. Ngày lập: 10/12/2026. Trạng thái: chờ Thầy duyệt.
+Mã: PLAN-DSC-EDU-4PM. Ngày lập: 10/12/2026. Trạng thái: Thầy đã duyệt ngày 11/12/2026.
 
 ## 1. Mục đích và phạm vi
 
