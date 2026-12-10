@@ -71,6 +71,7 @@ const SCOPED_COLLECTIONS = [
   'eduSuKien',
   'eduSuKienDangKy',
   'eduChienDich',
+  'eduLinkPhuHuynh',
 ] as const;
 
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -256,6 +257,12 @@ export function registerEduRecordAccess(
       case 'eduPhuHuynh': {
         const parents = await parentIds(query, scope.hocVienIds);
         return parents.length ? anyOf('id', parents) : false;
+      }
+      case 'eduLinkPhuHuynh': {
+        // The portal link of a parent (D4-01a): only a branch manager scope, over the parents of their branches.
+        if (mode !== 'branches') return false;
+        const parents = await parentIds(query, scope.hocVienIds);
+        return parents.length ? anyOf('phuHuynhId', parents) : false;
       }
       case 'eduThanhToan':
       case 'eduPhatSach':

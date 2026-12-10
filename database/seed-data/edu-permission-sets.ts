@@ -48,6 +48,7 @@ import {
   gopTrung,
   baiTapCo,
   btvn,
+  congPhuHuynh,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -377,6 +378,13 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       manage: { lop: ALL, hocVien: ALL },
     }),
   )
+  // The parent portal (D4-01a): `202612110051_edu_cong_phu_huynh_grant`.
+  .grant(
+    congPhuHuynh.reference().grant({
+      view: { data: ALL, parents: ALL },
+      manage: { data: ALL, parents: ALL, students: ALL },
+    }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -582,6 +590,17 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       manage: { lop: MY_BRANCHES, hocVien: MY_BRANCHES },
     }),
   )
+  // The parent portal (D4-01a): `202612110051_edu_cong_phu_huynh_grant`.
+  .grant(
+    congPhuHuynh.reference().grant({
+      view: { data: MY_BRANCHES, parents: MY_BRANCHES },
+      manage: {
+        data: MY_BRANCHES,
+        parents: MY_BRANCHES,
+        students: MY_BRANCHES,
+      },
+    }),
+  )
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -747,6 +766,8 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   // The marketing campaigns (D2-09): `202612110019_edu_marketing_grant`.
   .grant(marketingPage)
   .grant(marketing.reference().grant({ view: { data: ALL } }))
+  // The parent portal (D4-01a), the accountant only sees who has a link: `202612110051_edu_cong_phu_huynh_grant`.
+  .grant(congPhuHuynh.reference().grant({ view: { data: ALL, parents: ALL } }))
   .build();
 
 export const eduApiDoc = definePermissionSet('edu_api_doc')

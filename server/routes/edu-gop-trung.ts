@@ -37,6 +37,7 @@ import {
   type ParentRow,
   type ReferenceTable,
 } from '../edu/gop-trung.js';
+import { revokeAccess } from '../edu/cong-phu-huynh.js';
 import { anyOf } from '../edu/filters.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
@@ -469,10 +470,12 @@ export default [
               .where(column, '=', boId)
               .execute();
           }
-          // Nothing may still name the parent that goes, except its consents (evidence): a row written between the
-          // read above and these updates would otherwise stay on the tombstone.
+          // The merged parent signs in nowhere any more: its portal link and sessions end with the merge (D4-01a).
+          await revokeAccess(q, [boId]);
+          // Nothing may still name the parent that goes, except its consents (evidence) and its revoked portal links:
+          // a row written between the read above and these updates would otherwise stay on the tombstone.
           for (const { table, column, strategy } of PARENT_REFERENCES) {
-            if (strategy === 'giu_nguyen') continue;
+            if (strategy === 'giu_nguyen' || strategy === 'thu_hoi') continue;
             const left = await q
               .selectFrom(table)
               .select('id')
