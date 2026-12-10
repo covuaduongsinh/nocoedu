@@ -175,7 +175,9 @@ describe('the freezes of the sessions', () => {
     for (const name of ['Lớp cũ', 'Lớp đã đóng', 'Lớp cơ sở khác'])
       expect(screen.queryByRole('option', { name })).toBeNull();
     await userEvent.selectOptions(picker, '6');
-    const submit = await screen.findAllByRole('button', { name: 'Cho học lại' });
+    const submit = await screen.findAllByRole('button', {
+      name: 'Cho học lại',
+    });
     await userEvent.click(submit[submit.length - 1]!);
     await waitFor(() => expect(callsTo('baoLuu/hocLai')).toHaveLength(1));
     expect(callsTo('baoLuu/hocLai')[0]!.json).toEqual({ id: 3, lopMoiId: 6 });
