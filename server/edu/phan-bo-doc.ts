@@ -181,7 +181,16 @@ async function readOf(
   const q = database.connection().query as unknown as RawSelect;
   const columns =
     table === 'eduGoiHoc'
-      ? ['id', 'hocVienId', 'soBuoi', 'ngayMua', 'trangThai', 'loai']
+      ? [
+          'id',
+          'hocVienId',
+          'soBuoi',
+          'donGia',
+          'thanhTien',
+          'ngayMua',
+          'trangThai',
+          'loai',
+        ]
       : [
           'id',
           'hocVienId',

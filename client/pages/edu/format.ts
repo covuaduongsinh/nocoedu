@@ -1,3 +1,5 @@
+import type { BalanceBand } from '../../../shared/edu-phieu-bao.js';
+
 /**
  * Small formatting helpers every NocoEdu page shares, so a number or a date looks the same everywhere.
  */
@@ -9,7 +11,7 @@
  */
 export const LOW_BALANCE_THRESHOLD = 2;
 
-export type BalanceBand = 'vuot_goi' | 'sap_het' | 'binh_thuong';
+export type { BalanceBand };
 
 /** `server/edu/can-thu.ts` puts a balance in the same three bands. */
 export function balanceBand(balance: number): BalanceBand {
