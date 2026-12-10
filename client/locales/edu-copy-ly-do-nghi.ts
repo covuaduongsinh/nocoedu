@@ -66,6 +66,12 @@ export const EDU_LY_DO_NGHI_ROWS: readonly (readonly [
   ['trangThaiLichSu.nguon.lark', 'Lark', 'Lark', 'Lark'],
   ['trangThaiLichSu.nguon.he_thong', 'Hệ thống', 'System', '系统'],
   [
+    'errors.EDU_USE_STOP_FLOW',
+    'Học viên còn buổi hoặc đang bảo lưu nên chưa đổi sang "Đã nghỉ" ở đây. Vào Học phí, tab "Bảo lưu", chọn học viên rồi bấm "Nghỉ hẳn" để xem trước số buổi bị mất và chọn cách xử lý.',
+    'This student still has sessions or a running freeze, so the status cannot become "Left" here. Go to Tuition, the "Freeze" tab, pick the student and use "Stop for good" to see what would be lost and choose what happens.',
+    '该学员还有课时或正在保留课时，不能在此改为“已退出”。请到“学费”的“保留课时”页签，选择学员后点“永久退出”，查看将失去的课时并选择处理方式。',
+  ],
+  [
     'errors.EDU_REASON_REQUIRED',
     'Hãy chọn lý do khi cho học viên nghỉ hoặc tạm nghỉ.',
     'Choose a reason when a student pauses or stops.',
