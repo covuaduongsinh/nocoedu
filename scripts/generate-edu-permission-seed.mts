@@ -73,7 +73,8 @@ const withoutSach = (grants: readonly unknown[]): unknown[] =>
       g.resource.id !== 'edu.baoLuu' &&
       g.resource.id !== 'edu.choXepLop' &&
       g.resource.id !== 'edu.hocThu' &&
-      g.resource.id !== 'edu.suKien'
+      g.resource.id !== 'edu.suKien' &&
+      g.resource.id !== 'edu.marketing'
     );
   });
 // The coach set read sessions, attendance and the student list through `edu.mySessions` only from

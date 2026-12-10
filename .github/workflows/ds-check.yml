@@ -136,3 +136,4 @@ jobs:
           tests/server/edu-sinh-nhat.test.ts
           tests/server/edu-su-kien.test.ts
           tests/server/edu-su-kien-trf.test.ts
+          tests/server/edu-marketing.test.ts

@@ -57,6 +57,7 @@ export const COLLECTIONS = {
   hocThu: { name: 'eduHocThu', title: 'Học thử' },
   suKien: { name: 'eduSuKien', title: 'Sự kiện' },
   suKienDangKy: { name: 'eduSuKienDangKy', title: 'Đăng ký sự kiện' },
+  chienDich: { name: 'eduChienDich', title: 'Chiến dịch marketing' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -583,6 +584,21 @@ export const FIELDS = {
       'trangThai',
       'congKhaiTen',
       'createdAt',
+    ],
+    write: [],
+  },
+  chienDich: {
+    read: [
+      'id',
+      'ten',
+      'utmCampaign',
+      'kenh',
+      'coSoId',
+      'batDau',
+      'ketThuc',
+      'trangThai',
+      'chiPhiUocTinh',
+      'maPhieuChi',
     ],
     write: [],
   },
@@ -1243,6 +1259,20 @@ export const suKien = defineCompositeResource('edu.suKien', (r) =>
         .title('Ghi người đã đến')
         .grant('data', suKienRead)
         .grant('dangKy', suKienDangKyRead),
+    ),
+);
+
+// Marketing campaigns (D2-09): `view` reads the campaigns and what they brought, `manage` writes them. The data scope of
+// a branch manager is the campaigns of their branches and those of the whole club.
+const chienDichRead = perm('chienDich', FIELDS.chienDich);
+export const marketing = defineCompositeResource('edu.marketing', (r) =>
+  r
+    .title('Marketing')
+    .action('view', (a) =>
+      a.title('Xem chiến dịch và hiệu quả').grant('data', chienDichRead),
+    )
+    .action('manage', (a) =>
+      a.title('Thêm và sửa chiến dịch').grant('data', chienDichRead),
     ),
 );
 

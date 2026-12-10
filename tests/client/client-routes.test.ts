@@ -92,6 +92,8 @@ describe('app client routes', () => {
       { name: 'edu-suKien', authorizedAs: 'edu.suKien' },
       // The week of trial lessons (D2-02b).
       { name: 'edu-hocThu', authorizedAs: 'edu.hocThu' },
+      // The marketing campaigns (D2-09).
+      { name: 'edu-marketing', authorizedAs: 'edu.marketing' },
       { name: 'edu-hocVien', authorizedAs: 'edu.hocVien' },
       // "Hồ sơ 360°" in the menu opens with the grant of the student list.
       { name: 'edu-hoSo360', authorizedAs: 'edu.hocVien' },

@@ -1596,6 +1596,31 @@ describeMigration('202612110013_create_edu_hoc_thu', {
   },
 });
 
+describeMigration('202612110018_create_edu_chien_dich', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduChienDich').toExist();
+    await expectCollection('eduChienDich').toHaveIndex(['utmCampaign'], {
+      unique: true,
+    });
+    await expectCollection('eduLienHe').toHaveField('chienDichId', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduChienDich').not.toExist();
+    await expectCollection('eduLienHe').not.toHaveField('chienDichId');
+  },
+});
+
 describeMigration('202612110015_create_edu_su_kien', {
   sources: [
     {

@@ -25,6 +25,7 @@ import {
   Wallet,
   Ticket,
   Sprout,
+  Megaphone,
 } from 'lucide-react';
 import personalSettingsRoutes from './pages/me/routes.js';
 import eduSettingsRoutes from './pages/settings/edu-routes.js';
@@ -63,7 +64,8 @@ function eduPage(
     | 'phanAnh'
     | 'chamSoc'
     | 'suKien'
-    | 'hocThu',
+    | 'hocThu'
+    | 'marketing',
   path: string,
   icon: typeof Home,
   order: number,
@@ -204,6 +206,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       Sprout,
       8,
       () => import('./pages/edu/hoc-thu/tuan.js'),
+    ),
+    // The marketing campaigns (D2-09).
+    ...eduPage(
+      'marketing',
+      '/marketing',
+      Megaphone,
+      9,
+      () => import('./pages/edu/marketing.js'),
     ),
   ]),
   eduGroup('nhomHocVien', 20, [

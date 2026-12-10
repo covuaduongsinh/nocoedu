@@ -70,6 +70,7 @@ const SCOPED_COLLECTIONS = [
   'eduHocThu',
   'eduSuKien',
   'eduSuKienDangKy',
+  'eduChienDich',
 ] as const;
 
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -220,6 +221,16 @@ export function registerEduRecordAccess(
       case 'eduBuoiHoc':
       case 'eduNhanXetThang':
         return scope.lopIds.length ? anyOf('lopId', scope.lopIds) : false;
+      case 'eduChienDich':
+        // A branch manager sees the campaigns of their branches and those of the whole club (no branch).
+        return mode === 'branches' && scope.coSoIds.length
+          ? buildFilter((f) =>
+              f.or([
+                anyOfNode(f, 'coSoId', scope.coSoIds),
+                f.number('coSoId').empty(),
+              ]),
+            )
+          : false;
       case 'eduSuKien':
       case 'eduSuKienDangKy':
         // An event belongs to a branch: its manager, and the coaches who teach there (they check people in).
