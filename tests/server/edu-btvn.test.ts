@@ -1,5 +1,11 @@
+import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
+import {
+  LINK_KEEP_DAYS,
+  WORK_KEEP_DAYS,
+  purgeOldHomework,
+} from '../../server/edu/btvn-don.js';
 import {
   MAX_TRIES,
   MAX_WRONG_PER_STEP,
@@ -788,4 +794,111 @@ test('switched off while running, every path answers like a path that does not e
   } finally {
     process.env.EDU_BTVN_PUBLIC_PAGE = '1';
   }
+});
+
+test('the nightly clean-up deletes old dead links and the work of homework long unused, nothing else', async ({
+  testApp,
+  connection,
+}) => {
+  const ids = await seedSchool(connection, {
+    hlvA: 'none',
+    hlvB: 'none',
+    managerA: 'none',
+  });
+  const q = connection.query;
+  const now = new Date('2027-06-01T00:00:00.000Z');
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  /** A homework given `days` ago with one student's work on it; returns its id. */
+  const homework = async (ten: string, days: number, movedDaysAgo: number) => {
+    await q
+      .insertInto('eduBtvn')
+      .values({
+        ten,
+        lopId: ids.lopA,
+        coSoId: ids.coSoA,
+        boBaiTapId: 1,
+        baiTap: '[]',
+        soBai: 1,
+        choXemLoiGiai: false,
+        hanNop: null,
+        trangThai: 'mo',
+        nguoiTaoId: 'u1',
+        createdAt: ago(days),
+        updatedAt: ago(days),
+      })
+      .execute();
+    const row = await q
+      .selectFrom('eduBtvn')
+      .select('id')
+      .where('ten', '=', ten)
+      .executeTakeFirstOrThrow();
+    const id = Number(row.id);
+    await q
+      .insertInto('eduBtvnLuotLam')
+      .values({
+        btvnId: id,
+        hocVienId: ids.hocVienA,
+        baiSo: 0,
+        trangThai: 'dang_lam',
+        buoc: 0,
+        soLanSai: 0,
+        soLanThu: 1,
+        fen: MATE.fen,
+        nuocThu: null,
+        capNhatLuc: ago(movedDaysAgo),
+      })
+      .execute();
+    return id;
+  };
+  const link = (btvnId: number, hetHan: Date, thuHoiLuc: Date | null = null) =>
+    q
+      .insertInto('eduBtvnLink')
+      .values({
+        btvnId,
+        hocVienId: ids.hocVienA,
+        tokenHash: hashToken(newToken()),
+        hetHan,
+        thuHoiLuc,
+        nguoiTaoId: 'u1',
+        createdAt: ago(300),
+      })
+      .execute();
+
+  const old = await homework('Cũ', WORK_KEEP_DAYS + 40, WORK_KEEP_DAYS + 20);
+  // Given long ago, but a student still moved last month.
+  const used = await homework('Còn dùng', WORK_KEEP_DAYS + 40, 20);
+  // As old as the first one, but a link of it still works.
+  const open = await homework(
+    'Còn link',
+    WORK_KEEP_DAYS + 40,
+    WORK_KEEP_DAYS + 20,
+  );
+  await link(old, ago(WORK_KEEP_DAYS + 25));
+  await link(used, ago(LINK_KEEP_DAYS - 1));
+  await link(used, ago(-5), ago(LINK_KEEP_DAYS + 1));
+  await link(open, ago(-5));
+
+  const database = testApp.application.container.resolve(databaseManagerToken);
+  expect(await purgeOldHomework(database, now)).toEqual({
+    soLink: 2,
+    soBtvn: 1,
+    soLuotLam: 1,
+  });
+  const kept = await q.selectFrom('eduBtvnLuotLam').select('btvnId').execute();
+  expect(kept.map((row) => Number(row.btvnId)).sort((a, b) => a - b)).toEqual([
+    used,
+    open,
+  ]);
+  const links = await q.selectFrom('eduBtvnLink').select('btvnId').execute();
+  expect(links.map((row) => Number(row.btvnId)).sort((a, b) => a - b)).toEqual([
+    used,
+    open,
+  ]);
+  // The homework itself stays, and a second run finds nothing.
+  expect(await q.selectFrom('eduBtvn').select('id').execute()).toHaveLength(3);
+  expect(await purgeOldHomework(database, now)).toEqual({
+    soLink: 0,
+    soBtvn: 0,
+    soLuotLam: 0,
+  });
 });
