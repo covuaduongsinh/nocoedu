@@ -29,6 +29,8 @@ interface Freeze {
   readonly soBuoiMat: number | null;
   readonly trangThai: string;
   readonly quaHan: boolean;
+  /** Past the deadline but the student has come back: it can be closed with nothing lost. */
+  readonly coTheDong?: boolean;
 }
 
 interface FreezeList {
@@ -63,6 +65,7 @@ export function FreezeSection(props: {
   const api = useApiClient();
   const [creating, setCreating] = useState(false);
   const [resuming, setResuming] = useState<Freeze>();
+  const [closing, setClosing] = useState<Freeze>();
   const [stopping, setStopping] = useState(false);
   const [note, setNote] = useState<string>();
   const { can: canManage } = useCan({
@@ -175,6 +178,11 @@ export function FreezeSection(props: {
                         {t('edu.baoLuu.resume')}
                       </Button>
                     ) : null}
+                    {row.coTheDong ? (
+                      <Button size='sm' onClick={() => setClosing(row)}>
+                        {t('edu.baoLuu.close')}
+                      </Button>
+                    ) : null}
                   </TableCell>
                 ) : null}
               </TableRow>
@@ -195,6 +203,13 @@ export function FreezeSection(props: {
         <StopDialog
           studentId={props.studentId}
           onClose={() => setStopping(false)}
+          onSaved={changed}
+        />
+      ) : null}
+      {closing ? (
+        <CloseDialog
+          freeze={closing}
+          onClose={() => setClosing(undefined)}
           onSaved={changed}
         />
       ) : null}
@@ -320,6 +335,31 @@ function CreateDialog(props: {
           deadline={deadline}
         />
       ) : null}
+    </FormDialog>
+  );
+}
+
+/** Closes an overdue freeze of a student who has come back: no sessions are lost, the status stays as it is. */
+function CloseDialog(props: {
+  readonly freeze: Freeze;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  return (
+    <FormDialog
+      open
+      title={t('edu.baoLuu.closeTitle', { id: props.freeze.hocVienId })}
+      description={t('edu.baoLuu.closeHint')}
+      submitLabel={t('edu.baoLuu.close')}
+      onClose={props.onClose}
+      onSubmit={async () => {
+        await post(api, '/baoLuu/hocLai', { id: props.freeze.id });
+        props.onSaved();
+      }}
+    >
+      {null}
     </FormDialog>
   );
 }

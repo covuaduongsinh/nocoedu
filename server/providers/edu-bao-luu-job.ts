@@ -37,7 +37,7 @@ export default class EduBaoLuuJobProvider extends ServiceProvider<AppPluginAppli
           result: {
             soBaoLuu: done.soBaoLuu,
             soBuoiMat: done.soBuoiMat,
-            // Past their deadline but the student is no longer paused: somebody has to look at them.
+            // Past their deadline but the student has come back: somebody has to close them.
             boQua: done.boQua,
           },
         };

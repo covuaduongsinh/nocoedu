@@ -22,9 +22,11 @@ import {
   FREEZE_RETURNED,
   FREEZE_STATUSES,
   expireOverdueFreeze,
+  hasComeBack,
   previewFreeze,
   startFreeze,
 } from '../edu/bao-luu.js';
+import { lockBalance } from '../edu/balance.js';
 import { asText } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
 import { recordStatusChange } from '../edu/trang-thai-hv.js';
@@ -49,6 +51,8 @@ import {
  * - `/baoLuu/tao` makes it (`edu.baoLuu` `manage`): the same figures, refused when they do not fit, and the student is
  *   set to `tam_nghi` through the status history. While it runs `applyDeductionDifference` deducts nothing.
  * - `/baoLuu/hocLai` brings the student back, to the old class or another one of the same branch, before the deadline.
+ *   After the deadline it only closes the freeze of a student who has already come back: nothing is lost and the status
+ *   and class stay as they are.
  * - `/baoLuu/xuLyHetHan` processes the freezes past their deadline: the sessions are lost once (no refund).
  * - `/baoLuu/danhSach` lists them, through the branch scope of the caller.
  * Every write needs an `Idempotency-Key`.
@@ -272,17 +276,26 @@ export default [
           unknown
         >[];
         const today = todayVn();
+        const listed = [];
+        for (const row of rows) {
+          const quaHan =
+            row.trangThai === FREEZE_ACTIVE &&
+            asText(row.hanCuoi) !== '' &&
+            asText(row.hanCuoi) < today;
+          listed.push({
+            ...row,
+            quaHan,
+            // Past the deadline but the student has come back: a person can close it without losing anything.
+            coTheDong:
+              quaHan &&
+              (await hasComeBack(database.connection(), {
+                hocVienId: Number(row.hocVienId),
+                ngayBatDau: asText(row.ngayBatDau),
+              })),
+          });
+        }
         return c.json({
-          data: {
-            tong: Number(total) || 0,
-            rows: rows.map((row) => ({
-              ...row,
-              quaHan:
-                row.trangThai === FREEZE_ACTIVE &&
-                asText(row.hanCuoi) !== '' &&
-                asText(row.hanCuoi) < today,
-            })),
-          },
+          data: { tong: Number(total) || 0, rows: listed },
         });
       },
     );
@@ -333,11 +346,35 @@ export default [
                 'EDU_FREEZE_NOT_ACTIVE',
                 'Only a running freeze can be resumed.',
               );
-            if (asText(freeze.hanCuoi) < today)
-              throw refused(
-                'EDU_FREEZE_EXPIRED',
-                'The deadline passed: the sessions are lost and the freeze can no longer be resumed.',
-              );
+            if (asText(freeze.hanCuoi) < today) {
+              const hocVienId = Number(freeze.hocVienId);
+              await lockBalance(transaction, hocVienId);
+              const back = await hasComeBack(transaction, {
+                hocVienId,
+                ngayBatDau: asText(freeze.ngayBatDau),
+              });
+              if (!back)
+                throw refused(
+                  'EDU_FREEZE_EXPIRED',
+                  'The deadline passed: the sessions are lost and the freeze can no longer be resumed.',
+                );
+              const closed = await transaction.query
+                .updateTable('eduBaoLuu')
+                .set({
+                  trangThai: FREEZE_RETURNED,
+                  ngayHocLai: today,
+                  nguoiHocLaiId: userId,
+                })
+                .where('id', '=', input.id)
+                .where('trangThai', '=', FREEZE_ACTIVE)
+                .execute();
+              if (closed.updatedCount !== 1)
+                throw refused(
+                  'EDU_FREEZE_NOT_ACTIVE',
+                  'Only a running freeze can be resumed.',
+                );
+              return { id: input.id, trangThai: FREEZE_RETURNED };
+            }
             const coSoId = Number(freeze.coSoId);
             if (input.lopMoiId !== undefined) {
               const lop = await transaction.query
@@ -460,7 +497,7 @@ export default [
                 },
                 userId,
               );
-              if (done === 'not_paused') {
+              if (done === 'came_back') {
                 boQua.push(Number(freeze.id));
                 continue;
               }

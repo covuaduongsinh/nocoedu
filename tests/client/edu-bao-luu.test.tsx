@@ -183,3 +183,35 @@ describe('the freezes of the sessions', () => {
     expect(callsTo('baoLuu/hocLai')[0]!.json).toEqual({ id: 3, lopMoiId: 6 });
   });
 });
+
+describe('an overdue freeze of a student who has come back', () => {
+  beforeEach(() => {
+    api.mockClear();
+  });
+
+  it('can be closed from the list', async () => {
+    const row = list.rows[0]!;
+    Object.assign(row, { quaHan: true, coTheDong: true });
+    try {
+      await render(
+        <FreezeSection
+          studentId='1'
+          reloadKey={0}
+          onChanged={() => undefined}
+        />,
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Đóng bảo lưu' }),
+      );
+      expect(await screen.findByText(/không làm mất buổi nào/)).toBeTruthy();
+      const submit = await screen.findAllByRole('button', {
+        name: 'Đóng bảo lưu',
+      });
+      await userEvent.click(submit[submit.length - 1]!);
+      await waitFor(() => expect(callsTo('baoLuu/hocLai')).toHaveLength(1));
+      expect(callsTo('baoLuu/hocLai')[0]!.json).toEqual({ id: 3 });
+    } finally {
+      Object.assign(row, { quaHan: false, coTheDong: false });
+    }
+  });
+});
