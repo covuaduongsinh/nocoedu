@@ -1,0 +1,11 @@
+@nocoedu/edu-chess
+
+Chess piece artwork (src/pieces.ts) is the "chessnut" piece set by Alexis Luengas,
+licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). It is distributed unmodified apart
+from removing the root element's colour-scheme style attribute.
+
+Chess rules: chess.js 1.4.0 (BSD-2-Clause).
+
+No code of chessground, chessops, Stockfish, lila or any other GPL/AGPL project was
+read or copied. Puzzles imported from the Lichess puzzle database are CC0.

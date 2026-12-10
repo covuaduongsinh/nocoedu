@@ -189,6 +189,7 @@
     "@nocobase/repository-input": "0.1.0-beta.3",
     "@nocobase/service-provider": "0.0.2-beta.2",
     "@nocobase/snowflake": "1.0.0-beta.4",
+    "@nocoedu/edu-chess": "workspace:*",
     "@oclif/core": "^4.14.0",
     "better-auth": "1.7.21",
     "hono": "^4.13.2",

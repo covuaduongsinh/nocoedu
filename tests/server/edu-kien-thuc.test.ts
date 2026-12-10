@@ -845,6 +845,40 @@ test('a skill taught in two sessions: a make-up closes the gap, removing the fir
   ]);
   expect(gaps.body.data).toMatchObject({ che: 'lop', tong: 2, tongCap: 2 });
 
+  // D3-05a: each gap says how many exercises of the library the caller may use for it: their own and shared ones,
+  // never somebody else's private one.
+  expect(listed.map((g) => g.soBaiTap)).toEqual([0, 0]);
+  const saved = await call(hlvA.session, '/baiTapCo/luu', {
+    ten: 'Bài Mẫu',
+    fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',
+    loiGiai: 'a1a8',
+    kyNangId: skills.s1,
+  });
+  expect(saved.status).toBe(200);
+  await connection.query
+    .insertInto('eduBaiTapCo')
+    .values({
+      ten: 'Bài riêng của người khác',
+      fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',
+      loiGiai: 'a1a8',
+      kyNangId: skills.s1,
+      nguon: 'hlv',
+      chiaSe: false,
+      trangThai: 'hoat_dong',
+      nguoiTaoId: 'nguoi-khac',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .execute();
+  const counted = await call(hlvA.session, '/kienThuc/loHong', {
+    lopId: ids.lopA,
+  });
+  expect(
+    (counted.body.data!.kyNang as { soBaiTap: number }[]).map(
+      (g) => g.soBaiTap,
+    ),
+  ).toEqual([1, 0]);
+
   // The student's own view says the same.
   const own = await call(hlvA.session, '/kienThuc/loHong', {
     hocVienId: hocVienA2,
