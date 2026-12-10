@@ -1,6 +1,10 @@
 import { expect } from 'vitest';
 
 import {
+  buildStudentFile,
+  type StudentFileTable,
+} from '../../server/edu/ho-so.js';
+import {
   adminSession,
   post,
   seedSchool,
@@ -304,4 +308,80 @@ test('the answer of the student file is the same as before the service, role by 
       `./__snapshots__/edu-ho-so-${role}.json`,
     );
   }
+});
+
+const ALL_TABLES: readonly StudentFileTable[] = [
+  'eduLop',
+  'eduCoSo',
+  'eduLopNhom',
+  'eduHocVienPhuHuynh',
+  'eduPhuHuynh',
+  'eduDiemDanh',
+  'eduBuoiHoc',
+  'eduGoiHoc',
+  'eduThanhToan',
+  'eduSoDuNhatKy',
+  'eduPhatSach',
+  'eduSach',
+];
+
+test('the service reading a checked student gives what the route gives the administrator', async ({
+  testApp,
+  connection,
+  database,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  const { data } = (await (
+    await post(admin, HO_SO, { hocVienId: ids.hocVienA })
+  ).json()) as { data: Record<string, unknown> };
+
+  const file = await buildStudentFile(
+    database,
+    { kind: 'checked', tables: ALL_TABLES },
+    ids.hocVienA,
+  );
+  // The knowledge summary is read through the curriculum policies only.
+  expect(file).toEqual({ ...data, kienThuc: null });
+  expect(data.kienThuc).not.toBeNull();
+});
+
+test('a checked source opens only the tables it names, and an unknown student has no file', async ({
+  testApp,
+  connection,
+  database,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  const { data } = (await (
+    await post(admin, HO_SO, { hocVienId: ids.hocVienA })
+  ).json()) as { data: { buoiHoc: unknown } };
+
+  // Sessions without tuition: no terms, no money, and no session is said to belong to a term.
+  const file = await buildStudentFile(
+    database,
+    { kind: 'checked', tables: ['eduLop', 'eduDiemDanh', 'eduBuoiHoc'] },
+    ids.hocVienA,
+  );
+  expect(file).toMatchObject({
+    hocPhi: null,
+    sach: null,
+    kienThuc: null,
+    phuHuynhChinh: null,
+    hocVien: { lopTen: 'Lớp Mẫu A1', coSoTen: null, nhomTen: null },
+    tongHop: {
+      soBuoiConLai: -1,
+      tongSoBuoiDaHoc: 6,
+      soBuoiChoCong: null,
+      tongTienHocPhi: null,
+    },
+  });
+  expect(file?.buoiHoc).toHaveLength((data.buoiHoc as unknown[]).length);
+  expect(file?.buoiHoc?.every((session) => session.kySo === null)).toBe(true);
+
+  expect(
+    await buildStudentFile(
+      database,
+      { kind: 'checked', tables: ALL_TABLES },
+      999_999,
+    ),
+  ).toBeNull();
 });

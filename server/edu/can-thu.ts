@@ -6,6 +6,7 @@ import {
   type FilterNode,
 } from '@nocobase/repository-input';
 
+import type { BalanceBand } from '../../shared/edu-phieu-bao.js';
 import { asText } from './names.js';
 import { LOW_BALANCE_THRESHOLD } from './so-du.js';
 
@@ -21,7 +22,7 @@ import { LOW_BALANCE_THRESHOLD } from './so-du.js';
  * A student needs collecting when they are studying (`dang_hoc`) and are not `binh_thuong`; a student who left is not
  * chased for a next term.
  */
-export type BalanceBand = 'vuot_goi' | 'sap_het' | 'binh_thuong';
+export type { BalanceBand };
 
 export function balanceBand(balance: number): BalanceBand {
   if (balance < 0) return 'vuot_goi';

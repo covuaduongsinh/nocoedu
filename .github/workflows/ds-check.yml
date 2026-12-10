@@ -145,3 +145,4 @@ jobs:
           tests/server/edu-btvn.test.ts
           tests/server/edu-btvn-tat.test.ts
           tests/server/edu-buoi-hom-nay.test.ts
+          tests/server/edu-ho-so-dich-vu.test.ts
