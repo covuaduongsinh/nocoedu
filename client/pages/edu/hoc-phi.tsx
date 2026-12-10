@@ -64,6 +64,7 @@ import { DemandSection } from './de-nghi-thu.js';
 import { saveCsvStream } from './download.js';
 import { DebtList } from './hoc-phi-cong-no.js';
 import { ForecastTab } from './hoc-phi-du-bao.js';
+import { RenewalQueue } from './hoc-phi-gia-han.js';
 import { FortySection } from './hoc-phi-goi-40.js';
 import {
   InstalmentCheckbox,
@@ -81,6 +82,7 @@ import {
   MAX_BULK_NOTICES,
   type BulkStudent,
 } from './phieu-bao-hang-loat.js';
+import { useRenewalQueue } from './use-hang-gia-han.js';
 import {
   PAGE_SIZE,
   post,
@@ -108,6 +110,7 @@ const TABS = [
   'cong-no',
   'de-nghi',
   'bao-luu',
+  'gia-han',
 ] as const;
 type Tab = (typeof TABS)[number];
 
@@ -165,6 +168,8 @@ export default function HocPhiPage(): ReactElement {
   });
   const api = useApiClient();
   const [reloadKey, setReloadKey] = useState(0);
+  // Renewal requests of parents: nothing shows while the parent portal is off.
+  const renewals = useRenewalQueue(reloadKey);
 
   // The number on the "Cần thu" tab is the total of the same list that tab shows (everybody, whatever the "told"
   // filter says: a filtered list is asked for by the tab itself).
@@ -260,6 +265,17 @@ export default function HocPhiPage(): ReactElement {
             <BadgeAlert className='h-4 w-4' />
             {t('edu.hocPhi.tab.deNghi')}
           </TabsTrigger>
+          {renewals.on ? (
+            <TabsTrigger value='gia-han'>
+              <Send className='h-4 w-4' />
+              {t('edu.hocPhi.tab.giaHan')}
+              {renewals.open > 0 ? (
+                <StatusBadge tone='warning' size='sm'>
+                  {renewals.open}
+                </StatusBadge>
+              ) : null}
+            </TabsTrigger>
+          ) : null}
           {canFreeze ? (
             <TabsTrigger value='bao-luu'>
               <Snowflake className='h-4 w-4' />
@@ -310,6 +326,26 @@ export default function HocPhiPage(): ReactElement {
         />
       ) : null}
       {tab === 'du-bao' ? <ForecastTab /> : null}
+      {tab === 'gia-han' && renewals.on ? (
+        <RenewalQueue
+          canProcess={renewals.canProcess}
+          reloadKey={reloadKey}
+          onChanged={refresh}
+          onServe={(hocVienId) =>
+            url.set(
+              {
+                tab: 'cashier',
+                hocVienId,
+                search: '',
+                bao: '',
+                where: '',
+                orderBy: '',
+              },
+              { replace: false },
+            )
+          }
+        />
+      ) : null}
       {tab === 'de-nghi' ? (
         <DemandSection
           studentId={url.values.hocVienId}

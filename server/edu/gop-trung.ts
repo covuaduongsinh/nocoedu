@@ -46,6 +46,8 @@ export const PARENT_REFERENCES = [
   { table: 'eduDongY', column: 'phuHuynhId', strategy: 'giu_nguyen' },
   { table: 'eduTuongTac', column: 'phuHuynhId', strategy: 'chuyen' },
   { table: 'eduPhanAnh', column: 'phuHuynhId', strategy: 'chuyen' },
+  // Renewal requests (D4-05): no foreign key.
+  { table: 'eduYeuCauGiaHan', column: 'phuHuynhId', strategy: 'chuyen' },
   // The parent a converted contact became (D2-02a): no foreign key.
   { table: 'eduLienHe', column: 'phuHuynhId', strategy: 'chuyen' },
   { table: 'eduLinkPhuHuynh', column: 'phuHuynhId', strategy: 'thu_hoi' },

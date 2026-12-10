@@ -80,6 +80,7 @@ describe('the rules of a merge', () => {
         eduDongY: empty,
         eduTuongTac: empty,
         eduPhanAnh: empty,
+        eduYeuCauGiaHan: empty,
         eduLienHe: empty,
         eduLinkPhuHuynh: empty,
       },

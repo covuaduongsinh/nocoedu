@@ -62,6 +62,7 @@ import eduBtvn from './edu-btvn.js';
 import eduBtvnCongKhai from './edu-btvn-cong-khai.js';
 import eduCongPhuHuynh from './edu-cong-phu-huynh.js';
 import eduCongPhuHuynhCongKhai from './edu-cong-phu-huynh-cong-khai.js';
+import eduGiaHan from './edu-gia-han.js';
 import eduSinhNhat from './edu-sinh-nhat.js';
 import eduSuKien from './edu-su-kien.js';
 import eduSuKienCongKhai from './edu-su-kien-cong-khai.js';
@@ -127,6 +128,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   ...eduBtvnCongKhai,
   ...eduCongPhuHuynh,
   ...eduCongPhuHuynhCongKhai,
+  ...eduGiaHan,
   ...eduSinhNhat,
   ...eduSuKien,
   ...eduSuKienCongKhai,

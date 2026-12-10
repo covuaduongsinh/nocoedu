@@ -710,6 +710,19 @@ export default [
               'The parent is still linked to a student or has a consent on record.',
             );
           }
+          // A renewal request (D4-05) says which parent asked: it is kept, and so is that parent.
+          const renewal = await connection.query
+            .selectFrom('eduYeuCauGiaHan')
+            .select('id')
+            .where('phuHuynhId', '=', id)
+            .executeTakeFirst();
+          if (renewal) {
+            throw eduError(
+              'FAILED_PRECONDITION',
+              'EDU_PARENT_HAS_RENEWAL',
+              'The parent has a renewal request on record.',
+            );
+          }
           // A merge (D2-05) is kept for good: the merged parent and the one it was merged into answer the old code.
           const merged = parent.gopVaoId != null;
           const mergedInto = await connection.query

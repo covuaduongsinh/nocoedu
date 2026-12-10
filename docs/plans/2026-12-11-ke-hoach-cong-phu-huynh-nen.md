@@ -69,6 +69,20 @@ Còn lại để xong D4-03b: 3–5 phụ huynh thử thật xác nhận đọc 
 | Nhập Lark                  | Không sửa; giữ bước thủ công ở mục 7                                                                                                       | Mã nhập Lark đang đóng băng cho đợt chuyển dữ liệu |
 | Dải `AUTH_TRUSTED_PROXIES` | IPv4 từ `/8`, IPv6 từ `/7` trở lên mới nhận                                                                                                | `0.0.0.0/1` cùng `128.0.0.0/1` là mọi địa chỉ      |
 
+## D4-05: yêu cầu gia hạn từ phụ huynh
+
+Làm theo mục "D4-05" của kế hoạch hợp nhất. Không có tiền trong cổng.
+
+| Việc                 | Chọn                                                                                             | Lý do                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| Khi nào được đề nghị | Đúng quy tắc của tab "Cần thu" (`needsCollection`): đang học và còn từ 2 buổi trở xuống          | Không đặt ngưỡng mới                          |
+| Chống trùng          | Một yêu cầu mở cho mỗi con (không phải mỗi phụ huynh); kiểm và ghi trong khoá, thêm cột duy nhất | Bố và mẹ bấm cùng lúc cũng chỉ có một         |
+| Kết quả xử lý        | "Đã nhận gia hạn" hoặc "Không gia hạn"; chỉ ghi nhận                                             | Gói và thanh toán vẫn tạo ở quầy thu ngân     |
+| Cơ sở của yêu cầu    | Cơ sở của học viên lúc gửi                                                                       | Đổi cơ sở sau đó thì yêu cầu vẫn ở hàng cũ    |
+| Màn hình nhân viên   | Tab "Yêu cầu gia hạn" trong trang Học phí, chỉ hiện khi cổng đang mở                             | Cờ tắt thì không có gì thay đổi trên màn hình |
+| Thông báo            | Chỉ trong ứng dụng (không web push); mã học viên và tên viết tắt                                 | Tên trẻ không hiện trên màn hình khoá         |
+| Phụ huynh gửi lại    | Được gửi lại sau khi yêu cầu trước đã xử lý, nếu con vẫn đến hạn                                 | Trường hợp "không gia hạn" rồi đổi ý          |
+
 ## Việc còn lại
 
 - Chưa kiểm trên trình duyệt thật ở 375 px, hai giao diện sáng và tối.

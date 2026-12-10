@@ -36,6 +36,8 @@ test('with the switch off, the parent and the staff paths do not exist', async (
     ['/congPhuHuynh/dongY', { hocVienId: 1 }],
     ['/congPhuHuynh/dongY/ghiNhan', { hocVienId: 1 }],
     ['/congPhuHuynh/dongY/rutLai', { hocVienId: 1 }],
+    ['/congPhuHuynh/giaHan', { hocVienId: 1 }],
+    ['/congPhuHuynh/giaHan/xem', { hocVienId: 1 }],
     ['/congPhuHuynh/dangXuat', {}],
     ['/congPhuHuynhKhongCo', {}],
   ] as const) {
@@ -57,6 +59,8 @@ test('with the switch off, the parent and the staff paths do not exist', async (
     '/congPhuHuynh/taoLink',
     '/congPhuHuynh/thuHoi',
     '/congPhuHuynh/danhSach',
+    '/giaHan/danhSach',
+    '/giaHan/xuLy',
   ])
     expect(await answerOf(await post(admin, path, { phuHuynhId: 1 }))).toEqual(
       notFound(path),
@@ -74,5 +78,7 @@ test('with the switch off, the API document does not name the portal routes', as
   );
   // The document itself is served; only the portal routes are missing.
   expect(paths).toContain('/api/gopTrung/danhSach');
-  expect(paths.filter((path) => /congPhuHuynh/iu.test(path))).toEqual([]);
+  expect(paths.filter((path) => /congPhuHuynh|giaHan/iu.test(path))).toEqual(
+    [],
+  );
 });

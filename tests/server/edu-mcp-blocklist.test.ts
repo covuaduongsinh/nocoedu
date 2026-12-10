@@ -53,6 +53,7 @@ test('the generic MCP tools never reach the sensitive NocoEdu tables, even for a
       'eduNhanXetThang',
       'eduLinkPhuHuynh',
       'eduPhienPhuHuynh',
+      'eduYeuCauGiaHan',
     ]),
   );
 
@@ -135,6 +136,7 @@ test('nb_call_api never reaches the reports or the status history, however the p
     '/api/hocVien/lichSuTrangThai',
     '/api/congPhuHuynh/taoLink',
     '/congphuhuynh/tongQuan',
+    '/api/giaHan/danhSach',
   ])
     expect(await call(path)).toMatchObject({ ok: false, code: 'PATH_DENIED' });
 
