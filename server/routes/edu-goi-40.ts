@@ -20,7 +20,7 @@ import { waitingForties } from '../edu/goi-40-cho.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows } from '../edu/read-all.js';
 import { todayVn } from '../edu/so-du.js';
-import { GOI_40_FIRST, addDays } from '../edu/thu-dot.js';
+import { GOI_40_FIRST } from '../edu/thu-dot.js';
 import {
   auditedTargets,
   currentUserId,
