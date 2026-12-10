@@ -16,10 +16,11 @@ import { z } from 'zod';
 
 import { donGiaOf, priceOn, snapshotOf } from '../edu/bang-gia.js';
 import { debtsOf } from '../edu/cong-no.js';
+import { waitingForties } from '../edu/goi-40-cho.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows } from '../edu/read-all.js';
 import { todayVn } from '../edu/so-du.js';
-import { GOI_40_FIRST, addDays } from '../edu/thu-dot.js';
+import { GOI_40_FIRST } from '../edu/thu-dot.js';
 import {
   auditedTargets,
   currentUserId,
@@ -110,48 +111,9 @@ export default [
             'You may not see the packages here.',
           );
         const connection = database.connection();
-        const waiting = await connection.query
-          .selectFrom('eduGoiHoc')
-          .select(['id', 'hanNopDot2'])
-          .where('hanNopDot2', 'is not', null)
-          .where('chuyenGoi20Luc', 'is', null)
-          .where('trangThai', '=', 'hieu_luc')
-          .execute();
-        if (waiting.length === 0)
+        const owing = await waitingForties(database, packagePolicy, todayVn());
+        if (owing.length === 0)
           return c.json({ data: { tong: 0, quaHan: 0, goi: [] } });
-        const dueOf = new Map(
-          waiting.map((row) => [Number(row.id), asText(row.hanNopDot2)]),
-        );
-        const packages = (
-          await readAllRows(
-            database,
-            'eduGoiHoc',
-            packagePolicy,
-            undefined,
-            20000,
-          )
-        ).filter((pack) => dueOf.has(Number(pack.id)));
-        const debts = await debtsOf(
-          connection,
-          packages.map((pack) => ({
-            id: Number(pack.id),
-            thanhTien: Number(pack.thanhTien || 0),
-          })),
-        );
-        const day = todayVn();
-        const owing = packages
-          .map((pack) => ({
-            pack,
-            conNo: debts.get(Number(pack.id))?.conNo ?? 0,
-            han: dueOf.get(Number(pack.id)) ?? '',
-          }))
-          // Paid up before the deadline or after it, it stays a 40 and leaves this list.
-          .filter((entry) => entry.conNo > 0)
-          .sort(
-            (a, b) =>
-              a.han.localeCompare(b.han) ||
-              Number(a.pack.id) - Number(b.pack.id),
-          );
         const students = new Map<number, { ma: string; hoTen: string }>();
         for (const part of chunksOf(
           [...new Set(owing.map((entry) => Number(entry.pack.hocVienId)))],
@@ -166,16 +128,15 @@ export default [
               ma: asText(row.ma),
               hoTen: asText(row.hoTen),
             });
-        const goi = owing.map(({ pack, conNo, han }) => ({
+        const goi = owing.map(({ pack, conNo, han, quaHan, sapDenHan }) => ({
           goiHocId: Number(pack.id),
           hocVienId: Number(pack.hocVienId),
           ma: students.get(Number(pack.hocVienId))?.ma ?? '',
           hoTen: students.get(Number(pack.hocVienId))?.hoTen ?? '',
           hanNop: han,
           conNo,
-          quaHan: han < day,
-          // The "Hôm nay" page reminds from two days before the deadline.
-          sapDenHan: han >= day && han <= addDays(day, 2),
+          quaHan,
+          sapDenHan,
         }));
         return c.json({
           data: {

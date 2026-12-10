@@ -15,6 +15,12 @@ export const EDU_DE_NGHI_THU_ROWS: readonly Row[] = [
   ],
   ['deNghiThu.create', 'Tạo đề nghị thu', 'Make a demand', '创建收费通知'],
   [
+    'deNghiThu.onNotice',
+    'Thu theo đề nghị {{ma}} ({{amount}} đ)',
+    'Ask for demand {{ma}} ({{amount}} VND)',
+    '按收费通知 {{ma}} 收款（{{amount}} 越南盾）',
+  ],
+  [
     'deNghiThu.createTitle',
     'Tạo đề nghị thu cho học viên đang mở',
     'Make a demand for the open student',

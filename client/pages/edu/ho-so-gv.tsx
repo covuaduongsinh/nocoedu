@@ -29,6 +29,7 @@ import { GenericImportDialog } from './generic-import-dialog.js';
 import { formatMoney } from './format.js';
 import {
   createOne,
+  post,
   text,
   todayVn,
   updateOne,
@@ -53,6 +54,9 @@ interface PayRow {
   soBuoi: number;
   thuLaoMotBuoi: number;
   tong: number;
+  soBuoiTroGiang: number;
+  thuLaoTroGiang: number | null;
+  tongTroGiang: number;
 }
 
 const money = formatMoney;
@@ -139,17 +143,59 @@ function CoachSessionsDialog(props: {
   );
 }
 
-function Pay(): ReactElement {
+/** The pay of one session of an assistant (D3-01b). Not in the record API: its own route writes it. */
+function AssistantPayDialog(props: {
+  readonly row: PayRow;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement {
   const { t } = useTranslation();
+  const api = useApiClient();
+  const [amount, setAmount] = useState(
+    props.row.thuLaoTroGiang === null ? '' : String(props.row.thuLaoTroGiang),
+  );
+  return (
+    <FormDialog
+      open
+      title={t('edu.hoSoGv.assistantPayTitle', { name: props.row.ten })}
+      description={t('edu.hoSoGv.assistantPayHint')}
+      onClose={props.onClose}
+      onSubmit={async () => {
+        await post(api, '/hoSoGv/thuLaoTroGiang', {
+          userId: props.row.userId,
+          thuLaoTroGiang: amount.trim() === '' ? null : Number(amount),
+        });
+        props.onSaved();
+      }}
+    >
+      <TextField
+        id='thu-lao-tro-giang'
+        type='number'
+        label={t('edu.hoSoGv.assistantPay')}
+        value={amount}
+        onChange={setAmount}
+      />
+    </FormDialog>
+  );
+}
+
+export function Pay(): ReactElement {
+  const { t } = useTranslation();
+  const { can: canManage } = useCan({
+    resource: { type: 'composite', id: 'edu.hoSoGv' },
+    action: 'manage',
+  });
+  const [rating, setRating] = useState<PayRow>();
   const [month, setMonth] = useState(() => todayVn().slice(0, 7));
   const [inspecting, setInspecting] = useState<{
     userId: string;
     coachName: string;
   } | null>(null);
-  const { result } = useRequest<{ rows: PayRow[]; tong: number }>(
-    '/hoSoGv/thuLao',
-    { thang: month },
-  );
+  const { result, reload } = useRequest<{
+    rows: PayRow[];
+    tong: number;
+    tongTroGiang: number;
+  }>('/hoSoGv/thuLao', { thang: month });
   return (
     <section className='mx-auto w-full max-w-6xl px-4 pb-8'>
       <h2 className='mb-1 text-lg font-semibold'>
@@ -175,6 +221,9 @@ function Pay(): ReactElement {
               <TableHead>{t('edu.hoSoGv.soBuoi')}</TableHead>
               <TableHead>{t('edu.hoSoGv.thuLaoMotBuoi')}</TableHead>
               <TableHead>{t('edu.hoSoGv.tong')}</TableHead>
+              <TableHead>{t('edu.hoSoGv.assistantSessions')}</TableHead>
+              <TableHead>{t('edu.hoSoGv.assistantPay')}</TableHead>
+              <TableHead>{t('edu.hoSoGv.assistantTotal')}</TableHead>
               <TableHead>{t('edu.common.actions')}</TableHead>
             </TableRow>
           </TableHeader>
@@ -185,7 +234,23 @@ function Pay(): ReactElement {
                 <TableCell>{row.soBuoi}</TableCell>
                 <TableCell>{money(row.thuLaoMotBuoi)}</TableCell>
                 <TableCell>{money(row.tong)}</TableCell>
+                <TableCell>{row.soBuoiTroGiang}</TableCell>
                 <TableCell>
+                  {row.thuLaoTroGiang === null
+                    ? t('edu.hoSoGv.assistantPayUnset')
+                    : money(row.thuLaoTroGiang)}
+                </TableCell>
+                <TableCell>{money(row.tongTroGiang)}</TableCell>
+                <TableCell>
+                  {canManage ? (
+                    <Button
+                      size='sm'
+                      variant='ghost'
+                      onClick={() => setRating(row)}
+                    >
+                      {t('edu.hoSoGv.setAssistantPay')}
+                    </Button>
+                  ) : null}
                   <Button
                     size='sm'
                     variant='outline'
@@ -200,10 +265,20 @@ function Pay(): ReactElement {
             ))}
             <TableRow>
               <TableCell colSpan={3}>{t('edu.hoSoGv.tongCong')}</TableCell>
-              <TableCell colSpan={2}>{money(result.data.tong)}</TableCell>
+              <TableCell colSpan={3}>{money(result.data.tong)}</TableCell>
+              <TableCell colSpan={2}>
+                {money(result.data.tongTroGiang)}
+              </TableCell>
             </TableRow>
           </TableBody>
         </Table>
+      ) : null}
+      {rating ? (
+        <AssistantPayDialog
+          row={rating}
+          onClose={() => setRating(undefined)}
+          onSaved={reload}
+        />
       ) : null}
       {inspecting ? (
         <CoachSessionsDialog
