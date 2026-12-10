@@ -32,6 +32,12 @@ export const EDU_PHAN_ANH_ROWS: readonly Row[] = [
   ['phanAnh.tab.da_giai_quyet', 'Đã giải quyết', 'Resolved', '已解决'],
   ['phanAnh.tab.dong', 'Đã đóng', 'Closed', '已关闭'],
   ['phanAnh.overdue', 'Quá hạn', 'Overdue', '逾期'],
+  [
+    'phanAnh.openLabel',
+    'Có phản ánh đang mở',
+    'Has an open complaint',
+    '有未结投诉',
+  ],
   ['phanAnh.col.ma', 'Mã', 'Code', '编号'],
   ['phanAnh.col.level', 'Mức độ', 'Severity', '严重程度'],
   ['phanAnh.col.status', 'Trạng thái', 'Status', '状态'],

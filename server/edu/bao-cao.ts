@@ -14,6 +14,7 @@ import {
 import { careKpiReport } from './kpi-cham-soc-bao-cao.js';
 import { funnelReport } from './pheu-tuyen-sinh.js';
 import { kpiReport } from './kpi-bao-cao.js';
+import { churnReport, winBackReport } from './roi-bo-bao-cao.js';
 import { renewalReport } from './tai-tuc-bao-cao.js';
 import { activeSkills, readCatalog, readGaps } from './kien-thuc-doc.js';
 import { asText } from './names.js';
@@ -37,6 +38,8 @@ export const REPORTS = [
   'taiTuc',
   'kpiChamSoc',
   'pheuTuyenSinh',
+  'roiBo',
+  'quayLai',
 ] as const;
 
 export type ReportKind = (typeof REPORTS)[number];
@@ -88,6 +91,9 @@ export const REPORT_GATE: Record<ReportKind, string> = {
   kpiChamSoc: 'edu.chamSoc',
   // The admissions funnel (D2-02b): who reads the contacts.
   pheuTuyenSinh: 'edu.tuyenSinh',
+  // Leaving and coming back (D2-06): who reads the status history, never a coach.
+  roiBo: 'edu.trangThaiHv',
+  quayLai: 'edu.trangThaiHv',
 };
 
 const PAGE = 100;
@@ -225,6 +231,14 @@ export async function generateEduReport(
   if (input.loai === 'pheuTuyenSinh') {
     if (!gate.eduLienHe) throw denied();
     return funnelReport(database, input, gate.eduLienHe);
+  }
+
+  if (input.loai === 'roiBo' || input.loai === 'quayLai') {
+    const policy = gate.eduHocVienTrangThai;
+    if (!policy) throw denied();
+    return input.loai === 'roiBo'
+      ? churnReport(database, input, policy)
+      : winBackReport(database, authz, input, policy);
   }
 
   if (input.loai === 'doanhThu') {

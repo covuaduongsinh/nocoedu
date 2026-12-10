@@ -87,15 +87,15 @@ export const EDU_BAO_LUU_ROWS: readonly Row[] = [
   ],
   [
     'baoLuu.resumeHint',
-    'Về lớp cũ, hoặc nhập mã một lớp khác cùng cơ sở.',
-    'Back to the old class, or enter another class of the same branch.',
-    '回原班，或填写同一校区的另一个班级编号。',
+    'Về lớp cũ, hoặc chọn một lớp khác cùng cơ sở.',
+    'Back to the old class, or pick another class of the same branch.',
+    '回原班，或选择同一校区的另一个班级。',
   ],
   [
     'baoLuu.newClass',
-    'Mã lớp mới (tùy chọn)',
-    'New class id (optional)',
-    '新班级编号（可选）',
+    'Chuyển sang lớp khác (để trống: về lớp cũ)',
+    'Move to another class (empty: the old class)',
+    '转到其他班级（留空：回原班）',
   ],
   ['baoLuu.expire', 'Xử lý hết hạn', 'Process expired', '处理过期'],
   [
@@ -151,6 +151,18 @@ export const EDU_BAO_LUU_ROWS: readonly Row[] = [
     '转为保留',
   ],
   ['nghiHan.confirm', 'Xác nhận', 'Confirm', '确认'],
+  [
+    'homNay.forty',
+    'Gói 40 đến hạn đợt 2',
+    '40-session packages due',
+    '40 课时套餐二期到期',
+  ],
+  [
+    'homNay.fortySplit',
+    'sắp đến hạn (2 ngày): {{soon}}, quá hạn: {{late}}',
+    'due within 2 days: {{soon}}, overdue: {{late}}',
+    '2 天内到期：{{soon}}，已逾期：{{late}}',
+  ],
   ['homNay.freezes', 'Bảo lưu đang chạy', 'Running freezes', '保留中'],
   [
     'homNay.freezesSoon',
