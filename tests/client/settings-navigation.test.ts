@@ -324,7 +324,13 @@ it('places database browsing and NocoEdu backup in System and keeps the working 
     ['home', []],
     [
       'edu-nhomHangNgay',
-      ['edu-diemDanh', 'edu-nhanXet', 'edu-tuyenSinh', 'edu-lich-nghi'],
+      [
+        'edu-diemDanh',
+        'edu-nhanXet',
+        'edu-tuyenSinh',
+        'edu-lich-nghi',
+        'edu-phanAnh',
+      ],
     ],
     ['edu-nhomHocVien', ['edu-hocVien', 'edu-hoSo360', 'edu-choXepLop']],
     [

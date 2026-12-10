@@ -52,6 +52,7 @@ export const COLLECTIONS = {
     title: 'Lịch sử trạng thái học viên',
   },
   chamCong: { name: 'eduChamCong', title: 'Công giáo viên' },
+  phanAnh: { name: 'eduPhanAnh', title: 'Phản ánh của phụ huynh' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -394,6 +395,33 @@ export const FIELDS = {
       'nguoiGhiId',
       'createdAt',
     ],
+  },
+  // A complaint (D2-07): written only by the routes of `/phanAnh/*` (the deadline and the number are the server's). A coach
+  // has no right to it: a complaint may be about the coach.
+  phanAnh: {
+    read: [
+      'id',
+      'ma',
+      'coSoId',
+      'phuHuynhId',
+      'hocVienId',
+      'lopId',
+      'kenh',
+      'noiDung',
+      'mucDo',
+      'trangThai',
+      'nguyenNhan',
+      'nguoiPhuTrachId',
+      'ngay',
+      'hanXuLy',
+      'cachGiaiQuyet',
+      'giaiQuyetLuc',
+      'nangCapLuc',
+      'diemHaiLong',
+      'nguoiGhiId',
+      'createdAt',
+    ],
+    write: [],
   },
   // The status history of a student (D2-06): append only, written by the routes that change a status (never by a record
   // API). The reason of a pause or a stop is read by the administrator, the accountant and the branch manager only.
@@ -996,6 +1024,23 @@ export const chamSoc = defineCompositeResource('edu.chamSoc', (r) =>
       a
         .title('Ghi một tương tác chăm sóc')
         .grant('data', tuongTacRead.create([...FIELDS.tuongTac.write])),
+    ),
+);
+
+// Complaints (D2-07): `view` reads them, `record` opens one and moves it on, `downgrade` lowers the severity of one (a
+// decision of the administrator or the branch manager, never of the accountant, who only reads).
+const phanAnhRead = perm('phanAnh', FIELDS.phanAnh);
+export const phanAnh = defineCompositeResource('edu.phanAnh', (r) =>
+  r
+    .title('Phản ánh của phụ huynh')
+    .action('view', (a) => a.title('Xem phản ánh').grant('data', phanAnhRead))
+    .action('record', (a) =>
+      a
+        .title('Ghi nhận và xử lý phản ánh')
+        .grant('data', phanAnhRead.create([...FIELDS.phanAnh.write])),
+    )
+    .action('downgrade', (a) =>
+      a.title('Hạ mức nghiêm trọng của phản ánh').grant('data', phanAnhRead),
     ),
 );
 

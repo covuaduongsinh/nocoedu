@@ -27,4 +27,6 @@ export const PAGES = {
   soQuy: 'edu.soQuy',
   // Granted by `202612090004_edu_bang_gia_grant` (L3-1): the price list.
   bangGia: 'edu.bangGia',
+  // Granted by `202612110009_edu_phan_anh_grant` (D2-07): the complaints. The coach has no access.
+  phanAnh: 'edu.phanAnh',
 } as const;
