@@ -338,7 +338,9 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(hocThuPage)
   // The marketing campaigns (D2-09): `202612110019_edu_marketing_grant`.
   .grant(marketingPage)
-  .grant(marketing.reference().grant({ view: { data: ALL }, manage: { data: ALL } }))
+  .grant(
+    marketing.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')

@@ -1,4 +1,4 @@
-import { useApiClient } from '@nocobase/app-client';
+import { copyText, useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
@@ -143,7 +143,7 @@ function LinkBuilder(props: {
           <Button
             size='sm'
             variant='outline'
-            onClick={() => void navigator.clipboard?.writeText(link)}
+            onClick={() => void copyText(link)}
           >
             {t('edu.marketing.copy')}
           </Button>
@@ -431,9 +431,7 @@ export default function MarketingPage(): ReactElement {
             type='number'
             label={t('edu.marketing.estimate')}
             value={draft.chiPhiUocTinh}
-            onChange={(chiPhiUocTinh) =>
-              setDraft({ ...draft, chiPhiUocTinh })
-            }
+            onChange={(chiPhiUocTinh) => setDraft({ ...draft, chiPhiUocTinh })}
           />
           <TextField
             id='cd-phieu-chi'

@@ -83,8 +83,7 @@ const present = (row: Row) => ({
   batDau: asText(row.batDau),
   ketThuc: optional(row.ketThuc),
   trangThai: asText(row.trangThai),
-  chiPhiUocTinh:
-    row.chiPhiUocTinh == null ? null : Number(row.chiPhiUocTinh),
+  chiPhiUocTinh: row.chiPhiUocTinh == null ? null : Number(row.chiPhiUocTinh),
   maPhieuChi: optional(row.maPhieuChi),
 });
 
@@ -316,9 +315,8 @@ export default [
           chiPhi:
             item.coSoId === null && !seesAll
               ? null
-              : ((item.maPhieuChi
-                  ? spent.get(item.maPhieuChi)
-                  : undefined) ?? item.chiPhiUocTinh),
+              : ((item.maPhieuChi ? spent.get(item.maPhieuChi) : undefined) ??
+                item.chiPhiUocTinh),
         })),
         leads,
         addDays(todayVn(), 1 - soNgay),

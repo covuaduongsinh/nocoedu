@@ -5,7 +5,12 @@ type Row = readonly [key: string, vi: string, en: string, zh: string];
 
 export const EDU_MARKETING_ROWS: readonly Row[] = [
   ['nav.marketing', 'Marketing', 'Marketing', '营销'],
-  ['marketing.title', 'Chiến dịch marketing', 'Marketing campaigns', '营销活动'],
+  [
+    'marketing.title',
+    'Chiến dịch marketing',
+    'Marketing campaigns',
+    '营销活动',
+  ],
   [
     'marketing.description',
     'Mỗi chiến dịch mang về bao nhiêu liên hệ, học thử và đăng ký.',
@@ -54,7 +59,12 @@ export const EDU_MARKETING_ROWS: readonly Row[] = [
     'Counts are of the contacts of the chosen period. Unit costs divide by everything the campaign ever brought. The cost comes from the payment voucher when the campaign names one, else it is the estimate.',
     '数量为所选时间内的咨询。单位成本按活动带来的全部结果计算。若填写了付款凭证号则取凭证金额，否则为估算值。',
   ],
-  ['marketing.empty', 'Chưa có chiến dịch nào.', 'No campaign yet.', '暂无活动。'],
+  [
+    'marketing.empty',
+    'Chưa có chiến dịch nào.',
+    'No campaign yet.',
+    '暂无活动。',
+  ],
   ['marketing.wholeClub', 'Toàn CLB', 'Whole club', '全俱乐部'],
   ['marketing.name', 'Tên chiến dịch', 'Name', '活动名称'],
   ['marketing.channel', 'Kênh', 'Channel', '渠道'],
@@ -77,7 +87,12 @@ export const EDU_MARKETING_ROWS: readonly Row[] = [
     'Payment voucher number in the cash book (if any)',
     '现金账中的付款凭证号（如有）',
   ],
-  ['marketing.linkTitle', 'Tạo link có UTM', 'Build a tracked link', '生成追踪链接'],
+  [
+    'marketing.linkTitle',
+    'Tạo link có UTM',
+    'Build a tracked link',
+    '生成追踪链接',
+  ],
   ['marketing.linkPage', 'Trang đích', 'Landing page', '落地页'],
   ['marketing.choose', 'Chọn chiến dịch', 'Choose a campaign', '选择活动'],
   ['marketing.copy', 'Sao chép', 'Copy', '复制'],
