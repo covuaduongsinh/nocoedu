@@ -101,9 +101,10 @@ test('the generic MCP tools never reach the sensitive NocoEdu tables, even for a
       { collection: 'eduNhanXetThang', id: 1, values: { noiDung: 'x' } },
     ],
   ] as const)
-    expect((await tool(admin, name, args)).code, name).toBe(
-      'COLLECTION_BLOCKED',
-    );
+    expect({ name, code: (await tool(admin, name, args)).code }).toEqual({
+      name,
+      code: 'COLLECTION_BLOCKED',
+    });
   expect(
     (
       await tool(admin, 'nb_call_api', {
