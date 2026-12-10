@@ -206,7 +206,7 @@ export default function HomNayCuaToiPage(): ReactElement {
         to='/diem-danh'
         className={buttonVariants({
           variant: 'outline',
-          className: 'min-h-11 w-full',
+          className: 'min-h-[44px] w-full',
         })}
       >
         {t('edu.homNayCuaToi.fullPage')}

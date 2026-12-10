@@ -337,12 +337,16 @@ function RegisterForm({
 
       {canRecord ? (
         <div className='grid grid-cols-2 gap-2'>
-          <Button variant='outline' className='min-h-11' onClick={allPresent}>
+          <Button
+            variant='outline'
+            className='min-h-[44px]'
+            onClick={allPresent}
+          >
             {t('edu.diemDanh.take.allPresent')}
           </Button>
           <Button
             variant='outline'
-            className='min-h-11'
+            className='min-h-[44px]'
             onClick={() => void quickDraft()}
           >
             {t('edu.homNayCuaToi.quickDraft')}
@@ -439,7 +443,7 @@ function RegisterForm({
                   })}
             </p>
             <Button
-              className='min-h-12 px-8 text-base font-semibold'
+              className='min-h-[48px] px-8 text-base font-semibold'
               disabled={state === 'busy'}
               onClick={() => void save()}
             >
@@ -507,7 +511,7 @@ function StudentCard(props: {
               variant={chosen ? 'default' : 'outline'}
               aria-pressed={chosen}
               disabled={props.disabled}
-              className='h-auto min-h-11 min-w-0 px-1 text-xs leading-tight whitespace-normal'
+              className='h-auto min-h-[44px] min-w-0 px-1 text-xs leading-tight whitespace-normal'
               onClick={() => props.onMark({ trangThai: status })}
             >
               {t(`edu.diemDanh.s.${status}`)}
@@ -517,7 +521,7 @@ function StudentCard(props: {
       </div>
 
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <label className='flex min-h-11 items-center gap-2 text-sm'>
+        <label className='flex min-h-[44px] items-center gap-2 text-sm'>
           <Switch
             checked={props.mark.daLamBtvn}
             disabled={props.disabled}
@@ -533,7 +537,7 @@ function StudentCard(props: {
             value={props.score}
             disabled={props.disabled}
             onChange={(event) => props.onScore(event.target.value)}
-            className='h-11 w-16 rounded-md border border-input bg-background px-2 text-base'
+            className='h-[44px] w-16 rounded-md border border-input bg-background px-2 text-base'
           >
             <option value=''>-</option>
             {Array.from({ length: 11 }, (_, score) => (
@@ -557,7 +561,7 @@ function StudentCard(props: {
       <Button
         variant='ghost'
         aria-expanded={open}
-        className='h-auto min-h-11 justify-start px-1 text-left whitespace-normal'
+        className='h-auto min-h-[44px] justify-start px-1 text-left whitespace-normal'
         onClick={() => setOpen((value) => !value)}
       >
         {props.comment || t('edu.homNayCuaToi.addComment')}
@@ -653,7 +657,7 @@ function SkillList(props: {
         {t('edu.kt.session.title')}
       </legend>
       {skills.map((skill) => (
-        <label key={skill.id} className='flex min-h-11 items-center gap-3'>
+        <label key={skill.id} className='flex min-h-[44px] items-center gap-3'>
           <Checkbox
             checked={chosen.has(skill.id)}
             disabled={props.disabled}
