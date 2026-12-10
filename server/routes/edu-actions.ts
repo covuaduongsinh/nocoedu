@@ -19,7 +19,7 @@ import {
   statusWithClass,
 } from '../../shared/edu-hoc-vien-status.js';
 import { STUDENT_CELL_FIELDS } from '../../shared/edu-table-plus.js';
-import { activeParentWithPhone } from '../edu/gop-trung.js';
+import { reusableParent } from '../edu/gop-trung-db.js';
 import { LEVEL_KEYS, levelOrder } from '../edu/levels.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
@@ -592,11 +592,12 @@ export default [
           // One parent, several children: the same phone number reuses the existing parent record, but only one
           // the caller may already see. A parent of another branch is never reused (that would link the caller to
           // it and expose its details); a separate record is created instead and an administrator merges them. A merged
-          // parent (D2-05) is never reused: the one it was merged into stands for the family.
-          const existing = await connection
-            .repository('eduPhuHuynh')
-            .withPolicy(policyOf(c, 'eduPhuHuynh'))
-            .findOne({ filter: activeParentWithPhone(phone) });
+          // parent (D2-05) is never linked: the parent it was merged into is reused instead.
+          const existing = await reusableParent(
+            connection,
+            policyOf(c, 'eduPhuHuynh'),
+            phone,
+          );
           let id: number;
           let ma: string;
           if (existing) {

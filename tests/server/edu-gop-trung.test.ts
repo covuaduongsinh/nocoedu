@@ -1,5 +1,5 @@
 import { buildFilter } from '@nocobase/repository-input';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   chainMembers,
@@ -14,6 +14,7 @@ import {
 import {
   adminSession,
   idByMa,
+  jsonHeaders,
   post,
   seedSchool,
   test,
@@ -126,6 +127,11 @@ const dataOf = async (response: Response): Promise<any> =>
 const reasonOf = async (response: Response): Promise<string | undefined> =>
   ((await response.json()) as { error?: { reason?: string } }).error?.reason;
 
+// Merging is off by default; a test that turns it on never leaks the switch into the next one.
+afterEach(() => {
+  delete process.env.EDU_PARENT_MERGE;
+});
+
 async function insertParent(q: any, ma: string, phone: string) {
   await q
     .insertInto('eduPhuHuynh')
@@ -225,6 +231,24 @@ test('the administrator merges two parents: links, care log, complaints and cont
     })
     .execute();
 
+  // Off by default (EDU_PARENT_MERGE): the list and the preview work, merging and "not duplicate" are refused.
+  delete process.env.EDU_PARENT_MERGE;
+  expect(
+    (await dataOf(await post(admin, '/gopTrung/danhSach', {}))).batGop,
+  ).toBe(false);
+  for (const path of ['/gopTrung/gop', '/gopTrung/khongTrung']) {
+    const off = await post(admin, path, {
+      giuId,
+      boId,
+      phienBan: 'x',
+      xacNhanMa: 'PH-BO',
+    });
+    expect(off.status).toBe(400);
+    expect(await reasonOf(off)).toBe('EDU_MERGE_DISABLED');
+  }
+  expect(await q.selectFrom('eduGopTrung').select('id').execute()).toEqual([]);
+  process.env.EDU_PARENT_MERGE = '1';
+
   // Only the administrator: the branch manager and the accountant are refused.
   for (const session of [manager.session, accountant.session]) {
     expect((await post(session, '/gopTrung/danhSach', {})).status).toBe(403);
@@ -234,6 +258,7 @@ test('the administrator merges two parents: links, care log, complaints and cont
   }
 
   const list = await dataOf(await post(admin, '/gopTrung/danhSach', {}));
+  expect(list.batGop).toBe(true);
   expect(list.nhom.map((g: any) => g.phuHuynh.map((p: any) => p.ma))).toEqual([
     ['PH-GIU', 'PH-BO'],
   ]);
@@ -286,20 +311,51 @@ test('the administrator merges two parents: links, care log, complaints and cont
     ).status,
   ).toBe(403);
 
-  const merged = await post(admin, '/gopTrung/gop', {
+  const mergeBody = JSON.stringify({
     giuId,
     boId,
     phienBan: second.phienBan,
     xacNhanMa: 'ph-bo',
   });
+  // A merge is a business write: it needs an Idempotency-Key.
+  const { 'idempotency-key': _, ...noKey } = jsonHeaders();
+  const keyless = await admin.fetch('/gopTrung/gop', {
+    method: 'POST',
+    headers: noKey,
+    body: mergeBody,
+  });
+  expect(keyless.status).toBe(400);
+  expect(await reasonOf(keyless)).toBe('EDU_IDEMPOTENCY_KEY_REQUIRED');
+  // A backup taken before the merge, restored after it, must not bring back the link the merge removed.
+  const backup = (await (
+    await post(admin, '/heThong/backup/exportJson', {})
+  ).json()) as { data: { phienBan: string; duLieu: Record<string, unknown> } };
+
+  const headers = jsonHeaders();
+  const send = () =>
+    admin.fetch('/gopTrung/gop', { method: 'POST', headers, body: mergeBody });
+  const merged = await send();
   expect(merged.status).toBe(200);
-  expect(await dataOf(merged)).toMatchObject({
+  const answer = await dataOf(merged);
+  expect(answer).toMatchObject({
     giuId,
     boId,
     lienKetChuyen: 1,
     lienKetBoTrung: 1,
     tuongTac: 2,
   });
+  // The same key again replays the answer; nothing is merged twice.
+  const replay = await send();
+  expect(replay.status).toBe(200);
+  expect(replay.headers.get('idempotency-replayed')).toBe('true');
+  expect(await dataOf(replay)).toEqual(answer);
+
+  const restored = await post(admin, '/heThong/backup/importJson', {
+    xacNhan: 'XAC_NHAN_KHOI_PHUC',
+    phienBan: backup.data.phienBan,
+    data: backup.data.duLieu,
+  });
+  expect(restored.status).toBe(200);
 
   const links = await q
     .selectFrom('eduHocVienPhuHuynh')
@@ -445,6 +501,7 @@ test('two families are marked once; a merge that fails half way changes nothing'
   const b = await idByMa(connection, 'eduPhuHuynh', 'PH-B');
   const c = await idByMa(connection, 'eduPhuHuynh', 'PH-C');
   const d = await idByMa(connection, 'eduPhuHuynh', 'PH-D');
+  process.env.EDU_PARENT_MERGE = 'true';
 
   const marked = await dataOf(
     await post(admin, '/gopTrung/khongTrung', { giuId: b, boId: a }),
@@ -508,4 +565,76 @@ test('two families are marked once; a merge that fails half way changes nothing'
     .where('id', '=', d)
     .executeTakeFirstOrThrow();
   expect(row.gopVaoId).toBeNull();
+});
+
+test('a phone only a merged parent has stands for the parent kept; nothing new is written on a merged parent', async ({
+  testApp,
+  connection,
+}) => {
+  const admin = await adminSession(testApp);
+  const ids = await seedSchool(connection, {
+    hlvA: 'none',
+    hlvB: 'none',
+    managerA: 'none',
+  });
+  const q = connection.query;
+  // One family under two different numbers, merged by hand (the list proposes only shared numbers).
+  await insertParent(q, 'PH-X', '0900000401');
+  await insertParent(q, 'PH-Y', '0900000402');
+  const x = await idByMa(connection, 'eduPhuHuynh', 'PH-X');
+  const y = await idByMa(connection, 'eduPhuHuynh', 'PH-Y');
+  await q
+    .insertInto('eduHocVienPhuHuynh')
+    .values({
+      hocVienId: ids.hocVienA,
+      phuHuynhId: y,
+      quanHe: 'me',
+      lienHeChinh: true,
+    })
+    .execute();
+  process.env.EDU_PARENT_MERGE = '1';
+  const preview = await dataOf(
+    await post(admin, '/gopTrung/xemTruoc', { giuId: x, boId: y }),
+  );
+  expect(
+    (
+      await post(admin, '/gopTrung/gop', {
+        giuId: x,
+        boId: y,
+        phienBan: preview.phienBan,
+        xacNhanMa: 'PH-Y',
+      })
+    ).status,
+  ).toBe(200);
+
+  // The number of the merged parent finds the parent kept.
+  const reused = await post(admin, '/phuHuynh/taoMoi', {
+    hocVienId: ids.hocVienB,
+    hoTen: 'Phụ huynh Mẫu',
+    soDienThoai: '0900000402',
+    quanHe: 'me',
+  });
+  expect(reused.status).toBe(201);
+  expect((await dataOf(reused)).id).toBe(x);
+
+  // A care log or a complaint on the merged parent is refused.
+  const talk = await post(admin, '/tuongTac/ghi', {
+    phuHuynhId: y,
+    kenh: 'goi',
+    ketQua: 'lien_lac_duoc',
+  });
+  expect(talk.status).toBe(400);
+  expect(await reasonOf(talk)).toBe('EDU_PARENT_IS_MERGED');
+  const complaint = await post(admin, '/phanAnh/tao', {
+    coSoId: ids.coSoA,
+    phuHuynhId: y,
+    kenh: 'goi',
+    noiDung: 'Phản ánh mẫu.',
+  });
+  expect(complaint.status).toBe(400);
+  expect(await reasonOf(complaint)).toBe('EDU_PARENT_IS_MERGED');
+  expect(
+    (await q.selectFrom('eduTuongTac').select('id').execute()).length +
+      (await q.selectFrom('eduPhanAnh').select('id').execute()).length,
+  ).toBe(0);
 });

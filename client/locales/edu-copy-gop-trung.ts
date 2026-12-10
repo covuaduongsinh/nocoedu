@@ -191,6 +191,30 @@ export const EDU_GOP_TRUNG_ROWS: readonly Row[] = [
     '输入的代码与被合并家长的代码不一致。',
   ],
   [
+    'gopTrung.disabled',
+    'Chức năng gộp đang tắt: chỉ bật (EDU_PARENT_MERGE=1) sau lượt nhập Lark cuối cùng. Vẫn xem được danh sách nghi trùng.',
+    'Merging is turned off: it is turned on (EDU_PARENT_MERGE=1) only after the last Lark import. The list of likely duplicates can still be read.',
+    '合并功能已关闭：仅在最后一次 Lark 导入之后开启（EDU_PARENT_MERGE=1）。仍可查看疑似重复列表。',
+  ],
+  [
+    'errors.EDU_MERGE_DISABLED',
+    'Chức năng gộp phụ huynh đang tắt cho tới sau lượt nhập Lark cuối cùng.',
+    'Merging parents is turned off until after the last Lark import.',
+    '家长合并功能在最后一次 Lark 导入之前处于关闭状态。',
+  ],
+  [
+    'errors.EDU_PARENT_IS_MERGED',
+    'Phụ huynh này đã được gộp vào hồ sơ khác. Hãy dùng hồ sơ được giữ.',
+    'This parent was merged into another record. Use the record kept.',
+    '该家长已被合并到另一条记录。请使用保留的记录。',
+  ],
+  [
+    'errors.EDU_IDEMPOTENCY_KEY_REQUIRED',
+    'Thiếu khóa chống gửi trùng. Hãy tải lại trang rồi thử lại.',
+    'The request has no Idempotency-Key. Reload the page and try again.',
+    '请求缺少幂等键。请刷新页面后重试。',
+  ],
+  [
     'errors.EDU_PARENT_MERGED',
     'Phụ huynh này thuộc một lần gộp nên được giữ lại, không xóa được.',
     'This parent is part of a merge and is kept: it cannot be deleted.',

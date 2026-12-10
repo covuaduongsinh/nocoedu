@@ -19,6 +19,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { toCsv } from '../edu/csv.js';
+import { mergedParents } from '../edu/gop-trung-db.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
 import { asBoolean, todayVn } from '../edu/so-du.js';
@@ -568,7 +569,22 @@ export default [
               existing.add(Number(found.id));
             }
           }
-          toWrite[table] = rows.filter((row) => !existing.has(Number(row.id)));
+          // A link a merge removed (D2-05) would come back on the merged parent: a link to a parent merged here, or
+          // merged in the snapshot, is skipped like a row that is already there.
+          const mergedHere =
+            table === 'eduHocVienPhuHuynh'
+              ? new Set([
+                  ...(await mergedParents({ query: q })).keys(),
+                  ...(input.data.eduPhuHuynh ?? [])
+                    .filter((row) => row.gopVaoId != null)
+                    .map((row) => Number(row.id)),
+                ])
+              : undefined;
+          toWrite[table] = rows.filter(
+            (row) =>
+              !existing.has(Number(row.id)) &&
+              !mergedHere?.has(Number(row.phuHuynhId)),
+          );
           plan[table] = {
             moi: toWrite[table].length,
             trung: rows.length - toWrite[table].length,

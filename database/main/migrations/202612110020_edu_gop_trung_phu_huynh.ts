@@ -8,9 +8,13 @@ import { defineMigration, type MigrationDefinition } from '@nocobase/db';
  * restore fail on PostgreSQL (a table is inserted in one go and a key cannot be deferred).
  *
  * `eduGopTrung` is the ledger of the decisions of the administrator: a merge (`loai = gop`) or "these two are not the
- * same family" (`loai = khong_trung`, so the pair is not proposed again). `anhChup` keeps what both parents and their
- * references looked like before (it holds phone numbers: read only by the administrator, blocked from MCP). `khoa` is
- * unique: `gop:<merged id>` (a parent is merged once) or `khong_trung:<smaller id>:<larger id>`. No foreign key.
+ * same family" (`loai = khong_trung`, so the pair is not proposed again). `anhChup` keeps the ids and codes of both
+ * parents and the ids of the rows that moved (no name or phone; read only by the administrator, blocked from MCP).
+ * `khoa` is unique: `gop:<merged id>` (a parent is merged once) or `khong_trung:<smaller id>:<larger id>`. No foreign
+ * key.
+ *
+ * `down` drops the ledger and the two columns: the record of every merge is lost and the tombstones become ordinary
+ * parents again (the rows already moved stay on the parent kept). Take a backup before rolling it back.
  */
 const migration: MigrationDefinition = defineMigration({
   name: '202612110020_edu_gop_trung_phu_huynh',

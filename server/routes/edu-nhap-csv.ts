@@ -16,6 +16,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { anyOf } from '../edu/filters.js';
+import { keptParentId, mergedParents } from '../edu/gop-trung-db.js';
 import { IMPORT_COLUMNS } from '../edu/import-csv.js';
 import {
   MAX_IMPORT_CHARS,
@@ -158,7 +159,7 @@ export default [
               .selectFrom('eduPhuHuynh')
               .select(['id', 'soDienThoai'])
               .where('soDienThoai', 'in', phones.slice(i, i + 100))
-              // A merged parent (D2-05) is never reused: the one it was merged into holds the family.
+              // A merged parent (D2-05) is never linked: the one it was merged into holds the family (below).
               .where('gopVaoId', 'is', null)
               .orderBy('id')
               .execute();
@@ -179,6 +180,35 @@ export default [
                 out.set(phone, Number(row.id));
               }
             }
+          }
+          // A number only a merged parent has stands for the parent kept at the end of its chain, when the caller sees it.
+          const missing = phones.filter((phone) => !out.has(phone));
+          if (missing.length === 0) return out;
+          const merged = await mergedParents({ query });
+          for (let i = 0; i < missing.length; i += 100) {
+            const rows = await query
+              .selectFrom('eduPhuHuynh')
+              .select(['id', 'soDienThoai'])
+              .where('soDienThoai', 'in', missing.slice(i, i + 100))
+              .where('gopVaoId', 'is not', null)
+              .orderBy('id')
+              .execute();
+            const kept = new Map<string, number>();
+            for (const row of rows) {
+              const id = keptParentId(Number(row.id), merged);
+              const phone = asText(row.soDienThoai);
+              if (id !== undefined && !kept.has(phone)) kept.set(phone, id);
+            }
+            if (kept.size === 0) continue;
+            const seen = new Set(
+              await visibleIds(
+                'eduPhuHuynh',
+                parentPolicy,
+                anyOf('id', [...new Set(kept.values())]),
+              ),
+            );
+            for (const [phone, id] of kept)
+              if (seen.has(id)) out.set(phone, id);
           }
           return out;
         },

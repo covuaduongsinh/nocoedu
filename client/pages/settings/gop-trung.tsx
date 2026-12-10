@@ -1,7 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -24,7 +24,7 @@ import {
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 
-import { post, useErrorMessage, useRequest } from '../edu/kit.js';
+import { operationKey, post, useErrorMessage, useRequest } from '../edu/kit.js';
 
 interface Parent {
   readonly id: number;
@@ -44,6 +44,8 @@ interface Decision {
 }
 
 interface Candidates {
+  /** False until the deployment turns merging on (`EDU_PARENT_MERGE`), after the last Lark import. */
+  readonly batGop: boolean;
   readonly tongNhom: number;
   readonly nhom: readonly { readonly phuHuynh: readonly Parent[] }[];
   readonly lichSu: readonly Decision[];
@@ -101,6 +103,11 @@ export default function GopTrungPage(): ReactElement {
           {done}
         </p>
       ) : null}
+      {data && !data.batGop ? (
+        <p role='note' className='rounded-lg border p-3 text-sm'>
+          {t('edu.gopTrung.disabled')}
+        </p>
+      ) : null}
       {data ? (
         <p className='text-sm text-muted-foreground'>
           {data.tongNhom === 0
@@ -112,7 +119,7 @@ export default function GopTrungPage(): ReactElement {
         <GroupCard
           key={group.phuHuynh.map((p) => p.id).join('-')}
           parents={group.phuHuynh}
-          canMerge={canMerge}
+          canMerge={canMerge && data.batGop}
           onDone={finished}
         />
       ))}
@@ -290,16 +297,23 @@ function MergeDialog(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const matches = typed.trim().toUpperCase() === preview.bo.ma.toUpperCase();
+  // One key for this dialog: pressing Merge again after a lost answer repeats the same merge, never a second one.
+  const key = useRef<string>(undefined);
 
   const merge = async (): Promise<void> => {
     setBusy(true);
     setError(undefined);
     try {
-      await post(api, '/gopTrung/gop', {
-        giuId: preview.giu.id,
-        boId: preview.bo.id,
-        phienBan: preview.phienBan,
-        xacNhanMa: typed.trim(),
+      await api.request({
+        path: '/gopTrung/gop',
+        method: 'POST',
+        headers: { 'Idempotency-Key': (key.current ??= operationKey()) },
+        json: {
+          giuId: preview.giu.id,
+          boId: preview.bo.id,
+          phienBan: preview.phienBan,
+          xacNhanMa: typed.trim(),
+        },
       });
       props.onDone(
         t('edu.gopTrung.merged', {

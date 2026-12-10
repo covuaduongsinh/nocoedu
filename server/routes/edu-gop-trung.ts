@@ -9,10 +9,12 @@ import {
   dataResponse,
   defineApiRoutes,
   describeRoute,
+  executeIdempotentMutation,
 } from '@nocobase/app-server/router';
 import {
   databaseManagerToken,
   isUniqueConstraintViolation,
+  type DatabaseConnection,
   type DatabaseManager,
   type RepositoryPolicy,
 } from '@nocobase/db';
@@ -26,6 +28,7 @@ import {
   MERGE_LOCK,
   mergeFingerprint,
   mergeKey,
+  mergeOn,
   notDuplicateKey,
   PARENT_REFERENCES,
   planLinks,
@@ -44,6 +47,7 @@ import {
   needs,
   noteAudit,
   policyOf,
+  requiredPolicy,
   type EduEnv,
 } from './edu-support.js';
 
@@ -53,6 +57,7 @@ import {
  * number; a preview says what a merge would move and returns a fingerprint; the merge runs under `MERGE_LOCK` in one
  * transaction, refuses a fingerprint that no longer matches (409 `EDU_MERGE_STALE`) and a parent merged already (409
  * `EDU_ALREADY_MERGED`). The merged parent is kept as a tombstone (`gopVaoId`); its consents stay as they are.
+ * Merging and "not duplicate" are off until `EDU_PARENT_MERGE` is set (`mergeOn`), after the last Lark import.
  */
 const Id = z.coerce.number().int().positive();
 const Pair = z
@@ -88,6 +93,27 @@ const toParent = (row: Row): ParentRow => ({
   zalo: row.zalo == null || row.zalo === '' ? null : asText(row.zalo),
   gopVaoId: row.gopVaoId == null ? null : Number(row.gopVaoId),
 });
+
+/** Merging stays off until the deployment turns it on, after the last Lark import (`mergeOn`). */
+const refuseWhenOff = (): void => {
+  if (!mergeOn()) {
+    throw eduError(
+      'FAILED_PRECONDITION',
+      'EDU_MERGE_DISABLED',
+      'Merging parents is turned off (EDU_PARENT_MERGE) until the last Lark import.',
+    );
+  }
+};
+
+const idempotencyKey = (header: string | undefined): string => {
+  if (!header)
+    throw eduError(
+      'INVALID_ARGUMENT',
+      'EDU_IDEMPOTENCY_KEY_REQUIRED',
+      'An Idempotency-Key is required.',
+    );
+  return header;
+};
 
 const idAndCode = (parent: ParentRow) => ({ id: parent.id, ma: parent.ma });
 
@@ -288,6 +314,7 @@ export default [
         const codeOf = (id: unknown) => byId.get(Number(id))?.ma ?? null;
         return c.json({
           data: {
+            batGop: mergeOn(),
             tongNhom: groups.length,
             nhom: shown.map((group) => ({
               phuHuynh: group.map((id) =>
@@ -383,22 +410,75 @@ export default [
         ),
       ),
       async (c) => {
-        const { giuId, boId, phienBan, xacNhanMa } = c.req.valid('json');
+        refuseWhenOff();
+        const input = c.req.valid('json');
+        const { giuId, boId, phienBan, xacNhanMa } = input;
+        const key = idempotencyKey(c.req.header('idempotency-key'));
         const userId = currentUserId(c);
         await checkVisible(c, [giuId, boId]);
-        const merge = () =>
-          database.transaction(async (connection) => {
-            const { state, links } = await readState(connection, giuId, boId);
-            refuseMerged(state);
-            if (xacNhanMa.toUpperCase() !== state.bo.ma.toUpperCase()) {
-              throw eduError(
-                'INVALID_ARGUMENT',
-                'EDU_MERGE_CONFIRM',
-                'Type the code of the parent that is merged to confirm.',
-                'xacNhanMa',
-              );
-            }
-            if (mergeFingerprint(state) !== phienBan) {
+        const merge = async (connection: DatabaseConnection) => {
+          const { state, links } = await readState(connection, giuId, boId);
+          refuseMerged(state);
+          if (xacNhanMa.toUpperCase() !== state.bo.ma.toUpperCase()) {
+            throw eduError(
+              'INVALID_ARGUMENT',
+              'EDU_MERGE_CONFIRM',
+              'Type the code of the parent that is merged to confirm.',
+              'xacNhanMa',
+            );
+          }
+          if (mergeFingerprint(state) !== phienBan) {
+            throw eduError(
+              'ALREADY_EXISTS',
+              'EDU_MERGE_STALE',
+              'The parents changed after the preview. Preview again.',
+              'phienBan',
+            );
+          }
+          const q = connection.query;
+          const plan = planLinks(links.giu, links.bo);
+          const droppedLinks = plan.drop.length
+            ? await q
+                .selectFrom('eduHocVienPhuHuynh')
+                .select(['id', 'hocVienId', 'quanHe', 'lienHeChinh'])
+                .where('id', 'in', plan.drop)
+                .execute()
+            : [];
+          if (plan.drop.length)
+            await q
+              .deleteFrom('eduHocVienPhuHuynh')
+              .where('id', 'in', plan.drop)
+              .execute();
+          if (plan.makeMain.length)
+            await q
+              .updateTable('eduHocVienPhuHuynh')
+              .set({ lienHeChinh: true })
+              .where('id', 'in', plan.makeMain)
+              .execute();
+          if (plan.move.length)
+            await q
+              .updateTable('eduHocVienPhuHuynh')
+              .set({ phuHuynhId: giuId })
+              .where('id', 'in', plan.move)
+              .execute();
+          for (const { table, column, strategy } of PARENT_REFERENCES) {
+            if (strategy !== 'chuyen') continue;
+            await q
+              .updateTable(table)
+              .set({ [column]: giuId })
+              .where(column, '=', boId)
+              .execute();
+          }
+          // Nothing may still name the parent that goes, except its consents (evidence): a row written between the
+          // read above and these updates would otherwise stay on the tombstone.
+          for (const { table, column, strategy } of PARENT_REFERENCES) {
+            if (strategy === 'giu_nguyen') continue;
+            const left = await q
+              .selectFrom(table)
+              .select('id')
+              .where(column, '=', boId)
+              .executeTakeFirst();
+            if (left) {
               throw eduError(
                 'ALREADY_EXISTS',
                 'EDU_MERGE_STALE',
@@ -406,91 +486,73 @@ export default [
                 'phienBan',
               );
             }
-            const q = connection.query;
-            const plan = planLinks(links.giu, links.bo);
-            const droppedLinks = plan.drop.length
-              ? await q
-                  .selectFrom('eduHocVienPhuHuynh')
-                  .select(['id', 'hocVienId', 'quanHe', 'lienHeChinh'])
-                  .where('id', 'in', plan.drop)
-                  .execute()
-              : [];
-            if (plan.drop.length)
-              await q
-                .deleteFrom('eduHocVienPhuHuynh')
-                .where('id', 'in', plan.drop)
-                .execute();
-            if (plan.makeMain.length)
-              await q
-                .updateTable('eduHocVienPhuHuynh')
-                .set({ lienHeChinh: true })
-                .where('id', 'in', plan.makeMain)
-                .execute();
-            if (plan.move.length)
-              await q
-                .updateTable('eduHocVienPhuHuynh')
-                .set({ phuHuynhId: giuId })
-                .where('id', 'in', plan.move)
-                .execute();
-            for (const { table, column, strategy } of PARENT_REFERENCES) {
-              if (strategy !== 'chuyen') continue;
-              await q
-                .updateTable(table)
-                .set({ [column]: giuId })
-                .where(column, '=', boId)
-                .execute();
-            }
-            const now = new Date();
-            const marked = await q
-              .updateTable('eduPhuHuynh')
-              .set({ gopVaoId: giuId, gopLuc: now })
-              .where('id', '=', boId)
-              .where('gopVaoId', 'is', null)
-              .execute();
-            if (marked.updatedCount !== 1) {
-              throw eduError(
-                'ALREADY_EXISTS',
-                'EDU_ALREADY_MERGED',
-                'This parent was merged already.',
-                'boId',
-              );
-            }
-            // Last: which rows moved, with the links removed in full so the merge can be read back. Ids and codes only:
-            // the name and phone stay on the tombstone, never copied here.
-            await q
-              .insertInto('eduGopTrung')
-              .values({
-                loai: 'gop',
-                phuHuynhGiuId: giuId,
-                phuHuynhBoId: boId,
-                khoa: mergeKey(boId),
-                anhChup: JSON.stringify({
-                  giu: idAndCode(state.giu),
-                  bo: idAndCode(state.bo),
-                  lienKet: {
-                    chuyen: plan.move,
-                    lamChinh: plan.makeMain,
-                    boTrung: droppedLinks.map((row) => ({
-                      id: Number(row.id),
-                      hocVienId: Number(row.hocVienId),
-                      quanHe: asText(row.quanHe),
-                      lienHeChinh: isTrue(row.lienHeChinh),
-                    })),
-                  },
-                  dongY: state.rows.eduDongY.bo,
-                  tuongTac: state.rows.eduTuongTac.bo,
-                  phanAnh: state.rows.eduPhanAnh.bo,
-                  lienHe: state.rows.eduLienHe.bo,
-                }),
-                nguoiThucHienId: userId,
-                createdAt: now,
-              })
-              .execute();
-            return { giuId, boId, ...summary(state, links) };
-          });
+          }
+          const now = new Date();
+          const marked = await q
+            .updateTable('eduPhuHuynh')
+            .set({ gopVaoId: giuId, gopLuc: now })
+            .where('id', '=', boId)
+            .where('gopVaoId', 'is', null)
+            .execute();
+          if (marked.updatedCount !== 1) {
+            throw eduError(
+              'ALREADY_EXISTS',
+              'EDU_ALREADY_MERGED',
+              'This parent was merged already.',
+              'boId',
+            );
+          }
+          // Last: which rows moved, with the links removed in full so the merge can be read back. Ids and codes only:
+          // the name and phone stay on the tombstone, never copied here.
+          await q
+            .insertInto('eduGopTrung')
+            .values({
+              loai: 'gop',
+              phuHuynhGiuId: giuId,
+              phuHuynhBoId: boId,
+              khoa: mergeKey(boId),
+              anhChup: JSON.stringify({
+                giu: idAndCode(state.giu),
+                bo: idAndCode(state.bo),
+                lienKet: {
+                  chuyen: plan.move,
+                  lamChinh: plan.makeMain,
+                  boTrung: droppedLinks.map((row) => ({
+                    id: Number(row.id),
+                    hocVienId: Number(row.hocVienId),
+                    quanHe: asText(row.quanHe),
+                    lienHeChinh: isTrue(row.lienHeChinh),
+                  })),
+                },
+                dongY: state.rows.eduDongY.bo,
+                tuongTac: state.rows.eduTuongTac.bo,
+                phanAnh: state.rows.eduPhanAnh.bo,
+                lienHe: state.rows.eduLienHe.bo,
+              }),
+              nguoiThucHienId: userId,
+              createdAt: now,
+            })
+            .execute();
+          return { giuId, boId, ...summary(state, links) };
+        };
         let result: Awaited<ReturnType<typeof merge>>;
+        let replayed: boolean;
         try {
-          result = await locked(merge);
+          ({ data: result, replayed } = await locked(() =>
+            executeIdempotentMutation({
+              connection: database.connection(),
+              key,
+              principal: userId,
+              operation: 'gopTrung/gop',
+              input,
+              authorize: async () => {
+                await requiredPolicy(c, 'edu.gopTrung', 'merge', 'eduGopTrung');
+              },
+              // The answer of a merge is counts and the two ids, both already checked visible above.
+              authorizeReplay: () => undefined,
+              execute: merge,
+            }),
+          ));
         } catch (error) {
           // The ledger row (`gop:<id>`) is unique: a second merge of the same parent rolled back entirely.
           if (!isUniqueConstraintViolation(error)) throw error;
@@ -502,6 +564,7 @@ export default [
           );
         }
         noteAudit(c, 'eduPhuHuynh', boId);
+        c.header('Idempotency-Replayed', String(replayed));
         return c.json({ data: result });
       },
     );
@@ -520,6 +583,7 @@ export default [
       needs('edu.gopTrung', 'merge'),
       apiValidator('json', Pair),
       async (c) => {
+        refuseWhenOff();
         const { giuId, boId } = c.req.valid('json');
         const userId = currentUserId(c);
         await checkVisible(c, [giuId, boId]);

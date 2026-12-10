@@ -8,6 +8,16 @@ import { buildFilter } from '@nocobase/repository-input';
  * fingerprint that tells whether anything changed between the preview and the merge.
  */
 
+/**
+ * **Off by default**: merging and "not duplicate" answer `EDU_MERGE_DISABLED` until the deployment sets
+ * `EDU_PARENT_MERGE` to `1` or `true`. The Lark import (`server/edu/lark/ghi.ts`) does not know merged parents yet and
+ * could link students to one again, so the switch is turned on only after the last Lark import.
+ */
+export const mergeOn = (): boolean =>
+  ['1', 'true'].includes(
+    (process.env.EDU_PARENT_MERGE ?? '').trim().toLowerCase(),
+  );
+
 /** The lock every merge and every "not duplicate" decision runs under. */
 export const MERGE_LOCK = 'edu:gop-trung';
 
