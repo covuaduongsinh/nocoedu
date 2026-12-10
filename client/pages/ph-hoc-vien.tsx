@@ -6,6 +6,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { Button } from '#components/ui/button';
 
 import type { ParentChildPage } from '../../shared/edu-cong-phu-huynh.js';
+import { ParentConsents } from './edu/cong-phu-huynh/consent-block.js';
 import {
   PORTAL_MESSAGE_KEYS,
   portalRefusal,
@@ -222,7 +223,7 @@ function Schedule({ data }: { readonly data: ParentChildPage }): ReactElement {
 
 /**
  * `/ph/hoc-vien/:id`: one child in the parent portal (D4-03b): sessions, recent attendance, published comments and the
- * coming lessons. No money (decision 26). The session cookie of `/ph` is the only key; the server checks the child
+ * coming lessons, and the consents the parent gives (D4-07). No money (decision 26). The session cookie of `/ph` is the only key; the server checks the child
  * belongs to this family at every request. Nothing is kept in browser storage.
  */
 export default function ParentChildPortalPage(): ReactElement {
@@ -285,6 +286,11 @@ export default function ParentChildPortalPage(): ReactElement {
             <Schedule data={loaded.data} />
             <Recent data={loaded.data} />
             <Comments data={loaded.data} />
+            {/* Keyed by the child, so nothing ticked for one child is carried to another. */}
+            <ParentConsents
+              key={loaded.data.con.id}
+              hocVienId={loaded.data.con.id}
+            />
           </>
         ) : loaded.state === 'loading' ? (
           <p role='status' className='text-muted-foreground'>

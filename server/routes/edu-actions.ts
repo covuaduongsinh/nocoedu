@@ -15,6 +15,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { CONSENT_PURPOSES } from '../../shared/edu-dong-y.js';
 import {
   HOC_VIEN_STATUSES,
   statusWithClass,
@@ -41,6 +42,7 @@ import {
   endAccessOnNewChild,
   withPortalLock,
 } from '../edu/cong-phu-huynh.js';
+import { PHIEN_BAN_DONG_Y } from '../edu/dieu-khoan.js';
 import {
   changeStudentStatus,
   StatusReasonFields,
@@ -103,7 +105,7 @@ const LenCapInput = z.object({
 const DongYInput = z.object({
   hocVienId: Id,
   phuHuynhId: Id,
-  mucDich: z.enum(['hoc_tap', 'anh_video', 'xep_hang_cong_khai']),
+  mucDich: z.enum(CONSENT_PURPOSES),
   dongY: z.boolean(),
   treDongY: z.boolean().default(false),
   phienBanDieuKhoan: Text(32),
@@ -754,6 +756,15 @@ export default [
         const input = c.req.valid('json');
         const userId = currentUserId(c);
         const policy = policyOf(c, 'eduDongY');
+        // The same wording as the parent portal (`server/edu/dieu-khoan.ts`): a consent names what was agreed to.
+        if (input.phienBanDieuKhoan !== PHIEN_BAN_DONG_Y) {
+          throw eduError(
+            'INVALID_ARGUMENT',
+            'EDU_CONSENT_TERMS_VERSION',
+            `The current version of the terms is ${PHIEN_BAN_DONG_Y}.`,
+            'phienBanDieuKhoan',
+          );
+        }
         const result = await database.transaction(async (connection) => {
           const link = await connection.query
             .selectFrom('eduHocVienPhuHuynh')

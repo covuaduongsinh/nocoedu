@@ -18,6 +18,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { PHIEN_BAN_DIEU_KHOAN } from '../../shared/edu-tiep-nhan.js';
+import { studentsWithConsent } from '../edu/dong-y.js';
 import { createRateLimiter, envInt } from '../edu/gioi-han.js';
 import { asText, normalizePhone } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
@@ -96,17 +97,11 @@ export default [
       const studentIds = rows.flatMap((row) =>
         row.hocVienId == null ? [] : [Number(row.hocVienId)],
       );
-      const agreed = studentIds.length
-        ? await query
-            .selectFrom('eduDongY')
-            .select('hocVienId')
-            .where('hocVienId', 'in', studentIds)
-            .where('mucDich', '=', 'xep_hang_cong_khai')
-            .where('dongY', '=', true)
-            .where('rutLaiLuc', 'is', null)
-            .execute()
-        : [];
-      const allowed = new Set(agreed.map((row) => Number(row.hocVienId)));
+      const allowed = await studentsWithConsent(
+        query,
+        'xep_hang_cong_khai',
+        studentIds,
+      );
       const students = allowed.size
         ? await query
             .selectFrom('eduHocVien')

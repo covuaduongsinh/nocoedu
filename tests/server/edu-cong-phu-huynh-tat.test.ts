@@ -33,6 +33,9 @@ test('with the switch off, the parent and the staff paths do not exist', async (
     ['/congPhuHuynh/moLink', { token: 'A'.repeat(43) }],
     ['/congPhuHuynh/tongQuan', {}],
     ['/congPhuHuynh/hocVien', { hocVienId: 1 }],
+    ['/congPhuHuynh/dongY', { hocVienId: 1 }],
+    ['/congPhuHuynh/dongY/ghiNhan', { hocVienId: 1 }],
+    ['/congPhuHuynh/dongY/rutLai', { hocVienId: 1 }],
     ['/congPhuHuynh/dangXuat', {}],
     ['/congPhuHuynhKhongCo', {}],
   ] as const) {

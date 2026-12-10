@@ -147,5 +147,6 @@ jobs:
           tests/server/edu-cong-phu-huynh.test.ts
           tests/server/edu-cong-phu-huynh-tat.test.ts
           tests/server/edu-cong-phu-huynh-hoc-vien.test.ts
+          tests/server/edu-dong-y-cong.test.ts
           tests/server/edu-buoi-hom-nay.test.ts
           tests/server/edu-ho-so-dich-vu.test.ts

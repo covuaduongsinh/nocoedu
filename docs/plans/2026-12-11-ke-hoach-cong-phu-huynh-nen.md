@@ -68,3 +68,19 @@ Còn lại để xong D4-03b: 3–5 phụ huynh thử thật xác nhận đọc 
 ## Xong khi
 
 Bộ test cách ly xanh trên SQLite và Postgres. Tiêu chí "quản lý cơ sở tạo và gửi link không quá 3 chạm" thuộc D4-01b.
+
+## D4-07: đồng ý trực tuyến trong cổng
+
+Làm theo mục "D4-07" của kế hoạch hợp nhất. Không thêm bảng hay cột: dùng `eduDongY`.
+
+| Việc                    | Chọn                                                                                                    | Lý do                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Mục đích hỏi            | Ba mục đang có: quản lý việc học, ảnh và video, tên trong danh sách công khai                           | Không có `cong_khai_ten` (quyết định 28)                    |
+| Phiên bản điều khoản    | `dong-y-2026-12` trong `server/edu/dieu-khoan.ts`; chỉ bản tiếng Việt có giá trị pháp lý                | Mỗi dòng đồng ý ghi đúng văn bản đã đọc                     |
+| Nhân viên ghi nhận      | `/dongY/ghiNhan` chỉ nhận phiên bản hiện hành                                                           | Cùng một tệp điều khoản. Chưa có màn hình nào gọi route này |
+| Con từ 7 tuổi           | Chỉ khi trả lời "đồng ý" trên cổng; chỉ biết năm sinh thì hỏi từ năm con tròn 7; không biết thì vẫn hỏi | Hỏi thừa không hại, hỏi thiếu thì sai                       |
+| Đồng ý còn hiệu lực     | Dòng chưa rút mới nhất nói "đồng ý"                                                                     | Một câu "không" nói sau phải thắng câu "có" nói trước       |
+| Rút lại trên cổng       | Rút mọi dòng "đồng ý" của con cho mục đó, ai ghi cũng vậy; không xoá dòng                               | Cha hoặc mẹ đều được rút                                    |
+| Đồng ý cũ, phiên bản cũ | Vẫn còn hiệu lực tới khi rút                                                                            | Phụ huynh đã đồng ý với văn bản đó                          |
+
+**Thầy cần làm trước khi bật cổng:** đọc và duyệt từng câu trong `server/edu/dieu-khoan.ts`, nên nhờ người am hiểu pháp luật bảo vệ dữ liệu cá nhân xem lại (kế hoạch gốc dẫn Nghị định 13/2023; Luật Bảo vệ dữ liệu cá nhân có hiệu lực từ 01/01/2026, cần kiểm văn bản nào đang áp dụng). Sửa nghĩa câu chữ sau khi đã có người trả lời thì phải đổi `PHIEN_BAN_DONG_Y`.

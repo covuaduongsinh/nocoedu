@@ -13,6 +13,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
+import { studentsWithConsent } from '../edu/dong-y.js';
 import { anyOf, byId } from '../edu/filters.js';
 import { resolveChain } from '../edu/gop-trung.js';
 import { asText, shortName } from '../edu/names.js';
@@ -49,18 +50,10 @@ export default [
     router.use('/ext/phuHuynh', auth.required(), authz.middleware());
     router.use('/ext/phuHuynh/maGiu', auth.required(), authz.middleware());
 
-    /** Student ids with a learning consent that was given and not withdrawn. */
-    const consentedStudentIds = async (): Promise<number[]> => {
-      const rows = await database
-        .query()
-        .selectFrom('eduDongY')
-        .select('hocVienId')
-        .where('mucDich', '=', 'hoc_tap')
-        .where('dongY', '=', true)
-        .where('rutLaiLuc', 'is', null)
-        .execute();
-      return [...new Set(rows.map((row) => Number(row.hocVienId)))];
-    };
+    /** Student ids whose learning consent is in force. */
+    const consentedStudentIds = async (): Promise<number[]> => [
+      ...(await studentsWithConsent(database.query(), 'hoc_tap')),
+    ];
 
     router.get(
       '/ext/hocVien',

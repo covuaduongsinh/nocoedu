@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 
+import { PHIEN_BAN_DONG_Y } from '../../server/edu/dieu-khoan.js';
 import {
   adminSession,
   post,
@@ -193,7 +194,7 @@ test('one parent can have several children, and consent is recorded then withdra
     phuHuynhId: parent.id,
     mucDich: 'hoc_tap',
     dongY: true,
-    phienBanDieuKhoan: 'v1',
+    phienBanDieuKhoan: PHIEN_BAN_DONG_Y,
     kenh: 'giay',
   });
   expect(consent.status).toBe(201);
@@ -205,7 +206,7 @@ test('one parent can have several children, and consent is recorded then withdra
     phuHuynhId: parent.id,
     mucDich: 'hoc_tap',
     dongY: true,
-    phienBanDieuKhoan: 'v1',
+    phienBanDieuKhoan: PHIEN_BAN_DONG_Y,
     kenh: 'giay',
   });
   expect(notLinked.status).toBe(400);
