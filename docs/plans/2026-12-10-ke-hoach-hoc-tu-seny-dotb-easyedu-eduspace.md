@@ -69,7 +69,7 @@ Q2 thay quyết định số 20 của kế hoạch cũ. Các quyết định kh�
 #### V-13. Bảo lưu: có việc gọi từng em trước khi mất buổi
 
 - **Mức:** cốt lõi; 1 PR; không đụng tiền, số buổi
-- **Học từ:** Seny ý 20; DotB ý 4; EduSpace ý 3 (bảo lưu có ngày hẹn quay lại)thu nhỏ; QĐ17
+- **Học từ:** Seny ý 20; DotB ý 4; EduSpace ý 3 (bảo lưu có ngày hẹn quay lại); QĐ17
 - **Vấn đề:** Trang chủ đã đếm số em sắp hết bảo lưu trong 14 ngày, nhưng không có việc gọi từng em và không biết ai đã báo phụ huynh. Hàng đợi chăm sóc không đọc em tạm nghỉ. PR #132 mỗi đêm đưa số buổi của em quá hạn về 0, đêm đầu xử lý mọi em đang tồn.
 - **Quy tắc:**
   - Hiện việc gọi khi còn 14 ngày, mở lại khi còn 7 ngày. 'Đã báo' chỉ tính khi kết quả là liên lạc được hoặc từ chối; tin đã nhắn chỉ tính khi phụ huynh trả lời và nhân viên ghi nhận; gọi không nghe, hẹn lại không tính. Phần đọc kết quả liên lạc làm ngay trong mục này, V-10 dùng lại. Còn 3 ngày mà chưa báo thì nhắc Quản trị. Em đã quá hạn mà chưa xử lý hiện thành một danh sách riêng để gọi trước. Có ngày hẹn quay lại tùy chọn, quá hẹn thì hiện việc. Giữ nguyên QĐ17: không tự nới hạn, không đổi số buổi.
@@ -180,7 +180,7 @@ Q2 thay quyết định số 20 của kế hoạch cũ. Các quyết định kh�
 #### V-07. Tự tạo buổi học mỗi đêm, đồng bộ khi đổi lịch hoặc HLV
 
 - **Mức:** cốt lõi; 2 PR; đụng tiền hoặc số buổi
-- **Học từ:** DotB mục 3.3 (tạo lớp sinh lịch)thu nhỏ
+- **Học từ:** DotB mục 3.3 (tạo lớp sinh lịch)
 - **Vấn đề:** Buổi học phải bấm tạo tay từng lớp. Quên bấm thì HLV không có buổi để điểm danh, kéo theo sai công và buổi. Đổi HLV hoặc giờ học thì các buổi đã tạo vẫn giữ thông tin cũ.
 - **Quy tắc:**
   - PR1: mỗi đêm tạo cho 14 ngày tới, chỉ từ 01/01/2027, dùng chung hàm với nút tay. Không tạo lại buổi đã hoãn hoặc hủy. Vẫn tạo cả ngày nghỉ, để quy tắc ngày nghỉ hiện có xử lý. Ghi nguồn tạo.
@@ -210,7 +210,7 @@ Q2 thay quyết định số 20 của kế hoạch cũ. Các quyết định kh�
 #### V-10. Việc chăm sóc chỉ đóng khi liên lạc thật, một bảng quy tắc ẩn và hiện
 
 - **Mức:** cốt lõi; 2 PR; không đụng tiền, số buổi
-- **Học từ:** Seny ý 1 và 3 (ẩn khi đã liên lạc)biệt gọi hụt là thiết kế riêng
+- **Học từ:** Seny ý 1 và 3 (ẩn khi đã liên lạc); phần phân biệt gọi hụt là thiết kế riêng
 - **Vấn đề:** Mọi lần liên lạc chiều đi đều được coi là xong, kể cả gọi không ai nghe. Khách mới gọi hụt một lần là rời trạng thái mới. Nhà nhiều bé thì xử lý một bé làm mất việc của bé kia. Chưa có giá trị nào nghĩa là 'đã nhắn, chờ trả lời'.
 - **Quy tắc:**
   - Thêm kết quả 'da_nhan', dùng cho nút Đã gửi ở V-14. Một bảng duy nhất quyết định việc đóng hay ẩn tới ngày nào; mọi tín hiệu đọc bảng này.
@@ -277,7 +277,8 @@ Q2 thay quyết định số 20 của kế hoạch cũ. Các quyết định kh�
 #### V-17. Soạn nháp nhận xét cả lớp bằng quy tắc, không AI
 
 - **Mức:** nên có; 1 PR; không đụng tiền, số buổi
-- **Học từ:** EasyEdu ý 9- **Vấn đề:** Nếu HLV viết nhận xét định kỳ cho cả lớp thì tạo từng em mất nhiều thời gian.
+- **Học từ:** EasyEdu ý 9
+- **Vấn đề:** Nếu HLV viết nhận xét định kỳ cho cả lớp thì tạo từng em mất nhiều thời gian.
 - **Quy tắc:**
   - Kỳ nhận xét là mỗi tháng một lần. Tạo nháp cho các em chưa có nhận xét trong kỳ, xét theo em và tháng của mọi HLV, không đè bản đã có. HLV sửa, quản lý cơ sở phát hành theo D4-02.
 - **Nơi sửa:** Route nhận xét, màn nhận xét theo lớp, dùng hàm của V-16
@@ -290,7 +291,7 @@ Q2 thay quyết định số 20 của kế hoạch cũ. Các quyết định kh�
 #### V-08. Màn HLV: buổi quên điểm danh, lịch 14 ngày tới, công từng buổi
 
 - **Mức:** nên có; 2 PR; không đụng tiền, số buổi
-- **Học từ:** EasyEdu ý 5 và 11một phần LH-07
+- **Học từ:** EasyEdu ý 5 và 11
 - **Vấn đề:** HLV dùng hằng tuần. Hiện danh sách chưa điểm danh chỉ so ngày, xếp mới nhất trước và cắt ở 50 dòng, nên buổi cũ bị chìm. HLV không tự xem được buổi nào đã tính công.
 - **Quy tắc:**
   - Quên điểm danh là quá giờ kết thúc 120 phút, trừ ngày nghỉ; xếp cũ nhất trước, hiện tổng thật. Một tin lúc 21:00 cho HLV, chỉ có số buổi. Danh sách công theo buổi không hiện tiền, dùng cùng hàm với V-02.
@@ -326,7 +327,7 @@ Q2 thay quyết định số 20 của kế hoạch cũ. Các quyết định kh�
 #### V-19. Đếm quỹ tiền mặt mỗi tuần
 
 - **Mức:** nên có; 1 PR; đụng tiền hoặc số buổi
-- **Học từ:** Bổ sung cho EasyEdu ý 6 ở phần tiền mặtthu nhỏ
+- **Học từ:** Bổ sung cho EasyEdu ý 6 ở phần tiền mặt
 - **Vấn đề:** Quản lý cơ sở dùng mỗi tuần. Hiện không có lúc nào so tiền trong két với sổ, lệch để lâu không tìm được nguyên nhân.
 - **Quy tắc:**
   - Nhập số đếm trước rồi mới hiện số sổ. Lệch bắt buộc ghi lý do. Chốt theo chứng từ cuối cùng, trong giao dịch khóa quỹ. Không tự sửa quỹ, không bước xác nhận. Quá 7 ngày chưa đếm thì nhắc ở trang chủ. Chuyển khoản để D1-08.
@@ -350,7 +351,7 @@ Q2 thay quyết định số 20 của kế hoạch cũ. Các quyết định kh�
 #### V-21. Sĩ số tối đa và đang x/y khi xếp lớp, hẹn học thử
 
 - **Mức:** nên có; 1 PR; không đụng tiền, số buổi
-- **Học từ:** Seny ý 16thu nhỏ
+- **Học từ:** Seny ý 16
 - **Vấn đề:** Quản lý cơ sở dùng hằng tuần khi tư vấn và hẹn học thử, để biết ca nào còn chỗ.
 - **Quy tắc:**
   - Trống là không giới hạn. Hiện đang x/y ở ô chọn lớp và hẹn học thử. Đầy thì chỉ cảnh báo, không chặn. Quản lý cơ sở đổi sĩ số tối đa bất cứ lúc nào. x đếm cả em học ca thêm của V-06.
@@ -362,7 +363,7 @@ Q2 thay quyết định số 20 của kế hoạch cũ. Các quyết định kh�
 #### V-23. Tồn sách theo nơi để
 
 - **Mức:** nên có; 1 PR; không đụng tiền, số buổi
-- **Học từ:** Seny mục 8chỉ phần sách
+- **Học từ:** Seny mục 8, chỉ phần sách
 - **Vấn đề:** CLB từng đếm tay 31 đầu sách, đa số còn 0 đến 3 quyển, dễ hết sách lúc cần phát.
 - **Quy tắc:**
   - Tồn tách riêng từng cơ sở; phát sách trừ tồn của cơ sở em đang học. Chuyển sách giữa hai cơ sở là một thao tác ghi hai dòng. Thiếu tồn thì cảnh báo, không chặn phát. Chỉ ghi nhập và kiểm kê; phần xuất tự lấy từ phát sách. Không làm tồn quà, không giá vốn.
@@ -430,11 +431,11 @@ Tên bảng, cột, route; bố cục màn hình; cách chia tệp và test; l�
 | Khuyến mãi, voucher, giảm giá anh chị em, giảm một lần hay lâu dài | DotB ý 19, EduSpace ý 12, Seny ý 14 (phần giảm giá) | Thầy đã chốt không có ưu đãi ngoài gói (U2, QĐ11).                                                                                                                        |
 | Hoàn tiền, ví tiền, giữ tiền thừa cho kỳ sau                       | DotB ý 15, EduSpace ý 5                             | CLB không hoàn tiền (D1-06b đã loại); phần mềm chặn thu quá số còn nợ nên không sinh tiền thừa.                                                                           |
 | Quyết toán khi chuyển sang lớp khác giá                            | EduSpace ý 2, DotB ý 15                             | Đã ngoài phạm vi ở mục 2.5; gói tính theo buổi, giá không theo lớp.                                                                                                       |
-| Hóa đơn VAT                                                        | TC-21                                               | Đã ngoài phạm vi ở mục 2.5.                                                                                                                                               |
+| Hóa đơn VAT                                                        | Rà chung                                            | Đã ngoài phạm vi ở mục 2.5.                                                                                                                                               |
 | Gửi Zalo OA/ZNS, SMS, email tự động và tổng đài                    | Cả bốn phần mềm                                     | QĐ27: Zalo gửi tay. V-14 lo phần soạn nhanh.                                                                                                                              |
 | Kho khách thô, chia khách tự động, mức nóng lạnh, hoa hồng tư vấn  | DotB, EasyEdu                                       | Dành cho đội bán hàng; CLB có quản lý cơ sở kiêm tư vấn, không thêm vai (QĐ18), phân việc tự động đã ngoài phạm vi.                                                       |
 | Gán người phụ trách từng khách                                     | DotB, EasyEdu                                       | Khách đã chia theo cơ sở. Xét lại khi một cơ sở có từ hai người cùng gọi khách.                                                                                           |
-| Sổ quà sinh nhật                                                   | GC-12                                               | Nhắc sinh nhật đã có; ghi sổ quà là thêm nhập liệu mà không ai dùng hằng tuần.                                                                                            |
+| Sổ quà sinh nhật                                                   | Rà chung                                            | Nhắc sinh nhật đã có; ghi sổ quà là thêm nhập liệu mà không ai dùng hằng tuần.                                                                                            |
 | Chuyên cần có trọng số                                             | DotB ý 23                                           | Khó giải thích với phụ huynh; vắng liên tiếp và 5 buổi gần nhất (V-11) đủ để biết ai cần gọi.                                                                             |
 | Cảnh báo phụ huynh lâu không mở cổng                               | Khoảng trống của Seny                               | Cổng chưa mở. V-18 đã lưu lần mở gần nhất để xét sau.                                                                                                                     |
 | Phụ huynh chấm sao buổi học, khảo sát qua link riêng               | DotB ý 24, EasyEdu ý 18 (chỉ quảng cáo)             | Cần cổng chạy ổn và có người dùng trước; nhân viên đã ghi được điểm hài lòng khi gọi.                                                                                     |
@@ -462,7 +463,7 @@ Tên bảng, cột, route; bố cục màn hình; cách chia tệp và test; l�
 | Nhận xét chạm nhanh có cấu trúc, nút Đạt từng em                   | EasyEdu ý 9, EduSpace ý 10                          | Đã có 8 nhãn chạm nhanh và PR #142 vừa làm lại màn này; xem lại sau một tháng dùng thật.                                                                                  |
 | Danh sách nhắc em sắp lên cấp, chuẩn bị chứng nhận sớm             | Seny ý 21                                           | Trang từng bài kiểm tra đã chỉ ra em đủ điều kiện; D4-06 có danh sách chờ cấp chứng nhận. Chỉ làm thêm nếu thực tế có em bị quên xác nhận.                                |
 | Giao bài tập riêng theo nhóm, làm bài trong cổng                   | EasyEdu ý 14                                        | Trang bài tập qua link đã có nhưng đang tắt; chờ bật và dùng thử trước.                                                                                                   |
-| Hồ sơ thành tích giải đấu                                          | PH-14                                               | QĐ21: giải đấu chỉ đăng ký và xuất danh sách; dữ liệu cũ cho thấy CLB ghi một thời gian rồi dừng.                                                                         |
+| Hồ sơ thành tích giải đấu                                          | Rà chung                                            | QĐ21: giải đấu chỉ đăng ký và xuất danh sách; dữ liệu cũ cho thấy CLB ghi một thời gian rồi dừng.                                                                         |
 | Bộ sưu tập ván cờ và ảnh của học viên                              | Seny mục 6.2, EasyEdu ý 9 (phần ảnh)                | Không lưu ảnh trẻ; xem ván cờ đã ngoài phạm vi.                                                                                                                           |
 | Dạy cờ ở trường, xác nhận hai bên (V-25)                           | EduSpace ý 1                                        | CLB chưa dạy ở trường (Q9)                                                                                                                                                |
 
