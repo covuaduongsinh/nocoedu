@@ -4,6 +4,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
   apiValidator,
+  dataResponse,
   defineApiRoutes,
   describeRoute,
   listResponse,
@@ -13,8 +14,9 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { anyOf, byId } from '../edu/filters.js';
+import { resolveChain } from '../edu/gop-trung.js';
 import { asText, shortName } from '../edu/names.js';
-import { needs, policyOf, type EduEnv } from './edu-support.js';
+import { eduError, needs, policyOf, type EduEnv } from './edu-support.js';
 
 /**
  * Read-only API for the other applications of the club (NocoLMS, NocoFEN). NocoEdu owns student and parent data;
@@ -45,6 +47,7 @@ export default [
 
     router.use('/ext/hocVien', auth.required(), authz.middleware());
     router.use('/ext/phuHuynh', auth.required(), authz.middleware());
+    router.use('/ext/phuHuynh/maGiu', auth.required(), authz.middleware());
 
     /** Student ids with a learning consent that was given and not withdrawn. */
     const consentedStudentIds = async (): Promise<number[]> => {
@@ -142,7 +145,20 @@ export default [
           .select('phuHuynhId')
           .where('hocVienId', 'in', studentIds)
           .execute();
-        const ids = [...new Set(links.map((row) => Number(row.phuHuynhId)))];
+        // A merged parent (D2-05) is never listed: its code is answered by `/ext/phuHuynh/maGiu`.
+        const merged = new Set(
+          (
+            await database
+              .query()
+              .selectFrom('eduPhuHuynh')
+              .select('id')
+              .where('gopVaoId', 'is not', null)
+              .execute()
+          ).map((row) => Number(row.id)),
+        );
+        const ids = [
+          ...new Set(links.map((row) => Number(row.phuHuynhId))),
+        ].filter((id) => !merged.has(id));
         if (!ids.length)
           return c.json({ data: [], meta: { page, pageSize, total: 0 } });
         const parents = database
@@ -162,6 +178,69 @@ export default [
           data: rows.map((row) => ({ ma: asText(row.ma) })),
           meta: { page, pageSize, total },
         });
+      },
+    );
+
+    // D2-05: another application that kept the code of a parent merged since asks which code stands for it now. The
+    // answer is the code of the parent kept at the end of the chain, and only when that parent is one the list above
+    // would return (a child with a learning consent): any other code is 404, so codes cannot be probed.
+    router.get(
+      '/ext/phuHuynh/maGiu',
+      describeRoute({
+        tags: ['NocoEdu API'],
+        summary: 'The code a parent code stands for after a merge',
+        operationId: 'extResolveParentCode',
+        responses: {
+          '200': dataResponse(ParentSchema),
+          ...apiErrorResponses,
+        },
+      }),
+      needs('edu.ext', 'readParents'),
+      apiValidator('query', z.object({ ma: z.string().trim().min(1).max(32) })),
+      async (c) => {
+        const { ma } = c.req.valid('query');
+        const notFound = () =>
+          eduError('NOT_FOUND', 'EDU_PARENT_NOT_FOUND', 'Parent not found.');
+        const start = await database
+          .query()
+          .selectFrom('eduPhuHuynh')
+          .select('id')
+          .where('ma', '=', ma)
+          .executeTakeFirst();
+        if (!start) throw notFound();
+        // The merged parents are few: one read, then the chain is followed in memory.
+        const mergedInto = new Map(
+          (
+            await database
+              .query()
+              .selectFrom('eduPhuHuynh')
+              .select(['id', 'gopVaoId'])
+              .where('gopVaoId', 'is not', null)
+              .execute()
+          ).map((row) => [Number(row.id), Number(row.gopVaoId)]),
+        );
+        const found = resolveChain(
+          Number(start.id),
+          (id) => mergedInto.get(id) ?? null,
+        );
+        if (found === undefined) throw notFound();
+        const studentIds = await consentedStudentIds();
+        const linked = studentIds.length
+          ? await database
+              .query()
+              .selectFrom('eduHocVienPhuHuynh')
+              .select('id')
+              .where('phuHuynhId', '=', found)
+              .where('hocVienId', 'in', studentIds)
+              .executeTakeFirst()
+          : undefined;
+        if (!linked) throw notFound();
+        const kept = await database
+          .repository('eduPhuHuynh')
+          .withPolicy(policyOf(c, 'eduPhuHuynh'))
+          .findOne({ filter: { id: found } });
+        if (!kept) throw notFound();
+        return c.json({ data: { ma: asText(kept.ma) } });
       },
     );
 

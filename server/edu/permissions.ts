@@ -58,6 +58,7 @@ export const COLLECTIONS = {
   suKien: { name: 'eduSuKien', title: 'Sự kiện' },
   suKienDangKy: { name: 'eduSuKienDangKy', title: 'Đăng ký sự kiện' },
   chienDich: { name: 'eduChienDich', title: 'Chiến dịch marketing' },
+  gopTrung: { name: 'eduGopTrung', title: 'Sổ gộp trùng phụ huynh' },
   baiTapCo: { name: 'eduBaiTapCo', title: 'Bài tập cờ' },
   boBaiTap: { name: 'eduBoBaiTap', title: 'Bộ bài tập cờ' },
   boBaiTapMuc: { name: 'eduBoBaiTapMuc', title: 'Bài trong bộ bài tập' },
@@ -169,7 +170,8 @@ export const FIELDS = {
     ],
   },
   phuHuynh: {
-    read: ['id', 'ma', 'hoTen', 'soDienThoai', 'zalo', 'ghiChu'],
+    // `gopVaoId` (D2-05) is set only by `/gopTrung/gop`: readable so a list can leave the merged parents out.
+    read: ['id', 'ma', 'hoTen', 'soDienThoai', 'zalo', 'ghiChu', 'gopVaoId'],
     write: ['ma', 'hoTen', 'soDienThoai', 'zalo', 'ghiChu'],
     edit: ['hoTen', 'soDienThoai', 'zalo', 'ghiChu'],
   },
@@ -586,6 +588,18 @@ export const FIELDS = {
       'soNguoi',
       'trangThai',
       'congKhaiTen',
+      'createdAt',
+    ],
+    write: [],
+  },
+  gopTrung: {
+    read: [
+      'id',
+      'loai',
+      'phuHuynhGiuId',
+      'phuHuynhBoId',
+      'khoa',
+      'nguoiThucHienId',
       'createdAt',
     ],
     write: [],
@@ -1316,6 +1330,25 @@ export const marketing = defineCompositeResource('edu.marketing', (r) =>
     )
     .action('manage', (a) =>
       a.title('Thêm và sửa chiến dịch').grant('data', chienDichRead),
+    ),
+);
+
+// Merging duplicate parents (D2-05): `view` lists the candidates and previews a merge, `merge` merges a pair or marks it
+// "not the same family". Several collections, so it is used with `needs()` only, never through a record API.
+export const gopTrung = defineCompositeResource('edu.gopTrung', (r) =>
+  r
+    .title('Gộp trùng phụ huynh')
+    .action('view', (a) =>
+      a
+        .title('Xem phụ huynh trùng và xem trước')
+        .grant('data', perm('gopTrung', FIELDS.gopTrung))
+        .grant('parents', perm('phuHuynh', FIELDS.phuHuynh)),
+    )
+    .action('merge', (a) =>
+      a
+        .title('Gộp hoặc đánh dấu không trùng')
+        .grant('data', perm('gopTrung', FIELDS.gopTrung))
+        .grant('parents', perm('phuHuynh', FIELDS.phuHuynh)),
     ),
 );
 

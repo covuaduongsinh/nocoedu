@@ -17,6 +17,7 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduPhanAnh',
   'eduHocVienTrangThai',
   'eduGiaoDichNganHang',
+  // The ledger of merged parents (D2-05): its snapshots hold phone numbers, read only through `/gopTrung/*`.
   'eduGopTrung',
   // The cash book (L2-1): money tables are read only through their own routes and permissions.
   'eduQuy',

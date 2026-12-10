@@ -55,6 +55,7 @@ import eduKyLuong from './edu-ky-luong.js';
 import eduHocThu from './edu-hoc-thu.js';
 import eduHocThuTuan from './edu-hoc-thu-tuan.js';
 import eduMarketing from './edu-marketing.js';
+import eduGopTrung from './edu-gop-trung.js';
 import eduBaiTapCo from './edu-bai-tap-co.js';
 import eduSinhNhat from './edu-sinh-nhat.js';
 import eduSuKien from './edu-su-kien.js';
@@ -114,6 +115,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   ...eduHocThu,
   ...eduHocThuTuan,
   ...eduMarketing,
+  ...eduGopTrung,
   ...eduBaiTapCo,
   ...eduSinhNhat,
   ...eduSuKien,

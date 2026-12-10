@@ -138,4 +138,5 @@ jobs:
           tests/server/edu-su-kien.test.ts
           tests/server/edu-su-kien-trf.test.ts
           tests/server/edu-marketing.test.ts
+          tests/server/edu-gop-trung.test.ts
           tests/server/edu-bai-tap-co.test.ts

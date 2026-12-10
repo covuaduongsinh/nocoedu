@@ -230,7 +230,8 @@ export async function missingData(
       coSoId
         ? []
         : parents
-            .filter((p) => !linked.has(num(p.id)))
+            // A merged parent (D2-05) has no link by design: it is a tombstone, not data to complete.
+            .filter((p) => !linked.has(num(p.id)) && p.gopVaoId == null)
             .map((p) => ({
               loai: 'phuHuynh' as const,
               id: num(p.id),

@@ -4,6 +4,7 @@ import {
   BACKUP_EXCLUDED_TABLES,
   BACKUP_TABLES,
 } from '../../server/routes/edu-crm-backup.js';
+import { PARENT_REFERENCES } from '../../server/edu/gop-trung.js';
 import { CONTACT_DEPENDENTS } from '../../server/routes/edu-lien-he.js';
 import { test } from '../helpers/edu.js';
 
@@ -138,6 +139,63 @@ test('every edu table is in the backup, in an order a restore can write, or is e
       `${parent} must come before ${child} in BACKUP_TABLES`,
     ).toBeLessThan(childAt);
   }
+});
+
+/** `edu*` tables that have a `phuHuynhId` column (a key or a plain integer), as logical names. */
+async function parentColumns(connection: {
+  dialect: string;
+  client<T = unknown>(): Promise<T>;
+  collections: {
+    getPhysical(name: string): Promise<{ schema?: string } | undefined>;
+  };
+}): Promise<string[]> {
+  const client = await connection.client<Knexish>();
+  if (connection.dialect === 'postgres') {
+    const schema =
+      (await connection.collections.getPhysical('eduCoSo'))?.schema ?? 'public';
+    return rowsOf(
+      await client.raw(
+        `select table_name as name from information_schema.columns
+          where table_schema = ? and table_name like 'edu%' and column_name = 'phu_huynh_id'`,
+        [schema],
+      ),
+    ).map((row) => logicalName(String(row.name)));
+  }
+  const { tables } = await readCatalog(connection, client);
+  const out: string[] = [];
+  for (const table of tables)
+    if (
+      rowsOf(
+        await client.raw(`select name from pragma_table_info(?)`, [table]),
+      ).some((row) => row.name === 'phu_huynh_id')
+    )
+      out.push(logicalName(table));
+  return out;
+}
+
+test('every table that names a parent is in the catalogue of the parent merge', async ({
+  connection,
+}) => {
+  const { keys } = await catalog(connection);
+  const catalogued = new Set<string>(
+    PARENT_REFERENCES.map((reference) => reference.table),
+  );
+  const pointing = [
+    ...new Set(
+      keys
+        .filter((key) => key.parent === 'eduPhuHuynh')
+        .map((key) => key.child),
+    ),
+    ...(await parentColumns(connection)),
+  ];
+  // The real keys exist (the scan reads something), and the plain columns too (`eduLienHe` has no key).
+  expect(pointing).toContain('eduHocVienPhuHuynh');
+  expect(pointing).toContain('eduLienHe');
+  for (const table of new Set(pointing))
+    expect(
+      catalogued.has(table),
+      `${table} names a parent: add it to PARENT_REFERENCES (server/edu/gop-trung.ts) with what a merge does to it`,
+    ).toBe(true);
 });
 
 test('every table with a foreign key to a contact is cleared by the old-contact purge', async ({
