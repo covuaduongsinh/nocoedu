@@ -278,7 +278,7 @@ export async function writeTaughtSkills(
   let added = 0;
   for (const skill of keep) {
     if (present.has(skill)) continue;
-    await repository.createOne({
+    const created = await repository.createOne({
       values: {
         buoiHocId: input.buoiHocId,
         lopId: input.lopId,
@@ -286,6 +286,18 @@ export async function writeTaughtSkills(
         nhomId: input.nhomId,
       },
     });
+    // A create is not limited by the record scope: read the row back. A substitute or assistant sees the session but
+    // not the class, so the whole transaction is rolled back.
+    if (
+      !(await repository.findOne({
+        filter: { id: Number(created.record.id) },
+      }))
+    )
+      throw eduError(
+        'PERMISSION_DENIED',
+        'EDU_OUT_OF_SCOPE',
+        'You may not choose the skills of this class.',
+      );
     added += 1;
   }
   // The students already marked present learn what was added; those of a removed skill lose the row it wrote.

@@ -1099,11 +1099,22 @@ export default [
           let changed = 0;
           let cleared = 0;
           const now = new Date();
+          // `edu.hocVien` `view` reaches further than this write (a substitute reads the students of the session they
+          // cover), and a create is not limited by the record scope: every row is read back through the write policy.
+          const assertInScope = async (id: number): Promise<void> => {
+            if (!(await repository.findOne({ filter: { id } })))
+              throw eduError(
+                'PERMISSION_DENIED',
+                'EDU_OUT_OF_SCOPE',
+                'You may not grade this student.',
+              );
+          };
           for (const cell of o) {
             const before = current.get(cell.hocVienId)?.get(cell.kyNangId);
             const rowId = before?.id;
             if (cell.mucDo === null) {
               if (rowId !== undefined) {
+                await assertInScope(rowId);
                 await repository.deleteOne({ filter: { id: rowId } });
                 cleared += 1;
               }
@@ -1112,6 +1123,7 @@ export default [
             if (rowId !== undefined) {
               if (before?.mucDo === cell.mucDo && before.nguon === 'cham_tay')
                 continue;
+              await assertInScope(rowId);
               await repository.updateOne({
                 filter: { id: rowId },
                 values: {
@@ -1122,7 +1134,7 @@ export default [
                 },
               });
             } else {
-              await repository.createOne({
+              const created = await repository.createOne({
                 values: {
                   hocVienId: cell.hocVienId,
                   kyNangId: cell.kyNangId,
@@ -1133,6 +1145,7 @@ export default [
                   capNhatLuc: now,
                 },
               });
+              await assertInScope(Number(created.record.id));
             }
             changed += 1;
           }

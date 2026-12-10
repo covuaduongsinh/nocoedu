@@ -4,7 +4,8 @@ import { STATUSES, type Status } from '../diem-danh/roster.js';
  * The attendance a coach has tapped but not saved yet, kept in the browser so a lost signal or a closed tab does not
  * lose it. Only what attendance is: student ids, the status and the homework tick. Never a name, a remark, a score or
  * the content of the lesson (decision of 09/12/2026). A draft lives for the day it was made and is removed when the
- * session is saved. The browser may refuse storage (private window); the screen works without it.
+ * session is saved. It belongs to the signed-in user: a shared phone never shows one coach the taps of another. The
+ * browser may refuse storage (private window); the screen works without it.
  */
 export interface DraftMark {
   readonly trangThai: Status;
@@ -13,11 +14,18 @@ export interface DraftMark {
 export type Draft = Readonly<Record<number, DraftMark>>;
 
 const PREFIX = 'nocoedu.diemDanhNhap.';
+const keyOf = (userId: string, buoiHocId: number): string =>
+  `${PREFIX}${userId}.${buoiHocId}`;
 
-export function readDraft(buoiHocId: number, today: string): Draft {
+export function readDraft(
+  userId: string,
+  buoiHocId: number,
+  today: string,
+): Draft {
   try {
     purge(today);
-    const raw = window.localStorage.getItem(`${PREFIX}${buoiHocId}`);
+    if (!userId) return {};
+    const raw = window.localStorage.getItem(keyOf(userId, buoiHocId));
     if (!raw) return {};
     const stored = JSON.parse(raw) as {
       marks?: Record<string, [string, boolean]>;
@@ -39,13 +47,15 @@ export function readDraft(buoiHocId: number, today: string): Draft {
 }
 
 export function writeDraft(
+  userId: string,
   buoiHocId: number,
   today: string,
   draft: Draft,
 ): void {
+  if (!userId) return;
   try {
     window.localStorage.setItem(
-      `${PREFIX}${buoiHocId}`,
+      keyOf(userId, buoiHocId),
       JSON.stringify({
         ngay: today,
         marks: Object.fromEntries(
@@ -61,9 +71,9 @@ export function writeDraft(
   }
 }
 
-export function clearDraft(buoiHocId: number): void {
+export function clearDraft(userId: string, buoiHocId: number): void {
   try {
-    window.localStorage.removeItem(`${PREFIX}${buoiHocId}`);
+    window.localStorage.removeItem(keyOf(userId, buoiHocId));
   } catch {
     // Nothing was stored.
   }

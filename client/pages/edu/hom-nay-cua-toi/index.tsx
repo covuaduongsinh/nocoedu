@@ -1,3 +1,4 @@
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
@@ -82,6 +83,8 @@ function MonthWork({ month }: { readonly month: string }): ReactElement | null {
 export default function HomNayCuaToiPage(): ReactElement {
   const { t } = useTranslation();
   const today = todayVn();
+  const { session: auth } = useAuthentication();
+  const userId = String(auth?.user?.id ?? '');
   const [params, setParams] = useSearchParams();
   const { result, reload } = useRequest<Day>('/homNay/cuaToi', {});
   // Saved in this visit: the list is not read again, which would take the open register off the screen.
@@ -189,7 +192,8 @@ export default function HomNayCuaToiPage(): ReactElement {
 
       {selected ? (
         <SessionRegister
-          key={selected.id}
+          key={`${userId}:${selected.id}`}
+          userId={userId}
           session={selected}
           today={today}
           canRecord={canRecord}

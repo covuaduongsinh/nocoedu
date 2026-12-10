@@ -559,3 +559,58 @@ test(
     });
   },
 );
+
+test(
+  'a substitute takes the register but cannot write the skills or the grades of a class that is not theirs',
+  { timeout: 120_000 },
+  async ({ testApp, connection }) => {
+    const { hlvA, sub, students, sessionA, q, skillId } = await setup(
+      testApp,
+      connection,
+    );
+    await reset(q, students);
+    await q
+      .updateTable('eduBuoiHoc')
+      .set({ hlvId: sub.id })
+      .where('id', '=', sessionA)
+      .execute();
+    const untouched = await snapshot(q, sessionA);
+    const body = lesson(students, ['co_mat', 'co_mat', 'co_mat'], skillId);
+
+    expect(
+      await refused(sub.session, '/buoiHoc/kyNang/luu', {
+        buoiHocId: sessionA,
+        ...body.kyNang[0],
+      }),
+    ).toEqual([403, 'EDU_OUT_OF_SCOPE']);
+    expect(
+      await refused(sub.session, SAVE_ALL, { buoiHocId: sessionA, ...body }),
+    ).toEqual([403, 'EDU_OUT_OF_SCOPE']);
+    expect(await snapshot(q, sessionA)).toEqual(untouched);
+
+    // They read the students of the session they cover, which does not let them grade one.
+    const cell = { hocVienId: students[0], kyNangId: skillId, mucDo: 'vung' };
+    expect(await refused(sub.session, '/kienThuc/cham', { o: [cell] })).toEqual(
+      [403, 'EDU_OUT_OF_SCOPE'],
+    );
+    expect(await snapshot(q, sessionA)).toEqual(untouched);
+
+    // Without the skills the same lesson is theirs to save.
+    await ok(sub.session, SAVE_ALL, {
+      buoiHocId: sessionA,
+      danhSach: body.danhSach,
+    });
+
+    // The coach of the class grades as before, and the substitute can neither change nor clear that grade.
+    await ok(hlvA.session, '/kienThuc/cham', { o: [cell] });
+    const graded = await snapshot(q, sessionA);
+    expect(graded.learned).toHaveLength(1);
+    for (const mucDo of ['chua_vung', null])
+      expect(
+        await refused(sub.session, '/kienThuc/cham', {
+          o: [{ ...cell, mucDo }],
+        }),
+      ).toEqual([403, 'EDU_OUT_OF_SCOPE']);
+    expect(await snapshot(q, sessionA)).toEqual(graded);
+  },
+);

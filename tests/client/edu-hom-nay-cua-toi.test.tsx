@@ -33,7 +33,13 @@ const record: AuthorizationSnapshot = {
 let saveFails = false;
 let marksFail = false;
 let sessions: Record<string, unknown>[] = [];
-const getSession = vi.fn(async () => ({ data: null }));
+let userId = 'hlv-1';
+const getSession = vi.fn(async () => ({
+  data: {
+    user: { id: userId, name: 'HLV Mẫu', email: 'hlv@example.com' },
+    session: { id: 's1', userId },
+  },
+}));
 const today = (patch: Record<string, unknown> = {}) => ({
   id: 5,
   lopId: 1,
@@ -80,6 +86,31 @@ const api = vi.fn(({ method, path }: ApiCall) => {
     return marksFail ? new Response(null, { status: 500 }) : { data: [] };
   if (path === 'buoiHoc/noiDung/xem')
     return { data: { noiDung: {}, yThuc: [] } };
+  // Skill 12 was taught and then hidden.
+  if (path === 'buoiHoc/kyNang/xem')
+    return { data: { danhSach: [{ kyNangId: 12, nhomId: null }] } };
+  if (path === 'chuongTrinh/cay')
+    return {
+      data: {
+        chuDe: [{ id: 1, ma: 'T01', ten: 'Chủ đề', trangThai: 'hoat_dong' }],
+        kyNang: [
+          {
+            id: 11,
+            chuDeId: 1,
+            ma: 'T01-01',
+            ten: 'Kỹ năng còn dạy',
+            trangThai: 'hoat_dong',
+          },
+          {
+            id: 12,
+            chuDeId: 1,
+            ma: 'T01-02',
+            ten: 'Kỹ năng đã ẩn',
+            trangThai: 'an',
+          },
+        ],
+      },
+    };
   if (path === 'buoiHoc/soanGhi')
     return {
       data: {
@@ -141,6 +172,7 @@ describe('the day of a coach on a phone', () => {
     saveFails = false;
     marksFail = false;
     sessions = [today()];
+    userId = 'hlv-1';
   });
 
   it('opens the only session, saves everything with one button and shows the work of the month without money', async () => {
@@ -203,21 +235,35 @@ describe('the day of a coach on a phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
     await screen.findByRole('alert');
 
-    expect(draftKeys()).toEqual(['nocoedu.diemDanhNhap.5']);
-    const stored = window.localStorage.getItem('nocoedu.diemDanhNhap.5') ?? '';
+    expect(draftKeys()).toEqual(['nocoedu.diemDanhNhap.hlv-1.5']);
+    const stored =
+      window.localStorage.getItem('nocoedu.diemDanhNhap.hlv-1.5') ?? '';
     expect(stored).toContain('vang_khong_phep');
     expect(stored).not.toContain('Lời nhận xét');
     expect(stored).not.toContain('Học viên');
     first.unmount();
 
+    // Another coach signed in on the same phone does not get these taps.
+    userId = 'hlv-2';
+    const other = await render();
+    expect(
+      (await card('Học viên Mẫu 02')).getByRole('button', {
+        name: 'Có mặt',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    other.unmount();
+    userId = 'hlv-1';
+
     // Opened again: the attendance comes back, and saving removes the draft.
     saveFails = false;
     await render();
-    expect(
-      (await card('Học viên Mẫu 02')).getByRole('button', {
-        name: 'Vắng không phép',
-      }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(async () =>
+      expect(
+        (await card('Học viên Mẫu 02')).getByRole('button', {
+          name: 'Vắng không phép',
+        }),
+      ).toHaveAttribute('aria-pressed', 'true'),
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
     await screen.findByText('Đã lưu buổi');
     expect(draftKeys()).toEqual([]);
@@ -232,6 +278,19 @@ describe('the day of a coach on a phone', () => {
     await waitFor(() => expect(callsTo('buoiHoc/luuTron')).toHaveLength(1));
     expect(callsTo('buoiHoc/luuTron')[0]?.[0].json).toMatchObject({
       noiDung: { keHoachDay: 'Ôn chiếu hết' },
+    });
+  });
+
+  it('does not send back a skill that was hidden after it was chosen', async () => {
+    sessions = [today({ chonKyNang: true })];
+    await render();
+    await userEvent.click(
+      await screen.findByRole('checkbox', { name: /Kỹ năng còn dạy/u }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
+    await waitFor(() => expect(callsTo('buoiHoc/luuTron')).toHaveLength(1));
+    expect(callsTo('buoiHoc/luuTron')[0]?.[0].json).toMatchObject({
+      kyNang: [{ nhomId: null, kyNangIds: [11] }],
     });
   });
 

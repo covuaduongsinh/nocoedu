@@ -72,6 +72,8 @@ interface Saved {
 }
 
 interface FormProps {
+  /** Whose draft this is; empty while unknown, and then nothing is kept in the browser. */
+  readonly userId: string;
   readonly session: TodaySession;
   readonly today: string;
   readonly canRecord: boolean;
@@ -143,6 +145,7 @@ export function SessionRegister(props: FormProps): ReactElement {
 }
 
 function RegisterForm({
+  userId,
   session,
   today,
   canRecord,
@@ -161,11 +164,11 @@ function RegisterForm({
   const api = useApiClient();
   const message = useErrorMessage();
   const [restored, setRestored] = useState(
-    () => Object.keys(readDraft(session.id, today)).length > 0,
+    () => Object.keys(readDraft(userId, session.id, today)).length > 0,
   );
   // Only what the person changed; everything else shows what the server holds.
   const [changes, setChanges] = useState<Draft>(() =>
-    canRecord ? readDraft(session.id, today) : {},
+    canRecord ? readDraft(userId, session.id, today) : {},
   );
   const [comments, setComments] = useState<Record<number, string>>({});
   const [scores, setScores] = useState<Record<number, string>>({});
@@ -220,7 +223,7 @@ function RegisterForm({
       next[id] = { ...markOf(id), ...patch };
     }
     setChanges(next);
-    writeDraft(session.id, today, next);
+    writeDraft(userId, session.id, today, next);
   };
   const allPresent = (): void =>
     mark(
@@ -232,7 +235,7 @@ function RegisterForm({
       ),
     );
   const discardDraft = (): void => {
-    clearDraft(session.id);
+    clearDraft(userId, session.id);
     setChanges({});
     setRestored(false);
   };
@@ -290,7 +293,7 @@ function RegisterForm({
         json,
       });
       pending.current = undefined;
-      clearDraft(session.id);
+      clearDraft(userId, session.id);
       setRestored(false);
       setBalances(
         Object.fromEntries(
@@ -636,12 +639,6 @@ function SkillList(props: {
   });
   if (taught.result.state !== 'ready' || tree.result.state !== 'ready')
     return null;
-  const chosen = new Set(
-    props.value ??
-      taught.result.data.danhSach
-        .filter((row) => row.nhomId === null)
-        .map((row) => row.kyNangId),
-  );
   const topics = new Set(
     tree.result.data.chuDe
       .filter((topic) => topic.trangThai === 'hoat_dong')
@@ -651,6 +648,16 @@ function SkillList(props: {
     (skill) => skill.trangThai === 'hoat_dong' && topics.has(skill.chuDeId),
   );
   if (skills.length === 0) return null;
+  // Only skills that are on screen are sent back: one hidden since it was chosen would make the server refuse the save.
+  const shown = new Set(skills.map((skill) => skill.id));
+  const chosen = new Set(
+    (
+      props.value ??
+      taught.result.data.danhSach
+        .filter((row) => row.nhomId === null)
+        .map((row) => row.kyNangId)
+    ).filter((id) => shown.has(id)),
+  );
   return (
     <fieldset className='flex flex-col gap-1'>
       <legend className='text-sm font-semibold'>
