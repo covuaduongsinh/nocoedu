@@ -81,6 +81,7 @@ describe('the rules of a merge', () => {
         eduTuongTac: empty,
         eduPhanAnh: empty,
         eduLienHe: empty,
+        eduLinkPhuHuynh: empty,
       },
     };
     const first = mergeFingerprint(state);

@@ -165,6 +165,10 @@ export const BACKUP_EXCLUDED_TABLES = {
     'Voucher counters of the cash book: derived data, the next number is always above the highest one in the ledger.',
   eduBtvnLink:
     'Homework links (D3-06): hashes of bearer tokens with their expiry; a snapshot never carries them, the coach makes new links after a restore.',
+  eduLinkPhuHuynh:
+    'Parent portal links (D4-01a): hashes of bearer tokens with their expiry; a snapshot never carries them, the staff make new links after a restore.',
+  eduPhienPhuHuynh:
+    'Parent portal sessions (D4-01a): hashes of session cookies; a restore never signs anybody in.',
 } as const;
 
 /**

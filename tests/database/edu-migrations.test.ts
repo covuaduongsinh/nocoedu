@@ -1798,3 +1798,31 @@ describeMigration('202612110030_edu_nhan_xet_phat_hanh', {
     ]);
   },
 });
+
+describeMigration('202612110050_create_edu_cong_phu_huynh', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduLinkPhuHuynh').toHaveIndex(['tokenHash'], {
+      unique: true,
+    });
+    await expectCollection('eduLinkPhuHuynh').toHaveIndex(['phuHuynhId']);
+    await expectCollection('eduPhienPhuHuynh').toHaveIndex(['tokenHash'], {
+      unique: true,
+    });
+    await expectCollection('eduPhienPhuHuynh').toHaveField('linkId', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduPhienPhuHuynh').not.toExist();
+    await expectCollection('eduLinkPhuHuynh').not.toExist();
+  },
+});

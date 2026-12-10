@@ -62,6 +62,7 @@ export const COLLECTIONS = {
   baiTapCo: { name: 'eduBaiTapCo', title: 'Bài tập cờ' },
   boBaiTap: { name: 'eduBoBaiTap', title: 'Bộ bài tập cờ' },
   boBaiTapMuc: { name: 'eduBoBaiTapMuc', title: 'Bài trong bộ bài tập' },
+  linkPhuHuynh: { name: 'eduLinkPhuHuynh', title: 'Link cổng phụ huynh' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -1402,6 +1403,42 @@ export const btvn = defineCompositeResource('edu.btvn', (r) =>
         .title('Giao bài, tạo và thu hồi link')
         .grant('lop', btvnLopRead)
         .grant('hocVien', btvnHocVienRead),
+    ),
+);
+
+// The parent portal (D4-01a): `view` reads whether a parent has a link, `manage` makes and revokes it (`students`: a
+// link shows every child of the parent, so it is made only by somebody who sees all of them). The token hash is no
+// field of any permission. Several collections: used with `needs()` only. A parent is not a user: what a parent sees is
+// decided by their session (`gia-dinh.ts`), never by a permission set.
+const linkPhuHuynhRead = perm('linkPhuHuynh', {
+  read: [
+    'id',
+    'phuHuynhId',
+    'hetHan',
+    'thuHoiLuc',
+    'soLanMo',
+    'moLanCuoiLuc',
+    'nguoiTaoId',
+    'createdAt',
+  ],
+});
+const portalParentRead = perm('phuHuynh', { read: ['id', 'gopVaoId'] });
+const portalStudentRead = perm('hocVien', { read: ['id', 'coSoId'] });
+export const congPhuHuynh = defineCompositeResource('edu.congPhuHuynh', (r) =>
+  r
+    .title('Cổng phụ huynh')
+    .action('view', (a) =>
+      a
+        .title('Xem tình trạng link của phụ huynh')
+        .grant('data', linkPhuHuynhRead)
+        .grant('parents', portalParentRead),
+    )
+    .action('manage', (a) =>
+      a
+        .title('Tạo và thu hồi link phụ huynh')
+        .grant('data', linkPhuHuynhRead)
+        .grant('parents', portalParentRead)
+        .grant('students', portalStudentRead),
     ),
 );
 

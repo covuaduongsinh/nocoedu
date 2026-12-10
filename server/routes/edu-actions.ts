@@ -35,6 +35,7 @@ import {
   policyOf,
   type EduEnv,
 } from './edu-support.js';
+import { deleteAccess } from '../edu/cong-phu-huynh.js';
 import {
   changeStudentStatus,
   StatusReasonFields,
@@ -708,6 +709,8 @@ export default [
               'The parent is part of a merge and is kept.',
             );
           }
+          // Their portal link and sessions go with them (D4-01a).
+          await deleteAccess(connection.query, id);
           // The care log of the parent goes with it (a foreign key points at the parent).
           await connection.query
             .deleteFrom('eduTuongTac')

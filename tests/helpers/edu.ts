@@ -165,6 +165,9 @@ export async function seedSchool(
     'eduBaoLuu',
     'eduBuoiHoc',
     'eduDongY',
+    // The parent portal (D4-01a): sessions and links name parents.
+    'eduPhienPhuHuynh',
+    'eduLinkPhuHuynh',
     'eduHocVienPhuHuynh',
     'eduPhuHuynh',
     'eduHocVienChuyenNhom',

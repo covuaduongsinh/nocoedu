@@ -31,6 +31,8 @@ export const MAX_CHAIN = 20;
  *   removed instead (the link of the kept parent stays, and becomes the main contact if the removed one was).
  * - `giu_nguyen`: the row is evidence (a consent) and never changes; it is found through the chain of `gopVaoId`.
  * - `chuyen`: the row moves to the parent that is kept.
+ * - `thu_hoi`: access, not data (the portal link, D4-01a): it never moves. The merge revokes it with the sessions opened
+ *   from it, and it stays on the merged parent. The kept parent keeps their own link, or gets a new one.
  *
  * `tests/server/edu-backup-guard.test.ts` reads the real foreign keys and `phuHuynhId` columns of the database and
  * fails when a table that points at a parent is missing here: a new table is added in the change that creates it.
@@ -46,6 +48,7 @@ export const PARENT_REFERENCES = [
   { table: 'eduPhanAnh', column: 'phuHuynhId', strategy: 'chuyen' },
   // The parent a converted contact became (D2-02a): no foreign key.
   { table: 'eduLienHe', column: 'phuHuynhId', strategy: 'chuyen' },
+  { table: 'eduLinkPhuHuynh', column: 'phuHuynhId', strategy: 'thu_hoi' },
 ] as const;
 
 export type ReferenceTable = (typeof PARENT_REFERENCES)[number]['table'];

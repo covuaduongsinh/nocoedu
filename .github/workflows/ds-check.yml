@@ -144,4 +144,6 @@ jobs:
           tests/server/edu-bai-tap-co.test.ts
           tests/server/edu-btvn.test.ts
           tests/server/edu-btvn-tat.test.ts
+          tests/server/edu-cong-phu-huynh.test.ts
+          tests/server/edu-cong-phu-huynh-tat.test.ts
           tests/server/edu-buoi-hom-nay.test.ts

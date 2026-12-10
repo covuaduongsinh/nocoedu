@@ -59,6 +59,9 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   // Monthly comments about a child (D4-02): a published one is frozen, a rule only `/nhanXet/*` applies (the
   // permission itself updates the text of any record in scope).
   'eduNhanXetThang',
+  // The parent portal (D4-01a): the private links of parents and their sessions (hashes of bearer tokens).
+  'eduLinkPhuHuynh',
+  'eduPhienPhuHuynh',
 ] as const;
 
 /**
@@ -72,4 +75,6 @@ export const EDU_MCP_BLOCKED_API_PREFIXES: readonly string[] = [
   '/api/baoCao',
   // The status history with the reasons for leaving (D2-06): never for MCP.
   '/api/hocVien/lichSuTrangThai',
+  // The parent portal (D4-01a): making a link hands out a key to the records of a family.
+  '/api/congPhuHuynh',
 ];
