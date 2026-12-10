@@ -34,6 +34,8 @@ interface Family {
   readonly lyDo: readonly Line[];
   readonly con: readonly Child[];
   readonly ngayGoiGanNhat: string | null;
+  /** Open complaints of the family; null when the caller may not read complaints. */
+  readonly phanAnhMo: number | null;
   readonly thieu: readonly string[];
 }
 
@@ -78,6 +80,11 @@ function FamilyBody({
         <StatusBadge size='sm' tone='info'>
           {t('edu.giaDinh.stage')}: {t(`edu.giaDinh.stages.${family.giaiDoan}`)}
         </StatusBadge>
+        {family.phanAnhMo ? (
+          <StatusBadge size='sm' tone='warning'>
+            {t('edu.phanAnh.openLabel')}
+          </StatusBadge>
+        ) : null}
       </div>
       <section aria-label={t('edu.giaDinh.reasons')}>
         <h3 className='mb-1 font-medium'>{t('edu.giaDinh.reasons')}</h3>

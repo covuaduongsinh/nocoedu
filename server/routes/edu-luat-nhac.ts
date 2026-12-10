@@ -30,6 +30,7 @@ import {
 import {
   findBirthdaysByBranch,
   findDueAdmissionsByBranch,
+  findOverdueComplaintsByBranch,
   findTuitionDueByBranch,
 } from '../edu/reminders.js';
 import { todayVn } from '../edu/so-du.js';
@@ -213,8 +214,11 @@ export default [
           moc: number;
           branches: { coSoId: number; coSo: string; count: number }[];
         }[] = [];
-        if (input.loai === 'hoc_phi') {
-          const groups = await findTuitionDueByBranch(database);
+        if (input.loai === 'hoc_phi' || input.loai === 'phan_anh') {
+          const groups =
+            input.loai === 'hoc_phi'
+              ? await findTuitionDueByBranch(database)
+              : await findOverdueComplaintsByBranch(database);
           slots.push({
             moc: 0,
             branches: groups.map((g) => ({

@@ -325,3 +325,43 @@ test('the page of today counts the open demands and those past their deadline', 
   const list = await json(await post(admin, LIST, {}));
   expect(list.data.rows[0].quaHan).toBe(true);
 });
+
+test('the notice code of an open demand carries its amount and transfer note, only for who reads demands', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, ids } = await setup(testApp, connection);
+  const demand = (
+    await json(
+      await withKey(admin, MAKE, {
+        hocVienId: ids.hocVienA,
+        goiHocId: null,
+        soBuoi: 40,
+      }),
+    )
+  ).data;
+  const ask = { hocVienId: ids.hocVienA, deNghiThuId: demand.id };
+  const answer = await post(admin, '/phieuBao/vietQr', {
+    ...ask,
+    // The amount of the demand wins over a typed one.
+    soTien: 1000,
+  });
+  expect(answer.status).toBe(200);
+  expect((await json(answer)).data.noiDungCk).toBe(demand.noiDungCk);
+
+  // Another student's demand, and a coach, get nothing of it.
+  expect(
+    (
+      await post(admin, '/phieuBao/vietQr', {
+        ...ask,
+        hocVienId: ids.hocVienB,
+      })
+    ).status,
+  ).toBe(404);
+  const coach = await post(hlvA.session, '/phieuBao/vietQr', ask);
+  expect([403, 404]).toContain(coach.status);
+
+  // Cancelled: it is no longer asked for.
+  await withKey(admin, VOID, { id: demand.id, lyDo: 'Làm nhầm gói' });
+  expect((await post(admin, '/phieuBao/vietQr', ask)).status).toBe(404);
+});

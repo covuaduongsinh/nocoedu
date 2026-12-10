@@ -62,6 +62,18 @@ export const EDU_NHAC_VIEC_ROWS: readonly Row[] = [
     '每天 07:00 发送：在读学员的称呼和班级，不含出生年份。设为 1 表示提前一天提醒。',
   ],
   [
+    'nhacViec.loai.phan_anh.title',
+    'Phản ánh quá hạn xử lý',
+    'Complaints past their deadline',
+    '超过处理期限的投诉',
+  ],
+  [
+    'nhacViec.loai.phan_anh.hint',
+    'Gửi 08:15 mỗi ngày khi có phản ánh chưa giải quyết đã quá hạn. Chỉ có số đếm.',
+    'Sent at 08:15 every day while a complaint is unresolved past its deadline. Counts only.',
+    '每天 08:15 发送，当有投诉超过期限仍未解决时。仅含数量。',
+  ],
+  [
     'sinhNhat.title',
     'Sinh nhật trong 7 ngày tới',
     'Birthdays in the next 7 days',
