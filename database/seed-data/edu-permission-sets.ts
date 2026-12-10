@@ -78,7 +78,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'kiemTra' &&
       key !== 'soQuy' &&
       key !== 'bangGia' &&
-      key !== 'phanAnh',
+      key !== 'phanAnh' &&
+      key !== 'chamSoc',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -101,6 +102,8 @@ const soQuyPage = page(PAGES.soQuy);
 const bangGiaPage = page(PAGES.bangGia);
 // The complaints page is the last: `202612110009_edu_phan_anh_grant` (D2-07). The coach has neither it nor its grant.
 const phanAnhPage = page(PAGES.phanAnh);
+// The care queue page is the last: `202612110011_edu_cham_soc_page_grant` (D2-04b). The coach has no access.
+const chamSocPage = page(PAGES.chamSoc);
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
 const tableViewsCustomize = {
@@ -289,6 +292,8 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       downgrade: { data: ALL },
     }),
   )
+  // The care queue page (D2-04b): `202612110011_edu_cham_soc_page_grant`.
+  .grant(chamSocPage)
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -458,6 +463,8 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       downgrade: { data: MY_BRANCHES },
     }),
   )
+  // The care queue page (D2-04b): `202612110011_edu_cham_soc_page_grant`.
+  .grant(chamSocPage)
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -591,6 +598,8 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   // Complaints (D2-07): the accountant only reads: `202612110009_edu_phan_anh_grant`.
   .grant(phanAnhPage)
   .grant(phanAnh.reference().grant({ view: { data: ALL } }))
+  // The care queue page (D2-04b): the accountant sees the items of the sources they read: `202612110011_edu_cham_soc_page_grant`.
+  .grant(chamSocPage)
   .build();
 
 export const eduApiDoc = definePermissionSet('edu_api_doc')

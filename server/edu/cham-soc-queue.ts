@@ -17,7 +17,9 @@ import { addDays } from './so-du.js';
  * - `vang_nhieu`: absent often (the same threshold as the "often absent" box of the home page);
  * - `win_back`: left in the last 60 days and nobody has called since;
  * - `hv_moi`: in the first 14 days of a new student.
- * Not here yet: `hoc_thu_chua_ket_qua` (waits for D2-02) and `phan_anh_qua_han` (waits for D2-07).
+ * - `phan_anh_qua_han` (D2-07): a complaint still open past its deadline; it stays until the complaint is resolved,
+ *   whatever else is said to the family.
+ * Not here yet: `hoc_thu_chua_ket_qua` (waits for D2-02).
  *
  * An item goes away when someone has called the family (`chieu = di`) on or after the signal day, and it sleeps while the
  * latest talk gave a call-back day in the future ("để sau").
@@ -31,6 +33,7 @@ export const CARE_SIGNALS = [
   'vang_nhieu',
   'win_back',
   'hv_moi',
+  'phan_anh_qua_han',
 ] as const;
 export type CareSignal = (typeof CARE_SIGNALS)[number];
 
@@ -55,6 +58,8 @@ export const SIGNAL_WEIGHT: Readonly<Record<CareSignal, number>> = {
   goi_sau_nhan_xet: 60,
   win_back: 40,
   hv_moi: 30,
+  // A family that already complained and was not answered in time comes before every other call.
+  phan_anh_qua_han: 95,
 };
 export const OVERDUE_BONUS = 10;
 const OVERDUE_BONUS_HOURS = 72;
@@ -83,6 +88,14 @@ export interface QueueTalk {
   readonly henLai: string | null;
 }
 
+export interface QueueComplaint {
+  readonly id: number;
+  readonly coSoId: number;
+  readonly trangThai: string;
+  /** The deadline, an instant. */
+  readonly hanXuLy: Date;
+}
+
 export interface QueueInput {
   readonly contacts: readonly QueueContact[];
   readonly students: readonly QueueStudent[];
@@ -99,12 +112,14 @@ export interface QueueInput {
   readonly told: ReadonlySet<number>;
   /** Monthly comments that were sent on (not drafts): the student and the month `YYYY-MM`. */
   readonly reviews: readonly { hocVienId: number; thang: string }[];
+  /** Complaints the caller may read (D2-07); left out when the caller has no right to them. */
+  readonly complaints?: readonly QueueComplaint[];
 }
 
 export interface CareItem {
   readonly khoa: string;
   readonly tinHieu: CareSignal;
-  readonly loai: 'lienHe' | 'hocVien';
+  readonly loai: 'lienHe' | 'hocVien' | 'phanAnh';
   readonly id: number;
   readonly coSoId: number;
   /** The day the signal began. */
@@ -191,7 +206,7 @@ export function computeCareQueue(
 
   const add = (
     tinHieu: CareSignal,
-    loai: 'lienHe' | 'hocVien',
+    loai: 'lienHe' | 'hocVien' | 'phanAnh',
     id: number,
     coSoId: number,
     ngay: string,
@@ -233,6 +248,21 @@ export function computeCareQueue(
         dayStart(c.ngayTao) + DAY_MS + LEAD_SLA_HOURS * HOUR_MS,
       );
     }
+  }
+
+  for (const complaint of input.complaints ?? []) {
+    if (complaint.trangThai !== 'moi' && complaint.trangThai !== 'dang_xu_ly')
+      continue;
+    const due = complaint.hanXuLy.getTime() + 7 * HOUR_MS;
+    if (due > nowMs) continue;
+    add(
+      'phan_anh_qua_han',
+      'phanAnh',
+      complaint.id,
+      complaint.coSoId,
+      wallText(due).slice(0, 10),
+      due,
+    );
   }
 
   const reviewsOf = new Map<number, string[]>();

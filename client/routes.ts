@@ -14,6 +14,7 @@ import {
   Hourglass,
   Landmark,
   Tags,
+  HeartHandshake,
   MessageSquareWarning,
   ListTree,
   UserPlus,
@@ -57,7 +58,8 @@ function eduPage(
     | 'kiemTra'
     | 'soQuy'
     | 'bangGia'
-    | 'phanAnh',
+    | 'phanAnh'
+    | 'chamSoc',
   path: string,
   icon: typeof Home,
   order: number,
@@ -167,12 +169,20 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       navigation: { title: 'edu.nav.lichNghi', icon: CalendarOff, order: 4 },
       path: '/lich-nghi',
     },
+    // The care queue of today (D2-04b): who to call first, with the reason and the SLA.
+    ...eduPage(
+      'chamSoc',
+      '/cham-soc',
+      HeartHandshake,
+      5,
+      () => import('./pages/edu/cham-soc-hang-doi.js'),
+    ),
     // The complaints of the parents (D2-07): not for the coach, whose page grants never include it.
     ...eduPage(
       'phanAnh',
       '/phan-anh',
       MessageSquareWarning,
-      5,
+      6,
       () => import('./pages/edu/phan-anh.js'),
     ),
   ]),

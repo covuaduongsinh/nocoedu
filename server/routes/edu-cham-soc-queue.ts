@@ -89,12 +89,14 @@ export default [
         linkPolicy,
         parentPolicy,
         reviewPolicy,
+        complaintPolicy,
       ] = await Promise.all([
         optionalPolicy(c, 'edu.tuyenSinh', 'view', 'eduLienHe'),
         optionalPolicy(c, 'edu.hocVien', 'view', 'eduHocVien'),
         optionalPolicy(c, 'edu.lienKet', 'view', 'eduHocVienPhuHuynh'),
         optionalPolicy(c, 'edu.phuHuynh', 'view', 'eduPhuHuynh'),
         optionalPolicy(c, 'edu.nhanXet', 'view', 'eduNhanXetThang'),
+        optionalPolicy(c, 'edu.phanAnh', 'view', 'eduPhanAnh'),
       ]);
       // The talks are read for the people this caller can already see, so they open nothing new.
       policyOf(c, 'eduTuongTac');
@@ -243,6 +245,19 @@ export default [
         }
       }
 
+      // Complaints the caller may read (D2-07): the open ones past their deadline become items of the queue.
+      const complaintRows = complaintPolicy
+        ? (await rowsOf(database, 'eduPhanAnh', complaintPolicy)).filter(
+            (row) => inBranch(row.coSoId),
+          )
+        : [];
+      const complaints = complaintRows.map((row) => ({
+        id: num(row.id),
+        coSoId: num(row.coSoId),
+        trangThai: asText(row.trangThai),
+        hanXuLy: new Date(asText(row.hanXuLy)),
+      }));
+
       const queue: QueueInput = {
         contacts,
         students,
@@ -253,6 +268,7 @@ export default [
         leftDay,
         told,
         reviews,
+        complaints,
       };
       return {
         items: computeCareQueue(queue, now),
@@ -260,6 +276,8 @@ export default [
         talks,
         contactRows,
         studentRows,
+        complaintRows,
+        parentsOf,
         links,
         parentPolicy,
         contactPolicy,
@@ -289,6 +307,9 @@ export default [
         );
         const studentById = new Map(
           built.studentRows.map((row) => [num(row.id), row]),
+        );
+        const complaintById = new Map(
+          built.complaintRows.map((row) => [num(row.id), row]),
         );
 
         // A phone only for a person who may read parents.
@@ -341,11 +362,26 @@ export default [
               soDienThoai: built.parentPolicy ? asText(row?.soDienThoai) : null,
             };
           }
+          if (item.loai === 'phanAnh') {
+            // A complaint is shown by its code and what it is about, never by a name or a phone.
+            const row = complaintById.get(item.id);
+            return {
+              ...base,
+              ten: asText(row?.ma),
+              ma: asText(row?.ma),
+              mucDo: asText(row?.mucDo),
+              soDienThoai: null,
+            };
+          }
           const row = studentById.get(item.id);
           return {
             ...base,
             ten: asText(row?.hoTen),
             ma: asText(row?.ma),
+            // The parent a care log of this student is written for (the first one the caller may read).
+            phuHuynhId: built.parentPolicy
+              ? (built.parentsOf.get(item.id)?.[0] ?? null)
+              : null,
             soDienThoai: built.parentPolicy
               ? (parentPhone.get(item.id) ?? null)
               : null,
