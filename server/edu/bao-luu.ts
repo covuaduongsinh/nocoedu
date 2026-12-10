@@ -9,7 +9,7 @@ import {
 } from './balance.js';
 import { cleanText } from './kien-thuc.js';
 import { asText } from './names.js';
-import { addDays } from './so-du.js';
+import { addDays, PRESENT_STATUSES } from './so-du.js';
 import { ACTIVE_PAYMENT } from './thanh-toan.js';
 import { recordStatusChange } from './trang-thai-hv.js';
 import {
@@ -119,10 +119,13 @@ export async function usedFreezeDays(
     .execute();
   return rows.reduce((sum, row) => {
     const start = asText(row.ngayBatDau);
+    const deadline = asText(row.hanCuoi);
+    const back = asText(row.ngayHocLai);
+    // A freeze closed after its deadline used no more than up to the deadline.
     const end =
-      asText(row.trangThai) === FREEZE_RETURNED && row.ngayHocLai
-        ? asText(row.ngayHocLai)
-        : asText(row.hanCuoi);
+      asText(row.trangThai) === FREEZE_RETURNED && back && back < deadline
+        ? back
+        : deadline;
     return sum + Math.max(0, daysBetween(start, end));
   }, 0);
 }
@@ -303,6 +306,125 @@ export async function expireFreeze(
     .where('id', '=', freeze.id)
     .execute();
   return { soBuoiMat };
+}
+
+/**
+ * Whether the student of a freeze has come back (or left) without the freeze being closed. The Lark update writes the
+ * status straight to the table, even back to `tam_nghi`, so the status is not the only sign: a lesson attended or a
+ * package bought after the day the freeze started says the same.
+ */
+export async function hasComeBack(
+  connection: Queryable,
+  freeze: { hocVienId: number; ngayBatDau: string },
+): Promise<boolean> {
+  const student = await connection.query
+    .selectFrom('eduHocVien')
+    .select('trangThai')
+    .where('id', '=', freeze.hocVienId)
+    .executeTakeFirst();
+  if (asText(student?.trangThai) !== 'tam_nghi') return true;
+  const attended = await connection.query
+    .selectFrom('eduDiemDanh')
+    .innerJoin('eduBuoiHoc', 'eduBuoiHoc.id', 'eduDiemDanh.buoiHocId')
+    .select('eduDiemDanh.id as id')
+    .where('eduDiemDanh.hocVienId', '=', freeze.hocVienId)
+    .where('eduDiemDanh.trangThai', 'in', [...PRESENT_STATUSES])
+    .where('eduBuoiHoc.ngay', '>', freeze.ngayBatDau)
+    .limit(1)
+    .executeTakeFirst();
+  if (attended) return true;
+  const bought = await connection.query
+    .selectFrom('eduGoiHoc')
+    .select('id')
+    .where('hocVienId', '=', freeze.hocVienId)
+    .where('ngayMua', '>', freeze.ngayBatDau)
+    .where('huyLuc', 'is', null)
+    .limit(1)
+    .executeTakeFirst();
+  return bought !== undefined;
+}
+
+/**
+ * `expireFreeze` for a freeze whose deadline passed, as the nightly job and the button run it. The student is locked
+ * first: one who has come back loses nothing, and the freeze is left for a person to close.
+ */
+export async function expireOverdueFreeze(
+  connection: Queryable,
+  freeze: { id: number; hocVienId: number },
+  userId: string,
+): Promise<{ soBuoiMat: number } | 'came_back' | null> {
+  await lockBalance(connection, freeze.hocVienId);
+  const row = await connection.query
+    .selectFrom('eduBaoLuu')
+    .select('ngayBatDau')
+    .where('id', '=', freeze.id)
+    .executeTakeFirst();
+  if (!row) return null;
+  const back = await hasComeBack(connection, {
+    hocVienId: freeze.hocVienId,
+    ngayBatDau: asText(row.ngayBatDau),
+  });
+  if (back) return 'came_back';
+  return expireFreeze(connection, freeze, userId);
+}
+
+/** A short code of an error, safe for a log: never the message, which can quote the values of a row. */
+function errorCode(error: unknown): string {
+  const { reason, code, name } = (error ?? {}) as Record<string, unknown>;
+  for (const value of [reason, code, name])
+    if (typeof value === 'string' && /^[\w.-]{1,64}$/u.test(value))
+      return value;
+  return 'unknown';
+}
+
+/** Who the ledger names when the nightly job, not a person, processes a freeze. */
+export const FREEZE_JOB_USER = 'system:bao-luu';
+
+/**
+ * The nightly job: processes every freeze whose deadline has passed, the same way the button "Xử lý hết hạn" does. Each
+ * freeze has a transaction of its own (the student is locked first), so one that fails does not hold the others back
+ * and is picked up again the next night. Running it twice loses nothing twice. `boQua` are the freezes of students who
+ * have come back: nothing is taken from them.
+ */
+export async function expireOverdueFreezes(
+  database: DatabaseManager,
+  today: string,
+): Promise<{
+  soBaoLuu: number;
+  soBuoiMat: number;
+  boQua: number[];
+  loi: { id: number; ma: string }[];
+}> {
+  const rows = await database
+    .connection()
+    .query.selectFrom('eduBaoLuu')
+    .select(['id', 'hocVienId'])
+    .where('trangThai', '=', FREEZE_ACTIVE)
+    .where('hanCuoi', '<', today)
+    .orderBy('id')
+    .execute();
+  let soBaoLuu = 0;
+  let soBuoiMat = 0;
+  const boQua: number[] = [];
+  const loi: { id: number; ma: string }[] = [];
+  for (const row of rows) {
+    const freeze = { id: Number(row.id), hocVienId: Number(row.hocVienId) };
+    try {
+      const done = await database.transaction((connection) =>
+        expireOverdueFreeze(connection, freeze, FREEZE_JOB_USER),
+      );
+      if (done === 'came_back') {
+        boQua.push(freeze.id);
+        continue;
+      }
+      if (!done) continue;
+      soBaoLuu += 1;
+      soBuoiMat += done.soBuoiMat;
+    } catch (error) {
+      loi.push({ id: freeze.id, ma: errorCode(error) });
+    }
+  }
+  return { soBaoLuu, soBuoiMat, boQua, loi };
 }
 
 /** The count of the freezes on the dashboard: running, ending within the warning days, and past their deadline. */

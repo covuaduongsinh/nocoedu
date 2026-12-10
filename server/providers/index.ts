@@ -2,6 +2,7 @@ import CliActionGateProvider from './cli-action-gate.js';
 import ConversationSharingProvider from './conversation-sharing.js';
 import EduAgentProvider from './edu-agent.js';
 import EduAuthorizationProvider from './edu-authorization.js';
+import EduBaoLuuJobProvider from './edu-bao-luu-job.js';
 import EduBtvnDonProvider from './edu-btvn-don.js';
 import EduNhomMacDinhProvider from './edu-nhom-mac-dinh.js';
 import EduLarkMappingProvider from './edu-lark-mapping.js';
@@ -22,6 +23,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   EduTableViewsProvider,
   EduAgentProvider,
   EduRemindersProvider,
+  EduBaoLuuJobProvider,
   EduBtvnDonProvider,
 ];
 
