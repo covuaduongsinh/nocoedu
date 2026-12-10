@@ -15,11 +15,12 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { balanceOf } from '../edu/balance.js';
 import {
-  balanceOf,
-  lockSessionRule,
-  saveAttendanceRow,
-} from '../edu/balance.js';
+  assertEachStudentOnce,
+  RegisterList,
+  writeRegister,
+} from '../edu/luu-buoi.js';
 import {
   ACTIVE_PAYMENT,
   VOIDED_PAYMENT,
@@ -32,7 +33,6 @@ import {
 } from '../edu/ban-goi.js';
 import { priorPaidOf } from '../edu/cong-no.js';
 import { cleanText } from '../edu/kien-thuc.js';
-import { refreshTaughtKnowledge } from '../edu/kien-thuc-doc.js';
 import { asText } from '../edu/names.js';
 import { readNeedCollectionWithMarks } from '../edu/can-thu.js';
 import { withRunOutDay } from '../edu/du-bao-thu-doc.js';
@@ -52,16 +52,13 @@ import {
   waitingSessions,
 } from '../edu/thu-dot.js';
 import {
-  ATTENDANCE_STATUSES,
   datesBetween,
-  isLowBalance,
   LOW_BALANCE_THRESHOLD,
   todayVn,
   vietQrConfig,
   vietQrUrl,
   weekdayOf,
 } from '../edu/so-du.js';
-import { trialStudentIds } from '../edu/hoc-thu.js';
 import {
   auditedTargets,
   currentUserId,
@@ -94,17 +91,7 @@ const GenerateInput = z.object({
 
 const AttendanceInput = z.object({
   buoiHocId: Id,
-  danhSach: z
-    .array(
-      z.object({
-        hocVienId: Id,
-        trangThai: z.enum(ATTENDANCE_STATUSES),
-        daLamBtvn: z.boolean().default(false),
-        nhanXet: z.string().trim().max(500).nullish(),
-      }),
-    )
-    .min(1)
-    .max(200),
+  danhSach: RegisterList,
 });
 
 /** The total is stored in a 32-bit integer column (PostgreSQL `integer`), so a package stays below its range. */
@@ -317,103 +304,20 @@ export default [
           .eduBuoiHoc;
         const studentPolicy = (await policiesOf(c, 'edu.hocVien', 'view'))
           .eduHocVien;
-        if (
-          new Set(input.danhSach.map((e) => e.hocVienId)).size !==
-          input.danhSach.length
-        ) {
-          throw eduError(
-            'INVALID_ARGUMENT',
-            'EDU_DUPLICATE_STUDENT',
-            'A student appears twice in the list.',
-            'danhSach',
-          );
-        }
-        const result = await database.transaction(async (connection) => {
-          const session = sessionPolicy
-            ? await connection
-                .repository('eduBuoiHoc')
-                .withPolicy(sessionPolicy)
-                .findOne({ filter: { id: input.buoiHocId } })
-            : null;
-          if (!session)
-            throw notFound('EDU_SESSION_NOT_FOUND', 'Session not found.');
-          const lop = await connection.query
-            .selectFrom('eduLop')
-            .select('coSoId')
-            .where('id', '=', Number(session.lopId))
-            .executeTakeFirstOrThrow();
-          // The rule in force is fixed on the session the first time its register is saved (see `lockSessionRule`).
-          const { excusedDeducts, unexcusedDeducts } = await lockSessionRule(
+        assertEachStudentOnce(input.danhSach, 'danhSach');
+        const result = await database.transaction(async (connection) => ({
+          buoiHocId: input.buoiHocId,
+          danhSach: await writeRegister(
             connection,
-            input.buoiHocId,
-            Number(lop.coSoId),
-          );
-          const students = studentPolicy
-            ? connection.repository('eduHocVien').withPolicy(studentPolicy)
-            : null;
-          // A child who comes to try (D2-02a) is never charged for missing the lesson.
-          const trying = new Set(
-            await trialStudentIds(
-              connection.query,
-              Number(session.lopId),
-              asText(session.ngay),
-            ),
-          );
-          const rows: {
-            hocVienId: number;
-            diemDanhId: number;
-            soBuoiDaTru: number;
-            soBuoiConLai: number;
-            canhBao: boolean;
-          }[] = [];
-
-          for (const entry of input.danhSach) {
-            const student = students
-              ? await students.findOne({ filter: { id: entry.hocVienId } })
-              : null;
-            if (!student)
-              throw notFound('EDU_STUDENT_NOT_FOUND', 'Student not found.');
-            if (Number(student.coSoId) !== Number(lop.coSoId)) {
-              throw eduError(
-                'INVALID_ARGUMENT',
-                'EDU_STUDENT_OTHER_BRANCH',
-                'The student does not belong to the branch of this class.',
-                'danhSach',
-              );
-            }
-            const saved = await saveAttendanceRow(
-              connection,
-              attendancePolicy,
-              {
-                buoiHocId: input.buoiHocId,
-                hocVienId: entry.hocVienId,
-                trangThai: entry.trangThai,
-                daLamBtvn: entry.daLamBtvn,
-                nhanXet: entry.nhanXet,
-              },
-              trying.has(entry.hocVienId) && student.trangThai === 'hoc_thu'
-                ? { excusedDeducts: false, unexcusedDeducts: false }
-                : { excusedDeducts, unexcusedDeducts },
-              userId,
-            );
-            rows.push({
-              hocVienId: entry.hocVienId,
-              diemDanhId: saved.diemDanhId,
-              soBuoiDaTru: saved.soBuoiDaTru,
-              soBuoiConLai: saved.soBuoiConLai,
-              canhBao: isLowBalance(saved.soBuoiConLai),
-            });
-          }
-          await connection.query
-            .updateTable('eduBuoiHoc')
-            .set({ trangThai: 'da_diem_danh' })
-            .where('id', '=', input.buoiHocId)
-            .execute();
-          // The students marked present learn the skills taught in this session; one corrected to absent loses them
-          // (GĐ 4). Written here, in the register's transaction, after the students were checked against the scope.
-          await refreshTaughtKnowledge(connection.query, input.buoiHocId);
-          return { buoiHocId: input.buoiHocId, danhSach: rows };
-        });
+            input,
+            {
+              attendance: attendancePolicy,
+              session: sessionPolicy,
+              student: studentPolicy,
+            },
+            userId,
+          ),
+        }));
         return c.json({ data: result });
       },
     );

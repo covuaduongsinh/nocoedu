@@ -31,7 +31,6 @@ import {
   readCatalog,
   readGaps,
   readKnown,
-  refreshTaughtKnowledge,
   type KnownState,
 } from '../edu/kien-thuc-doc.js';
 import {
@@ -47,6 +46,7 @@ import {
   type Gap,
 } from '../edu/kien-thuc.js';
 import { LEVELS, LEVEL_KEYS, levelOrder } from '../edu/levels.js';
+import { writeTaughtSkills } from '../edu/luu-buoi.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
 import { asBoolean } from '../edu/so-du.js';
@@ -60,6 +60,7 @@ import {
   requiredPolicy,
   type EduEnv,
 } from './edu-support.js';
+import { checkTaughtChoice, groupOfClass } from './edu-kien-thuc-chung.js';
 
 /**
  * The knowledge system (GĐ 4 of `docs/plans/2026-11-17-tai-cau-truc-nocoedu.md`): the curriculum, the skills taught in a
@@ -236,29 +237,6 @@ export default [
         .findOne({ filter: { id: lopId } });
       if (!lop) throw notFound('EDU_CLASS_NOT_FOUND', 'Class not found.');
       return lop;
-    }
-
-    /** The group, only when it belongs to the class and the caller's `edu.lopNhom` scope covers it. */
-    async function groupOfClass(
-      c: Context,
-      lopId: number,
-      nhomId: number,
-    ): Promise<Row> {
-      const policy = await optionalPolicy(
-        c,
-        'edu.lopNhom',
-        'view',
-        'eduLopNhom',
-      );
-      const group = policy
-        ? await database
-            .repository('eduLopNhom')
-            .withPolicy(policy)
-            .findOne({ filter: { id: nhomId } })
-        : null;
-      if (!group || num(group.lopId) !== lopId)
-        throw notFound('EDU_GROUP_NOT_FOUND', 'Group not found.');
-      return group;
     }
 
     /** The session, only when the caller's `edu.buoiHoc` scope covers it. */
@@ -907,77 +885,22 @@ export default [
       apiValidator('json', TaughtInput),
       async (c) => {
         const input = c.req.valid('json');
-        const ids = [...new Set(input.kyNangIds)];
         const taughtPolicy = policyOf(c, 'eduBuoiHocKyNang');
         const session = await visibleSession(c, input.buoiHocId);
         const lopId = num(session.lopId);
-        if (input.nhomId !== null) {
-          const group = await groupOfClass(c, lopId, input.nhomId);
-          if (group.trangThai !== 'hoat_dong')
-            throw eduError(
-              'FAILED_PRECONDITION',
-              'EDU_GROUP_HIDDEN',
-              'This group is hidden.',
-              'nhomId',
-            );
-        }
-        // Only active skills of active topics may be taught.
-        const catalog = await catalogOf(c);
-        const usable = new Set(activeSkills(catalog).map((s) => num(s.id)));
-        const known = new Set(catalog.skills.map((s) => num(s.id)));
-        for (const id of ids) {
-          if (!known.has(id))
-            throw notFound('EDU_SKILL_NOT_FOUND', 'Skill not found.');
-          if (!usable.has(id))
-            throw eduError(
-              'FAILED_PRECONDITION',
-              'EDU_SKILL_HIDDEN',
-              'This skill is hidden.',
-              'kyNangIds',
-            );
-        }
-        const result = await database.transaction(async (connection) => {
-          const repository = connection
-            .repository('eduBuoiHocKyNang')
-            .withPolicy(taughtPolicy);
-          const current = (
-            await readAllRows(
-              connection,
-              'eduBuoiHocKyNang',
-              taughtPolicy,
-              { buoiHocId: input.buoiHocId },
-              2000,
-            )
-          ).filter((row) => nullable(row.nhomId) === input.nhomId);
-          const keep = new Set(ids);
-          let removed = 0;
-          const present = new Set<number>();
-          for (const row of current) {
-            const skill = num(row.kyNangId);
-            if (keep.has(skill) && !present.has(skill)) {
-              present.add(skill);
-              continue;
-            }
-            await repository.deleteOne({ filter: { id: num(row.id) } });
-            removed += 1;
-          }
-          let added = 0;
-          for (const skill of ids) {
-            if (present.has(skill)) continue;
-            await repository.createOne({
-              values: {
-                buoiHocId: input.buoiHocId,
-                lopId,
-                kyNangId: skill,
-                nhomId: input.nhomId,
-              },
-            });
-            added += 1;
-          }
-          // The students already marked present learn what was added; those of a removed skill lose the row it wrote.
-          await refreshTaughtKnowledge(connection.query, input.buoiHocId);
-          return { added, removed };
-        });
+        const ids = await checkTaughtChoice(c, database, lopId, input);
+        const result = await database.transaction((connection) =>
+          writeTaughtSkills(
+            connection,
+            {
+              buoiHocId: input.buoiHocId,
+              lopId,
+              nhomId: input.nhomId,
+              kyNangIds: ids,
+            },
+            taughtPolicy,
+          ),
+        );
         return c.json({
           data: {
             buoiHocId: input.buoiHocId,
@@ -1003,7 +926,7 @@ export default [
         const input = c.req.valid('json');
         const lop = await visibleClass(c, input.lopId);
         if (input.nhomId !== undefined)
-          await groupOfClass(c, input.lopId, input.nhomId);
+          await groupOfClass(c, database, input.lopId, input.nhomId);
         const levelKey = input.levelKey ?? asText(lop.levelKey);
         const catalog = await catalogOf(c);
         const usable = activeSkills(catalog);
@@ -1176,11 +1099,22 @@ export default [
           let changed = 0;
           let cleared = 0;
           const now = new Date();
+          // `edu.hocVien` `view` reaches further than this write (a substitute reads the students of the session they
+          // cover), and a create is not limited by the record scope: every row is read back through the write policy.
+          const assertInScope = async (id: number): Promise<void> => {
+            if (!(await repository.findOne({ filter: { id } })))
+              throw eduError(
+                'PERMISSION_DENIED',
+                'EDU_OUT_OF_SCOPE',
+                'You may not grade this student.',
+              );
+          };
           for (const cell of o) {
             const before = current.get(cell.hocVienId)?.get(cell.kyNangId);
             const rowId = before?.id;
             if (cell.mucDo === null) {
               if (rowId !== undefined) {
+                await assertInScope(rowId);
                 await repository.deleteOne({ filter: { id: rowId } });
                 cleared += 1;
               }
@@ -1189,6 +1123,7 @@ export default [
             if (rowId !== undefined) {
               if (before?.mucDo === cell.mucDo && before.nguon === 'cham_tay')
                 continue;
+              await assertInScope(rowId);
               await repository.updateOne({
                 filter: { id: rowId },
                 values: {
@@ -1199,7 +1134,7 @@ export default [
                 },
               });
             } else {
-              await repository.createOne({
+              const created = await repository.createOne({
                 values: {
                   hocVienId: cell.hocVienId,
                   kyNangId: cell.kyNangId,
@@ -1210,6 +1145,7 @@ export default [
                   capNhatLuc: now,
                 },
               });
+              await assertInScope(Number(created.record.id));
             }
             changed += 1;
           }
@@ -1303,7 +1239,7 @@ export default [
         if (input.lopId !== undefined) {
           await visibleClass(c, input.lopId);
           if (input.nhomId !== undefined)
-            await groupOfClass(c, input.lopId, input.nhomId);
+            await groupOfClass(c, database, input.lopId, input.nhomId);
           students = await classStudents(c, input.lopId, input.nhomId);
           mode = 'lop';
         } else {
