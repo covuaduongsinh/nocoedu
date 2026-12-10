@@ -1,10 +1,13 @@
 import { copyText, useApiClient } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -13,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '#components/ui/dialog';
+import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { Textarea } from '#components/ui/textarea';
 
 import { AttendanceStatusBadge } from './edu-ui-parts.js';
@@ -25,16 +29,73 @@ import {
   useRows,
   type Row,
 } from './kit.js';
+import { PendingTab, UnpublishButton } from './nhan-xet-phat-hanh.js';
 
 /** The periodic reviews of a year: one after every five attended sessions. */
 const ROUNDS = Array.from({ length: 99 }, (_, index) => String(index + 1));
 
+/** The saved comment the box of a student shows. */
+interface Saved {
+  readonly id: number;
+  readonly published: boolean;
+  readonly own: boolean;
+}
+
 /**
- * Monthly comments. A coach writes one comment per student for the month; "Export text" builds the message to paste
- * into Zalo (there is no Zalo integration) and the export is logged on the server.
+ * Monthly comments (`/nhan-xet`). Everybody who may open the page writes; who may publish also has the tab
+ * "Chờ phát hành" (`?tab=cho-phat-hanh`).
  */
 export default function NhanXetPage(): ReactElement {
   const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const { can: canPublish } = useCan({
+    resource: { type: 'composite', id: 'edu.nhanXet' },
+    action: 'publish',
+  });
+  const pending = canPublish && params.get('tab') === 'cho-phat-hanh';
+  const tabs = canPublish ? (
+    <Tabs
+      value={pending ? 'cho-phat-hanh' : 'viet'}
+      onValueChange={(value) =>
+        setParams(value === 'cho-phat-hanh' ? { tab: 'cho-phat-hanh' } : {})
+      }
+    >
+      <TabsList aria-label={t('edu.nhanXet.title')}>
+        <TabsTrigger value='viet'>{t('edu.nhanXet.tab.write')}</TabsTrigger>
+        <TabsTrigger value='cho-phat-hanh'>
+          {t('edu.nhanXet.tab.pending')}
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
+  ) : null;
+
+  return pending ? (
+    <PageContainer className='mx-auto max-w-4xl'>
+      <PageHeader
+        title={t('edu.nhanXet.title')}
+        description={t('edu.nhanXet.description')}
+      />
+      <PendingTab tabs={tabs} />
+    </PageContainer>
+  ) : (
+    <WriteTab tabs={tabs} canPublish={canPublish} />
+  );
+}
+
+/**
+ * A coach writes one comment per student for the month; "Export text" builds the message to paste into Zalo (there is
+ * no Zalo integration) and the export is logged on the server. A published comment is read-only until it is withdrawn.
+ */
+function WriteTab({
+  tabs,
+  canPublish,
+}: {
+  readonly tabs: ReactNode;
+  readonly canPublish: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { session } = useAuthentication();
+  const userId = session?.user.id;
   const api = useApiClient();
   const message = useErrorMessage();
   const students = useRows('hocVien');
@@ -57,6 +118,8 @@ export default function NhanXetPage(): ReactElement {
   const periodValid = /^\d{4}-(0[1-9]|1[0-2]|K[1-9]\d?|CN)$/u.test(month);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [status, setStatus] = useState<Record<number, 'saved' | 'error'>>({});
+  const [saveError, setSaveError] = useState<Record<number, string>>({});
+  const [saved, setSaved] = useState<Record<number, Saved>>({});
   const [exported, setExported] = useState<{ ma: string; vanBan: string }[]>();
   const [error, setError] = useState<string>();
   const [historyModal, setHistoryModal] = useState<{
@@ -147,23 +210,40 @@ export default function NhanXetPage(): ReactElement {
       })
       .then((response) => {
         if (!live) return;
+        // Several people may have written about one student: the caller's own comment is the one saving changes.
+        const shown = new Map<number, Record<string, unknown>>();
+        for (const row of response.data) {
+          const id = Number(row.hocVienId);
+          if (!shown.has(id) || row.hlvId === userId) shown.set(id, row);
+        }
         setDrafts(
           Object.fromEntries(
-            response.data.map((row) => [
-              Number(row.hocVienId),
-              text(row.noiDung),
+            [...shown].map(([id, row]) => [id, text(row.noiDung)]),
+          ),
+        );
+        setSaved(
+          Object.fromEntries(
+            [...shown].map(([id, row]) => [
+              id,
+              {
+                id: Number(row.id),
+                published: row.trangThai === 'da_phat_hanh',
+                own: row.hlvId === userId,
+              },
             ]),
           ),
         );
         setStatus({});
       })
       .catch(() => {
-        if (live) setDrafts({});
+        if (!live) return;
+        setDrafts({});
+        setSaved({});
       });
     return () => {
       live = false;
     };
-  }, [api, month, periodValid]);
+  }, [api, month, periodValid, userId]);
 
   const rows =
     students.loaded.state === 'ready'
@@ -177,7 +257,8 @@ export default function NhanXetPage(): ReactElement {
     try {
       await post(api, '/nhanXet/luu', { hocVienId: id, thang: month, noiDung });
       setStatus((s) => ({ ...s, [id]: 'saved' }));
-    } catch {
+    } catch (cause) {
+      setSaveError((s) => ({ ...s, [id]: message(cause) }));
       setStatus((s) => ({ ...s, [id]: 'error' }));
     }
   };
@@ -206,6 +287,7 @@ export default function NhanXetPage(): ReactElement {
           </Button>
         }
       />
+      {tabs}
       <div className='grid max-w-xl gap-3 sm:grid-cols-3'>
         <SelectField
           id='nx-kind'
@@ -265,92 +347,128 @@ export default function NhanXetPage(): ReactElement {
         </p>
       ) : (
         <ul className='flex flex-col gap-4'>
-          {rows.map((student) => (
-            <li
-              key={student.id}
-              className='flex flex-col gap-2 rounded-lg border bg-card p-4 shadow-sm'
-            >
-              <div className='flex flex-wrap items-center justify-between gap-2 border-b pb-2'>
-                <div className='flex items-center gap-2'>
-                  <label
-                    htmlFor={`nx-${student.id}`}
-                    className='text-base font-bold text-foreground'
-                  >
-                    {text(student.hoTen)}
-                  </label>
-                  <span className='rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground'>
-                    {text(student.ma)}
-                  </span>
-                </div>
-                <div className='flex items-center gap-1.5'>
-                  <Button
-                    size='sm'
-                    type='button'
-                    variant='outline'
-                    onClick={() => void openHistory(student)}
-                    className='h-7 text-xs font-medium gap-1'
-                  >
-                    🔍 Xem lịch sử {month}
-                  </Button>
-                  {canWrite ? (
+          {rows.map((student) => {
+            const comment = saved[student.id];
+            // Withdraw first, then edit. A coach is not held back by a comment somebody else published: saving
+            // writes their own.
+            const locked = Boolean(
+              comment?.published && (comment.own || canPublish),
+            );
+            return (
+              <li
+                key={student.id}
+                className='flex flex-col gap-2 rounded-lg border bg-card p-4 shadow-sm'
+              >
+                <div className='flex flex-wrap items-center justify-between gap-2 border-b pb-2'>
+                  <div className='flex items-center gap-2'>
+                    <label
+                      htmlFor={`nx-${student.id}`}
+                      className='text-base font-bold text-foreground'
+                    >
+                      {text(student.hoTen)}
+                    </label>
+                    <span className='rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground'>
+                      {text(student.ma)}
+                    </span>
+                    {comment?.published ? (
+                      <StatusBadge tone='success' size='sm'>
+                        {t('edu.nhanXet.published')}
+                      </StatusBadge>
+                    ) : null}
+                  </div>
+                  <div className='flex items-center gap-1.5'>
                     <Button
                       size='sm'
                       type='button'
-                      variant='default'
-                      disabled={aiLoading[student.id]}
-                      onClick={() => void generateAiReview(student)}
-                      className='h-7 text-xs font-medium gap-1 bg-violet-600 hover:bg-violet-700 text-white'
+                      variant='outline'
+                      onClick={() => void openHistory(student)}
+                      className='h-7 text-xs font-medium gap-1'
                     >
-                      {aiLoading[student.id]
-                        ? '⏳ Đang phân tích...'
-                        : '✨ AI Gợi ý nhận xét'}
+                      🔍 Xem lịch sử {month}
                     </Button>
-                  ) : null}
-                </div>
-              </div>
-
-              <Textarea
-                id={`nx-${student.id}`}
-                value={drafts[student.id] ?? ''}
-                rows={4}
-                placeholder={
-                  kind === 'thang'
-                    ? 'Nhập nhận xét tháng hoặc bấm "✨ AI Gợi ý nhận xét" để hệ thống tự động tổng hợp từ các buổi học...'
-                    : t('edu.nhanXet.templateText')
-                }
-                maxLength={3000}
-                disabled={!canWrite}
-                onChange={(event) =>
-                  setDrafts((d) => ({ ...d, [student.id]: event.target.value }))
-                }
-              />
-              {canWrite ? (
-                <div className='flex items-center justify-between pt-1'>
-                  <div className='flex items-center gap-3'>
-                    <Button size='sm' onClick={() => void save(student.id)}>
-                      {t('edu.common.save')}
-                    </Button>
-                    {status[student.id] === 'saved' ? (
-                      <span className='text-xs font-medium text-emerald-600 flex items-center gap-1'>
-                        ✅ Đã lưu nhận xét
-                      </span>
-                    ) : null}
-                    {status[student.id] === 'error' ? (
-                      <span
-                        role='alert'
-                        className='text-xs font-medium text-destructive'
+                    {canWrite && !locked ? (
+                      <Button
+                        size='sm'
+                        type='button'
+                        variant='default'
+                        disabled={aiLoading[student.id]}
+                        onClick={() => void generateAiReview(student)}
+                        className='h-7 text-xs font-medium gap-1 bg-violet-600 hover:bg-violet-700 text-white'
                       >
-                        {t('edu.common.saveError')}
-                      </span>
+                        {aiLoading[student.id]
+                          ? '⏳ Đang phân tích...'
+                          : '✨ AI Gợi ý nhận xét'}
+                      </Button>
                     ) : null}
                   </div>
-                  <span className='text-[11px] text-muted-foreground'>
-                    {(drafts[student.id] ?? '').length}/3000 ký tự
-                  </span>
                 </div>
-              ) : null}
-            </li>
-          ))}
+
+                <Textarea
+                  id={`nx-${student.id}`}
+                  value={drafts[student.id] ?? ''}
+                  rows={4}
+                  placeholder={
+                    kind === 'thang'
+                      ? 'Nhập nhận xét tháng hoặc bấm "✨ AI Gợi ý nhận xét" để hệ thống tự động tổng hợp từ các buổi học...'
+                      : t('edu.nhanXet.templateText')
+                  }
+                  maxLength={3000}
+                  disabled={!canWrite || locked}
+                  onChange={(event) =>
+                    setDrafts((d) => ({
+                      ...d,
+                      [student.id]: event.target.value,
+                    }))
+                  }
+                />
+                {comment?.published ? (
+                  <div className='flex flex-wrap items-center gap-3 pt-1'>
+                    {locked ? (
+                      <span className='text-xs text-muted-foreground'>
+                        {t('edu.nhanXet.publishedHint')}
+                      </span>
+                    ) : null}
+                    {canPublish ? (
+                      <UnpublishButton
+                        commentId={comment.id}
+                        onDone={() =>
+                          setSaved((current) => ({
+                            ...current,
+                            [student.id]: { ...comment, published: false },
+                          }))
+                        }
+                      />
+                    ) : null}
+                  </div>
+                ) : null}
+                {canWrite && !locked ? (
+                  <div className='flex items-center justify-between pt-1'>
+                    <div className='flex items-center gap-3'>
+                      <Button size='sm' onClick={() => void save(student.id)}>
+                        {t('edu.common.save')}
+                      </Button>
+                      {status[student.id] === 'saved' ? (
+                        <span className='text-xs font-medium text-emerald-600 flex items-center gap-1'>
+                          ✅ Đã lưu nhận xét
+                        </span>
+                      ) : null}
+                      {status[student.id] === 'error' ? (
+                        <span
+                          role='alert'
+                          className='text-xs font-medium text-destructive'
+                        >
+                          {saveError[student.id] ?? t('edu.common.saveError')}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className='text-[11px] text-muted-foreground'>
+                      {(drafts[student.id] ?? '').length}/3000 ký tự
+                    </span>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
       <Dialog

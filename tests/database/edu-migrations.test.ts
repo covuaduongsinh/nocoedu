@@ -1763,3 +1763,38 @@ describeMigration('202612110022_edu_nhan_xet_ky_dai', {
     });
   },
 });
+
+describeMigration('202612110030_edu_nhan_xet_phat_hanh', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduNhanXetThang').toHaveField('phatHanhLuc', {
+      nullable: true,
+    });
+    await expectCollection('eduNhanXetThang').toHaveField('nguoiPhatHanhId', {
+      length: 64,
+      nullable: true,
+    });
+    await expectCollection('eduNhanXetThang').toHaveIndex([
+      'trangThai',
+      'thang',
+    ]);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduNhanXetThang').not.toHaveField('phatHanhLuc');
+    await expectCollection('eduNhanXetThang').not.toHaveField(
+      'nguoiPhatHanhId',
+    );
+    await expectCollection('eduNhanXetThang').not.toHaveIndex([
+      'trangThai',
+      'thang',
+    ]);
+  },
+});

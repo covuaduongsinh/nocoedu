@@ -331,8 +331,12 @@ export const FIELDS = {
       'thang',
       'noiDung',
       'trangThai',
+      'phatHanhLuc',
+      'nguoiPhatHanhId',
     ],
-    write: ['hocVienId', 'lopId', 'hlvId', 'thang', 'noiDung', 'trangThai'],
+    // The status is not a field of `write`: only the `publish` action changes it (D4-02).
+    write: ['hocVienId', 'lopId', 'hlvId', 'thang', 'noiDung'],
+    publish: ['trangThai', 'phatHanhLuc', 'nguoiPhatHanhId'],
   },
   sach: {
     read: ['id', 'kyHieu', 'ten', 'giaBia', 'giaBan', 'trangThai'],
@@ -1708,7 +1712,10 @@ export const soDu = defineCompositeResource('edu.soDu', (r) =>
 
 const nhanXetRead = perm('nhanXetThang', FIELDS.nhanXetThang);
 
-/** Monthly comments: view (and export as text), and write (a coach writes the comment of a student of their class). */
+/**
+ * Monthly comments: view (and export as text), write (a coach writes the comment of a student of their class) and
+ * publish (D4-02: the administrator and the branch manager release a comment to the parents, or withdraw it).
+ */
 export const nhanXet = defineCompositeResource('edu.nhanXet', (r) =>
   r
     .title('Nhận xét tháng')
@@ -1722,8 +1729,13 @@ export const nhanXet = defineCompositeResource('edu.nhanXet', (r) =>
           'data',
           nhanXetRead
             .create([...FIELDS.nhanXetThang.write])
-            .update(['noiDung', 'trangThai']),
+            .update(['noiDung']),
         ),
+    )
+    .action('publish', (a) =>
+      a
+        .title('Phát hành và thu hồi nhận xét')
+        .grant('data', nhanXetRead.update([...FIELDS.nhanXetThang.publish])),
     ),
 );
 

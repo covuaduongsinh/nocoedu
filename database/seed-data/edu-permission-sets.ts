@@ -203,7 +203,12 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   )
   .grant(soDu.reference().grant({ view: { data: ALL } }))
   .grant(
-    nhanXet.reference().grant({ view: { data: ALL }, write: { data: ALL } }),
+    nhanXet.reference().grant({
+      view: { data: ALL },
+      write: { data: ALL },
+      // Releasing a comment to the parents (D4-02): `202612110030_edu_nhan_xet_phat_hanh_grant`.
+      publish: { data: ALL },
+    }),
   )
   .grant(baoCao.reference().grant({ export: { data: ALL } }))
   .grant(sachPage)
@@ -453,6 +458,8 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
     nhanXet.reference().grant({
       view: { data: MY_BRANCHES },
       write: { data: MY_BRANCHES },
+      // Releasing a comment to the parents (D4-02): `202612110030_edu_nhan_xet_phat_hanh_grant`.
+      publish: { data: MY_BRANCHES },
     }),
   )
   .grant(baoCao.reference().grant({ export: { data: MY_BRANCHES } }))

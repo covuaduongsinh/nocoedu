@@ -56,12 +56,17 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduBtvn',
   'eduBtvnLink',
   'eduBtvnLuotLam',
+  // Monthly comments about a child (D4-02): a published one is frozen, a rule only `/nhanXet/*` applies (the
+  // permission itself updates the text of any record in scope).
+  'eduNhanXetThang',
 ] as const;
 
 /**
  * `/api` prefixes refused by `nb_call_api`, whatever the stored settings say.
  */
 export const EDU_MCP_BLOCKED_API_PREFIXES: readonly string[] = [
+  // The record routes of the monthly comments (D4-02), one of the tables above.
+  '/api/nhanXetThang',
   // Reports, some of which name children and say why they left. The whole path, because the report is chosen in the
   // body; the assistant keeps the summary reports through its own tool `edu_bao_cao_tong_hop`.
   '/api/baoCao',

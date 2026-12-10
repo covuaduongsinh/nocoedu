@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 
 import { EDU_MCP_BLOCKED_COLLECTIONS } from '../../server/edu/mcp-blocklist.js';
-import { adminSession, test } from '../helpers/edu.js';
+import { adminSession, jsonHeaders, test } from '../helpers/edu.js';
 
 type Session = Awaited<ReturnType<typeof adminSession>>;
 
@@ -50,6 +50,7 @@ test('the generic MCP tools never reach the sensitive NocoEdu tables, even for a
       'eduHocVienTrangThai',
       'eduGiaoDichNganHang',
       'eduGopTrung',
+      'eduNhanXetThang',
     ]),
   );
 
@@ -80,6 +81,39 @@ test('the generic MCP tools never reach the sensitive NocoEdu tables, even for a
   expect(names).toContain('eduCoSo');
   for (const collection of EDU_MCP_BLOCKED_COLLECTIONS)
     expect(names).not.toContain(collection);
+
+  // Writing stays blocked once an administrator opens MCP writes: a published monthly comment is frozen by
+  // `/nhanXet/luu`, a check the generic record tools would skip (D4-02).
+  const opened = await admin.fetch('/mcpServer/configuration', {
+    method: 'PUT',
+    headers: jsonHeaders(),
+    body: JSON.stringify({
+      readOnly: false,
+      allowCreate: true,
+      allowUpdate: true,
+    }),
+  });
+  expect(opened.status).toBe(200);
+  for (const [name, args] of [
+    ['nb_create_record', { collection: 'eduNhanXetThang', values: {} }],
+    [
+      'nb_update_record',
+      { collection: 'eduNhanXetThang', id: 1, values: { noiDung: 'x' } },
+    ],
+  ] as const)
+    expect({ name, code: (await tool(admin, name, args)).code }).toEqual({
+      name,
+      code: 'COLLECTION_BLOCKED',
+    });
+  expect(
+    (
+      await tool(admin, 'nb_call_api', {
+        method: 'POST',
+        path: '/api/nhanXetThang/findMany',
+        body: {},
+      })
+    ).code,
+  ).toBe('PATH_DENIED');
 });
 
 test('nb_call_api never reaches the reports or the status history, however the path is written', async ({

@@ -120,6 +120,7 @@ jobs:
           tests/server/edu-roi-bo.test.ts
           tests/server/edu-cham-cong.test.ts
           tests/server/edu-nhan-xet-ky.test.ts
+          tests/server/edu-nhan-xet-phat-hanh.test.ts
           tests/server/edu-cham-soc-queue.test.ts
           tests/server/edu-tiep-nhan.test.ts
           tests/server/edu-de-nghi-thu.test.ts
