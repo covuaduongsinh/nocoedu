@@ -41,6 +41,7 @@ import eduTableViews from './edu-table-views.js';
 import eduChamSocQueue from './edu-cham-soc-queue.js';
 import eduTiepNhan from './edu-tiep-nhan.js';
 import eduPhanAnh from './edu-phan-anh.js';
+import eduLuatNhac from './edu-luat-nhac.js';
 import eduTuongTac from './edu-tuong-tac.js';
 import eduTrangThaiHv from './edu-trang-thai-hv.js';
 import eduDuBaoThu from './edu-du-bao-thu.js';
@@ -91,6 +92,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   ...eduChamSocQueue,
   ...eduTiepNhan,
   ...eduPhanAnh,
+  ...eduLuatNhac,
   ...eduTuongTac,
   ...eduTrangThaiHv,
   ...eduDuBaoThu,

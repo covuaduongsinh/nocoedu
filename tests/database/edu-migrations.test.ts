@@ -1534,3 +1534,31 @@ describeMigration('202612110010_create_edu_phan_anh', {
     await expectCollection('eduTuongTac').not.toHaveField('phanAnhId');
   },
 });
+
+describeMigration('202612110011_create_edu_luat_nhac', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduLuatNhac').toExist();
+    for (const field of ['loai', 'batDat', 'mocNgay'])
+      await expectCollection('eduLuatNhac').toHaveField(field, {
+        nullable: false,
+      });
+    await expectCollection('eduLuatNhac').toHaveField('nguoiNhan', {
+      nullable: true,
+    });
+    await expectCollection('eduLuatNhac').toHaveIndex(['loai'], {
+      unique: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduLuatNhac').not.toExist();
+  },
+});

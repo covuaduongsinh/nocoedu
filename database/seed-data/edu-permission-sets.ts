@@ -37,6 +37,7 @@ import {
   chamSoc,
   trangThaiHv,
   phanAnh,
+  luatNhac,
   luong,
   deNghiThu,
   baoLuu,
@@ -79,7 +80,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'soQuy' &&
       key !== 'bangGia' &&
       key !== 'phanAnh' &&
-      key !== 'chamSoc',
+      key !== 'chamSoc' &&
+      key !== 'luatNhac',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -104,6 +106,8 @@ const bangGiaPage = page(PAGES.bangGia);
 const phanAnhPage = page(PAGES.phanAnh);
 // The care queue page is the last: `202612110011_edu_cham_soc_page_grant` (D2-04b). The coach has no access.
 const chamSocPage = page(PAGES.chamSoc);
+// The reminder rules page is the last: `202612110012_edu_luat_nhac_grant` (D2-08). Administrator only.
+const luatNhacPage = page(PAGES.luatNhac);
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
 const tableViewsCustomize = {
@@ -294,6 +298,13 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   )
   // The care queue page (D2-04b): `202612110011_edu_cham_soc_page_grant`.
   .grant(chamSocPage)
+  // The reminder rules (D2-08): only the administrator reads and changes them: `202612110012_edu_luat_nhac_grant`.
+  .grant(luatNhacPage)
+  .grant(
+    luatNhac
+      .reference()
+      .grant({ view: { luatNhac: ALL }, manage: { luatNhac: ALL } }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')

@@ -6,6 +6,7 @@ import type {
 import type { DatabaseManager } from '@nocobase/db';
 
 import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
+import { addDays, loadRule } from './luat-nhac.js';
 import { asText } from './names.js';
 import { LOW_BALANCE_THRESHOLD, todayVn } from './so-du.js';
 
@@ -37,6 +38,25 @@ export function renderAdmissionsReminderContent({
 }): NotificationTemplateContent {
   const branchName = asText(data.branchName);
   const count = asText(data.count ?? 0);
+  const before = Number(data.moc ?? 0);
+  if (before > 0) {
+    if (locale.startsWith('zh')) {
+      return {
+        title: `[${branchName}] ${count} 条招生回访将在 ${before} 天后到期`,
+        body: `${before} 天后有 ${count} 条招生线索需要跟进回访。`,
+      };
+    }
+    if (locale.startsWith('en')) {
+      return {
+        title: `[${branchName}] ${count} admissions follow-ups due in ${before} day(s)`,
+        body: `${count} admissions follow-up(s) are due in ${before} day(s).`,
+      };
+    }
+    return {
+      title: `[${branchName}] ${count} đơn tuyển sinh đến hạn sau ${before} ngày`,
+      body: `Sau ${before} ngày có ${count} liên hệ tuyển sinh đến hạn chăm sóc lại.`,
+    };
+  }
   if (locale.startsWith('zh')) {
     return {
       title: `[${branchName}] ${count} 条招生回访已到期`,
@@ -100,19 +120,26 @@ async function branchNamesMap(
   return out;
 }
 
+/**
+ * The open contacts to call back, by branch. `moc` 0 is "due today or earlier" (what the reminder always was); a larger
+ * `moc` is "due exactly that many days from today".
+ */
 export async function findDueAdmissionsByBranch(
   database: DatabaseManager,
   today: string = todayVn(),
+  moc = 0,
 ): Promise<readonly BranchReminderGroup[]> {
-  const rows = await database
+  let query = database
     .connection()
     .query.selectFrom('eduLienHe')
     .select(['id', 'coSoId', 'ngayNhac', 'trangThai'])
     .where('trangThai', 'in', [...LIEN_HE_OPEN_STATUSES])
-    .where('ngayNhac', 'is not', null)
-    .where('ngayNhac', '<=', today)
-    .orderBy('ngayNhac', 'asc')
-    .execute();
+    .where('ngayNhac', 'is not', null);
+  query =
+    moc > 0
+      ? query.where('ngayNhac', '=', addDays(today, moc))
+      : query.where('ngayNhac', '<=', today);
+  const rows = await query.orderBy('ngayNhac', 'asc').execute();
 
   const grouped = new Map<number, { count: number }>();
   for (const row of rows) {
@@ -205,34 +232,43 @@ export async function dispatchAdmissionsReminders(
   options: { readonly today?: string; readonly occurrenceId?: string } = {},
 ): Promise<DispatchSummary> {
   const today = options.today ?? todayVn();
-  const groups = await findDueAdmissionsByBranch(database, today);
+  // The rules of the administrator (D2-08): off, which days, who is told. With no row this is the old reminder.
+  const rule = await loadRule(database, 'tuyen_sinh');
   let notificationsSent = 0;
   let branchesNotified = 0;
   let totalRecords = 0;
+  if (!rule.batDat)
+    return { notificationsSent, branchesNotified, totalRecords };
 
-  for (const group of groups) {
-    totalRecords += group.count;
-    const recipients = await recipientsForBranch(database, group.coSoId, [
-      'edu_quan_tri',
-      'root',
-    ]);
-    if (recipients.length === 0) continue;
+  for (const moc of rule.moc) {
+    const groups = await findDueAdmissionsByBranch(database, today, moc);
+    // Day 0 keeps the key the reminder always had; the days before the due day add theirs so they never collide.
+    const suffix = moc > 0 ? `:moc${moc}` : '';
+    for (const group of groups) {
+      totalRecords += group.count;
+      const recipients = await recipientsForBranch(database, group.coSoId, [
+        ...rule.nguoiNhan,
+        'root',
+      ]);
+      if (recipients.length === 0) continue;
 
-    await notifications.notify(ADMISSIONS_REMINDER_KIND, {
-      to: recipients,
-      data: {
-        branchName: group.branchName,
-        count: group.count,
-        today,
-      },
-      target: { type: 'route', path: '/tuyen-sinh' },
-      source: { type: 'eduCoSo', referenceId: String(group.coSoId) },
-      idempotencyKey: options.occurrenceId
-        ? `${ADMISSIONS_REMINDER_KIND}:${group.coSoId}:${options.occurrenceId}`
-        : `${ADMISSIONS_REMINDER_KIND}:${today}:coSo:${group.coSoId}`,
-    });
-    notificationsSent += 1;
-    branchesNotified += 1;
+      await notifications.notify(ADMISSIONS_REMINDER_KIND, {
+        to: recipients,
+        data: {
+          branchName: group.branchName,
+          count: group.count,
+          today,
+          moc,
+        },
+        target: { type: 'route', path: '/tuyen-sinh' },
+        source: { type: 'eduCoSo', referenceId: String(group.coSoId) },
+        idempotencyKey: options.occurrenceId
+          ? `${ADMISSIONS_REMINDER_KIND}:${group.coSoId}:${options.occurrenceId}${suffix}`
+          : `${ADMISSIONS_REMINDER_KIND}:${today}:coSo:${group.coSoId}${suffix}`,
+      });
+      notificationsSent += 1;
+      branchesNotified += 1;
+    }
   }
 
   return { notificationsSent, branchesNotified, totalRecords };
@@ -244,16 +280,18 @@ export async function dispatchTuitionReminders(
   options: { readonly today?: string; readonly occurrenceId?: string } = {},
 ): Promise<DispatchSummary> {
   const today = options.today ?? todayVn();
-  const groups = await findTuitionDueByBranch(database);
+  const rule = await loadRule(database, 'hoc_phi');
   let notificationsSent = 0;
   let branchesNotified = 0;
   let totalRecords = 0;
+  if (!rule.batDat)
+    return { notificationsSent, branchesNotified, totalRecords };
+  const groups = await findTuitionDueByBranch(database);
 
   for (const group of groups) {
     totalRecords += group.count;
     const recipients = await recipientsForBranch(database, group.coSoId, [
-      'edu_quan_tri',
-      'edu_ke_toan',
+      ...rule.nguoiNhan,
       'root',
     ]);
     if (recipients.length === 0) continue;

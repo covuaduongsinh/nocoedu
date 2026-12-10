@@ -63,6 +63,7 @@ const withoutSach = (grants: readonly unknown[]): unknown[] =>
       g.resource.id !== 'edu.chamSoc' &&
       g.resource.id !== 'edu.trangThaiHv' &&
       g.resource.id !== 'edu.phanAnh' &&
+      g.resource.id !== 'edu.luatNhac' &&
       g.resource.id !== 'edu.thanhToanHuy' &&
       g.resource.id !== 'edu.goiHocChuyen' &&
       g.resource.id !== 'edu.soDuDieuChinh' &&
