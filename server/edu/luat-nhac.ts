@@ -87,7 +87,7 @@ export async function loadRule(
     .selectAll()
     .where('loai', '=', loai)
     .executeTakeFirst();
-  return ruleOf(loai, row as Record<string, unknown> | undefined);
+  return ruleOf(loai, row);
 }
 
 /** `today` plus a number of days, both as `YYYY-MM-DD` (the club's calendar day, no time zone arithmetic). */
