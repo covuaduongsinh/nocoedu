@@ -245,7 +245,7 @@ export function PendingTab({
             </Button>
           </div>
           {[...groups.entries()].map(([key, group]) => {
-            const first = group[0]!;
+            const first = group[0];
             const title = `${
               first.lopTen ||
               t('edu.nhanXet.publish.noClass', { id: first.lopId })
