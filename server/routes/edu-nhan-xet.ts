@@ -265,8 +265,9 @@ export default [
         'This comment is published. Withdraw it before editing.',
       );
 
-    // Said out loud rather than left as "no such path": the text is written by `/nhanXet/luu` and the status by the
-    // publish routes, so no record write exists for anybody.
+    // The record API only reads this collection; these answer a write attempt with 403 instead of "no such path". The
+    // text is written by `/nhanXet/luu` and the status by the publish routes. The generic MCP tools, which write
+    // through the repository, are shut out by `mcp-blocklist.ts`.
     for (const method of ['createOne', 'updateOne', 'deleteOne']) {
       router.use(`/nhanXetThang/${method}`, auth.required(), () => {
         throw eduError(

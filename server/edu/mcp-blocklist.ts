@@ -56,7 +56,12 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduBtvn',
   'eduBtvnLink',
   'eduBtvnLuotLam',
+  // Monthly comments about a child (D4-02): a published one is frozen, a rule only `/nhanXet/*` applies (the
+  // permission itself updates the text of any record in scope).
+  'eduNhanXetThang',
 ] as const;
 
 /** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */
-export const EDU_MCP_BLOCKED_API_PREFIXES: readonly string[] = [];
+export const EDU_MCP_BLOCKED_API_PREFIXES: readonly string[] = [
+  '/api/nhanXetThang',
+];
