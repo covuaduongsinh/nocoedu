@@ -125,6 +125,8 @@ jobs:
           tests/server/edu-phan-anh.test.ts
           tests/server/edu-luat-nhac.test.ts
           tests/client/edu-cham-soc-the.test.tsx
+          tests/server/edu-phu-huynh-360.test.ts
+          tests/client/edu-phu-huynh-360.test.tsx
           tests/server/edu-bao-luu.test.ts
           tests/server/edu-nghi-han.test.ts
           tests/server/edu-cho-xep-lop.test.ts
