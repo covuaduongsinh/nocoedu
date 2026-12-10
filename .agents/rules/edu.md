@@ -534,3 +534,15 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - **Retention.** Nothing is deleted automatically: links stay as revoked or expired rows, progress rows stay with the homework. Closing a homework (`dong`) revokes every link. A clean-up of old progress is left for later.
 - **Pages.** `/bt` (`client/pages/bt.tsx`, `auth: 'optional'`, `authz: 'skip'`, pinned in `tests/client/client-routes.test.ts`): the board (`ChessBoard`), the exercises, promotion choice, the hint and, when allowed, the solution step by step. In the library (`client/pages/edu/bai-tap-co/btvn.tsx`, `btvn-on.ts`): the tab "BTVN qua link" (`?tab=btvn`) and "Giao BTVN" on a set row, shown only with `edu.btvn` and when `/btvn/danhSach` answers.
 - Tests: `tests/server/edu-btvn.test.ts` (on), `tests/server/edu-btvn-tat.test.ts` (off), `tests/client/edu-btvn.test.tsx`, migration `202612110028`.
+
+## Publishing monthly comments (D4-02)
+
+Parents may only ever see a **published** comment: anything shown to them (the portal, D4-03b) filters `eduNhanXetThang.trangThai = COMMENT_PUBLISHED` (`da_phat_hanh`, `server/edu/nhan-xet.ts`); `nhap` is a draft. A student may have several comments for one period (one per writer): show every published one.
+
+- **Who.** `edu.nhanXet` `publish`: administrator (all) and branch manager (their branches), seed `202612110030_edu_nhan_xet_phat_hanh_grant` (left out of `…0002` by the generator). Not the coach (no head coach role, decision 18), not the accountant.
+- **One way to change the status.** `trangThai`, `phatHanhLuc`, `nguoiPhatHanhId` (migration `202612110030`) are in the field list of `publish` only, never of `write`. `nhanXetThang/createOne|updateOne|deleteOne` answer 403 for everybody.
+- **Routes** (`server/routes/edu-nhan-xet.ts`): `/nhanXet/choPhatHanh {thang?, lopId?}` → `{tong, danhSach}` (at most 200 drafts in scope); `/nhanXet/phatHanh` and `/nhanXet/thuHoiPhatHanh` `{ids (1–200), xacNhan: true}` → `{daDoi, khongDoi, khongThay}`. Idempotent (only a comment in the other state is written, so the first publisher and time stay); an id outside the scope is in `khongThay`. Both are audited with the ids only.
+- **A published comment is frozen:** `/nhanXet/luu` answers 400 `EDU_COMMENT_PUBLISHED` until it is withdrawn; its update is conditional on the draft status, so publishing during a save wins.
+- **Care queue.** `goi_sau_nhan_xet` counts comments that are not drafts, so publishing a monthly comment is what creates that call.
+- **Pages.** `/nhan-xet` has the tab "Chờ phát hành" (`?tab=cho-phat-hanh`, `client/pages/edu/nhan-xet-phat-hanh.tsx`) for who may publish: a class is published in three taps (tab, "Phát hành cả lớp", confirm). Withdraw is on a published comment in the writing tab and in the comments tab of the student file.
+- Tests: `tests/server/edu-nhan-xet-phat-hanh.test.ts`, `tests/client/edu-nhan-xet-phat-hanh.test.tsx`.

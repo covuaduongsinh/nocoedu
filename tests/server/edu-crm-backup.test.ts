@@ -854,7 +854,9 @@ async function everyTable(
       hlvId,
       thang: '2026-11',
       noiDung: 'Nhận xét mẫu',
-      trangThai: 'nhap',
+      trangThai: 'da_phat_hanh',
+      phatHanhLuc: '2026-12-01T10:30:00.000Z',
+      nguoiPhatHanhId: hlvId,
     })
     .execute();
   await q

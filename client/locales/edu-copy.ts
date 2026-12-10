@@ -129,6 +129,12 @@ const ROWS: readonly Row[] = [
     '新级别必须高于当前级别。',
   ],
   [
+    'errors.EDU_COMMENT_PUBLISHED',
+    'Nhận xét đã phát hành nên không sửa được. Nhờ quản lý cơ sở thu hồi trước.',
+    'This comment is published and cannot be edited. Ask the branch manager to withdraw it first.',
+    '该评语已发布，无法修改。请先让分校主管撤回。',
+  ],
+  [
     'errors.EDU_CELL_CHANGED',
     'Người khác vừa sửa ô này nên chưa lưu. Bấm Esc để xem giá trị mới rồi sửa lại.',
     'Someone else has just changed this cell, so nothing was saved. Press Esc to see the new value, then edit again.',

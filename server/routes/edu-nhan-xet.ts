@@ -1,3 +1,4 @@
+import { describeAudit } from '@nocobase/audit';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -9,6 +10,7 @@ import {
   describeRoute,
 } from '@nocobase/app-server/router';
 import { databaseManagerToken } from '@nocobase/db';
+import { buildFilter, buildSort } from '@nocobase/repository-input';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -17,15 +19,19 @@ import { anyOf } from '../edu/filters.js';
 import { asText, shortName } from '../edu/names.js';
 import { chunksOf, PAGE, readAllRows, type Row } from '../edu/read-all.js';
 import {
+  COMMENT_DRAFT,
+  COMMENT_PUBLISHED,
   eduMessage,
   PERIOD_PATTERN,
   sessionsOfPeriod,
 } from '../edu/nhan-xet.js';
 import { ABSENT_STATUSES, asBoolean, isPresentStatus } from '../edu/so-du.js';
 import {
+  auditedTargets,
   currentUserId,
   eduError,
   needs,
+  optionalPolicy,
   policiesOf,
   policyOf,
   type EduEnv,
@@ -35,6 +41,10 @@ import {
  * Monthly comments. A coach writes one comment per student and month for the classes they teach; the text is built
  * for the coach to paste into Zalo (no Zalo integration). Writing is authorized by `edu.nhanXet.write` over the
  * `edu.myClasses` scope, and the student must be one the caller sees, so a coach cannot comment on another class.
+ *
+ * A comment is a draft until somebody who holds `edu.nhanXet.publish` (administrator, branch manager over their
+ * branches) publishes it; a published comment cannot be edited until it is withdrawn. Only the routes here write the
+ * collection: the generic record writes are refused.
  */
 const Id = z.coerce.number().int().positive();
 const Month = z.string().regex(PERIOD_PATTERN);
@@ -49,6 +59,19 @@ const ExportInput = z.object({
   thang: Month,
   lopId: Id.optional(),
   hocVienId: Id.optional(),
+});
+
+/** The most comments one request lists, publishes or withdraws. */
+const PUBLISH_MAX = 200;
+
+const PendingInput = z.object({
+  thang: Month.optional(),
+  lopId: Id.optional(),
+});
+
+const PublishInput = z.object({
+  ids: z.array(Id).min(1).max(PUBLISH_MAX),
+  xacNhan: z.literal(true),
 });
 
 const HistoryInput = z.object({
@@ -235,7 +258,29 @@ export default [
       };
     }
 
+    const published = () =>
+      eduError(
+        'FAILED_PRECONDITION',
+        'EDU_COMMENT_PUBLISHED',
+        'This comment is published. Withdraw it before editing.',
+      );
+
+    // Said out loud rather than left as "no such path": the text is written by `/nhanXet/luu` and the status by the
+    // publish routes, so no record write exists for anybody.
+    for (const method of ['createOne', 'updateOne', 'deleteOne']) {
+      router.use(`/nhanXetThang/${method}`, auth.required(), () => {
+        throw eduError(
+          'PERMISSION_DENIED',
+          'EDU_PERMISSION_DENIED',
+          'This action is not allowed.',
+        );
+      });
+    }
+
     for (const path of [
+      '/nhanXet/choPhatHanh',
+      '/nhanXet/phatHanh',
+      '/nhanXet/thuHoiPhatHanh',
       '/nhanXet/luu',
       '/nhanXet/xuatVanBan',
       '/nhanXet/lichSuBuoiHoc',
@@ -289,10 +334,16 @@ export default [
               ]),
           });
           if (existing) {
-            await comments.updateOne({
-              filter: { id: Number(existing.id) },
+            // The status is part of the predicate: a comment published while this request ran is not changed.
+            const updated = await comments.updateMany({
+              filter: (f) =>
+                f.and([
+                  f.number('id').eq(Number(existing.id)),
+                  f.string('trangThai').eq(COMMENT_DRAFT),
+                ]),
               values: { noiDung: input.noiDung },
             });
+            if (updated.updatedCount !== 1) throw published();
             return { id: Number(existing.id) };
           }
           const created = await comments.createOne({
@@ -302,7 +353,6 @@ export default [
               hlvId: userId,
               thang: input.thang,
               noiDung: input.noiDung,
-              trangThai: 'nhap',
             },
           });
           const id = Number(created.record.id);
@@ -319,6 +369,172 @@ export default [
         return c.json({ data: result }, 201);
       },
     );
+
+    router.post(
+      '/nhanXet/choPhatHanh',
+      declare('The draft comments waiting to be published', 'pendingComments'),
+      needs('edu.nhanXet', 'publish'),
+      apiValidator('json', PendingInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const comments = database
+          .repository('eduNhanXetThang')
+          .withPolicy(policyOf(c, 'eduNhanXetThang'));
+        const filter = buildFilter((f) =>
+          f.and([
+            f.string('trangThai').eq(COMMENT_DRAFT),
+            ...(input.thang ? [f.string('thang').eq(input.thang)] : []),
+            ...(input.lopId ? [f.number('lopId').eq(input.lopId)] : []),
+          ]),
+        );
+        const tong = await comments.count({ filter });
+        const rows = await comments.findMany({
+          filter,
+          sort: buildSort((s) => [
+            s.field('thang').desc(),
+            s.field('lopId').asc(),
+            s.field('id').asc(),
+          ]),
+          limit: PUBLISH_MAX,
+        });
+        // Names come through the caller's own scopes; a row whose student or class is outside them has none.
+        const byId = async (
+          resource: string,
+          collection: string,
+          ids: number[],
+        ): Promise<Map<number, Row>> => {
+          const policy = await optionalPolicy(c, resource, 'view', collection);
+          const found = new Map<number, Row>();
+          if (!policy) return found;
+          for (const part of chunksOf([...new Set(ids)], PAGE)) {
+            for (const row of await readAllRows(
+              database,
+              collection,
+              policy,
+              anyOf('id', part),
+              PAGE,
+            )) {
+              found.set(Number(row.id), row);
+            }
+          }
+          return found;
+        };
+        const students = await byId(
+          'edu.hocVien',
+          'eduHocVien',
+          rows.map((row) => Number(row.hocVienId)),
+        );
+        const classes = await byId(
+          'edu.lop',
+          'eduLop',
+          rows.map((row) => Number(row.lopId)),
+        );
+        return c.json({
+          data: {
+            tong,
+            danhSach: rows.map((row) => {
+              const student = students.get(Number(row.hocVienId));
+              return {
+                id: Number(row.id),
+                hocVienId: Number(row.hocVienId),
+                ma: student ? asText(student.ma) : '',
+                hoTen: student ? asText(student.hoTen) : '',
+                lopId: Number(row.lopId),
+                lopTen: asText(classes.get(Number(row.lopId))?.ten ?? ''),
+                thang: asText(row.thang),
+                noiDung: asText(row.noiDung),
+              };
+            }),
+          },
+        });
+      },
+    );
+
+    /**
+     * Publishes (or withdraws) the comments of `ids` that are in the caller's publish scope. Asking twice changes
+     * nothing the second time: only a comment in the other state is written, so the first publisher and time stay.
+     * An id outside the scope is answered like one that does not exist.
+     */
+    for (const route of [
+      {
+        path: '/nhanXet/phatHanh',
+        summary: 'Publish monthly comments to the parents',
+        operationId: 'publishComments',
+        from: COMMENT_DRAFT,
+        to: COMMENT_PUBLISHED,
+      },
+      {
+        path: '/nhanXet/thuHoiPhatHanh',
+        summary: 'Withdraw published monthly comments',
+        operationId: 'unpublishComments',
+        from: COMMENT_PUBLISHED,
+        to: COMMENT_DRAFT,
+      },
+    ]) {
+      router.post(
+        route.path,
+        declare(route.summary, route.operationId),
+        describeAudit({
+          resource: 'eduNhanXetThang',
+          action: route.operationId,
+          captureBody: false,
+          resolveTargets: auditedTargets,
+        }),
+        needs('edu.nhanXet', 'publish'),
+        apiValidator('json', PublishInput),
+        async (c) => {
+          const ids = [...new Set(c.req.valid('json').ids)];
+          const userId = currentUserId(c);
+          const policy = policyOf(c, 'eduNhanXetThang');
+          const publishing = route.to === COMMENT_PUBLISHED;
+          const values = {
+            trangThai: route.to,
+            phatHanhLuc: publishing ? new Date().toISOString() : null,
+            nguoiPhatHanhId: publishing ? userId : null,
+          };
+          const result = await database.transaction(async (connection) => {
+            const comments = connection
+              .repository('eduNhanXetThang')
+              .withPolicy(policy);
+            const visible = new Set(
+              (
+                await comments.findMany({
+                  filter: anyOf('id', ids),
+                  limit: ids.length,
+                })
+              ).map((row) => Number(row.id)),
+            );
+            const daDoi: number[] = [];
+            const khongDoi: number[] = [];
+            const khongThay: number[] = [];
+            for (const id of ids) {
+              if (!visible.has(id)) {
+                khongThay.push(id);
+                continue;
+              }
+              const updated = await comments.updateMany({
+                filter: (f) =>
+                  f.and([
+                    f.number('id').eq(id),
+                    f.string('trangThai').eq(route.from),
+                  ]),
+                values,
+              });
+              (updated.updatedCount === 1 ? daDoi : khongDoi).push(id);
+            }
+            return { daDoi, khongDoi, khongThay };
+          });
+          c.set(
+            'eduAuditTargets',
+            result.daDoi.map((key) => ({
+              collection: 'eduNhanXetThang',
+              key,
+            })),
+          );
+          return c.json({ data: result });
+        },
+      );
+    }
 
     router.post(
       '/nhanXet/xuatVanBan',

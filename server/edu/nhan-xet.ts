@@ -7,6 +7,13 @@ import { isPresentStatus } from './so-du.js';
  */
 export const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2]|K[1-9]\d?|CN)$/u;
 
+/**
+ * A comment is a draft until the administrator or a branch manager publishes it. Anything shown to parents (the portal
+ * of D4-03b) reads `COMMENT_PUBLISHED` rows only.
+ */
+export const COMMENT_DRAFT = 'nhap';
+export const COMMENT_PUBLISHED = 'da_phat_hanh';
+
 const SESSIONS_PER_REVIEW = 5;
 
 /**

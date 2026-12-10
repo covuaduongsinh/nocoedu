@@ -288,6 +288,7 @@ export const EDU_HO_SO_ROWS: readonly Row[] = [
   ['hoSo.comments.thang', 'Tháng', 'Month', '月份'],
   ['hoSo.comments.noiDung', 'Nội dung', 'Comment', '内容'],
   ['hoSo.comments.status.nhap', 'Bản nháp', 'Draft', '草稿'],
+  ['hoSo.comments.status.da_phat_hanh', 'Đã phát hành', 'Published', '已发布'],
   [
     'hoSo.print.club',
     'CLB Cờ vua Dương Sinh',
