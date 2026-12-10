@@ -10,12 +10,15 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import {
   ADMISSIONS_REMINDER_KIND,
   BIRTHDAY_REMINDER_KIND,
+  COMPLAINT_REMINDER_KIND,
   TUITION_REMINDER_KIND,
   dispatchAdmissionsReminders,
   dispatchBirthdayReminders,
+  dispatchComplaintReminders,
   dispatchTuitionReminders,
   renderAdmissionsReminderContent,
   renderBirthdayReminderContent,
+  renderComplaintReminderContent,
   renderTuitionReminderContent,
 } from '../edu/reminders.js';
 
@@ -118,6 +121,27 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
           names: 'An (Lớp Mẫu 1), Bình (Lớp Mẫu 2)',
         },
       }),
+      registry.register({
+        id: COMPLAINT_REMINDER_KIND,
+        contributor: 'nocoedu',
+        contributorLabel: 'NocoEdu',
+        categoryKey: 'edu-reminders',
+        category: 'Nhắc việc NocoEdu',
+        name: 'Phản ánh quá hạn xử lý',
+        trigger: 'Lịch tự động 08:15 mỗi ngày (Asia/Ho_Chi_Minh)',
+        recipients: 'Quản lý cơ sở phụ trách và Quản trị hệ thống',
+        businessRule:
+          'Gửi khi có phản ánh chưa giải quyết đã quá hạn xử lý. Chỉ có số đếm.',
+        locales: ['vi-VN', 'en-US', 'zh-CN'],
+        languagePolicy: 'Gửi theo ngôn ngữ ưu tiên của từng người nhận',
+        variables: [
+          { name: 'branchName', description: 'Tên cơ sở' },
+          { name: 'count', description: 'Số phản ánh quá hạn' },
+        ],
+        channels: { 'in-app': 'required', 'web-push': 'on' },
+        content: renderComplaintReminderContent,
+        sample: { branchName: 'Cơ sở Mẫu 1', count: 2 },
+      }),
     );
 
     if (this.app.container.has(schedulerServiceToken)) {
@@ -137,7 +161,8 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
           if (
             kind !== 'admissions-due' &&
             kind !== 'tuition-collection-due' &&
-            kind !== 'student-birthday'
+            kind !== 'student-birthday' &&
+            kind !== 'complaint-overdue'
           ) {
             return { valid: false, reason: 'unsupported-reminder-kind' };
           }
@@ -154,11 +179,13 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
                 )
               : config.kind === 'student-birthday'
                 ? await dispatchBirthdayReminders(database, notifications)
-                : await dispatchTuitionReminders(
-                    database,
-                    notifications,
-                    options,
-                  );
+                : config.kind === 'complaint-overdue'
+                  ? await dispatchComplaintReminders(database, notifications)
+                  : await dispatchTuitionReminders(
+                      database,
+                      notifications,
+                      options,
+                    );
           return {
             state: 'completed',
             outcome: 'succeeded',
@@ -192,6 +219,18 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
         target: {
           type: REMINDER_TARGET_TYPE,
           config: { kind: 'student-birthday' },
+        },
+      });
+
+      scheduler.defineSchedule({
+        key: 'edu.complaint-overdue',
+        title: 'Nhắc phản ánh quá hạn hằng ngày',
+        description:
+          'Gửi thông báo trong app & Web Push khi có phản ánh quá hạn xử lý.',
+        schedule: { cron: '15 8 * * *', timezone: 'Asia/Ho_Chi_Minh' },
+        target: {
+          type: REMINDER_TARGET_TYPE,
+          config: { kind: 'complaint-overdue' },
         },
       });
 

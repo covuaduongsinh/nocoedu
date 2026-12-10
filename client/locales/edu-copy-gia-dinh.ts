@@ -6,6 +6,41 @@ type Row = readonly [key: string, vi: string, en: string, zh: string];
 
 export const EDU_GIA_DINH_ROWS: readonly Row[] = [
   ['giaDinh.open', 'Rủi ro', 'Risk', '风险'],
+  ['giaDinh.column', 'Mức rủi ro', 'Risk level', '风险等级'],
+  ['giaDinh.tabAll', 'Tất cả phụ huynh', 'All parents', '全部家长'],
+  ['giaDinh.tabAttention', 'Cần quan tâm', 'Need attention', '需关注'],
+  ['giaDinh.attentionReasons', 'Lý do', 'Reasons', '原因'],
+  [
+    'giaDinh.attentionEmpty',
+    'Không có gia đình nào ở mức trung bình hoặc cao.',
+    'No family is at medium or high risk.',
+    '没有中高风险家庭。',
+  ],
+  [
+    'giaDinh.attentionHint',
+    'Gia đình từ mức trung bình trở lên, điểm cao xếp trước.',
+    'Families at medium risk or above, the highest score first.',
+    '中风险及以上家庭，分数高者在前。',
+  ],
+  ['giaDinh.reasonShort.vang_nhieu', 'Vắng nhiều', 'Often absent', '缺课多'],
+  [
+    'giaDinh.reasonShort.sap_het_buoi',
+    'Sắp hết buổi',
+    'Sessions running out',
+    '课时将尽',
+  ],
+  [
+    'giaDinh.reasonShort.lau_khong_cham_soc',
+    'Lâu không gọi',
+    'No recent call',
+    '久未联系',
+  ],
+  [
+    'giaDinh.reasonShort.phan_anh_mo',
+    'Đang có phản ánh',
+    'Open complaint',
+    '有未结投诉',
+  ],
   ['giaDinh.title', 'Hồ sơ gia đình', 'Family file', '家庭档案'],
   [
     'giaDinh.description',

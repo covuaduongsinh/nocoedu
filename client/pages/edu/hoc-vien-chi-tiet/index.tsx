@@ -20,6 +20,7 @@ import {
 } from '../edu-ui-parts.js';
 import { saveCsvStream } from '../download.js';
 import { text, useErrorMessage, useRequest, type Row } from '../kit.js';
+import { OpenComplaintLabel } from '../phan-anh-nhan.js';
 import { NoteButton, RowManage } from '../sua-xoa.js';
 import { useUrlState } from '../url-state.js';
 import { Sessions } from './buoi-hoc.js';
@@ -202,6 +203,7 @@ function StudentFile({
                   >
                     {t(`edu.status.${text(student.trangThai)}`)}
                   </StatusBadge>
+                  <OpenComplaintLabel hocVienId={Number(student.id)} />
                 </div>
                 <div className='flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground'>
                   <LevelBadge levelKey={student.levelKey} size='sm' />

@@ -19,6 +19,7 @@ import {
   OFTEN_ABSENT_DAYS,
 } from '../edu/cham-soc-queue.js';
 import { missingData } from '../edu/du-lieu-thieu.js';
+import { waitingForties } from '../edu/goi-40-cho.js';
 import { asText } from '../edu/names.js';
 import {
   ABSENT_STATUSES,
@@ -299,6 +300,37 @@ export default [
             coSoId || undefined,
           );
 
+        // The 40-session packages whose second instalment is due within two days or past due (L3-4); null without the
+        // tuition rights. Counted for the students of the branch asked for, whatever their status.
+        let goi40: { sapDenHan: number; quaHan: number } | null = null;
+        if (payPolicy && packagePolicy) {
+          const late = (
+            await waitingForties(database, packagePolicy, today)
+          ).filter((entry) => entry.quaHan || entry.sapDenHan);
+          const ids = [
+            ...new Set(late.map((entry) => Number(entry.pack.hocVienId))),
+          ];
+          const here = new Set(
+            (ids.length
+              ? await q
+                  .selectFrom('eduHocVien')
+                  .select(['id', 'coSoId'])
+                  .where('id', 'in', ids)
+                  .execute()
+              : []
+            )
+              .filter((row) => inBranch(row.coSoId))
+              .map((row) => Number(row.id)),
+          );
+          const shown = late.filter((entry) =>
+            here.has(Number(entry.pack.hocVienId)),
+          );
+          goi40 = {
+            sapDenHan: shown.filter((entry) => entry.sapDenHan).length,
+            quaHan: shown.filter((entry) => entry.quaHan).length,
+          };
+        }
+
         // What a branch still lacks before it can run; worked out from the data, nothing is stored.
         const thietLap: { coSoId: number; ten: string; buoc: object }[] = [];
         if (manage && branches.length) {
@@ -351,6 +383,7 @@ export default [
             duLieuThieu,
             deNghiThu,
             baoLuu,
+            goi40,
             thietLap,
           },
         });

@@ -14,9 +14,11 @@ import {
 } from '@nocobase/app-testing/client';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import viVN from '../../client/locales/vi-VN.js';
+import PhuHuynhPage from '../../client/pages/edu/phu-huynh.js';
 import { FamilyRiskButton } from '../../client/pages/edu/phu-huynh-360.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
@@ -40,8 +42,53 @@ const api = vi.fn(({ method, path }: ApiCall) => {
         thieu: ['phan_anh'],
       },
     };
+  if (path === 'phuHuynh/count') return { data: 1 };
+  if (path === 'phuHuynh/findMany')
+    return {
+      data: [
+        {
+          id: 7,
+          ma: 'PH00007',
+          hoTen: 'Phụ huynh Mẫu 07',
+          soDienThoai: '0900000007',
+          zalo: null,
+        },
+      ],
+    };
+  if (path === 'phuHuynh/ruiRo')
+    return {
+      data: {
+        rows: [
+          {
+            phuHuynhId: 7,
+            ma: 'PH00007',
+            hoTen: 'Phụ huynh Mẫu 07',
+            diem: 55,
+            muc: 'trung_binh',
+            lyDo: ['vang_nhieu', 'lau_khong_cham_soc'],
+          },
+        ],
+        tong: 1,
+        thieu: [],
+      },
+    };
   return new Response(null, { status: 404 });
 });
+
+async function render(ui: ReactElement) {
+  await renderWithApp(<AuthenticationProvider>{ui}</AuthenticationProvider>, {
+    namespace: packageMetadata.name,
+    namespaces: { [packageMetadata.name]: viVN },
+    fetch: answerApi(api),
+    services: (app) => {
+      app.container.instance(authenticationClientToken, { getSession });
+      app.container.singleton(
+        authorizationClientToken,
+        (resolver) => new AuthorizationClient(resolver.resolve(apiClientToken)),
+      );
+    },
+  });
+}
 
 describe('the family file', () => {
   beforeEach(() => {
@@ -49,24 +96,7 @@ describe('the family file', () => {
   });
 
   it('shows the score, why, and what the caller could not read', async () => {
-    await renderWithApp(
-      <AuthenticationProvider>
-        <FamilyRiskButton phuHuynhId={7} name='Phụ huynh Mẫu' />
-      </AuthenticationProvider>,
-      {
-        namespace: packageMetadata.name,
-        namespaces: { [packageMetadata.name]: viVN },
-        fetch: answerApi(api),
-        services: (app) => {
-          app.container.instance(authenticationClientToken, { getSession });
-          app.container.singleton(
-            authorizationClientToken,
-            (resolver) =>
-              new AuthorizationClient(resolver.resolve(apiClientToken)),
-          );
-        },
-      },
-    );
+    await render(<FamilyRiskButton phuHuynhId={7} name='Phụ huynh Mẫu' />);
     await userEvent.click(
       await screen.findByRole('button', { name: 'Rủi ro' }),
     );
@@ -83,5 +113,21 @@ describe('the family file', () => {
     expect(api.mock.calls.map(([call]) => call.json)).toContainEqual({
       phuHuynhId: 7,
     });
+  });
+});
+
+describe('the parents list', () => {
+  beforeEach(() => {
+    api.mockClear();
+  });
+
+  it('shows the risk of each family and lists those that need attention', async () => {
+    await render(<PhuHuynhPage />);
+    expect(await screen.findByText('Trung bình (55)')).toBeTruthy();
+    expect(api.mock.calls.map(([call]) => call.json)).toContainEqual({
+      phuHuynhIds: [7],
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Cần quan tâm' }));
+    expect(await screen.findByText('Vắng nhiều, Lâu không gọi')).toBeTruthy();
   });
 });
