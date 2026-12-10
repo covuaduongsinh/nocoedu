@@ -29,6 +29,8 @@ describe('app client routes', () => {
         '/device',
         // The public registration page of the intake gate (D2-03b): `auth: 'optional'`, `authz: 'skip'`, off by flag.
         '/dang-ky',
+        // A student's homework by link (D3-06): `auth: 'optional'`, `authz: 'skip'`, off by flag.
+        '/bt',
       ]),
     );
   });

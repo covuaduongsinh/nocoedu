@@ -1164,6 +1164,53 @@ async function everyTable(
       createdAt: new Date('2027-01-03T01:00:00.000Z'),
     })
     .execute();
+  // A homework of class A and the work of student A on its one exercise (D3-06); its links stay out of a snapshot.
+  await q
+    .insertInto('eduBtvn')
+    .values({
+      ten: 'BTVN Mẫu',
+      lopId: ids.lopA,
+      coSoId: ids.coSoA,
+      boBaiTapId: Number(exerciseSet.id),
+      baiTap: JSON.stringify([
+        {
+          ten: 'Bài Mẫu',
+          fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',
+          nuocMoDau: null,
+          loiGiai: ['a1a8'],
+          goiY: null,
+        },
+      ]),
+      soBai: 1,
+      choXemLoiGiai: false,
+      trangThai: 'mo',
+      nguoiTaoId: 'u1',
+      createdAt: new Date('2027-01-03T01:00:00.000Z'),
+      updatedAt: new Date('2027-01-03T01:00:00.000Z'),
+    })
+    .execute();
+  const homework = await q
+    .selectFrom('eduBtvn')
+    .select('id')
+    .executeTakeFirstOrThrow();
+  await q
+    .insertInto('eduBtvnLuotLam')
+    .values({
+      btvnId: Number(homework.id),
+      hocVienId: ids.hocVienA,
+      baiSo: 0,
+      trangThai: 'dung',
+      buoc: 1,
+      soLanSai: 1,
+      soLanThu: 2,
+      fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',
+      nuocThu: JSON.stringify([
+        [0, 'a1a7', 0],
+        [0, 'a1a8', 1],
+      ]),
+      capNhatLuc: new Date('2027-01-04T01:00:00.000Z'),
+    })
+    .execute();
   // A care interaction with the parent of a student.
   await q
     .insertInto('eduTuongTac')
@@ -1282,7 +1329,7 @@ async function everyTable(
     .execute();
 }
 
-test('a snapshot holds all 57 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 59 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1290,8 +1337,8 @@ test('a snapshot holds all 57 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.24');
-  expect(before.data.tongSoBang).toBe(57);
+  expect(before.data.phienBan).toBe('2.25');
+  expect(before.data.tongSoBang).toBe(59);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,
