@@ -87,7 +87,9 @@ describe('the complaints screen', () => {
     await render(<PhanAnhPage />);
     expect((await screen.findAllByText('PA00007')).length).toBeGreaterThan(0);
     expect(listCalls()[0]!.json).toMatchObject({ trangThai: 'mo' });
-    await userEvent.click(await screen.findByRole('button', { name: /Quá hạn/ }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Quá hạn/ }),
+    );
     await waitFor(() =>
       expect(listCalls().at(-1)!.json).toMatchObject({
         trangThai: 'mo',
