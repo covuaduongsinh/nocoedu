@@ -20,10 +20,10 @@ import { hashToken, linkState, newToken } from '../edu/btvn.js';
 import {
   DAY_MS,
   PORTAL_LINK_DAYS,
-  PORTAL_LOCK,
   portalLacksTrustedProxies,
   portalOn,
   revokeAccess,
+  withPortalLock,
 } from '../edu/cong-phu-huynh.js';
 import { anyOf } from '../edu/filters.js';
 import { refuseMergedParent } from '../edu/gop-trung-db.js';
@@ -139,43 +139,41 @@ export default [
         const { phuHuynhId } = c.req.valid('json');
         const userId = currentUserId(c);
         await visibleParent(c, phuHuynhId);
-        await refuseMergedParent(database.connection(), phuHuynhId);
-        const children = (
-          await database
-            .connection()
-            .query.selectFrom('eduHocVienPhuHuynh')
-            .select('hocVienId')
-            .where('phuHuynhId', '=', phuHuynhId)
-            .execute()
-        ).map((row) => num(row.hocVienId));
-        if (!children.length)
-          throw eduError(
-            'FAILED_PRECONDITION',
-            'EDU_PORTAL_NO_CHILD',
-            'This parent has no student: link one first.',
-            'phuHuynhId',
-          );
-        const seen = await readRowsByIds(
-          database,
-          'eduHocVien',
-          policyOf(c, 'eduHocVien'),
-          children,
-        );
-        if (seen.size !== new Set(children).size)
-          throw eduError(
-            'FAILED_PRECONDITION',
-            'EDU_PORTAL_OTHER_BRANCH',
-            'This parent has a student outside your branches: ask an administrator to make the link.',
-            'phuHuynhId',
-          );
         const token = newToken();
         const now = new Date();
         const hetHan = new Date(now.getTime() + PORTAL_LINK_DAYS * DAY_MS);
-        const executor = await (
-          await concurrency.getManager()
-        ).createSynchronous(PORTAL_LOCK);
-        await executor.run(() =>
-          database.transaction(async (connection) => {
+        // The checks are inside the lock with the write: a merge or a new child cannot come in between.
+        await withPortalLock(concurrency, async () => {
+          await refuseMergedParent(database.connection(), phuHuynhId);
+          const children = (
+            await database
+              .connection()
+              .query.selectFrom('eduHocVienPhuHuynh')
+              .select('hocVienId')
+              .where('phuHuynhId', '=', phuHuynhId)
+              .execute()
+          ).map((row) => num(row.hocVienId));
+          if (!children.length)
+            throw eduError(
+              'FAILED_PRECONDITION',
+              'EDU_PORTAL_NO_CHILD',
+              'This parent has no student: link one first.',
+              'phuHuynhId',
+            );
+          const seen = await readRowsByIds(
+            database,
+            'eduHocVien',
+            policyOf(c, 'eduHocVien'),
+            children,
+          );
+          if (seen.size !== new Set(children).size)
+            throw eduError(
+              'FAILED_PRECONDITION',
+              'EDU_PORTAL_OTHER_BRANCH',
+              'This parent has a student outside your branches: ask an administrator to make the link.',
+              'phuHuynhId',
+            );
+          await database.transaction(async (connection) => {
             // One live link per parent: the one before ends, with every session opened from it.
             await revokeAccess(connection.query, [phuHuynhId], now);
             await connection.query
@@ -191,8 +189,8 @@ export default [
                 createdAt: now,
               })
               .execute();
-          }),
-        );
+          });
+        });
         noteAudit(c, 'eduPhuHuynh', phuHuynhId);
         // The token is in this answer only: never cached anywhere.
         c.header('cache-control', 'no-store');

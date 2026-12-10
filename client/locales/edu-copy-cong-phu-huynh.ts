@@ -96,6 +96,24 @@ export const EDU_CONG_PHU_HUYNH_ROWS: readonly Row[] = [
   ],
   ['phLink.none', 'Chưa có link nào.', 'No link yet.', '尚无链接。'],
   [
+    'phLink.endedByChild',
+    'Đã thu hồi link cổng phụ huynh',
+    'The parent portal link was revoked',
+    '家长门户链接已撤销',
+  ],
+  [
+    'phLink.endedByChildHint',
+    'Phụ huynh này vừa được gắn thêm con. Kiểm tra đúng là một gia đình (hai nhà có thể dùng chung số điện thoại), rồi tạo link mới và gửi lại.',
+    'A child was just added to this parent. Check it is one family (two families may share a phone number), then make a new link and send it again.',
+    '刚为该家长添加了一个孩子。请确认是同一家庭（两个家庭可能共用一个电话号码），然后生成新链接并重新发送。',
+  ],
+  [
+    'phLink.endedByImport',
+    'Đã thu hồi {{count}} link cổng phụ huynh vì phụ huynh được gắn thêm con. Kiểm tra từng gia đình rồi tạo link mới.',
+    'Parent portal links revoked because a child was added to the parent: {{count}}. Check each family, then make new links.',
+    '因家长新增了孩子，已撤销 {{count}} 个家长门户链接。请逐一核对家庭后生成新链接。',
+  ],
+  [
     'phLink.active',
     'Link đang dùng được đến {{day}}. Số lần đã mở: {{count}}.',
     'The link works until {{day}}. Times opened: {{count}}.',

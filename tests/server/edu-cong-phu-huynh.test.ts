@@ -1,3 +1,4 @@
+import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -10,9 +11,11 @@ import {
   portalLacksTrustedProxies,
   portalOn,
   purgeOldPortalAccess,
+  withPortalLock,
 } from '../../server/edu/cong-phu-huynh.js';
 import auth from '../../server/config/auth.js';
 import { readSession, requireChild } from '../../server/edu/gia-dinh.js';
+import { IMPORT_COLUMNS } from '../../server/edu/import-csv.js';
 import { resetPortalLimits } from '../../server/routes/edu-cong-phu-huynh-cong-khai.js';
 import {
   BACKUP_EXCLUDED_TABLES,
@@ -223,6 +226,12 @@ describe('the rules of the parent portal', () => {
       ['::/0'],
       ['10.0.0.0/33'],
       '10.0.0.1',
+      // One bad entry among good ones is enough.
+      ['nope', 'fd00::/8'],
+      ['10.0.1.7', 'traefik'],
+      ['10.0.1.7', '0.0.0.0/0'],
+      ['::/0', '172.16.0.0/12'],
+      ['10.0.1.7', '10.0.0.0/00'],
     ])
       expect([
         entries,
@@ -231,7 +240,7 @@ describe('the rules of the parent portal', () => {
     for (const entries of [
       ['10.0.1.7'],
       ['172.16.0.0/12'],
-      ['nope', 'fd00::/8'],
+      ['10.0.1.7', 'fd00::/8'],
     ])
       expect(portalLacksTrustedProxies(app('production', entries))).toBe(false);
     // Development and tests have no proxy in front.
@@ -607,12 +616,12 @@ test('a merged parent keeps no access through the old link', async ({
   ).toBe(404);
 });
 
-test('a child added to a parent by somebody who does not see all their children ends the link', async ({
+test('a child added to a parent that has a link always ends it, whoever adds the child', async ({
   testApp,
   connection,
   request,
 }) => {
-  const { q, admin, managerA, ids, phA, parent } = await arrange(
+  const { q, admin, managerA, ids, phA, phB, parent } = await arrange(
     testApp,
     connection,
   );
@@ -631,8 +640,12 @@ test('a child added to a parent by somebody who does not see all their children 
       .execute();
     return idByMa({ query: q }, 'eduHocVien', ma);
   };
-  const add = (hocVienId: number, soDienThoai: string) =>
-    post(managerA.session, '/phuHuynh/taoMoi', {
+  const add = (
+    session: Arranged['admin'],
+    hocVienId: number,
+    soDienThoai: string,
+  ) =>
+    post(session, '/phuHuynh/taoMoi', {
       hocVienId,
       hoTen: 'Phụ huynh nhập tay',
       soDienThoai,
@@ -645,8 +658,13 @@ test('a child added to a parent by somebody who does not see all their children 
   ]);
   const hidden = await open(request, await makeToken(admin, both));
   const own = await open(request, await makeToken(admin, phA));
+  const other = await open(request, await makeToken(admin, phB));
 
-  const added = await add(await student('HS-A2'), '0911000003');
+  const added = await add(
+    managerA.session,
+    await student('HS-A2'),
+    '0911000003',
+  );
   expect(added.status).toBe(201);
   expect(await dataOf(added)).toMatchObject({
     id: both,
@@ -654,12 +672,92 @@ test('a child added to a parent by somebody who does not see all their children 
   });
   expect((await overview(request, hidden)).status).toBe(401);
 
-  // The manager sees every child of this one, so the family keeps its link and now sees both children.
+  // Seeing every child of the parent proves nothing: two families can share one phone number.
   const second = await student('HS-A3');
-  const kept = await add(second, '0911000001');
-  expect(kept.status).toBe(201);
-  expect(await dataOf(kept)).not.toHaveProperty('thuHoiLinkCong');
-  expect(await childIds(request, own)).toEqual([ids.hocVienA, second]);
+  const seenAll = await add(managerA.session, second, '0911000001');
+  expect(seenAll.status).toBe(201);
+  expect(await dataOf(seenAll)).toMatchObject({
+    id: phA,
+    thuHoiLinkCong: true,
+  });
+  expect((await overview(request, own)).status).toBe(401);
+  // Another family keeps its link.
+  expect((await overview(request, other)).status).toBe(200);
+
+  // No live link left: nothing to end, nothing to tell.
+  const third = await student('HS-A4');
+  const nothing = await add(admin, third, '0911000001');
+  expect(nothing.status).toBe(201);
+  expect(await dataOf(nothing)).not.toHaveProperty('thuHoiLinkCong');
+  const renewed = await open(request, await makeToken(admin, phA));
+  expect(await childIds(request, renewed)).toEqual([
+    ids.hocVienA,
+    second,
+    third,
+  ]);
+});
+
+test('an imported row that ties a child to a parent with a link ends it and says so', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { admin, phA, phB } = await arrange(testApp, connection);
+  const own = await open(request, await makeToken(admin, phA));
+  const other = await open(request, await makeToken(admin, phB));
+  const csv = [
+    IMPORT_COLUMNS.join(','),
+    'Học viên Nhập 01,2016,CS-A,,tot,Phụ huynh Nhập 01,0911000001,,me',
+  ].join('\r\n');
+
+  const imported = await post(admin, '/hocVien/nhapCsv/xacNhan', { csv });
+  expect(imported.status).toBe(200);
+  expect(await dataOf(imported)).toMatchObject({
+    written: 1,
+    soLinkThuHoi: 1,
+  });
+  expect((await overview(request, own)).status).toBe(401);
+  expect((await overview(request, other)).status).toBe(200);
+});
+
+test('a merge and a new link never run at the same time', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, phA, phB } = await arrange(testApp, connection);
+  process.env.EDU_PARENT_MERGE = '1';
+  const preview = await dataOf(
+    await post(admin, '/gopTrung/xemTruoc', { giuId: phB, boId: phA }),
+  );
+  const concurrency = testApp.application.container.resolve(
+    concurrencyServiceToken,
+  );
+  let release!: () => void;
+  let taken!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const started = new Promise<void>((resolve) => (taken = resolve));
+  // Somebody holds the portal lock, as a link being made does.
+  const holder = withPortalLock(concurrency, () => {
+    taken();
+    return held;
+  });
+  await started;
+  let merged = false;
+  const merging = post(admin, '/gopTrung/gop', {
+    giuId: phB,
+    boId: phA,
+    phienBan: preview.phienBan,
+    xacNhanMa: 'PH-A',
+  }).then((response) => {
+    merged = true;
+    return response;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(merged).toBe(false);
+  release();
+  await holder;
+  expect((await merging).status).toBe(200);
+  delete process.env.EDU_PARENT_MERGE;
 });
 
 test('openings at the same moment are all counted', async ({

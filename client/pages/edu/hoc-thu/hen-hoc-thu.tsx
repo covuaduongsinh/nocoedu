@@ -9,6 +9,7 @@ import { Checkbox } from '#components/ui/checkbox';
 import { Label } from '#components/ui/label';
 
 import { isOpenLienHe } from '../../../../shared/edu-lien-he-status.js';
+import { useLinkEndedNotice } from '../cong-phu-huynh/link-ended-notice.js';
 import { formatTime } from '../format.js';
 import { FormDialog, SelectField, TextField } from '../form-parts.js';
 import { post, text, todayVn, useRows, type Row } from '../kit.js';
@@ -30,6 +31,7 @@ function BookDialog({
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
+  const noticeLinkEnded = useLinkEndedNotice();
   const converted = Number(contact.hocVienId) > 0;
   const classes = useRows('lop').loaded;
   const slots = useRows('lopLich').loaded;
@@ -69,16 +71,18 @@ function BookDialog({
       submitLabel={t('edu.hocThu.book')}
       onClose={onClose}
       onSubmit={async () => {
-        await post(api, '/lienHe/henHocThu', {
-          lienHeId: contact.id,
-          ...(converted
-            ? {}
-            : { tenCon: tenCon.trim(), namSinh: Number(namSinh) }),
-          lopId: Number(lopId),
-          ngay,
-          ...(gio ? { gio } : {}),
-          dongY: agreed,
-        });
+        noticeLinkEnded(
+          await post(api, '/lienHe/henHocThu', {
+            lienHeId: contact.id,
+            ...(converted
+              ? {}
+              : { tenCon: tenCon.trim(), namSinh: Number(namSinh) }),
+            lopId: Number(lopId),
+            ngay,
+            ...(gio ? { gio } : {}),
+            dongY: agreed,
+          }),
+        );
         onDone();
       }}
     >

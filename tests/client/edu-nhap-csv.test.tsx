@@ -25,6 +25,7 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 
 let permissions: AuthorizationSnapshot;
 let previewAnswer: object;
+let confirmExtra: object = {};
 const getSession = vi.fn(async () => ({ data: null }));
 const COUNTS = {
   rows: 2,
@@ -54,7 +55,7 @@ const api = vi.fn(({ method, path }: ApiCall) => {
   if (path === 'lop/findMany' || path === 'coSo/findMany') return { data: [] };
   if (path === 'hocVien/nhapCsv/xemTruoc') return { data: previewAnswer };
   if (path === 'hocVien/nhapCsv/xacNhan')
-    return { data: { ...COUNTS, written: 2 } };
+    return { data: { ...COUNTS, written: 2, ...confirmExtra } };
   return new Response(null, { status: 404 });
 });
 
@@ -106,6 +107,7 @@ describe('CSV import on the students page', () => {
   beforeEach(() => {
     api.mockClear();
     previewAnswer = COUNTS;
+    confirmExtra = {};
     permissions = { unrestricted: false, permissions: [] };
   });
 
@@ -145,6 +147,23 @@ describe('CSV import on the students page', () => {
     expect(
       await within(dialog).findByText('Đã nhập xong 2 dòng.'),
     ).toBeVisible();
+  });
+
+  it('says how many parent portal links the import ended', async () => {
+    permissions = grant('import');
+    confirmExtra = { soLinkThuHoi: 2 };
+    await render();
+    const dialog = await openAndChoose('x');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Xem trước' }),
+    );
+    await within(dialog).findByText('Học viên sẽ tạo mới');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Xác nhận nhập' }),
+    );
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Đã thu hồi 2 link cổng phụ huynh',
+    );
   });
 
   it('shows problems by line and reason and does not allow confirming', async () => {

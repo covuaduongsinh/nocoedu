@@ -37,7 +37,7 @@ import {
   type ParentRow,
   type ReferenceTable,
 } from '../edu/gop-trung.js';
-import { revokeAccess } from '../edu/cong-phu-huynh.js';
+import { revokeAccess, withPortalLock } from '../edu/cong-phu-huynh.js';
 import { anyOf } from '../edu/filters.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
@@ -543,20 +543,28 @@ export default [
         let result: Awaited<ReturnType<typeof merge>>;
         let replayed: boolean;
         try {
+          // The portal lock too: a link made while the merge runs would be written after it ended the old ones.
           ({ data: result, replayed } = await locked(() =>
-            executeIdempotentMutation({
-              connection: database.connection(),
-              key,
-              principal: userId,
-              operation: 'gopTrung/gop',
-              input,
-              authorize: async () => {
-                await requiredPolicy(c, 'edu.gopTrung', 'merge', 'eduGopTrung');
-              },
-              // The answer of a merge is counts and the two ids, both already checked visible above.
-              authorizeReplay: () => undefined,
-              execute: merge,
-            }),
+            withPortalLock(concurrency, () =>
+              executeIdempotentMutation({
+                connection: database.connection(),
+                key,
+                principal: userId,
+                operation: 'gopTrung/gop',
+                input,
+                authorize: async () => {
+                  await requiredPolicy(
+                    c,
+                    'edu.gopTrung',
+                    'merge',
+                    'eduGopTrung',
+                  );
+                },
+                // The answer of a merge is counts and the two ids, both already checked visible above.
+                authorizeReplay: () => undefined,
+                execute: merge,
+              }),
+            ),
           ));
         } catch (error) {
           // The ledger row (`gop:<id>`) is unique: a second merge of the same parent rolled back entirely.

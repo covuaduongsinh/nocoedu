@@ -56,6 +56,7 @@ import {
 } from './kit.js';
 import { useGroupNames } from './nhom.js';
 import { RowManage } from './sua-xoa.js';
+import { useLinkEndedNotice } from './cong-phu-huynh/link-ended-notice.js';
 import {
   changeStatus,
   NO_REASON,
@@ -84,6 +85,7 @@ export default function HocVienPage(): ReactElement {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const api = useApiClient();
+  const noticeLinkEnded = useLinkEndedNotice();
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [activeTab, setActiveTab] = useState('all');
   const [groupBy, setGroupBy] = useState('');
@@ -955,13 +957,15 @@ export default function HocVienPage(): ReactElement {
           description={t('edu.hocVien.parentHint')}
           onClose={() => setParent(undefined)}
           onSubmit={async () => {
-            await post(api, 'phuHuynh/taoMoi', {
-              hocVienId: parent.row.id,
-              hoTen: parent.form.hoTen.trim(),
-              soDienThoai: parent.form.soDienThoai.trim(),
-              zalo: parent.form.zalo.trim() || null,
-              quanHe: parent.form.quanHe,
-            });
+            noticeLinkEnded(
+              await post(api, 'phuHuynh/taoMoi', {
+                hocVienId: parent.row.id,
+                hoTen: parent.form.hoTen.trim(),
+                soDienThoai: parent.form.soDienThoai.trim(),
+                zalo: parent.form.zalo.trim() || null,
+                quanHe: parent.form.quanHe,
+              }),
+            );
           }}
         >
           <TextField

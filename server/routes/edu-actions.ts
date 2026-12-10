@@ -1,6 +1,7 @@
 import { describeAudit } from '@nocobase/audit';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
@@ -9,7 +10,7 @@ import {
   defineApiRoutes,
   describeRoute,
 } from '@nocobase/app-server/router';
-import { databaseManagerToken } from '@nocobase/db';
+import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -37,7 +38,8 @@ import {
 } from './edu-support.js';
 import {
   deleteAccess,
-  endAccessIfChildrenHidden,
+  endAccessOnNewChild,
+  withPortalLock,
 } from '../edu/cong-phu-huynh.js';
 import {
   changeStudentStatus,
@@ -130,6 +132,7 @@ export default [
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const database = app.container.resolve(databaseManagerToken);
+    const concurrency = app.container.resolve(concurrencyServiceToken);
     const router = new Hono<EduEnv>();
 
     // Only the paths this router owns are guarded: a global `*` guard would answer 401 for paths no route owns.
@@ -581,7 +584,7 @@ export default [
             'You may not add a parent here.',
           );
         }
-        const result = await database.transaction(async (connection) => {
+        const add = async (connection: DatabaseConnection) => {
           const student = await connection
             .repository('eduHocVien')
             .withPolicy(studentPolicy)
@@ -640,9 +643,9 @@ export default [
               'This parent is already linked to the student.',
             );
           }
-          // The parent may be another family's record under the same phone number: see `endAccessIfChildrenHidden`.
+          // The parent may be another family's record under the same phone number: see `endAccessOnNewChild`.
           const thuHoiLinkCong = existing
-            ? await endAccessIfChildrenHidden(connection, id, studentPolicy)
+            ? await endAccessOnNewChild(connection.query, id)
             : false;
           await connection.repository('eduHocVienPhuHuynh').createOne({
             values: {
@@ -653,7 +656,10 @@ export default [
             },
           });
           return { id, ma, ...(thuHoiLinkCong ? { thuHoiLinkCong } : {}) };
-        });
+        };
+        const result = await withPortalLock(concurrency, () =>
+          database.transaction(add),
+        );
         noteAudit(c, 'eduPhuHuynh', result.id);
         return c.json({ data: result }, 201);
       },
