@@ -5,11 +5,8 @@ import { useState, type ReactElement } from 'react';
 import { text, useListState, usePagedRows, type Row } from './kit.js';
 import { ListPage, type Column } from './list-page.js';
 import { RowManage } from './sua-xoa.js';
-import {
-  FamilyRiskButton,
-  RiskBadge,
-  useFamilyRisks,
-} from './phu-huynh-360.js';
+import { FamilyRiskButton, RiskBadge } from './phu-huynh-360.js';
+import { useFamilyRisks } from './use-family-risks.js';
 import { CareLogButton } from './tuong-tac/cham-soc.js';
 
 export default function PhuHuynhPage(): ReactElement {
