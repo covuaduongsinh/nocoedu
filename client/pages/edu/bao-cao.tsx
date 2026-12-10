@@ -267,6 +267,10 @@ export default function BaoCaoPage(): ReactElement {
     resource: { type: 'composite', id: 'edu.kienThuc' },
     action: 'view',
   });
+  const { can: canCare } = useCan({
+    resource: { type: 'composite', id: 'edu.chamSoc' },
+    action: 'view',
+  });
   const { can: canStudents } = useCan({
     resource: { type: 'composite', id: 'edu.hocVien' },
     action: 'view',
@@ -282,6 +286,8 @@ export default function BaoCaoPage(): ReactElement {
     ...(canRevenue && canAttendance ? ['kpiGiuChan'] : []),
     // Renewal by month (D1-03b): needs the packages and the balance ledger, which a coach does not hold.
     ...(canPackages && canLedger ? ['taiTuc'] : []),
+    // The care KPIs (D2-13): who reads the care log.
+    ...(canCare ? ['kpiChamSoc'] : []),
     // The gaps to make up (GĐ 4): offered to whoever may view the knowledge of students.
     ...(canKnowledge && canAttendance ? ['loHongKienThuc'] : []),
     // What the import left incomplete (D1-12): its own route, the server sends the groups the caller may read.
@@ -638,6 +644,11 @@ export default function BaoCaoPage(): ReactElement {
           {kind === 'kpiGiuChan' ? (
             <p className='mt-3 text-xs text-muted-foreground'>
               {t('edu.baoCao.kpiDefinitions')}
+            </p>
+          ) : null}
+          {kind === 'kpiChamSoc' ? (
+            <p className='mt-3 text-xs text-muted-foreground'>
+              {t('edu.baoCao.kpiChamSocDefinitions')}
             </p>
           ) : null}
           {kind === 'taiTuc' ? (

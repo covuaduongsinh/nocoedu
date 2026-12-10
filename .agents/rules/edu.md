@@ -416,6 +416,13 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Who sees the page: administrator, branch manager and accountant, from the seed `202612110011_edu_cham_soc_page_grant` (the composite `edu.chamSoc` rights already come from D2-04a). The coach does not.
 - Tests: `tests/server/edu-cham-soc-queue.test.ts`, `tests/client/edu-cham-soc-the.test.tsx`.
 
+## The care KPIs (`server/edu/kpi-cham-soc.ts`, `server/edu/kpi-cham-soc-bao-cao.ts`, D2-13)
+
+- A report type, `kpiChamSoc` of `/baoCao/xem` (so the CSV export and its log come with it), gated by `edu.chamSoc` `view`; the coach has none. One row per branch and person, the last 8 weeks unless `tuNgay`/`denNgay` say otherwise (at most 366 days, `EDU_KPI_RANGE`). No name or phone of a family is in it.
+- Columns: outgoing talks, share that got through, new prospects past their deadline / called on time / percent (credited to the FIRST caller; uncalled ones are the "Chưa ai gọi" row), average satisfaction and how many ratings, students won back (left then returned, credited to the last outgoing talk about the student or a parent between the two days, within 60 days).
+- The prospects need `edu.tuyenSinh` `view`; the win-backs need `edu.trangThaiHv` and `edu.lienKet` `view`. Without them the column is empty, never zero. Tests: `tests/server/edu-kpi-cham-soc.test.ts`.
+- Not done: the win-back list of D2-06 itself, and the "tasks done within SLA" beyond new prospects (the queue is worked out when read, so past tasks are not stored).
+
 ## The family file and its risk score (`server/edu/risk-score.ts`, `server/routes/edu-phu-huynh-360.ts`, D2-12)
 
 - No new table and no new permission: `POST /phuHuynh/hoSo360 { phuHuynhId }` needs `edu.chamSoc` `view` and `edu.phuHuynh` `view` (the coach holds neither). The parent, the links and the children are read through the caller's own policies, so a branch manager gets the children of their branches only.
