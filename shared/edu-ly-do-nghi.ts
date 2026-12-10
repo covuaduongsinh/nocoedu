@@ -15,6 +15,19 @@ export const LY_DO_NGHI = [
 ] as const;
 export type LyDoNghi = (typeof LY_DO_NGHI)[number];
 
+/** The Vietnamese names the reports print; the screens use `edu.lyDoNghi.*`. */
+export const LY_DO_NGHI_TEN: Record<LyDoNghi, string> = {
+  hoc_phi: 'Học phí',
+  lich_hoc: 'Lịch học không phù hợp',
+  khong_tien_bo: 'Cháu không tiến bộ',
+  chuyen_cho_o: 'Chuyển chỗ ở',
+  suc_khoe: 'Sức khỏe',
+  het_hung_thu: 'Cháu hết hứng thú',
+  chuyen_noi_khac: 'Chuyển sang nơi khác',
+  khong_dang_ky_sau_hoc_thu: 'Không đăng ký sau học thử',
+  khac: 'Lý do khác',
+};
+
 /** The statuses a student cannot be moved to without saying why. */
 export const TRANG_THAI_CAN_LY_DO = ['tam_nghi', 'da_nghi'] as const;
 

@@ -339,7 +339,7 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Reading: `POST /hocVien/lichSuTrangThai` (`edu.trangThaiHv` `view`: administrator and accountant on all branches, branch manager on their branches; **a coach has none**; not in ext, MCP or AI). The student file shows it ("Lịch sử trạng thái"). `eduHocVienTrangThai` is in `EDU_MCP_BLOCKED_COLLECTIONS`.
 - Backup: after `eduHocVienChuyenNhom` (version 2.14, 42 tables).
 - Client: `client/pages/edu/trang-thai/ly-do.tsx` (`ReasonFields`, `changeStatus`) is used by the cell of the students table (a pause or a stop opens the reason dialog), the edit dialog and the "Cho nghỉ học" dialog of `sua-xoa.tsx`.
-- Not done in this change: the reports `roiBo` and `quayLai`, the win-back list and the `win_back` signal for D2-04 (they read this table).
+- **Leaving reports** (`/baoCao/xem`, gate `edu.trangThaiHv` `view`; kept out of the assistant tool `edu_bao_cao_tong_hop`): `roiBo` counts leaves by month, branch and reason (no name); `quayLai` lists the students who stopped in the last 90 days (or `tuNgay`–`denNgay`), those still away first, with code and name only, and also needs `edu.hocVien` `view`. The counting is pure (`server/edu/roi-bo.ts`: a leave is a change to `da_nghi` or `tam_nghi`, a return is the next change to any other status), the reading is `server/edu/roi-bo-bao-cao.ts`. The `win_back` signal is in the care queue (D2-04). A student imported as already stopped has no history row, so is in neither report.
 - Tests: `tests/server/edu-trang-thai-hv.test.ts`, `tests/client/edu-hoc-vien-bang-plus.test.tsx`, `tests/client/edu-sua-xoa.test.tsx`.
 
 ## The work record of the coaches (`server/routes/edu-cham-cong.ts`, `server/edu/cham-cong.ts`, L5-1)
@@ -422,7 +422,7 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - A report type, `kpiChamSoc` of `/baoCao/xem` (so the CSV export and its log come with it), gated by `edu.chamSoc` `view`; the coach has none. One row per branch and person, the last 8 weeks unless `tuNgay`/`denNgay` say otherwise (at most 366 days, `EDU_KPI_RANGE`). No name or phone of a family is in it.
 - Columns: outgoing talks, share that got through, new prospects past their deadline / called on time / percent (credited to the FIRST caller; uncalled ones are the "Chưa ai gọi" row), average satisfaction and how many ratings, students won back (left then returned, credited to the last outgoing talk about the student or a parent between the two days, within 60 days).
 - The prospects need `edu.tuyenSinh` `view`; the win-backs need `edu.trangThaiHv` and `edu.lienKet` `view`. Without them the column is empty, never zero. Tests: `tests/server/edu-kpi-cham-soc.test.ts`.
-- Not done: the win-back list of D2-06 itself, and the "tasks done within SLA" beyond new prospects (the queue is worked out when read, so past tasks are not stored).
+- Not done: the "tasks done within SLA" beyond new prospects (the queue is worked out when read, so past tasks are not stored).
 
 ## The family file and its risk score (`server/edu/risk-score.ts`, `server/routes/edu-phu-huynh-360.ts`, D2-12)
 

@@ -279,6 +279,10 @@ export default function BaoCaoPage(): ReactElement {
     resource: { type: 'composite', id: 'edu.hocVien' },
     action: 'view',
   });
+  const { can: canHistory } = useCan({
+    resource: { type: 'composite', id: 'edu.trangThaiHv' },
+    action: 'view',
+  });
   const kinds = [
     'siSo',
     'sapHetBuoi',
@@ -294,6 +298,8 @@ export default function BaoCaoPage(): ReactElement {
     ...(canCare ? ['kpiChamSoc'] : []),
     // The admissions funnel (D2-02b): who reads the contacts.
     ...(canAdmissions ? ['pheuTuyenSinh'] : []),
+    // Who left and why, and who to call back (D2-06): who reads the status history.
+    ...(canHistory ? ['roiBo', 'quayLai'] : []),
     // The gaps to make up (GĐ 4): offered to whoever may view the knowledge of students.
     ...(canKnowledge && canAttendance ? ['loHongKienThuc'] : []),
     // What the import left incomplete (D1-12): its own route, the server sends the groups the caller may read.
@@ -347,7 +353,8 @@ export default function BaoCaoPage(): ReactElement {
     kind === 'kpiGiuChan' ||
     kind === 'doanhThuGhiNhan' ||
     kind === 'taiTuc' ||
-    kind === 'pheuTuyenSinh';
+    kind === 'pheuTuyenSinh' ||
+    kind === 'roiBo';
   // The unearned tuition is a snapshot: one day, no range.
   const asOfDay = kind === 'hocPhiChuaDay';
   const hasFilters = Boolean(
@@ -534,7 +541,7 @@ export default function BaoCaoPage(): ReactElement {
               onChange={setDenNgay}
             />
           </div>
-        ) : kind === 'chuyenCan' || kind === 'nghiDai' ? (
+        ) : kind === 'chuyenCan' || kind === 'nghiDai' || kind === 'quayLai' ? (
           <>
             <div className='w-36'>
               <TextField
@@ -661,6 +668,15 @@ export default function BaoCaoPage(): ReactElement {
           {kind === 'pheuTuyenSinh' ? (
             <p className='mt-3 text-xs text-muted-foreground'>
               {t('edu.baoCao.pheuTuyenSinhDefinitions')}
+            </p>
+          ) : null}
+          {kind === 'roiBo' || kind === 'quayLai' ? (
+            <p className='mt-3 text-xs text-muted-foreground'>
+              {t(
+                kind === 'roiBo'
+                  ? 'edu.baoCao.roiBoDefinitions'
+                  : 'edu.baoCao.quayLaiDefinitions',
+              )}
             </p>
           ) : null}
           {kind === 'taiTuc' ? (

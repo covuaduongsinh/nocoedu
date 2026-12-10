@@ -72,7 +72,9 @@ const TuitionCollectionInput = z.object({
   limit: z.number().int().min(1).max(30).default(20),
 });
 
+// The leaving reports stay out of the assistant (D2-06): why a family left is not for it.
 const ReportSummaryInput = ReportInput.extend({
+  loai: ReportInput.shape.loai.exclude(['roiBo', 'quayLai']),
   maxRows: z.number().int().min(1).max(100).default(50),
 });
 
