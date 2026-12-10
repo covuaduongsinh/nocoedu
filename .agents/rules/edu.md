@@ -441,7 +441,6 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Client: `/settings/nhac-viec` (`client/pages/settings/nhac-viec.tsx`, declared in `client/pages/settings/edu-routes.ts` in the Automation category), copy `edu-copy-nhac-viec.ts`. Tests: `tests/server/edu-luat-nhac.test.ts`, `tests/client/edu-nhac-viec.test.tsx`, migration `202612110011`, the snapshot row in `edu-crm-backup.test.ts`.
 - Not done: the hour of sending (the schedules of `edu-reminders.ts` stay at 08:00 and 08:30 in `defineSchedule`; the plugin's Scheduled tasks page can pause them), and the kinds whose source features are not done yet.
 
-
 ## The waiting list (`server/routes/edu-cho-xep-lop.ts`, `server/edu/cho-xep-lop.ts`, L4-3)
 
 - **"Chờ xếp lớp" (`cho_xep_lop`) IS the waiting list** (decision 16): the list is the students with that status and no class, read through the policy of `edu.hocVien`. The small table `eduChoXepLop` (migration `202612110009`, `BACKUP_VERSION` `2.18`, 48 tables, no foreign key, never deleted from) only keeps what a status cannot say: `nguon` (`nhap_tay | lead_chot | quay_lai_sau_nghi`), `ngayVaoCho`, `ghiChu`, and once placed `lopId`, `ngayXepLop`, `trangThai` `cho | da_xep`. A student who was already waiting before this list (imported) has no row: the source shows as unknown. There is no deposit, so nothing touches the cash book.
