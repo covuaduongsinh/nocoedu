@@ -7,6 +7,8 @@
 export const LIEN_HE_STATUSES = [
   'moi',
   'dang_cham_soc',
+  // A trial lesson is booked (D2-02a): still open, the family has not decided.
+  'hen_hoc_thu',
   'da_chot',
   'khong_chot',
 ] as const;
@@ -14,7 +16,11 @@ export const LIEN_HE_STATUSES = [
 export type LienHeStatus = (typeof LIEN_HE_STATUSES)[number];
 
 /** A contact still being worked: it is reminded and shows on the home page; a closed one is not. */
-export const LIEN_HE_OPEN_STATUSES = ['moi', 'dang_cham_soc'] as const;
+export const LIEN_HE_OPEN_STATUSES = [
+  'moi',
+  'dang_cham_soc',
+  'hen_hoc_thu',
+] as const;
 
 export const isLienHeStatus = (value: unknown): value is LienHeStatus =>
   typeof value === 'string' &&

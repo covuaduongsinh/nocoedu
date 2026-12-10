@@ -34,6 +34,7 @@ import {
 import { InitialsAvatar } from './edu-ui-parts.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { GenericImportDialog } from './generic-import-dialog.js';
+import { TrialActions } from './hoc-thu/hen-hoc-thu.js';
 import {
   createOne,
   post,
@@ -116,6 +117,10 @@ export default function TuyenSinhPage(): ReactElement {
     resource: { type: 'composite', id: 'edu.tuyenSinh' },
     action: 'manage',
   });
+  const { can: canAnonymise } = useCan({
+    resource: { type: 'composite', id: 'edu.hocThu' },
+    action: 'manage',
+  });
   const branches = useRows('coSo');
   const branchRows =
     branches.loaded.state === 'ready' ? branches.loaded.rows : [];
@@ -141,6 +146,7 @@ export default function TuyenSinhPage(): ReactElement {
   const rows = loaded.state === 'ready' ? loaded.rows : [];
   const moiRows = rows.filter((r) => r.trangThai === 'moi' || !r.trangThai);
   const dangChamSocRows = rows.filter((r) => r.trangThai === 'dang_cham_soc');
+  const henHocThuRows = rows.filter((r) => r.trangThai === 'hen_hoc_thu');
   const daChotRows = rows.filter((r) => r.trangThai === 'da_chot');
   const khongChotRows = rows.filter((r) => r.trangThai === 'khong_chot');
 
@@ -168,6 +174,10 @@ export default function TuyenSinhPage(): ReactElement {
       tone: 'border-amber-500/30 bg-amber-500/5',
       badgeTone: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
     },
+    hen_hoc_thu: {
+      tone: 'border-violet-500/30 bg-violet-500/5',
+      badgeTone: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+    },
     da_chot: {
       tone: 'border-emerald-500/30 bg-emerald-500/5',
       badgeTone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
@@ -180,6 +190,7 @@ export default function TuyenSinhPage(): ReactElement {
   const rowsOf: Record<(typeof STATUSES)[number], typeof rows> = {
     moi: moiRows,
     dang_cham_soc: dangChamSocRows,
+    hen_hoc_thu: henHocThuRows,
     da_chot: daChotRows,
     khong_chot: khongChotRows,
   };
@@ -410,7 +421,7 @@ export default function TuyenSinhPage(): ReactElement {
       {/* Kanban Board View Rendered When viewMode === 'kanban' */}
       {viewMode === 'kanban' && loaded.state === 'ready' && (
         <div className='mt-6 overflow-x-auto pb-4'>
-          <div className='grid min-w-[900px] grid-cols-4 gap-4'>
+          <div className='grid min-w-[1100px] grid-cols-5 gap-4'>
             {kanbanColumns.map((col) => (
               <div
                 key={col.id}
@@ -529,6 +540,8 @@ export default function TuyenSinhPage(): ReactElement {
                               name={text(row.hoTen)}
                             />
 
+                            <TrialActions contact={row} onChanged={reload} />
+
                             {/* Quick pipeline move & action buttons */}
                             {canManage ? (
                               <div className='flex items-center justify-between border-t pt-2.5'>
@@ -566,7 +579,8 @@ export default function TuyenSinhPage(): ReactElement {
                                     >
                                       {t('edu.tuyenSinh.move.advise')}
                                     </Button>
-                                  ) : col.id === 'dang_cham_soc' ? (
+                                  ) : col.id === 'dang_cham_soc' ||
+                                    col.id === 'hen_hoc_thu' ? (
                                     <>
                                       <Button
                                         size='sm'
@@ -731,12 +745,18 @@ export default function TuyenSinhPage(): ReactElement {
           onClose={() => setPurging(false)}
           onSubmit={async () => {
             await post(api, '/lienHe/donQuaHan', {});
+            if (canAnonymise) await post(api, '/hocThu/anTen', {});
             reload();
           }}
         >
           <p className='text-sm text-muted-foreground'>
             {t('edu.tuyenSinh.purgeHint')}
           </p>
+          {canAnonymise ? (
+            <p className='text-sm text-muted-foreground'>
+              {t('edu.hocThu.anonymise')}
+            </p>
+          ) : null}
         </FormDialog>
       ) : null}
 

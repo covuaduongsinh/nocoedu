@@ -66,6 +66,10 @@ export interface StatusChangeRequest {
   /** The status the caller saw: when it is not the current one, nobody is overwritten (409). */
   readonly expected?: string | undefined;
   readonly nguon?: TrangThaiNguon;
+  /** Writes that belong to the same change (the contact of a trial lesson that enrols): same transaction. */
+  readonly also?: (
+    query: ReturnType<DatabaseManager['connection']>['query'],
+  ) => Promise<void>;
 }
 
 /**
@@ -136,6 +140,7 @@ export async function changeStudentStatus(
       nguon: request.nguon ?? 'giao_dien',
       nguoiThucHienId: userId,
     });
+    await request.also?.(connection.query);
     return true;
   });
 }

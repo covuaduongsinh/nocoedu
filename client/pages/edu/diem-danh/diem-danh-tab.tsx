@@ -26,6 +26,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
+import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
@@ -71,6 +72,12 @@ const STATUSES = [
   'tang',
 ] as const;
 type Status = (typeof STATUSES)[number];
+/** A child who only comes to try: marked "trial" or absent, never anything that takes a lesson off him (D2-02a). */
+const TRIAL_STATUSES = [
+  'hoc_thu',
+  'vang_co_phep',
+  'vang_khong_phep',
+] as const satisfies readonly Status[];
 
 interface Mark {
   trangThai: Status;
@@ -178,6 +185,36 @@ function useRoster(lopId: number): Loading<Row[]> {
     };
   }, [api, lopId]);
   return lopId && result?.lopId === lopId ? result.value : { state: 'loading' };
+}
+
+/**
+ * The children who booked a trial lesson on the day of this session. They are in no class, so the class list does not
+ * hold them. `undefined` while loading; an account that may not read them keeps the plain class list.
+ */
+function useTrialStudents(buoiHocId: number): Row[] | undefined {
+  const api = useApiClient();
+  const [result, setResult] = useState<{ id: number; rows: Row[] }>();
+  useEffect(() => {
+    if (!buoiHocId) return;
+    let live = true;
+    api
+      .request<{ data?: { hocVien?: Row[] } }>({
+        path: '/hocThu/theoBuoi',
+        method: 'POST',
+        json: { buoiHocId },
+      })
+      .then((response) => {
+        if (live)
+          setResult({ id: buoiHocId, rows: response.data?.hocVien ?? [] });
+      })
+      .catch(() => {
+        if (live) setResult({ id: buoiHocId, rows: [] });
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, buoiHocId]);
+  return result?.id === buoiHocId ? result.rows : undefined;
 }
 
 /** The "Điểm danh" tab: today's sessions, a session picker and the register of the chosen session. */
@@ -312,7 +349,24 @@ export function DiemDanhTab({
       ? t(`edu.diemDanh.off.status.${kind}`)
       : undefined;
   };
-  const rosterState = useRoster(session ? Number(session.lopId) : 0);
+  const classRoster = useRoster(session ? Number(session.lopId) : 0);
+  const trials = useTrialStudents(session ? Number(session.id) : 0);
+  const rosterState: Loading<Row[]> =
+    classRoster.state !== 'ready'
+      ? classRoster
+      : trials === undefined
+        ? { state: 'loading' }
+        : {
+            state: 'ready',
+            value: [
+              ...classRoster.value,
+              ...trials.filter(
+                (trial) =>
+                  !classRoster.value.some((row) => row.id === trial.id),
+              ),
+            ],
+          };
+  const trialIds = new Set((trials ?? []).map((row) => Number(row.id)));
   const roster: Row[] = rosterState.state === 'ready' ? rosterState.value : [];
   // The class is taught in blocks by group: one header per group that has students, the unsorted ones last. A class
   // whose students are in no group stays one plain list.
@@ -422,8 +476,11 @@ export function DiemDanhTab({
     }
   };
 
+  // A trial child defaults to "trial": "present" would take a lesson off a family that has not paid for any.
+  const presentOf = (id: number): Status =>
+    trialIds.has(Number(id)) ? 'hoc_thu' : 'co_mat';
   const markOf = (id: number): Mark =>
-    marks[id] ?? { trangThai: 'co_mat', daLamBtvn: false, nhanXet: '' };
+    marks[id] ?? { trangThai: presentOf(id), daLamBtvn: false, nhanXet: '' };
 
   const change = (id: number, patch: Partial<Mark>): void =>
     setMarks((current) => ({ ...current, [id]: { ...markOf(id), ...patch } }));
@@ -431,7 +488,10 @@ export function DiemDanhTab({
   const markAllPresent = (): void => {
     const next: Record<number, Mark> = {};
     for (const student of roster) {
-      next[student.id] = { ...markOf(student.id), trangThai: 'co_mat' };
+      next[student.id] = {
+        ...markOf(student.id),
+        trangThai: presentOf(student.id),
+      };
     }
     setMarks((curr) => ({ ...curr, ...next }));
   };
@@ -1039,6 +1099,7 @@ export function DiemDanhTab({
                       {block.students.map((student) => {
                         const mark = markOf(student.id);
                         const result = saved[student.id];
+                        const isTrial = trialIds.has(Number(student.id));
                         const num = result
                           ? result.soBuoiConLai
                           : Number(student.soBuoiConLai);
@@ -1063,6 +1124,14 @@ export function DiemDanhTab({
                                       text(student.ma) || `HV-${student.id}`,
                                   })}
                                 </span>
+                                {isTrial ? (
+                                  <Badge
+                                    variant='secondary'
+                                    className='w-fit text-[11px]'
+                                  >
+                                    {t('edu.hocThu.tag')}
+                                  </Badge>
+                                ) : null}
                                 {num < 0 && (
                                   <span className='inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400'>
                                     <AlertCircle className='h-3 w-3' />{' '}
@@ -1071,7 +1140,7 @@ export function DiemDanhTab({
                                     })}
                                   </span>
                                 )}
-                                {balanceBand(num) === 'sap_het' && (
+                                {!isTrial && balanceBand(num) === 'sap_het' && (
                                   <span className='inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400'>
                                     ⚠️{' '}
                                     {t('edu.diemDanh.take.lowWarn', {
@@ -1102,11 +1171,13 @@ export function DiemDanhTab({
                                         : 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400'
                                 }`}
                               >
-                                {STATUSES.map((status) => (
-                                  <option key={status} value={status}>
-                                    {t(`edu.diemDanh.s.${status}`)}
-                                  </option>
-                                ))}
+                                {(isTrial ? TRIAL_STATUSES : STATUSES).map(
+                                  (status) => (
+                                    <option key={status} value={status}>
+                                      {t(`edu.diemDanh.s.${status}`)}
+                                    </option>
+                                  ),
+                                )}
                               </select>
                             </TableCell>
 

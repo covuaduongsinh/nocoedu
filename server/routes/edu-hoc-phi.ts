@@ -61,6 +61,7 @@ import {
   vietQrUrl,
   weekdayOf,
 } from '../edu/so-du.js';
+import { trialStudentIds } from '../edu/hoc-thu.js';
 import {
   auditedTargets,
   currentUserId,
@@ -350,6 +351,14 @@ export default [
           const students = studentPolicy
             ? connection.repository('eduHocVien').withPolicy(studentPolicy)
             : null;
+          // A child who comes to try (D2-02a) is never charged for missing the lesson.
+          const trying = new Set(
+            await trialStudentIds(
+              connection.query,
+              Number(session.lopId),
+              asText(session.ngay),
+            ),
+          );
           const rows: {
             hocVienId: number;
             diemDanhId: number;
@@ -382,7 +391,9 @@ export default [
                 daLamBtvn: entry.daLamBtvn,
                 nhanXet: entry.nhanXet,
               },
-              { excusedDeducts, unexcusedDeducts },
+              trying.has(entry.hocVienId) && student.trangThai === 'hoc_thu'
+                ? { excusedDeducts: false, unexcusedDeducts: false }
+                : { excusedDeducts, unexcusedDeducts },
               userId,
             );
             rows.push({
