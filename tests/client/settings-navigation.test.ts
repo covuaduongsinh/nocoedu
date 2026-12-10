@@ -336,6 +336,7 @@ it('places database browsing and NocoEdu backup in System and keeps the working 
         'edu-lich-nghi',
         'edu-chamSoc',
         'edu-phanAnh',
+        'edu-suKien',
       ],
     ],
     ['edu-nhomHocVien', ['edu-hocVien', 'edu-hoSo360', 'edu-choXepLop']],
