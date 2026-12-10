@@ -534,3 +534,14 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - **Retention.** Nothing is deleted automatically: links stay as revoked or expired rows, progress rows stay with the homework. Closing a homework (`dong`) revokes every link. A clean-up of old progress is left for later.
 - **Pages.** `/bt` (`client/pages/bt.tsx`, `auth: 'optional'`, `authz: 'skip'`, pinned in `tests/client/client-routes.test.ts`): the board (`ChessBoard`), the exercises, promotion choice, the hint and, when allowed, the solution step by step. In the library (`client/pages/edu/bai-tap-co/btvn.tsx`, `btvn-on.ts`): the tab "BTVN qua link" (`?tab=btvn`) and "Giao BTVN" on a set row, shown only with `edu.btvn` and when `/btvn/danhSach` answers.
 - Tests: `tests/server/edu-btvn.test.ts` (on), `tests/server/edu-btvn-tat.test.ts` (off), `tests/client/edu-btvn.test.tsx`, migration `202612110028`.
+
+## "Hôm nay của tôi" (`/hom-nay`, `server/routes/edu-buoi-hom-nay.ts`, L7 with D3-02)
+
+- The phone screen of a coach (`client/pages/edu/hom-nay-cua-toi/`). It opens with the page grant of the attendance page (`edu.diemDanh`): no new permission, migration or seed.
+- **One body per write.** The register, the content with the awareness scores, and the skills of a session are written by `writeRegister`, `writeSessionContent` and `writeTaughtSkills` (`server/edu/luu-buoi.ts`), used by `/diemDanh/luu`, `/buoiHoc/noiDung/luu`, `/buoiHoc/kyNang/luu` and by `POST /buoiHoc/luuTron`, which runs them in one transaction. Change a rule there, never in one route; `tests/server/edu-buoi-hom-nay.test.ts` compares the balances and the ledger of both ways.
+- `/buoiHoc/luuTron` is all or nothing (a student out of scope is 404 for the whole request). Sending it again moves no balance; an `Idempotency-Key` is optional and replays the first answer. Its audit entry holds no body (remarks about children).
+- `POST /homNay/cuaToi` lists today's sessions the person teaches: teacher of the session, assistant (`eduBuoiHocGiaoVien`), or coach of the class when the session names nobody. A session given to a substitute leaves the class coach's list. Postponed, cancelled and holiday sessions are shown without a register.
+- `POST /buoiHoc/soanGhi` suggests the plan of the previous taught session of the class and the latest remark per student, only from sessions the caller may read (a substitute gets nothing). It writes nothing.
+- **Draft in the browser** (`draft.ts`): student id, status and homework tick only, for the current day, removed on save. Never a name, remark, score or lesson content.
+- The month card reads `/chamCong/cuaToi` and shows session counts only, no money.
+- Browser check at 375, 390 and 412 px: `tests/playwright/hom-nay-cua-toi.test.ts` (fixture `tests/fixtures/hom-nay-cua-toi.tsx`).

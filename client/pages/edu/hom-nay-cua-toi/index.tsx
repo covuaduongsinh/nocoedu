@@ -1,0 +1,216 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useState, type ReactElement } from 'react';
+import { Link, useSearchParams } from 'react-router';
+
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { StatusBadge } from '#components/status-badge';
+import { Button, buttonVariants } from '#components/ui/button';
+
+import { formatDayVn, formatTime } from '../format.js';
+import { todayVn, useRequest } from '../kit.js';
+import { SessionRegister, type TodaySession } from './register.js';
+
+interface Day {
+  readonly ngay: string;
+  readonly buoi: readonly TodaySession[];
+}
+
+interface MyWork {
+  readonly truocKyLuong: boolean;
+  readonly rows: readonly {
+    readonly soBuoiChinh: number;
+    readonly soBuoiTroGiang: number;
+    readonly chinhTayChinh: number;
+    readonly chinhTayTroGiang: number;
+  }[];
+}
+
+const isOff = (session: TodaySession): boolean =>
+  session.trangThai === 'hoan' ||
+  session.trangThai === 'huy' ||
+  session.trangThai === 'nghi_le';
+
+/** The work of this month (L5): sessions only, from `/chamCong/cuaToi`, which answers for the signed-in coach alone. */
+function MonthWork({ month }: { readonly month: string }): ReactElement | null {
+  const { t } = useTranslation();
+  const { result } = useRequest<MyWork>('/chamCong/cuaToi', { thang: month });
+  if (result.state !== 'ready') return null;
+  // No coach profile: there is no work to count, so nothing is shown.
+  const row = result.data.rows[0];
+  if (!row) return null;
+  return (
+    <section
+      aria-label={t('edu.homNayCuaToi.work.title')}
+      className='rounded-xl border bg-card p-3'
+    >
+      <h2 className='text-sm font-semibold'>
+        {t('edu.homNayCuaToi.work.title')}
+      </h2>
+      <dl className='mt-2 grid grid-cols-2 gap-2'>
+        <div>
+          <dt className='text-xs text-muted-foreground'>
+            {t('edu.homNayCuaToi.work.main')}
+          </dt>
+          <dd className='text-2xl font-semibold tabular-nums'>
+            {row.soBuoiChinh + row.chinhTayChinh}
+          </dd>
+        </div>
+        <div>
+          <dt className='text-xs text-muted-foreground'>
+            {t('edu.homNayCuaToi.work.assistant')}
+          </dt>
+          <dd className='text-2xl font-semibold tabular-nums'>
+            {row.soBuoiTroGiang + row.chinhTayTroGiang}
+          </dd>
+        </div>
+      </dl>
+      {result.data.truocKyLuong ? (
+        <p className='mt-1 text-xs text-muted-foreground'>
+          {t('edu.homNayCuaToi.work.reference')}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * "Hôm nay của tôi" (L7): the phone screen of a coach. The sessions they teach today, the register of the chosen one
+ * with a single "save" for everything, and their sessions of the month.
+ */
+export default function HomNayCuaToiPage(): ReactElement {
+  const { t } = useTranslation();
+  const today = todayVn();
+  const [params, setParams] = useSearchParams();
+  const { result, reload } = useRequest<Day>('/homNay/cuaToi', {});
+  // Saved in this visit: the list is not read again, which would take the open register off the screen.
+  const [saved, setSaved] = useState<ReadonlySet<number>>(() => new Set());
+  const [workVersion, setWorkVersion] = useState(0);
+  const { can: canRecord } = useCan({
+    resource: { type: 'composite', id: 'edu.diemDanh' },
+    action: 'record',
+  });
+
+  const sessions = result.state === 'ready' ? result.data.buoi : [];
+  const open = sessions.filter((session) => !isOff(session));
+  const asked = Number(params.get('buoi')) || 0;
+  // A day with one lesson needs no tap to choose it.
+  const selected =
+    open.find((session) => session.id === asked) ??
+    (!asked && open.length === 1 ? open[0] : undefined);
+
+  return (
+    <PageContainer className='mx-auto max-w-xl'>
+      <PageHeader
+        title={t('edu.homNayCuaToi.title')}
+        description={formatDayVn(today)}
+      />
+
+      {result.state === 'loading' ? (
+        <p role='status' className='text-sm text-muted-foreground'>
+          {t('edu.common.loading')}
+        </p>
+      ) : result.state === 'error' ? (
+        <div role='alert' className='flex flex-col items-start gap-3'>
+          <p className='text-sm text-destructive'>
+            {t('edu.common.loadError')}
+          </p>
+          <Button variant='outline' onClick={reload}>
+            {t('edu.common.retry')}
+          </Button>
+        </div>
+      ) : sessions.length === 0 ? (
+        <p className='rounded-xl border border-dashed p-4 text-sm text-muted-foreground'>
+          {t('edu.homNayCuaToi.none')}
+        </p>
+      ) : (
+        <ul
+          aria-label={t('edu.homNayCuaToi.sessions')}
+          className='flex flex-col gap-2'
+        >
+          {sessions.map((session) => {
+            const done =
+              session.trangThai === 'da_diem_danh' || saved.has(session.id);
+            const off = isOff(session);
+            const body = (
+              <>
+                <span className='flex min-w-0 flex-col'>
+                  <span className='truncate font-semibold'>{session.lop}</span>
+                  <span className='text-xs text-muted-foreground'>
+                    {formatTime(session.gioBatDau)}
+                    {session.gioKetThuc
+                      ? ` - ${formatTime(session.gioKetThuc)}`
+                      : ''}
+                    {' · '}
+                    {t('edu.homNayCuaToi.students', { count: session.siSo })}
+                    {session.vaiTro === 'tro_giang'
+                      ? ` · ${t('edu.homNayCuaToi.assistant')}`
+                      : ''}
+                  </span>
+                </span>
+                <StatusBadge
+                  tone={off ? 'neutral' : done ? 'success' : 'warning'}
+                >
+                  {off
+                    ? t(`edu.diemDanh.off.status.${session.trangThai}`)
+                    : done
+                      ? t('edu.diemDanh.take.marked')
+                      : t('edu.diemDanh.take.notMarked')}
+                </StatusBadge>
+              </>
+            );
+            return (
+              <li key={session.id}>
+                {off ? (
+                  // Postponed, cancelled or a holiday: shown so the coach knows, with no register to open.
+                  <div className='flex min-h-14 items-center justify-between gap-2 rounded-xl border border-dashed p-3 opacity-70'>
+                    {body}
+                  </div>
+                ) : (
+                  <button
+                    type='button'
+                    aria-pressed={selected?.id === session.id}
+                    onClick={() => setParams({ buoi: String(session.id) })}
+                    className={`flex min-h-14 w-full items-center justify-between gap-2 rounded-xl border p-3 text-left ${
+                      selected?.id === session.id
+                        ? 'border-primary bg-primary/10'
+                        : 'bg-card'
+                    }`}
+                  >
+                    {body}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {selected ? (
+        <SessionRegister
+          key={selected.id}
+          session={selected}
+          today={today}
+          canRecord={canRecord}
+          onSaved={() => {
+            setSaved((current) => new Set(current).add(selected.id));
+            setWorkVersion((value) => value + 1);
+          }}
+        />
+      ) : null}
+
+      <MonthWork key={workVersion} month={today.slice(0, 7)} />
+
+      <Link
+        to='/diem-danh'
+        className={buttonVariants({
+          variant: 'outline',
+          className: 'min-h-11 w-full',
+        })}
+      >
+        {t('edu.homNayCuaToi.fullPage')}
+      </Link>
+    </PageContainer>
+  );
+}

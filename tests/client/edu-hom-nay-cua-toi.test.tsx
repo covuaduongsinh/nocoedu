@@ -1,0 +1,256 @@
+import { apiClientToken } from '@nocobase/app-client';
+import {
+  AuthenticationProvider,
+  authenticationClientToken,
+} from '@nocobase/app-plugin-authentication/client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+  type AuthorizationSnapshot,
+} from '@nocobase/app-plugin-authorization/client';
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import HomNayCuaToiPage from '../../client/pages/edu/hom-nay-cua-toi/index.js';
+import viVN from '../../client/locales/vi-VN.js';
+import packageMetadata from '../../package.json' with { type: 'json' };
+
+const record: AuthorizationSnapshot = {
+  unrestricted: false,
+  permissions: [
+    {
+      resource: { type: 'composite', id: 'edu.diemDanh' },
+      actions: ['record'],
+    },
+  ],
+};
+let saveFails = false;
+let marksFail = false;
+let sessions: Record<string, unknown>[] = [];
+const getSession = vi.fn(async () => ({ data: null }));
+const today = (patch: Record<string, unknown> = {}) => ({
+  id: 5,
+  lopId: 1,
+  lop: 'Lớp Mẫu 1',
+  levelKey: 'tot',
+  gioBatDau: '17:30',
+  gioKetThuc: '19:00',
+  vaiTro: 'chinh',
+  trangThai: 'du_kien',
+  siSo: 2,
+  chonKyNang: false,
+  ...patch,
+});
+
+const api = vi.fn(({ method, path }: ApiCall) => {
+  if (method === 'GET' && path === 'authorization/permissions')
+    return { data: record };
+  if (path === 'homNay/cuaToi')
+    return { data: { ngay: '2027-01-10', buoi: sessions } };
+  if (path === 'chamCong/cuaToi')
+    return {
+      data: {
+        truocKyLuong: false,
+        rows: [
+          {
+            soBuoiChinh: 7,
+            soBuoiTroGiang: 2,
+            chinhTayChinh: 1,
+            chinhTayTroGiang: 0,
+            tong: 999999,
+          },
+        ],
+      },
+    };
+  if (path === 'hocVien/findMany')
+    return {
+      data: [
+        { id: 7, hoTen: 'Học viên Mẫu 01', soBuoiConLai: 8 },
+        { id: 8, hoTen: 'Học viên Mẫu 02', soBuoiConLai: 8 },
+      ],
+    };
+  if (path === 'hocThu/theoBuoi') return { data: { hocVien: [] } };
+  if (path === 'diemDanh/findMany')
+    return marksFail ? new Response(null, { status: 500 }) : { data: [] };
+  if (path === 'buoiHoc/noiDung/xem')
+    return { data: { noiDung: {}, yThuc: [] } };
+  if (path === 'buoiHoc/soanGhi')
+    return {
+      data: {
+        buoiTruoc: { id: 4, ngay: '2027-01-03' },
+        keHoachDay: 'Ôn chiếu hết',
+        nhanXet: [
+          { hocVienId: 7, ngay: '2027-01-03', nhanXet: 'Tiến bộ nhiều' },
+        ],
+      },
+    };
+  if (path === 'buoiHoc/luuTron')
+    return saveFails
+      ? new Response(null, { status: 500 })
+      : {
+          data: {
+            buoiHocId: 5,
+            danhSach: [{ hocVienId: 7, soBuoiConLai: 7 }],
+          },
+        };
+  return new Response(null, { status: 404 });
+});
+
+const callsTo = (path: string) =>
+  (api.mock.calls as [ApiCall][]).filter(([call]) => call.path === path);
+
+async function render() {
+  return renderWithApp(
+    <AuthenticationProvider>
+      <HomNayCuaToiPage />
+    </AuthenticationProvider>,
+    {
+      route: '/hom-nay',
+      namespace: packageMetadata.name,
+      namespaces: { [packageMetadata.name]: viVN },
+      fetch: answerApi(api),
+      services: (app) => {
+        app.container.instance(authenticationClientToken, { getSession });
+        app.container.singleton(
+          authorizationClientToken,
+          (resolver) =>
+            new AuthorizationClient(resolver.resolve(apiClientToken)),
+        );
+      },
+    },
+  );
+}
+
+const card = async (name: string) =>
+  within(await screen.findByRole('listitem', { name }));
+const draftKeys = () =>
+  Object.keys(window.localStorage).filter((key) =>
+    key.startsWith('nocoedu.diemDanhNhap.'),
+  );
+
+describe('the day of a coach on a phone', () => {
+  beforeEach(() => {
+    api.mockClear();
+    window.localStorage.clear();
+    saveFails = false;
+    marksFail = false;
+    sessions = [today()];
+  });
+
+  it('opens the only session, saves everything with one button and shows the work of the month without money', async () => {
+    await render();
+    const second = await card('Học viên Mẫu 02');
+    await userEvent.click(second.getByRole('button', { name: 'Vắng có phép' }));
+    await userEvent.click(
+      (await card('Học viên Mẫu 01')).getByRole('button', {
+        name: 'Thêm nhận xét',
+      }),
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Nhận xét ngắn' }),
+      'Tập trung tốt',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
+
+    await screen.findByText('Đã lưu buổi');
+    expect(callsTo('buoiHoc/luuTron')).toHaveLength(1);
+    expect(callsTo('buoiHoc/luuTron')[0]?.[0].json).toEqual({
+      buoiHocId: 5,
+      danhSach: [
+        {
+          hocVienId: 7,
+          trangThai: 'co_mat',
+          daLamBtvn: false,
+          nhanXet: 'Tập trung tốt',
+        },
+        {
+          hocVienId: 8,
+          trangThai: 'vang_co_phep',
+          daLamBtvn: false,
+          nhanXet: null,
+        },
+      ],
+    });
+    const work = within(screen.getByRole('region', { name: 'Công tháng này' }));
+    expect(work.getByText('8')).toBeInTheDocument();
+    expect(work.getByText('2')).toBeInTheDocument();
+    expect(screen.queryByText(/999/u)).not.toBeInTheDocument();
+  });
+
+  it('keeps only the attendance on the device while it is unsaved, never a remark, and removes it once saved', async () => {
+    saveFails = true;
+    const first = await render();
+    await userEvent.click(
+      (await card('Học viên Mẫu 02')).getByRole('button', {
+        name: 'Vắng không phép',
+      }),
+    );
+    await userEvent.click(
+      (await card('Học viên Mẫu 01')).getByRole('button', {
+        name: 'Thêm nhận xét',
+      }),
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Nhận xét ngắn' }),
+      'Lời nhận xét riêng',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
+    await screen.findByRole('alert');
+
+    expect(draftKeys()).toEqual(['nocoedu.diemDanhNhap.5']);
+    const stored = window.localStorage.getItem('nocoedu.diemDanhNhap.5') ?? '';
+    expect(stored).toContain('vang_khong_phep');
+    expect(stored).not.toContain('Lời nhận xét');
+    expect(stored).not.toContain('Học viên');
+    first.unmount();
+
+    // Opened again: the attendance comes back, and saving removes the draft.
+    saveFails = false;
+    await render();
+    expect(
+      (await card('Học viên Mẫu 02')).getByRole('button', {
+        name: 'Vắng không phép',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
+    await screen.findByText('Đã lưu buổi');
+    expect(draftKeys()).toEqual([]);
+  });
+
+  it('fills the plan from the previous session and shows the latest remark as a hint', async () => {
+    await render();
+    await card('Học viên Mẫu 01');
+    await userEvent.click(screen.getByRole('button', { name: 'Soạn nhanh' }));
+    expect(await screen.findByText(/Tiến bộ nhiều/u)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
+    await waitFor(() => expect(callsTo('buoiHoc/luuTron')).toHaveLength(1));
+    expect(callsTo('buoiHoc/luuTron')[0]?.[0].json).toMatchObject({
+      noiDung: { keHoachDay: 'Ôn chiếu hết' },
+    });
+  });
+
+  it('offers no register for a session that was called off', async () => {
+    sessions = [today({ trangThai: 'huy' })];
+    await render();
+    expect(await screen.findByText('Đã hủy')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Lưu buổi' }),
+    ).not.toBeInTheDocument();
+    expect(callsTo('diemDanh/findMany')).toHaveLength(0);
+  });
+
+  it('offers no save when the saved marks could not be read', async () => {
+    marksFail = true;
+    await render();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Lưu buổi' }),
+    ).not.toBeInTheDocument();
+  });
+});
