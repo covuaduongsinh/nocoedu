@@ -57,6 +57,10 @@ const api = vi.fn(({ method, path }: ApiCall) => {
     return { data: { unrestricted: true, permissions: [] } };
   if (path === 'baoLuu/danhSach') return { data: list };
   if (path === 'baoLuu/hocLai') return { data: { id: 3 } };
+  if (path === 'baoLuu/xemTruocDong')
+    return {
+      data: { soBuoiTruBu: 2, soBuoiConLai: 10, soBuoiSauKhiTru: 8 },
+    };
   if (path === 'lop/findMany')
     return {
       data: [
@@ -75,6 +79,7 @@ const api = vi.fn(({ method, path }: ApiCall) => {
         soBuoiConLai: 10,
         soBuoiCho: 5,
         soBuoiMat: 15,
+        soBuoiTruBu: 2,
         conNo: 750_000,
         coTheBaoLuu: true,
       },
@@ -150,6 +155,7 @@ describe('the freezes of the sessions', () => {
       await screen.findByText(/Số buổi sẽ mất nếu không bảo lưu: 15/),
     ).toBeTruthy();
     expect(await screen.findByText('Không hoàn tiền.')).toBeTruthy();
+    expect(await screen.findByText(/trừ bù 2 buổi/)).toBeTruthy();
     expect(await screen.findByText(/Còn nợ/)).toBeTruthy();
     const submit = await screen.findAllByRole('button', { name: 'Xác nhận' });
     await userEvent.click(submit[submit.length - 1]!);
@@ -175,6 +181,11 @@ describe('the freezes of the sessions', () => {
     for (const name of ['Lớp cũ', 'Lớp đã đóng', 'Lớp cơ sở khác'])
       expect(screen.queryByRole('option', { name })).toBeNull();
     await userEvent.selectOptions(picker, '6');
+    // The sessions attended during the freeze are on screen before the confirmation.
+    expect(
+      await screen.findByText(/trừ bù 2 buổi.*còn lại 10 → 8/),
+    ).toBeTruthy();
+    expect(callsTo('baoLuu/xemTruocDong')[0]!.json).toEqual({ id: 3 });
     const submit = await screen.findAllByRole('button', {
       name: 'Cho học lại',
     });
@@ -203,7 +214,10 @@ describe('an overdue freeze of a student who has come back', () => {
       await userEvent.click(
         await screen.findByRole('button', { name: 'Đóng bảo lưu' }),
       );
-      expect(await screen.findByText(/không làm mất buổi nào/)).toBeTruthy();
+      expect(
+        await screen.findByText(/không làm mất buổi vì quá hạn/),
+      ).toBeTruthy();
+      expect(await screen.findByText(/trừ bù 2 buổi/)).toBeTruthy();
       const submit = await screen.findAllByRole('button', {
         name: 'Đóng bảo lưu',
       });

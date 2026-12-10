@@ -74,4 +74,10 @@ export const EDU_THU_DOT_ROWS: readonly Row[] = [
     'Freeze expired: sessions lost',
     '保留过期：课时失效',
   ],
+  [
+    'hocPhi.reason.tru_bu_bao_luu',
+    'Trừ bù buổi đã học khi bảo lưu',
+    'Attended during a freeze, deducted on closing',
+    '补扣休学期间已上课时',
+  ],
 ];

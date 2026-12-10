@@ -3,13 +3,15 @@ import type { DatabaseManager } from '@nocobase/db';
 import { eduError } from '../routes/edu-support.js';
 import {
   balanceOf,
+  conflict,
+  freezeFirstDay,
   lockBalance,
   moveBalance,
   type BalanceReason,
 } from './balance.js';
 import { cleanText } from './kien-thuc.js';
 import { asText } from './names.js';
-import { addDays, PRESENT_STATUSES } from './so-du.js';
+import { addDays, asBoolean, PRESENT_STATUSES } from './so-du.js';
 import { ACTIVE_PAYMENT } from './thanh-toan.js';
 import { recordStatusChange } from './trang-thai-hv.js';
 import {
@@ -28,6 +30,8 @@ import {
  *   a new payment starts the count again). A student with no payment at all is counted from the start of the freeze;
  * - the frozen number is the balance plus the sessions of instalments still waiting (`chờ cộng`);
  * - a debt is not a reason to refuse: it stays as it is and the screen says "pay it up if you can";
+ * - nothing is deducted while a freeze is open; the sessions the student attended all the same are deducted when it is
+ *   closed, however it is closed;
  * - the deadline passing without the student coming back loses the sessions once (no refund, no extension).
  */
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -236,6 +240,182 @@ export async function stopNeedsDecision(
   return Boolean(running);
 }
 
+interface UnsettledSession {
+  readonly diemDanhId: number;
+  readonly attended: boolean;
+  /** What the row says it deducts, and what the ledger really took for it (less). */
+  readonly recorded: number;
+  readonly taken: number;
+}
+
+/**
+ * The attendance rows of the sessions a freeze covers (from `freezeFirstDay` on) that say more was deducted than the
+ * ledger took, in the order of the sessions. A row deducted as usual (before the freeze was made, or written by the Lark
+ * update, which writes its own ledger row) is not among them, nor is history inside an opening balance
+ * (`tinhVaoSoDu = false`).
+ */
+async function unsettledSessions(
+  connection: Queryable,
+  hocVienId: number,
+  firstDay: string,
+): Promise<UnsettledSession[]> {
+  const rows = await connection.query
+    .selectFrom('eduDiemDanh')
+    .innerJoin('eduBuoiHoc', 'eduBuoiHoc.id', 'eduDiemDanh.buoiHocId')
+    .select([
+      'eduDiemDanh.id as id',
+      'eduDiemDanh.trangThai as trangThai',
+      'eduDiemDanh.soBuoiDaTru as soBuoiDaTru',
+      'eduDiemDanh.tinhVaoSoDu as tinhVaoSoDu',
+    ])
+    .where('eduDiemDanh.hocVienId', '=', hocVienId)
+    .where('eduDiemDanh.soBuoiDaTru', '>', 0)
+    .where('eduBuoiHoc.ngay', '>=', firstDay)
+    .orderBy('eduBuoiHoc.ngay')
+    .orderBy('eduBuoiHoc.gioBatDau')
+    .orderBy('eduDiemDanh.id')
+    .execute();
+  if (rows.length === 0) return [];
+  const moves = await connection.query
+    .selectFrom('eduSoDuNhatKy')
+    .select(['diemDanhId', 'thayDoi'])
+    .where('hocVienId', '=', hocVienId)
+    .where('diemDanhId', 'is not', null)
+    .execute();
+  const taken = new Map<number, number>();
+  for (const move of moves) {
+    const id = Number(move.diemDanhId);
+    taken.set(id, (taken.get(id) ?? 0) - Number(move.thayDoi));
+  }
+  return rows
+    .filter(
+      (row) =>
+        row.tinhVaoSoDu === null ||
+        row.tinhVaoSoDu === undefined ||
+        asBoolean(row.tinhVaoSoDu),
+    )
+    .map((row) => ({
+      diemDanhId: Number(row.id),
+      attended: (PRESENT_STATUSES as readonly string[]).includes(
+        asText(row.trangThai),
+      ),
+      recorded: Number(row.soBuoiDaTru),
+      taken: taken.get(Number(row.id)) ?? 0,
+    }))
+    .filter((row) => row.recorded > row.taken);
+}
+
+async function firstDayOfFreeze(
+  connection: Queryable,
+  freezeId: number,
+): Promise<string> {
+  const row = await connection.query
+    .selectFrom('eduBaoLuu')
+    .select(['ngayBatDau', 'createdAt'])
+    .where('id', '=', freezeId)
+    .executeTakeFirstOrThrow();
+  return freezeFirstDay({
+    ngayBatDau: row.ngayBatDau,
+    createdAt: row.createdAt,
+  });
+}
+
+export interface ClosingPreview {
+  /** Sessions attended while the freeze was open: what closing it deducts. */
+  readonly soBuoiTruBu: number;
+  readonly soBuoiConLai: number;
+  /** The balance after that deduction, with any waiting instalment it makes due. */
+  readonly soBuoiSauKhiTru: number;
+  /** The sessions of instalments still waiting after it. */
+  readonly soBuoiChoSauKhiTru: number;
+}
+
+/** What closing a freeze would deduct, without writing anything. */
+export async function previewClosing(
+  connection: Queryable,
+  freeze: { id: number; hocVienId: number },
+): Promise<ClosingPreview> {
+  const owed = (
+    await unsettledSessions(
+      connection,
+      freeze.hocVienId,
+      await firstDayOfFreeze(connection, freeze.id),
+    )
+  ).filter((row) => row.attended);
+  const balance = await balanceOf(connection, freeze.hocVienId);
+  const waiting = await connection.query
+    .selectFrom('eduDotThu')
+    .innerJoin('eduGoiHoc', 'eduGoiHoc.id', 'eduDotThu.goiHocId')
+    .select('eduDotThu.soBuoi as soBuoi')
+    .where('eduGoiHoc.hocVienId', '=', freeze.hocVienId)
+    .where('eduGoiHoc.chiaDot', '=', true)
+    .where('eduDotThu.trangThai', '=', INSTALMENT_WAITING)
+    .orderBy('eduDotThu.id')
+    .execute();
+  const queue = waiting.map((row) => Number(row.soBuoi));
+  let total = 0;
+  let after = balance;
+  for (const row of owed) {
+    const sessions = row.recorded - row.taken;
+    total += sessions;
+    after -= sessions;
+    // The same rule as `moveBalance`: running out makes the next instalment due.
+    if (after <= 0) after += queue.shift() ?? 0;
+  }
+  return {
+    soBuoiTruBu: total,
+    soBuoiConLai: balance,
+    soBuoiSauKhiTru: after,
+    soBuoiChoSauKhiTru: queue.reduce((sum, sessions) => sum + sessions, 0),
+  };
+}
+
+/**
+ * Deducts the sessions the student attended while the freeze was open, one ledger row (`tru_bu_bao_luu`) per session, so
+ * each attendance row is afterwards like any other. A covered row that is not an attendance (an absence the rule of the
+ * session would deduct) costs nothing: it is set to what was really taken, so correcting it later gives nothing back.
+ * Returns the sessions deducted.
+ *
+ * The caller holds the lock of the student (`lockBalance`) and has just taken the freeze out of `dang_bao_luu` with a
+ * guarded update, so this runs once.
+ */
+export async function settleFrozenSessions(
+  connection: Queryable,
+  freeze: { id: number; hocVienId: number },
+  userId: string,
+): Promise<number> {
+  const rows = await unsettledSessions(
+    connection,
+    freeze.hocVienId,
+    await firstDayOfFreeze(connection, freeze.id),
+  );
+  let total = 0;
+  for (const row of rows) {
+    if (!row.attended) {
+      const updated = await connection.query
+        .updateTable('eduDiemDanh')
+        .set({ soBuoiDaTru: Math.max(0, row.taken) })
+        .where('id', '=', row.diemDanhId)
+        .where('soBuoiDaTru', '=', row.recorded)
+        .execute();
+      if (updated.updatedCount !== 1) throw conflict();
+      continue;
+    }
+    const sessions = row.recorded - row.taken;
+    const before = await balanceOf(connection, freeze.hocVienId);
+    await moveBalance(connection, {
+      hocVienId: freeze.hocVienId,
+      before,
+      after: before - sessions,
+      reason: 'tru_bu_bao_luu',
+      diemDanhId: row.diemDanhId,
+      userId,
+    });
+    total += sessions;
+  }
+  return total;
+}
+
 /**
  * Takes the sessions of a student away for good, once: the instalments still waiting are marked `het_han` so they never
  * credit, and a positive balance goes to 0 through `moveBalance` with `reason` (a debt of sessions, a negative balance,
@@ -280,13 +460,14 @@ export async function writeOffSessions(
 
 /**
  * The deadline of a freeze passed: the sessions are lost, once. The freeze is taken first with a guarded update (only a
- * running one moves), so a second call finds nothing to do.
+ * running one moves), so a second call finds nothing to do. What was attended while it was open is deducted before the
+ * rest is lost (only stopping for good gets here with any: `expireOverdueFreeze` leaves such a freeze to a person).
  */
 export async function expireFreeze(
   connection: Queryable,
   freeze: { id: number; hocVienId: number },
   userId: string,
-): Promise<{ soBuoiMat: number } | null> {
+): Promise<{ soBuoiMat: number; soBuoiTruBu: number } | null> {
   const taken = await connection.query
     .updateTable('eduBaoLuu')
     .set({ trangThai: FREEZE_EXPIRED })
@@ -294,6 +475,7 @@ export async function expireFreeze(
     .where('trangThai', '=', FREEZE_ACTIVE)
     .execute();
   if (taken.updatedCount !== 1) return null;
+  const soBuoiTruBu = await settleFrozenSessions(connection, freeze, userId);
   const soBuoiMat = await writeOffSessions(
     connection,
     freeze.hocVienId,
@@ -305,17 +487,18 @@ export async function expireFreeze(
     .set({ soBuoiMat })
     .where('id', '=', freeze.id)
     .execute();
-  return { soBuoiMat };
+  return { soBuoiMat, soBuoiTruBu };
 }
 
 /**
  * Whether the student of a freeze has come back (or left) without the freeze being closed. The Lark update writes the
  * status straight to the table, even back to `tam_nghi`, so the status is not the only sign: a lesson attended or a
- * package bought after the day the freeze started says the same.
+ * package bought after the first day the freeze covers (`freezeFirstDay`, so nothing from before a backdated freeze was
+ * made counts), or a lesson of that day attended and not yet deducted, says the same.
  */
 export async function hasComeBack(
   connection: Queryable,
-  freeze: { hocVienId: number; ngayBatDau: string },
+  freeze: { id: number; hocVienId: number },
 ): Promise<boolean> {
   const student = await connection.query
     .selectFrom('eduHocVien')
@@ -323,21 +506,24 @@ export async function hasComeBack(
     .where('id', '=', freeze.hocVienId)
     .executeTakeFirst();
   if (asText(student?.trangThai) !== 'tam_nghi') return true;
+  const firstDay = await firstDayOfFreeze(connection, freeze.id);
   const attended = await connection.query
     .selectFrom('eduDiemDanh')
     .innerJoin('eduBuoiHoc', 'eduBuoiHoc.id', 'eduDiemDanh.buoiHocId')
     .select('eduDiemDanh.id as id')
     .where('eduDiemDanh.hocVienId', '=', freeze.hocVienId)
     .where('eduDiemDanh.trangThai', 'in', [...PRESENT_STATUSES])
-    .where('eduBuoiHoc.ngay', '>', freeze.ngayBatDau)
+    .where('eduBuoiHoc.ngay', '>', firstDay)
     .limit(1)
     .executeTakeFirst();
   if (attended) return true;
+  const owed = await unsettledSessions(connection, freeze.hocVienId, firstDay);
+  if (owed.some((row) => row.attended)) return true;
   const bought = await connection.query
     .selectFrom('eduGoiHoc')
     .select('id')
     .where('hocVienId', '=', freeze.hocVienId)
-    .where('ngayMua', '>', freeze.ngayBatDau)
+    .where('ngayMua', '>', firstDay)
     .where('huyLuc', 'is', null)
     .limit(1)
     .executeTakeFirst();
@@ -356,15 +542,11 @@ export async function expireOverdueFreeze(
   await lockBalance(connection, freeze.hocVienId);
   const row = await connection.query
     .selectFrom('eduBaoLuu')
-    .select('ngayBatDau')
+    .select('id')
     .where('id', '=', freeze.id)
     .executeTakeFirst();
   if (!row) return null;
-  const back = await hasComeBack(connection, {
-    hocVienId: freeze.hocVienId,
-    ngayBatDau: asText(row.ngayBatDau),
-  });
-  if (back) return 'came_back';
+  if (await hasComeBack(connection, freeze)) return 'came_back';
   return expireFreeze(connection, freeze, userId);
 }
 

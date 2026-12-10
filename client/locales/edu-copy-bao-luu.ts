@@ -113,9 +113,27 @@ export const EDU_BAO_LUU_ROWS: readonly Row[] = [
   ],
   [
     'baoLuu.closeHint',
-    'Bảo lưu đã quá hạn nhưng học viên đã đi học lại. Đóng bảo lưu không làm mất buổi nào và không đổi trạng thái.',
-    'The deadline has passed but the student has come back. Closing the freeze takes no sessions and leaves the status as it is.',
-    '休学已过期，但学员已复课。结束休学不会扣除任何课时，也不改变状态。',
+    'Bảo lưu đã quá hạn nhưng học viên đã đi học lại. Đóng bảo lưu không làm mất buổi vì quá hạn và không đổi trạng thái; chỉ trừ các buổi đã học trong lúc bảo lưu.',
+    'The deadline has passed but the student has come back. Closing the freeze loses nothing to the deadline and leaves the status as it is; only the sessions attended during the freeze are deducted.',
+    '休学已过期，但学员已复课。结束休学不会因过期而作废课时，也不改变状态；仅扣除休学期间已上的课时。',
+  ],
+  [
+    'baoLuu.truBu',
+    'Sẽ trừ bù {{count}} buổi học viên đã học trong lúc bảo lưu: số buổi còn lại {{left}} → {{after}}.',
+    'Sessions attended during the freeze, deducted now: {{count}}. Sessions left: {{left}} → {{after}}.',
+    '现在将补扣休学期间已上的 {{count}} 课时：剩余课时 {{left}} → {{after}}。',
+  ],
+  [
+    'baoLuu.khongTruBu',
+    'Không có buổi nào đã học trong lúc bảo lưu cần trừ bù.',
+    'No session attended during the freeze needs deducting.',
+    '休学期间没有需要补扣的课时。',
+  ],
+  [
+    'nghiHan.truBu',
+    'Trước hết trừ bù {{count}} buổi đã học trong lúc bảo lưu.',
+    'Sessions attended during the freeze, deducted first: {{count}}.',
+    '先补扣休学期间已上的 {{count}} 课时。',
   ],
   [
     'baoLuu.skipped',
