@@ -28,6 +28,10 @@ const record: AuthorizationSnapshot = {
       resource: { type: 'composite', id: 'edu.diemDanh' },
       actions: ['record'],
     },
+    {
+      resource: { type: 'composite', id: 'edu.kienThuc' },
+      actions: ['record'],
+    },
   ],
 };
 let saveFails = false;
