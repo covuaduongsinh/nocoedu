@@ -423,6 +423,15 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - The prospects need `edu.tuyenSinh` `view`; the win-backs need `edu.trangThaiHv` and `edu.lienKet` `view`. Without them the column is empty, never zero. Tests: `tests/server/edu-kpi-cham-soc.test.ts`.
 - Not done: the win-back list of D2-06 itself, and the "tasks done within SLA" beyond new prospects (the queue is worked out when read, so past tasks are not stored).
 
+## The family file and its risk score (`server/edu/risk-score.ts`, `server/routes/edu-phu-huynh-360.ts`, D2-12)
+
+- No new table and no new permission: `POST /phuHuynh/hoSo360 { phuHuynhId }` needs `edu.chamSoc` `view` and `edu.phuHuynh` `view` (the coach holds neither). The parent, the links and the children are read through the caller's own policies, so a branch manager gets the children of their branches only.
+- The score (0 to 100) is worked out when read and never stored. Four reasons, each with fixed points: `vang_nhieu` 30 (a studying child missed `OFTEN_ABSENT_COUNT` or more in 30 days), `sap_het_buoi` 25 (a studying child has `LOW_BALANCE_THRESHOLD` sessions or fewer), `lau_khong_cham_soc` 25 (the family has a studying child and no outgoing call in 30 days, or ever), `phan_anh_mo` 20 (an open complaint of the family or of a child). Levels: below 30 low, below 60 medium, else high. The answer carries every reason with its points and the number behind it, so the page can say why.
+- The stage of the family is the most advanced status of its children (`dang_hoc`, `tam_nghi`, `cho_xep_lop`, `hoc_thu`, `da_nghi`, `chua_co_con`).
+- A caller without `edu.phanAnh` `view` still gets a score, but `thieu` lists `phan_anh` (and `con` when children cannot be read) so the page says that part was left out; the score is never presented as complete. The file never carries the words of a complaint or a phone number.
+- Client: the "Rủi ro" button on each row of `/phu-huynh` (`client/pages/edu/phu-huynh-360.tsx`), shown to who holds `edu.chamSoc` `view`. Tests: `tests/server/edu-phu-huynh-360.test.ts`, `tests/client/edu-phu-huynh-360.test.tsx`.
+- Not done: the 10-family comparison with the branch manager's feeling (a record in the minutes, by people), and a "risk" column or filter in lists.
+
 ## Freezing the sessions (`server/routes/edu-bao-luu.ts`, `server/edu/bao-luu.ts`, L4-1)
 
 - Table `eduBaoLuu` (migration `202612110008`, `BACKUP_VERSION` `2.17`, 47 tables, no foreign key, never deleted from): a record of its own with `ngayBatDau`, `hanCuoi`, `soBuoiDongBang` (the balance plus the sessions of instalments waiting, `soBuoiCho`), `trangThai` `dang_bao_luu | da_hoc_lai | het_han`, `lyDo` (the list of D2-06), `soBuoiMat` (set once, when it expires). **The student status `tam_nghi` never makes one** (decision 16): many students imported from Lark are paused with no freeze and no start day.
