@@ -81,3 +81,30 @@ test('the generic MCP tools never reach the sensitive NocoEdu tables, even for a
   for (const collection of EDU_MCP_BLOCKED_COLLECTIONS)
     expect(names).not.toContain(collection);
 });
+
+test('nb_call_api never reaches the reports or the status history, however the path is written', async ({
+  testApp,
+}) => {
+  const admin = await adminSession(testApp);
+  const call = (path: string) =>
+    tool(admin, 'nb_call_api', { method: 'GET', path });
+
+  // Control: the tool itself works.
+  expect(await call('/api/healthz')).toMatchObject({ ok: true });
+
+  for (const path of [
+    '/api/baoCao/xem',
+    '/api/baoCao/xuatCsv',
+    '/baocao/xem',
+    '/api/hocVien/lichSuTrangThai',
+  ])
+    expect(await call(path)).toMatchObject({ ok: false, code: 'PATH_DENIED' });
+
+  // The router would read these as the paths above, so they are refused before the denylist is asked.
+  for (const path of [
+    '/api/bao%43ao/xem',
+    '/api/./baoCao/xem',
+    '/api/bao\tCao/xem',
+  ])
+    expect(await call(path)).toMatchObject({ ok: false, code: 'INVALID_PATH' });
+});
