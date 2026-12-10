@@ -26,17 +26,27 @@ Không có giao diện (D4-01b). Không có nội dung học tập của con (D4
 | Nhiều phụ huynh trong một phiên | Cột `phuHuynhIds` dạng JSON                                               | Để D4-10 dùng lại; hiện chỉ nhận nguồn `link`                           |
 | Giới hạn tần suất               | `server/edu/gioi-han.ts` (bộ nhớ tiến trình)                              | Đang chạy một tiến trình; đây là phanh, ranh giới thật là token 256 bit |
 
+## D4-01b: giao diện và hai sửa bảo mật
+
+| Việc                             | Chọn                                                                                          | Lý do                                                                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Trang phụ huynh                  | `/ph`, ngoài khung ứng dụng; token đọc từ `#` rồi xoá khỏi thanh địa chỉ; không lưu trong máy | Link không nằm lại trong lịch sử trình duyệt                            |
+| Nút nhân viên                    | Ở trang Phụ huynh và tab Phụ huynh của hồ sơ học viên; chỉ hiện khi máy chủ đang mở cổng      | Cờ tắt thì không có gì thay đổi trên màn hình                           |
+| Thiếu `AUTH_TRUSTED_PROXIES`     | Ở production, cổng không mở dù cờ bật; ứng dụng vẫn chạy và ghi một cảnh báo                  | Nếu không, mọi gia đình chung một giới hạn, khoảng 300 lượt là khoá hết |
+| Gộp trùng phụ huynh              | Thu hồi link và phiên của **cả hai** hồ sơ (thay quyết định ở bảng trên)                      | Gộp nhầm thì phiên đang mở không được thấy con nhà khác                 |
+| Gắn thêm con vào phụ huynh đã có | Người gắn không thấy hết các con của phụ huynh đó thì link bị thu hồi                         | Một số điện thoại có thể là của hai gia đình                            |
+
 ## Trước khi bật cờ (Thầy và Ops)
 
-1. Xong giao diện D4-01b.
-2. D1-12 rà xong số điện thoại dùng chung. Nếu một hồ sơ phụ huynh đang gắn nhầm con nhà khác thì link sẽ cho xem con đó.
-3. Rà liên kết phụ huynh và học viên sau lượt nhập Lark cuối.
-4. Cấu hình `trustedProxies` để giới hạn tần suất đếm đúng địa chỉ khách.
-5. Rà soát bảo mật riêng, rồi Thầy duyệt bật `EDU_PARENT_PORTAL`.
+1. D1-12 rà xong số điện thoại dùng chung. Nếu một hồ sơ phụ huynh đang gắn nhầm con nhà khác thì link sẽ cho xem con đó.
+2. Rà liên kết phụ huynh và học viên sau lượt nhập Lark cuối.
+3. Trên máy chủ, thêm `AUTH_TRUSTED_PROXIES=<địa chỉ hoặc dải mạng của reverse proxy>` vào `.env` **và** thêm dòng `AUTH_TRUSTED_PROXIES: ${AUTH_TRUSTED_PROXIES:-}` vào mục `environment:` của dịch vụ `app` trong `docker-compose.yml`. Chỉ ghi vào `.env` thì biến không tới được container.
+4. Rà soát bảo mật riêng, rồi Thầy duyệt bật `EDU_PARENT_PORTAL` (biến này cũng phải có trong `docker-compose.yml`).
+5. Sau khi bật: mở thử một link trên điện thoại, và xem log không còn cảnh báo `parent portal stays closed`.
 
-## Việc còn lại sau PR này
+## Việc còn lại
 
-- Khi gộp hai hồ sơ phụ huynh, phiên đang mở của hồ sơ **được giữ** sẽ thấy thêm con của hồ sơ bị gộp. Đúng nghĩa của gộp, nhưng gộp nhầm sẽ lộ dữ liệu; màn gộp nên nhắc điều này khi làm D4-01b.
+- Chưa kiểm trên trình duyệt thật ở 375 px, hai giao diện sáng và tối.
 - Đóng PR #42 (quyết định 29) do Thầy hoặc COS làm.
 
 ## Xong khi
