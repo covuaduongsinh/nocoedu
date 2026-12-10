@@ -79,6 +79,8 @@ const ListInput = z.object({
   trangThai: z.enum(['mo', ...PHAN_ANH_TRANG_THAI]).default('mo'),
   quaHan: z.boolean().optional(),
   coSoId: Id.optional(),
+  /** Only the complaints about this student (the label on the student file). */
+  hocVienId: Id.optional(),
   trang: z.number().int().min(1).max(1000).default(1),
   limit: z.number().int().min(1).max(100).default(25),
 });
@@ -368,7 +370,11 @@ export default [
             undefined,
             READ_MAX,
           )
-        ).filter((row) => !input.coSoId || num(row.coSoId) === input.coSoId);
+        ).filter(
+          (row) =>
+            (!input.coSoId || num(row.coSoId) === input.coSoId) &&
+            (!input.hocVienId || num(row.hocVienId) === input.hocVienId),
+        );
         const shown = all
           .map((row) => present(row, now))
           .filter((row) =>

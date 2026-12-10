@@ -8,6 +8,7 @@ import type { DatabaseManager } from '@nocobase/db';
 import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
 import { addDays, loadRule } from './luat-nhac.js';
 import { asText } from './names.js';
+import { isOpen } from './phan-anh.js';
 import { birthdayNames, findBirthdays, type Birthday } from './sinh-nhat.js';
 import { LOW_BALANCE_THRESHOLD, todayVn } from './so-du.js';
 
@@ -19,6 +20,7 @@ import { LOW_BALANCE_THRESHOLD, todayVn } from './so-du.js';
 export const ADMISSIONS_REMINDER_KIND = 'edu.admissions-due';
 export const TUITION_REMINDER_KIND = 'edu.tuition-collection-due';
 export const BIRTHDAY_REMINDER_KIND = 'edu.student-birthday';
+export const COMPLAINT_REMINDER_KIND = 'edu.complaint-overdue';
 
 export interface BranchReminderGroup {
   readonly coSoId: number;
@@ -102,6 +104,33 @@ export function renderTuitionReminderContent({
   return {
     title: `[${branchName}] ${count} học viên cần thu học phí`,
     body: `Hiện có ${count} học viên đang học sắp hết buổi hoặc nợ buổi cần thu phí.`,
+  };
+}
+
+export function renderComplaintReminderContent({
+  locale,
+  data,
+}: {
+  readonly locale: string;
+  readonly data: NotificationKindData;
+}): NotificationTemplateContent {
+  const branchName = asText(data.branchName);
+  const count = asText(data.count ?? 0);
+  if (locale.startsWith('zh')) {
+    return {
+      title: `[${branchName}] ${count} 条投诉已逾期`,
+      body: `有 ${count} 条投诉超过处理期限仍未解决。`,
+    };
+  }
+  if (locale.startsWith('en')) {
+    return {
+      title: `[${branchName}] ${count} complaint(s) overdue`,
+      body: `${count} complaint(s) are past their deadline and not resolved.`,
+    };
+  }
+  return {
+    title: `[${branchName}] ${count} phản ánh quá hạn xử lý`,
+    body: `Có ${count} phản ánh đã quá hạn mà chưa giải quyết.`,
   };
 }
 
@@ -237,6 +266,31 @@ export async function findTuitionDueByBranch(
     coSoId,
     branchName: names.get(coSoId) || `#${coSoId}`,
     count: entry.count,
+  }));
+}
+
+/** The complaints still open past their deadline, by branch (D2-07). Counts only: never a word of a complaint. */
+export async function findOverdueComplaintsByBranch(
+  database: DatabaseManager,
+  now: Date = new Date(),
+): Promise<readonly BranchReminderGroup[]> {
+  const rows = await database
+    .connection()
+    .query.selectFrom('eduPhanAnh')
+    .select(['coSoId', 'trangThai', 'hanXuLy'])
+    .execute();
+  const grouped = new Map<number, number>();
+  for (const row of rows) {
+    if (!isOpen(asText(row.trangThai))) continue;
+    if (new Date(row.hanXuLy as string).getTime() >= now.getTime()) continue;
+    const coSoId = Number(row.coSoId);
+    grouped.set(coSoId, (grouped.get(coSoId) ?? 0) + 1);
+  }
+  const names = await branchNamesMap(database, [...grouped.keys()]);
+  return [...grouped.entries()].map(([coSoId, count]) => ({
+    coSoId,
+    branchName: names.get(coSoId) || `#${coSoId}`,
+    count,
   }));
 }
 
@@ -409,6 +463,43 @@ export async function dispatchBirthdayReminders(
       notificationsSent += 1;
       branchesNotified += 1;
     }
+  }
+
+  return { notificationsSent, branchesNotified, totalRecords };
+}
+
+export async function dispatchComplaintReminders(
+  database: DatabaseManager,
+  notifications: NotificationService,
+  options: { readonly now?: Date } = {},
+): Promise<DispatchSummary> {
+  const now = options.now ?? new Date();
+  const today = todayVn(now);
+  const rule = await loadRule(database, 'phan_anh');
+  let notificationsSent = 0;
+  let branchesNotified = 0;
+  let totalRecords = 0;
+  if (!rule.batDat)
+    return { notificationsSent, branchesNotified, totalRecords };
+
+  for (const group of await findOverdueComplaintsByBranch(database, now)) {
+    totalRecords += group.count;
+    const recipients = await recipientsForBranch(database, group.coSoId, [
+      ...rule.nguoiNhan,
+      'root',
+    ]);
+    if (recipients.length === 0) continue;
+
+    await notifications.notify(COMPLAINT_REMINDER_KIND, {
+      to: recipients,
+      data: { branchName: group.branchName, count: group.count, today },
+      target: { type: 'route', path: '/phan-anh' },
+      source: { type: 'eduCoSo', referenceId: String(group.coSoId) },
+      // One per branch and day, however often the schedule runs that day.
+      idempotencyKey: `${COMPLAINT_REMINDER_KIND}:${today}:coSo:${group.coSoId}`,
+    });
+    notificationsSent += 1;
+    branchesNotified += 1;
   }
 
   return { notificationsSent, branchesNotified, totalRecords };

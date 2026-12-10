@@ -408,7 +408,9 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Routes under `/phanAnh/*`: `tao`, `capNhat`, `danhSach` (the most urgent first, `quaHan` filter and count), `chiTiet` (with the timeline), `hoiHaiLong` (1 to 5, also a `khao_sat` row in the care log), `thongKe`. Rights on `edu.phanAnh`: `view`, `record`, `downgrade` (lowering a severity needs its own action). Marking `da_giai_quyet` needs `cachGiaiQuyet` (`EDU_RESOLUTION_REQUIRED`); `dong` needs the complaint resolved first (`EDU_COMPLAINT_NOT_RESOLVED`).
 - Who sees it: the administrator and the branch manager (own branches) record and read; the accountant reads. The coach and the API-document set get nothing, because a complaint may be about the coach. Page `edu.phanAnh` and the composite grant come from one seed, `202612110009_edu_phan_anh_grant`.
 - Client: `/phan-anh` (`client/pages/edu/phan-anh.tsx`), tabs open / overdue / resolved / closed, a log dialog, an update dialog, a detail dialog with the timeline, "Hỏi hài lòng". Tests: `tests/server/edu-phan-anh.test.ts`, migration `202612110010`.
-- Not done yet: the 360° label "Có phản ánh đang mở", the reminder type (D2-08), and a client test of the page. The `phan_anh_qua_han` signal is in the care queue (D2-04b).
+- Label "Có phản ánh đang mở": on the family file (`phanAnhMo` of `/phuHuynh360/xem`) and next to the name on the student file (`phan-anh-nhan.tsx`, asks `/phanAnh/danhSach` with `hocVienId`; only for who holds `edu.phanAnh` `view`, and it shows nothing of the complaint).
+- Reminder `phan_anh` (a kind of the reminder rules, D2-08): schedule `edu.complaint-overdue`, 08:15 Asia/Ho_Chi_Minh, one notification per branch and day while a complaint is open past its deadline, counts only, to the branch managers and the recipients of the rule (default the administrator). No migration: a kind with no row is on with its default.
+- Tests: `tests/client/edu-phan-anh.test.tsx` (page and label), the reminder in `tests/server/edu-luat-nhac.test.ts`. The `phan_anh_qua_han` signal is in the care queue (D2-04b).
 
 ## The care page (`/cham-soc`, D2-04b)
 
