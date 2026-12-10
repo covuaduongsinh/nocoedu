@@ -9,6 +9,8 @@ export interface ImportResult {
   readonly valid: number;
   readonly problems: readonly { line: number; code: string }[];
   readonly written: number;
+  /** Parent portal links ended because the file gave the parent another child. */
+  readonly soLinkThuHoi: number;
 }
 
 /**
@@ -70,6 +72,7 @@ export default class ImportHocVien extends AppCommand {
       valid: report.valid,
       problems: report.problems,
       written: report.written,
+      soLinkThuHoi: report.soLinkThuHoi ?? 0,
     };
     if (report.problems.length > 0) {
       throw new CommandError(
@@ -87,6 +90,10 @@ export default class ImportHocVien extends AppCommand {
       );
     } else {
       this.log(`Imported ${report.written} students.`);
+      if (result.soLinkThuHoi > 0)
+        this.log(
+          `Ended the parent portal link of ${result.soLinkThuHoi} parent(s) who got another child; check each family and make a new link.`,
+        );
     }
     return result;
   }
