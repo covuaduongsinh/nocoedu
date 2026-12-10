@@ -162,9 +162,7 @@ test('the reports count the leaves by reason and list who to call back, within t
   expect(ownList.rows).toHaveLength(1);
 
   for (const loai of ['roiBo', 'quayLai']) {
-    expect(
-      (await post(hlvA.session, '/baoCao/xem', { loai })).status,
-      loai,
-    ).toBe(403);
+    const refused = await post(hlvA.session, '/baoCao/xem', { loai });
+    expect(refused.status).toBe(403);
   }
 });
