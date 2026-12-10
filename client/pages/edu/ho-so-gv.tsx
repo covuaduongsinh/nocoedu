@@ -152,9 +152,7 @@ function AssistantPayDialog(props: {
   const { t } = useTranslation();
   const api = useApiClient();
   const [amount, setAmount] = useState(
-    props.row.thuLaoTroGiang === null
-      ? ''
-      : String(props.row.thuLaoTroGiang),
+    props.row.thuLaoTroGiang === null ? '' : String(props.row.thuLaoTroGiang),
   );
   return (
     <FormDialog

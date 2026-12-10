@@ -45,8 +45,18 @@ export const EDU_SO_DIEM_DANH_ROWS: readonly (readonly [
     'This session has no assistant.',
     '本节课还没有助教。',
   ],
-  ['diemDanh.assistants.add', 'Thêm vào ca', 'Add to the session', '加入本节课'],
-  ['diemDanh.assistants.remove', 'Bỏ {{name}}', 'Remove {{name}}', '移除 {{name}}'],
+  [
+    'diemDanh.assistants.add',
+    'Thêm vào ca',
+    'Add to the session',
+    '加入本节课',
+  ],
+  [
+    'diemDanh.assistants.remove',
+    'Bỏ {{name}}',
+    'Remove {{name}}',
+    '移除 {{name}}',
+  ],
   ['diemDanh.assistants.coach', 'Giáo viên', 'Coach', '教练'],
   ['diemDanh.assistants.roleLabel', 'Vai trò', 'Role', '角色'],
   ['diemDanh.assistants.role.tro_giang', 'Trợ giảng', 'Assistant', '助教'],
@@ -56,12 +66,7 @@ export const EDU_SO_DIEM_DANH_ROWS: readonly (readonly [
     'Co-teacher',
     '共同授课',
   ],
-  [
-    'hoSoGv.assistantSessions',
-    'Ca trợ giảng',
-    'Sessions assisted',
-    '助教课次',
-  ],
+  ['hoSoGv.assistantSessions', 'Ca trợ giảng', 'Sessions assisted', '助教课次'],
   [
     'hoSoGv.assistantPay',
     'Thù lao một ca trợ giảng',
@@ -69,12 +74,7 @@ export const EDU_SO_DIEM_DANH_ROWS: readonly (readonly [
     '每次助教酬劳',
   ],
   ['hoSoGv.assistantPayUnset', 'Chưa đặt', 'Not set', '未设置'],
-  [
-    'hoSoGv.assistantTotal',
-    'Tiền trợ giảng',
-    'Assistant pay',
-    '助教酬劳合计',
-  ],
+  ['hoSoGv.assistantTotal', 'Tiền trợ giảng', 'Assistant pay', '助教酬劳合计'],
   [
     'hoSoGv.setAssistantPay',
     'Đặt mức trợ giảng',
