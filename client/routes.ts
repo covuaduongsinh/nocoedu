@@ -24,6 +24,7 @@ import {
   Users,
   Wallet,
   Ticket,
+  Sprout,
 } from 'lucide-react';
 import personalSettingsRoutes from './pages/me/routes.js';
 import eduSettingsRoutes from './pages/settings/edu-routes.js';
@@ -61,7 +62,8 @@ function eduPage(
     | 'bangGia'
     | 'phanAnh'
     | 'chamSoc'
-    | 'suKien',
+    | 'suKien'
+    | 'hocThu',
   path: string,
   icon: typeof Home,
   order: number,
@@ -194,6 +196,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       Ticket,
       7,
       () => import('./pages/edu/su-kien.js'),
+    ),
+    // The week of trial lessons (D2-02b): the coach too, for their classes.
+    ...eduPage(
+      'hocThu',
+      '/hoc-thu',
+      Sprout,
+      8,
+      () => import('./pages/edu/hoc-thu/tuan.js'),
     ),
   ]),
   eduGroup('nhomHocVien', 20, [

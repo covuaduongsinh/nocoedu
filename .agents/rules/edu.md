@@ -474,6 +474,8 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - `/hocVien/batDauHoc` enrols through the status history and closes the contact as `da_chot` in the same transaction. Selling a package stays a separate step.
 - `/hocThu/anTen` (run together with the admissions purge, never by itself) hides the name of a child who tried more than 365 days ago and never studied or bought anything.
 - `eduHocThu.lienHeId` has no foreign key: deleting or purging a contact sets it to null.
+- The week page `/hoc-thu` (D2-02b, page seed `202612110017`) reads `/hocThu/danhSach` (at most 62 days, never a phone or a contact). `/hocThu/ketQua`: the note needs `ghiNhanXet`, the outcome `manage`; `khong_dang_ky` needs a reason code (`LY_DO_KHONG_CHOT`) and closes the contact, any other outcome puts it back to be called; an enrolled contact is never changed by it.
+- Report `pheuTuyenSinh` (`server/edu/pheu-tuyen-sinh.ts`, gate `edu.tuyenSinh` view): a row is the contacts that arrived in a month, by branch and source; "came" is read from attendance.
 
 ## Birthdays (`server/edu/sinh-nhat.ts`, `server/routes/edu-sinh-nhat.ts`, D2-11)
 
