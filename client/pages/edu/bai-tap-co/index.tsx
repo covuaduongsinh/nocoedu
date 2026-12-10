@@ -25,6 +25,7 @@ import { draftOf, newDraft, type ExerciseDraft } from './draft.js';
 import { ExerciseEditor } from './exercise-editor.js';
 import { ImportExercises } from './import-csv.js';
 import { ImportLichess } from './lichess.js';
+import { PrintWorksheet } from './in-phieu/dialog.js';
 import { SetEditor } from './set-editor.js';
 import { SkillField } from './skill-field.js';
 import { skillLabel, useSkills } from './skills.js';
@@ -106,6 +107,7 @@ export default function BaiTapCoPage(): ReactElement {
   };
   const [draft, setDraft] = useState<ExerciseDraft>();
   const [setOpen, setSetOpen] = useState<{ set?: ExerciseSet }>();
+  const [printSet, setPrintSet] = useState<number>();
 
   const filters = {
     ...(tim ? { tim } : {}),
@@ -342,18 +344,31 @@ export default function BaiTapCoPage(): ReactElement {
                         : t('edu.baiTapCo.private')}
                     </TableCell>
                     <TableCell className='text-right'>
-                      {set.coTheSua && canManage ? (
+                      <div className='flex justify-end gap-2'>
                         <Button
                           size='sm'
                           variant='outline'
-                          aria-label={t('edu.baiTapCo.editOne', {
+                          disabled={set.soBai === 0}
+                          aria-label={t('edu.baiTapCo.print.openOne', {
                             name: set.ten,
                           })}
-                          onClick={() => setSetOpen({ set })}
+                          onClick={() => setPrintSet(set.id)}
                         >
-                          {t('edu.baiTapCo.edit')}
+                          {t('edu.baiTapCo.print.open')}
                         </Button>
-                      ) : null}
+                        {set.coTheSua && canManage ? (
+                          <Button
+                            size='sm'
+                            variant='outline'
+                            aria-label={t('edu.baiTapCo.editOne', {
+                              name: set.ten,
+                            })}
+                            onClick={() => setSetOpen({ set })}
+                          >
+                            {t('edu.baiTapCo.edit')}
+                          </Button>
+                        ) : null}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -391,6 +406,12 @@ export default function BaiTapCoPage(): ReactElement {
           onSaved={list.reload}
         />
       ) : null}
+      {printSet === undefined ? null : (
+        <PrintWorksheet
+          setId={printSet}
+          onClose={() => setPrintSet(undefined)}
+        />
+      )}
     </PageContainer>
   );
 }

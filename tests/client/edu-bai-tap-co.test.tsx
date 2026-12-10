@@ -18,7 +18,15 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { playMove } from '@nocoedu/edu-chess';
+
 import BaiTapCoPage from '../../client/pages/edu/bai-tap-co/index.js';
+import {
+  GRID,
+  buildWorksheet,
+  numberedLine,
+  paginate,
+} from '../../client/pages/edu/bai-tap-co/in-phieu/model.js';
 import {
   lichessIds,
   moveOnBoard,
@@ -30,7 +38,10 @@ import {
 import viVN from '../../client/locales/vi-VN.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
-/** The chess exercise library on the client (D3-05b): the list, the editor, the set editor and the Lichess import. */
+/**
+ * The chess exercise library on the client (D3-05b): the list, the editor, the set editor and the Lichess import; and
+ * the A4 worksheet of a set (D3-07).
+ */
 const MATE = '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1';
 const own = {
   id: 1,
@@ -398,5 +409,112 @@ describe('the library page', () => {
         baiTapCoIds: [1, 2],
       }),
     );
+  });
+});
+
+describe('the A4 worksheet (D3-07)', () => {
+  const LICHESS = {
+    ten: 'Bài Lichess',
+    fen: 'r6k/pp2r2p/4Rp1Q/3p4/8/1N1P2R1/PqP2bPP/7K b - - 0 24',
+    nuocMoDau: 'f2g3',
+    loiGiai: 'e6e7 b2b1 b3c1 b1c1 h6c1',
+  };
+
+  it('puts 4, 6, 9 or 12 boards on a page and the answers on pages of their own', () => {
+    expect(GRID).toEqual({
+      4: { columns: 2, rows: 2 },
+      6: { columns: 2, rows: 3 },
+      9: { columns: 3, rows: 3 },
+      12: { columns: 3, rows: 4 },
+    });
+    expect(paginate([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    const thirteen = Array.from({ length: 13 }, (_, index) => ({
+      ten: `Bài ${index + 1}`,
+      fen: MATE,
+      nuocMoDau: null,
+      loiGiai: 'a1a8',
+    }));
+    const six = buildWorksheet(thirteen, 6, true);
+    expect(six.pages.map((page) => page.length)).toEqual([6, 6, 1]);
+    expect(six.pages[2]?.[0]).toMatchObject({ so: 13, ten: 'Bài 13' });
+    expect(six.answerPages.map((page) => page.length)).toEqual([13]);
+    expect(buildWorksheet(thirteen, 12, false)).toMatchObject({
+      answerPages: [],
+    });
+    expect(
+      buildWorksheet(thirteen, 4, false).pages.map((page) => page.length),
+    ).toEqual([4, 4, 4, 1]);
+    expect(
+      buildWorksheet(thirteen, 9, false).pages.map((page) => page.length),
+    ).toEqual([9, 4]);
+  });
+
+  it('draws the position after the setup move, with the solver to move and the answer numbered', () => {
+    const sheet = buildWorksheet(
+      [
+        LICHESS,
+        { ...LICHESS, ten: 'Hỏng', loiGiai: 'h1h8' },
+        {
+          ten: 'Đen đi',
+          fen: MATE.replace(' w ', ' b '),
+          nuocMoDau: null,
+          loiGiai: 'g8h8',
+        },
+      ],
+      6,
+      true,
+    );
+    const afterSetup = playMove(LICHESS.fen, 'f2g3')?.fen;
+    expect(afterSetup).toBeDefined();
+    expect(sheet.pages[0]?.[0]).toEqual({
+      so: 1,
+      ten: 'Bài Lichess',
+      fen: afterSetup,
+      player: 'white',
+      answer: '25. Rxe7 Qb1+ 26. Nc1 Qxc1+ 27. Qxc1',
+    });
+    // An exercise that no longer replays is left out and counted; the numbers stay consecutive.
+    expect(sheet.skipped).toBe(1);
+    expect(sheet.pages[0]?.[1]).toMatchObject({
+      so: 2,
+      player: 'black',
+      answer: '1... Kh8',
+    });
+    expect(numberedLine('8/8/8/8/8/8/8/8 b - - 0 12', ['Rf6', 'Qe7'])).toBe(
+      '12... Rf6 13. Qe7',
+    );
+  });
+
+  it('prints a set in three presses: Print worksheet, Print, then the browser', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    try {
+      await render('/bai-tap-co?tab=bo');
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'In phiếu Bộ chiếu hết' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        await within(dialog).findByText('1 bàn trên 1 trang, 1 trang đáp án.'),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByLabelText('Số bàn mỗi trang')).toHaveValue(
+        '6',
+      );
+      await userEvent.click(within(dialog).getByRole('button', { name: 'In' }));
+      await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+      const sheet = document.querySelector('[data-print-sheet]');
+      expect(sheet).not.toBeNull();
+      expect(
+        sheet?.querySelectorAll('[data-sheet-page="boards"] img'),
+      ).toHaveLength(1);
+      expect(sheet?.textContent).toContain('Trắng đi');
+      expect(sheet?.textContent).toContain('1. Ra8#');
+      expect(
+        sheet?.querySelectorAll('[data-sheet-page="answers"]'),
+      ).toHaveLength(1);
+      // The sheet holds no student: nothing but the set's boards and blank lines to write on.
+      expect(callsTo('boBaiTap/chiTiet')[0]?.json).toEqual({ id: 5 });
+    } finally {
+      print.mockRestore();
+    }
   });
 });
