@@ -446,3 +446,54 @@ test('150 prospects due today are all counted, and a call removes one from the q
   expect(response.status).toBeLessThan(300);
   expect((await count()).theoTinHieu.lead_den_hen).toBe(149);
 });
+
+describe('trials and waiting sessions (D2-04a)', () => {
+  const trial = (hocVienId: number, over: Record<string, unknown> = {}) => ({
+    hocVienId,
+    ngay: '2026-03-08',
+    trangThai: 'da_hen',
+    ketQua: null,
+    ...over,
+  });
+  const trying = (id: number) =>
+    student(id, { trangThai: 'hoc_thu', soBuoiConLai: 0 });
+
+  it('asks for the outcome of a trial whose day has passed', () => {
+    const [item] = computeCareQueue(
+      empty({ students: [trying(1)], trials: [trial(1)] }),
+      NOW,
+    );
+    expect(item).toMatchObject({
+      tinHieu: 'hoc_thu_chua_ket_qua',
+      ngay: '2026-03-08',
+      hanChot: '2026-03-10T00:00',
+    });
+  });
+
+  it('says nothing for an outcome written, a day not passed, a later appointment, one called off, or after a call', () => {
+    expect(
+      signals(
+        empty({
+          students: [1, 2, 3, 4, 5, 6].map(trying),
+          trials: [
+            trial(1, { ketQua: 'can_nhac' }),
+            trial(2, { ngay: TODAY }),
+            trial(3),
+            trial(3, { ngay: '2026-03-12' }),
+            trial(4, { trangThai: 'huy' }),
+            trial(5),
+            // Older than the window.
+            trial(6, { ngay: '2026-01-01' }),
+          ],
+          talks: [talk({ hocVienId: 5, ngay: '2026-03-09' })],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('does not call a student running out while paid sessions are waiting to be credited', () => {
+    const students = [student(1, { soBuoiConLai: 0 })];
+    expect(signals(empty({ students }))).toEqual(['sap_het_buoi:1']);
+    expect(signals(empty({ students, waiting: new Set([1]) }))).toEqual([]);
+  });
+});
