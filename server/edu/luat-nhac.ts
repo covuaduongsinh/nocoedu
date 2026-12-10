@@ -34,6 +34,8 @@ export const NHAC_REGISTRY: Readonly<Record<NhacLoai, NhacKind>> = {
   hoc_phi: { coMoc: false, nguoiNhan: ['edu_quan_tri', 'edu_ke_toan'] },
   // Days before the birthday (D2-11); 0 is the day itself only.
   sinh_nhat: { coMoc: true, nguoiNhan: ['edu_quan_tri'] },
+  // Complaints still open past their deadline (D2-07): the deadline is on each complaint, so no list of days.
+  phan_anh: { coMoc: false, nguoiNhan: ['edu_quan_tri'] },
 };
 
 export function defaultRule(loai: NhacLoai): NhacRule {

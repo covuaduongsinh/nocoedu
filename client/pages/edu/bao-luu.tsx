@@ -16,11 +16,13 @@ import {
 
 import { formatMoney } from './format.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
-import { post, todayVn, useRequest } from './kit.js';
+import { post, text, todayVn, useRequest, useRows } from './kit.js';
 
 interface Freeze {
   readonly id: number;
   readonly hocVienId: number;
+  readonly coSoId: number;
+  readonly lopCuId: number | null;
   readonly ngayBatDau: string;
   readonly hanCuoi: string;
   readonly soBuoiDongBang: number;
@@ -330,6 +332,14 @@ function ResumeDialog(props: {
   const { t } = useTranslation();
   const api = useApiClient();
   const [newClass, setNewClass] = useState('');
+  const classes = useRows('lop').loaded;
+  // The open classes of the branch the freeze belongs to, other than the one the student is already in.
+  const options = (classes.state === 'ready' ? classes.rows : []).filter(
+    (row) =>
+      Number(row.coSoId) === Number(props.freeze.coSoId) &&
+      row.trangThai !== 'da_dong' &&
+      row.id !== Number(props.freeze.lopCuId),
+  );
   return (
     <FormDialog
       open
@@ -345,12 +355,16 @@ function ResumeDialog(props: {
         props.onSaved();
       }}
     >
-      <TextField
+      <SelectField
         id='bl-lop-moi'
         label={t('edu.baoLuu.newClass')}
-        type='number'
         value={newClass}
+        allowEmpty
         onChange={setNewClass}
+        options={options.map((row) => ({
+          value: String(row.id),
+          label: text(row.ten),
+        }))}
       />
     </FormDialog>
   );

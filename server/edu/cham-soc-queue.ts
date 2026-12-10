@@ -12,14 +12,15 @@ import { addDays } from './so-du.js';
  * - `lead_moi`: a new prospect nobody has called (SLA 24 hours from the end of the day it came in);
  * - `lead_den_hen`: an open prospect whose call-back day has come;
  * - `goi_sau_nhan_xet`: 14 days after the end of the month of a monthly comment, a call to the family (SLA 72 hours);
- * - `sap_het_buoi`: a studying student who needs to pay for the next term, unless a notice was sent or the family was
- *   talked to in the last 7 days;
+ * - `sap_het_buoi`: a studying student who needs to pay for the next term, unless a notice was sent, the family was
+ *   talked to in the last 7 days, or sessions already paid for are still waiting to be credited ("chờ cộng", U1);
  * - `vang_nhieu`: absent often (the same threshold as the "often absent" box of the home page);
  * - `win_back`: left in the last 60 days and nobody has called since;
  * - `hv_moi`: in the first 14 days of a new student.
  * - `phan_anh_qua_han` (D2-07): a complaint still open past its deadline; it stays until the complaint is resolved,
  *   whatever else is said to the family.
- * Not here yet: `hoc_thu_chua_ket_qua` (waits for D2-02).
+ * - `hoc_thu_chua_ket_qua` (D2-02): a child on trial whose latest appointment day has passed with no outcome written,
+ *   for 30 days (SLA 24 hours from the end of that day).
  *
  * An item goes away when someone has called the family (`chieu = di`) on or after the signal day, and it sleeps while the
  * latest talk gave a call-back day in the future ("để sau").
@@ -34,6 +35,7 @@ export const CARE_SIGNALS = [
   'win_back',
   'hv_moi',
   'phan_anh_qua_han',
+  'hoc_thu_chua_ket_qua',
 ] as const;
 export type CareSignal = (typeof CARE_SIGNALS)[number];
 
@@ -48,6 +50,8 @@ export const REVIEW_CALL_WINDOW_DAYS = 30;
 export const NEW_STUDENT_DAYS = 14;
 export const WIN_BACK_DAYS = 60;
 export const RECENT_TALK_DAYS = 7;
+/** A trial with no outcome is dropped after this long: the family has made up its mind by then. */
+export const TRIAL_CALL_WINDOW_DAYS = 30;
 
 /** Weight of each signal; the hours past the deadline add up to `OVERDUE_BONUS` more. */
 export const SIGNAL_WEIGHT: Readonly<Record<CareSignal, number>> = {
@@ -60,6 +64,8 @@ export const SIGNAL_WEIGHT: Readonly<Record<CareSignal, number>> = {
   hv_moi: 30,
   // A family that already complained and was not answered in time comes before every other call.
   phan_anh_qua_han: 95,
+  // A family that just tried a lesson is deciding now.
+  hoc_thu_chua_ket_qua: 85,
 };
 export const OVERDUE_BONUS = 10;
 const OVERDUE_BONUS_HOURS = 72;
@@ -96,6 +102,13 @@ export interface QueueComplaint {
   readonly hanXuLy: Date;
 }
 
+export interface QueueTrial {
+  readonly hocVienId: number;
+  readonly ngay: string;
+  readonly trangThai: string;
+  readonly ketQua: string | null;
+}
+
 export interface QueueInput {
   readonly contacts: readonly QueueContact[];
   readonly students: readonly QueueStudent[];
@@ -114,6 +127,10 @@ export interface QueueInput {
   readonly reviews: readonly { hocVienId: number; thang: string }[];
   /** Complaints the caller may read (D2-07); left out when the caller has no right to them. */
   readonly complaints?: readonly QueueComplaint[];
+  /** Trial appointments (D2-02) the caller may read; left out when the caller has no right to them. */
+  readonly trials?: readonly QueueTrial[];
+  /** Students who have paid-for sessions still waiting to be credited: they are not running out. */
+  readonly waiting?: ReadonlySet<number>;
 }
 
 export interface CareItem {
@@ -273,12 +290,43 @@ export function computeCareQueue(
     else reviewsOf.set(r.hocVienId, [r.thang]);
   }
 
+  /** The latest appointment of each student that was not called off. */
+  const lastTrial = new Map<number, QueueTrial>();
+  for (const trial of input.trials ?? []) {
+    if (trial.trangThai !== 'da_hen') continue;
+    const seen = lastTrial.get(trial.hocVienId);
+    if (!seen || trial.ngay > seen.ngay) lastTrial.set(trial.hocVienId, trial);
+  }
+
   for (const s of input.students) {
     const parents = input.parentsOf.get(s.id) ?? [];
     const list = talks.student(s.id, parents);
 
+    if (s.trangThai === 'hoc_thu') {
+      const trial = lastTrial.get(s.id);
+      if (
+        trial &&
+        !trial.ketQua &&
+        trial.ngay < today &&
+        trial.ngay >= addDays(today, -TRIAL_CALL_WINDOW_DAYS) &&
+        !isHandled(list, trial.ngay, today)
+      )
+        add(
+          'hoc_thu_chua_ket_qua',
+          'hocVien',
+          s.id,
+          s.coSoId,
+          trial.ngay,
+          dayStart(trial.ngay) + DAY_MS + LEAD_SLA_HOURS * HOUR_MS,
+        );
+    }
+
     if (s.trangThai === 'dang_hoc') {
-      if (needsCollection(s) && !input.told.has(s.id)) {
+      if (
+        needsCollection(s) &&
+        !input.told.has(s.id) &&
+        !input.waiting?.has(s.id)
+      ) {
         const since = addDays(today, -RECENT_TALK_DAYS);
         const recent = list.some((t) => t.ngay >= since);
         if (!recent)
