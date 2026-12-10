@@ -37,4 +37,6 @@ export const PAGES = {
   suKien: 'edu.suKien',
   // Granted by `202612110017_edu_hoc_thu_page_grant` (D2-02b): the week of trial lessons `/hoc-thu`.
   hocThu: 'edu.hocThu',
+  // Granted by `202612110019_edu_marketing_grant` (D2-09): the campaigns `/marketing`.
+  marketing: 'edu.marketing',
 } as const;

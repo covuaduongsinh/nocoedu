@@ -44,6 +44,7 @@ import {
   choXepLop,
   hocThu,
   suKien,
+  marketing,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -85,7 +86,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'chamSoc' &&
       key !== 'luatNhac' &&
       key !== 'suKien' &&
-      key !== 'hocThu',
+      key !== 'hocThu' &&
+      key !== 'marketing',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -116,6 +118,8 @@ const luatNhacPage = page(PAGES.luatNhac);
 const suKienPage = page(PAGES.suKien);
 // The trial lessons page is the last: `202612110017_edu_hoc_thu_page_grant` (D2-02b).
 const hocThuPage = page(PAGES.hocThu);
+// The campaigns page is the last: `202612110019_edu_marketing_grant` (D2-09).
+const marketingPage = page(PAGES.marketing);
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
 const tableViewsCustomize = {
@@ -332,6 +336,11 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   )
   // The trial lessons page (D2-02b): `202612110017_edu_hoc_thu_page_grant`.
   .grant(hocThuPage)
+  // The marketing campaigns (D2-09): `202612110019_edu_marketing_grant`.
+  .grant(marketingPage)
+  .grant(
+    marketing.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -522,6 +531,9 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
   )
   // The trial lessons page (D2-02b): `202612110017_edu_hoc_thu_page_grant`.
   .grant(hocThuPage)
+  // The marketing campaigns (D2-09): `202612110019_edu_marketing_grant`.
+  .grant(marketingPage)
+  .grant(marketing.reference().grant({ view: { data: MY_BRANCHES } }))
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -674,6 +686,9 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   .grant(phanAnh.reference().grant({ view: { data: ALL } }))
   // The care queue page (D2-04b): the accountant sees the items of the sources they read: `202612110011_edu_cham_soc_page_grant`.
   .grant(chamSocPage)
+  // The marketing campaigns (D2-09): `202612110019_edu_marketing_grant`.
+  .grant(marketingPage)
+  .grant(marketing.reference().grant({ view: { data: ALL } }))
   .build();
 
 export const eduApiDoc = definePermissionSet('edu_api_doc')

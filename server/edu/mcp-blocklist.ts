@@ -44,6 +44,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   // Names of children and guests who registered for an event (D2-10a).
   'eduSuKien',
   'eduSuKienDangKy',
+  // The campaigns and their costs (D2-09): money, read only through `/marketing`.
+  'eduChienDich',
 ] as const;
 
 /** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */

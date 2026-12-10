@@ -490,3 +490,10 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - `edu.suKien`: `view` (a coach sees the events of the branches of their classes), `checkIn`, `manage`. Phones are returned only to who may `manage` that event.
 - **Public page OFF by default** (`/su-kien-dang-ky`, `GET /suKien/congKhai`, `POST /suKien/dangKyCongKhai`): set `EDU_EVENT_PUBLIC_PAGE=1` to open it. Rate limited, honeypot, one answer for new, repeat and waiting. The list names only who agreed (student: consent `xep_hang_cong_khai`; guest: the box), as initials and call name.
 - `/suKien/xuatTrf` (D2-10b, `server/edu/trf.ts`, needs `manage`) writes the confirmed players as TRF-16 for pairing software: ASCII only, family name first, birth year only, one player per registration; each export is logged (`su_kien_trf`). NocoEdu never pairs or ranks.
+
+## Marketing campaigns (`server/edu/marketing.ts`, `server/routes/edu-marketing.ts`, `eduChienDich`, D2-09)
+
+- A contact is claimed by the campaign whose `utmCampaign` (lower case, unique) its link carried: the intake does it (`tiep-nhan.ts`), and saving a campaign claims the older unclaimed ones. `eduLienHe.chienDichId` has no foreign key.
+- One cost cell (`chiPhiUocTinh`, an estimate); when `maPhieuChi` names a live payment voucher the caller may read, the amount of the cash book is used. No second expense ledger.
+- The report is counts only. Counts are the contacts of the window; unit costs divide by everything the campaign ever brought. Contacts counted are those of the branches the caller sees; the cost of a whole-club campaign is `null` for who does not see every branch.
+- `edu.marketing` (seed `202612110019`): administrator `view`/`manage`; branch manager `view` (own branches and whole-club campaigns); accountant `view`.

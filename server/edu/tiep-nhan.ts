@@ -2,6 +2,7 @@ import type { DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
 
 import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
+import { utmKey } from '../../shared/edu-marketing.js';
 
 import { addDays, todayVn } from './so-du.js';
 import { asText, normalizePhone } from './names.js';
@@ -212,9 +213,18 @@ export async function receiveRegistration(
     return { kind: 'duplicate', lienHeId };
   }
 
+  // The campaign whose link brought the family, if one is written down.
+  const campaign = input.utmCampaign
+    ? await q
+        .selectFrom('eduChienDich')
+        .select('id')
+        .where('utmCampaign', '=', utmKey(input.utmCampaign))
+        .executeTakeFirst()
+    : undefined;
   await q
     .insertInto('eduLienHe')
     .values({
+      chienDichId: campaign ? Number(campaign.id) : null,
       hoTen: input.hoTen,
       soDienThoai: phone || input.soDienThoai,
       coSoId,
