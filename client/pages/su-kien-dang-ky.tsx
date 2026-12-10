@@ -42,7 +42,7 @@ export default function EventRegistrationPage(): ReactElement {
   const [thamGia, setThamGia] = useState('');
   const [namSinh, setNamSinh] = useState('');
   const [hoTen, setHoTen] = useState('');
-  const [soDienThoai, setPhone] = useState('');
+  const [soDienThoai, setSoDienThoai] = useState('');
   const [agree, setAgree] = useState(false);
   const [showName, setShowName] = useState(false);
   const [trap, setTrap] = useState('');
@@ -171,7 +171,7 @@ export default function EventRegistrationPage(): ReactElement {
             label={t('edu.suKien.phone')}
             type='tel'
             value={soDienThoai}
-            onChange={setPhone}
+            onChange={setSoDienThoai}
             required
           />
           {/* The trap: out of sight and out of the tab order. */}
