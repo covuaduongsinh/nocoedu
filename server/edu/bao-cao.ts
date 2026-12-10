@@ -11,6 +11,7 @@ import {
   recognisedRevenueReport,
   unearnedTuitionReport,
 } from './doanh-thu-ghi-nhan-bao-cao.js';
+import { careKpiReport } from './kpi-cham-soc-bao-cao.js';
 import { kpiReport } from './kpi-bao-cao.js';
 import { renewalReport } from './tai-tuc-bao-cao.js';
 import { activeSkills, readCatalog, readGaps } from './kien-thuc-doc.js';
@@ -33,6 +34,7 @@ export const REPORTS = [
   'hocPhiChuaDay',
 
   'taiTuc',
+  'kpiChamSoc',
 ] as const;
 
 export type ReportKind = (typeof REPORTS)[number];
@@ -80,6 +82,8 @@ export const REPORT_GATE: Record<ReportKind, string> = {
 
   // The renewal rate reads the packages and the balance ledger (`edu.soDu` is checked inside): never a coach.
   taiTuc: 'edu.goiHoc',
+  // The care KPIs (D2-13): who reads the care log.
+  kpiChamSoc: 'edu.chamSoc',
 };
 
 const PAGE = 100;
@@ -207,6 +211,11 @@ export async function generateEduReport(
   if (input.loai === 'taiTuc') {
     if (!gate.eduGoiHoc) throw denied();
     return renewalReport(database, authz, input);
+  }
+
+  if (input.loai === 'kpiChamSoc') {
+    if (!gate.eduTuongTac) throw denied();
+    return careKpiReport(database, authz, input, gate.eduTuongTac);
   }
 
   if (input.loai === 'doanhThu') {
