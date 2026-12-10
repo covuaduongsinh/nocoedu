@@ -114,6 +114,8 @@ export interface PagedOptions {
   readonly where?: Readonly<Record<string, number | string>>;
   /** `field` is one of these values (`{ ngay: ['2026-11-02', '2026-11-03'] }`); an empty list matches nothing. */
   readonly whereIn?: Readonly<Record<string, readonly (number | string)[]>>;
+  /** Numeric fields that must be empty (`['gopVaoId']`: parents that were not merged). */
+  readonly whereEmpty?: readonly string[];
   /** Newest first (highest id first). */
   readonly descending?: boolean;
   /** Order by this column first (the id breaks ties in the same direction as `descending`). */
@@ -130,10 +132,12 @@ export function pageFilter(options: PagedOptions): unknown {
   const fields = options.searchFields ?? [];
   const where = Object.entries(options.where ?? {});
   const whereIn = Object.entries(options.whereIn ?? {});
+  const whereEmpty = options.whereEmpty ?? [];
   if (
     !term &&
     where.length === 0 &&
     whereIn.length === 0 &&
+    whereEmpty.length === 0 &&
     options.ids === undefined
   )
     return undefined;
@@ -147,6 +151,7 @@ export function pageFilter(options: PagedOptions): unknown {
     );
     for (const [field, values] of whereIn)
       nodes.push(f.or(values.map((value) => equals(field, value))));
+    for (const field of whereEmpty) nodes.push(f.number(field).empty());
     if (options.ids !== undefined) {
       // No id at all matches nothing: a number no row has, never "no condition".
       const wanted = options.ids.slice(0, SERVER_LIMIT);

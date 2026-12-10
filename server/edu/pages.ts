@@ -39,6 +39,8 @@ export const PAGES = {
   hocThu: 'edu.hocThu',
   // Granted by `202612110019_edu_marketing_grant` (D2-09): the campaigns `/marketing`.
   marketing: 'edu.marketing',
+  // Granted by `202612110021_edu_gop_trung_grant` (D2-05): merging duplicate parents `/settings/gop-trung`. Administrator only.
+  gopTrung: 'edu.gopTrung',
   // Granted by `202612110024_edu_bai_tap_co_grant` (D3-05a): the exercise library `/bai-tap-co` (page in D3-05b).
   baiTapCo: 'edu.baiTapCo',
 } as const;

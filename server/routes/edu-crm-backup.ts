@@ -19,6 +19,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { toCsv } from '../edu/csv.js';
+import { mergedParents } from '../edu/gop-trung-db.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
 import { asBoolean, todayVn } from '../edu/so-du.js';
@@ -137,6 +138,9 @@ export const BACKUP_TABLES = [
   'eduHocThu',
   'eduSuKien',
   'eduSuKienDangKy',
+  // The ledger of merged and "not duplicate" parents (D2-05): ids of two parents, no foreign key. A merged parent stays in
+  // `eduPhuHuynh` as a tombstone (`gopVaoId`, a plain column, never a key on its own table), so a restore writes it as is.
+  'eduGopTrung',
   // The chess exercise library (D3-05a): exercises, then the sets, then the items that point at both.
   'eduBaiTapCo',
   'eduBoBaiTap',
@@ -168,7 +172,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.25';
+export const BACKUP_VERSION = '2.26';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -197,6 +201,7 @@ const SUPPORTED_VERSIONS = [
   '2.23',
   '2.24',
   '2.25',
+  '2.26',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;
@@ -576,7 +581,22 @@ export default [
               existing.add(Number(found.id));
             }
           }
-          toWrite[table] = rows.filter((row) => !existing.has(Number(row.id)));
+          // A link a merge removed (D2-05) would come back on the merged parent: a link to a parent merged here, or
+          // merged in the snapshot, is skipped like a row that is already there.
+          const mergedHere =
+            table === 'eduHocVienPhuHuynh'
+              ? new Set([
+                  ...(await mergedParents({ query: q })).keys(),
+                  ...(input.data.eduPhuHuynh ?? [])
+                    .filter((row) => row.gopVaoId != null)
+                    .map((row) => Number(row.id)),
+                ])
+              : undefined;
+          toWrite[table] = rows.filter(
+            (row) =>
+              !existing.has(Number(row.id)) &&
+              !mergedHere?.has(Number(row.phuHuynhId)),
+          );
           plan[table] = {
             moi: toWrite[table].length,
             trung: rows.length - toWrite[table].length,

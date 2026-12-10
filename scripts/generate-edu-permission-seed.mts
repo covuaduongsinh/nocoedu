@@ -75,6 +75,7 @@ const withoutSach = (grants: readonly unknown[]): unknown[] =>
       g.resource.id !== 'edu.hocThu' &&
       g.resource.id !== 'edu.suKien' &&
       g.resource.id !== 'edu.marketing' &&
+      g.resource.id !== 'edu.gopTrung' &&
       g.resource.id !== 'edu.baiTapCo' &&
       g.resource.id !== 'edu.btvn'
     );

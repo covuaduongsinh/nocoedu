@@ -1327,9 +1327,33 @@ async function everyTable(
       createdAt: new Date('2027-02-02T01:00:00.000Z'),
     })
     .execute();
+  // A merged parent (D2-05): the tombstone points at the parent kept through a plain column, and the ledger row.
+  await q
+    .insertInto('eduPhuHuynh')
+    .values({
+      ma: 'PH-GOP',
+      hoTen: 'Phụ huynh Mẫu X',
+      soDienThoai: '0900000077',
+      gopVaoId: parentId,
+      gopLuc: new Date('2027-02-03T01:00:00.000Z'),
+    })
+    .execute();
+  const tombstoneId = await one('eduPhuHuynh', ['ma', 'PH-GOP']);
+  await q
+    .insertInto('eduGopTrung')
+    .values({
+      loai: 'gop',
+      phuHuynhGiuId: parentId,
+      phuHuynhBoId: tombstoneId,
+      khoa: `gop:${tombstoneId}`,
+      anhChup: '{}',
+      nguoiThucHienId: 'u1',
+      createdAt: new Date('2027-02-03T01:00:00.000Z'),
+    })
+    .execute();
 }
 
-test('a snapshot holds all 59 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 60 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1337,8 +1361,8 @@ test('a snapshot holds all 59 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.25');
-  expect(before.data.tongSoBang).toBe(59);
+  expect(before.data.phienBan).toBe('2.26');
+  expect(before.data.tongSoBang).toBe(60);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,

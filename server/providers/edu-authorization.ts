@@ -51,6 +51,7 @@ import {
   hocThu,
   suKien,
   marketing,
+  gopTrung,
   baiTapCo,
   btvn,
 } from '../edu/permissions.js';
@@ -109,6 +110,7 @@ export default class EduAuthorizationProvider extends ServiceProvider<AppPluginA
     authz.ui.place(authz.compositeResources.define(hocThu), section);
     authz.ui.place(authz.compositeResources.define(suKien), section);
     authz.ui.place(authz.compositeResources.define(marketing), section);
+    authz.ui.place(authz.compositeResources.define(gopTrung), section);
     authz.ui.place(authz.compositeResources.define(baiTapCo), section);
     authz.ui.place(authz.compositeResources.define(btvn), section);
     authz.ui.place(authz.compositeResources.define(soDu), section);

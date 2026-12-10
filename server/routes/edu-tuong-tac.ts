@@ -15,6 +15,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { refuseMergedParent } from '../edu/gop-trung-db.js';
 import { asText } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
 import {
@@ -140,6 +141,7 @@ export default [
               .findOne({ filter: { id: input.phuHuynhId } });
             if (!parent) throw notFound('EDU_PARENT_NOT_FOUND');
             phuHuynhId = Number(parent.id);
+            await refuseMergedParent(connection, phuHuynhId);
           }
 
           if (input.hocVienId) {

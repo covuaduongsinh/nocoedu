@@ -24,6 +24,7 @@ import {
   PHAN_ANH_NOI_DUNG_MAX,
   PHAN_ANH_TRANG_THAI,
 } from '../../shared/edu-phan-anh.js';
+import { refuseMergedParent } from '../edu/gop-trung-db.js';
 import { asText, codeFromId } from '../edu/names.js';
 import {
   complaintStats,
@@ -212,6 +213,7 @@ export default [
                 'phuHuynhId',
               );
             }
+            await refuseMergedParent(connection, input.phuHuynhId);
           }
           const q = connection.query;
           await q

@@ -45,6 +45,7 @@ import {
   hocThu,
   suKien,
   marketing,
+  gopTrung,
   baiTapCo,
   btvn,
 } from '../../server/edu/permissions.js';
@@ -90,6 +91,7 @@ const everyPage = Object.entries(PAGES)
       key !== 'suKien' &&
       key !== 'hocThu' &&
       key !== 'marketing' &&
+      key !== 'gopTrung' &&
       key !== 'baiTapCo',
   )
   .map(([, id]) => page(id));
@@ -123,6 +125,8 @@ const suKienPage = page(PAGES.suKien);
 const hocThuPage = page(PAGES.hocThu);
 // The campaigns page is the last: `202612110019_edu_marketing_grant` (D2-09).
 const marketingPage = page(PAGES.marketing);
+// The duplicate parents page comes after the campaigns: `202612110021_edu_gop_trung_grant` (D2-05). Administrator only.
+const gopTrungPage = page(PAGES.gopTrung);
 // The exercise library is the last: `202612110024_edu_bai_tap_co_grant` (D3-05a). The accountant has neither.
 const baiTapCoPage = page(PAGES.baiTapCo);
 const baiTapCoGrant = baiTapCo.reference().grant({
@@ -349,6 +353,14 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(marketingPage)
   .grant(
     marketing.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
+  )
+  // Merging duplicate parents (D2-05), administrator only (decision 12): `202612110021_edu_gop_trung_grant`.
+  .grant(gopTrungPage)
+  .grant(
+    gopTrung.reference().grant({
+      view: { data: ALL, parents: ALL },
+      merge: { data: ALL, parents: ALL },
+    }),
   )
   // The exercise library (D3-05a): `202612110024_edu_bai_tap_co_grant`.
   .grant(baiTapCoPage)

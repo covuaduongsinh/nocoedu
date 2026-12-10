@@ -166,6 +166,8 @@ describe('app client routes', () => {
       { name: 'edu-nhac-viec', authorizedAs: 'edu.luatNhac' },
       // The backup moved from the sidebar into System settings; only who holds `edu.heThong` sees its entry.
       { name: 'edu-sao-luu', authorizedAs: 'edu.heThong' },
+      // Merging duplicate parents (D2-05): only who holds `edu.gopTrung` (the administrator) sees the entry.
+      { name: 'edu-gop-trung', authorizedAs: 'edu.gopTrung' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
       { name: 'personalSettingsHome', authorizedAs: null },
@@ -198,6 +200,7 @@ describe('app client routes', () => {
       '/settings/mcp-server',
       '/settings/nhac-viec',
       '/settings/sao-luu',
+      '/settings/gop-trung',
       '/settings/database-explorer',
     ]);
     for (const loader of componentLoadersIn(resolveRoutes().routes))
