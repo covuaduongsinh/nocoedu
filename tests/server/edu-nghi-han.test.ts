@@ -309,21 +309,18 @@ test('the older status routes do not stop a student who still has sessions or a 
       .select('id')
       .execute(),
   ).toHaveLength(0);
-  // A pause still goes through; with nothing left to decide, so does a stop.
-  expect(
-    (
-      await post(admin, '/hocVien/doiTrangThai', {
-        id,
-        trangThai: 'tam_nghi',
-        lyDo: 'khac',
-      })
-    ).status,
-  ).toBe(200);
+  // A pause is refused too while the freeze is open. Once it is closed, a pause goes through; with nothing left to
+  // decide, so does a stop.
+  const pause = { id, trangThai: 'tam_nghi', lyDo: 'khac' };
+  const blocked = await post(admin, '/hocVien/doiTrangThai', pause);
+  expect(blocked.status).toBe(400);
+  expect(await text(blocked)).toContain('EDU_USE_RESUME_FLOW');
   await connection.query
     .updateTable('eduBaoLuu')
     .set({ trangThai: 'da_hoc_lai' })
     .allowAllRows()
     .execute();
+  expect((await post(admin, '/hocVien/doiTrangThai', pause)).status).toBe(200);
   expect((await post(admin, '/hocVien/doiTrangThai', stop)).status).toBe(200);
 });
 

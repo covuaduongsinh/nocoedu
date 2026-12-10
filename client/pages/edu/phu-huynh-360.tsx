@@ -14,6 +14,7 @@ import {
 } from '#components/ui/dialog';
 
 import { useRequest } from './kit.js';
+import type { FamilyRisk } from './use-family-risks.js';
 
 interface Line {
   readonly ma: string;
@@ -44,6 +45,20 @@ const TONE = {
   trung_binh: 'warning',
   cao: 'warning',
 } as const;
+
+export function RiskBadge({
+  risk,
+}: {
+  readonly risk: Pick<FamilyRisk, 'diem' | 'muc'> | undefined;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!risk) return null;
+  return (
+    <StatusBadge size='sm' tone={TONE[risk.muc]}>
+      {t(`edu.giaDinh.level.${risk.muc}`)} ({risk.diem})
+    </StatusBadge>
+  );
+}
 
 function FamilyBody({
   phuHuynhId,

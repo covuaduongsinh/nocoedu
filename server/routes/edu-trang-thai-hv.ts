@@ -21,7 +21,8 @@ import {
   TRANG_THAI_GHI_CHU_MAX,
   type TrangThaiNguon,
 } from '../../shared/edu-ly-do-nghi.js';
-import { stopNeedsDecision } from '../edu/bao-luu.js';
+import { lockBalance } from '../edu/balance.js';
+import { FREEZE_ACTIVE, stopNeedsDecision } from '../edu/bao-luu.js';
 import { asText } from '../edu/names.js';
 import {
   recordStatusChange,
@@ -77,7 +78,8 @@ export interface StatusChangeRequest {
  * Changes the status of one student and writes the history row in the same transaction. The routes that change a
  * status (`/hocVien/doiTrangThai`, the cell of the students table) all come through here. A leave or a stop needs a
  * reason (400 `EDU_REASON_REQUIRED`). A stop for good of a student who still has sessions (or a running freeze) is
- * refused (400 `EDU_USE_STOP_FLOW`): it goes through the preview of `/nghiHan/xacNhan`. Returns whether the status
+ * refused (400 `EDU_USE_STOP_FLOW`): it goes through the preview of `/nghiHan/xacNhan`. While a freeze runs, taking
+ * the student into or out of the pause any other way is refused too (400 `EDU_USE_RESUME_FLOW`). Returns whether the status
  * changed.
  */
 export async function changeStudentStatus(
@@ -119,6 +121,30 @@ export async function changeStudentStatus(
       );
     }
     if (request.to === from) return false;
+    // While a freeze runs nothing is deducted and its deadline still counts: coming back goes through "Cho học lại",
+    // which closes the freeze. A stop has its own flow. Going into the pause is refused too: a student whose status was
+    // changed behind the freeze (the Lark update) would otherwise be paused again and lose every session at night.
+    if (
+      request.to === 'tam_nghi' ||
+      (from === 'tam_nghi' && request.to !== 'da_nghi')
+    ) {
+      // Locked first, so a freeze being made at the same moment is seen.
+      await lockBalance(connection, request.id);
+      const running = await connection.query
+        .selectFrom('eduBaoLuu')
+        .select('id')
+        .where('hocVienId', '=', request.id)
+        .where('trangThai', '=', FREEZE_ACTIVE)
+        .executeTakeFirst();
+      if (running) {
+        throw eduError(
+          'FAILED_PRECONDITION',
+          'EDU_USE_RESUME_FLOW',
+          'This student has a freeze that is not closed: close it from the freeze list first.',
+          'trangThai',
+        );
+      }
+    }
     if (
       request.to === 'da_nghi' &&
       (await stopNeedsDecision(connection, request.id))

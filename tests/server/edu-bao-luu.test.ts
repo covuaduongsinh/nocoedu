@@ -1,7 +1,12 @@
+import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
 import { applyDeductionDifference } from '../../server/edu/balance.js';
-import { addMonths } from '../../server/edu/bao-luu.js';
+import {
+  FREEZE_JOB_USER,
+  addMonths,
+  expireOverdueFreezes,
+} from '../../server/edu/bao-luu.js';
 import { addDays, todayVn } from '../../server/edu/so-du.js';
 import {
   adminSession,
@@ -425,6 +430,11 @@ test('past the deadline the sessions are lost once, with no refund and no way ba
         createdAt: new Date(),
       })
       .execute();
+  await connection.query
+    .updateTable('eduHocVien')
+    .set({ trangThai: 'tam_nghi' })
+    .where('id', '=', ids.hocVienA)
+    .execute();
   // Ending in 5 days: a warning, nothing lost.
   await insert(addDays(todayVn(), 5));
   const warned = await json(await post(managerA.session, TODAY, {}));
@@ -461,11 +471,12 @@ test('past the deadline the sessions are lost once, with no refund and no way ba
   expect(await text(resume)).toContain('EDU_FREEZE_EXPIRED');
 
   const done = await json(await withKey(admin, EXPIRE, {}));
-  expect(done.data).toEqual({ soBaoLuu: 1, soBuoiMat: 15 });
+  expect(done.data).toEqual({ soBaoLuu: 1, soBuoiMat: 15, boQua: [] });
   // A second run finds nothing: the sessions are lost once.
   expect((await json(await withKey(admin, EXPIRE, {}))).data).toEqual({
     soBaoLuu: 0,
     soBuoiMat: 0,
+    boQua: [],
   });
   const student = await connection.query
     .selectFrom('eduHocVien')
@@ -495,4 +506,258 @@ test('past the deadline the sessions are lost once, with no refund and no way ba
   expect(
     await connection.query.selectFrom('eduSoQuy').select('id').execute(),
   ).toHaveLength(0);
+});
+
+test('the nightly job takes the sessions of overdue freezes only, once, under its own name', async ({
+  testApp,
+  connection,
+}) => {
+  const { ids } = await setup(testApp, connection);
+  await connection.query
+    .updateTable('eduHocVien')
+    .set({ soBuoiConLai: 8, trangThai: 'tam_nghi' })
+    .where('id', '=', ids.hocVienB)
+    .execute();
+  await connection.query
+    .updateTable('eduHocVien')
+    .set({ trangThai: 'tam_nghi' })
+    .where('id', '=', ids.hocVienA)
+    .execute();
+  const freeze = (hocVienId: number, coSoId: number, hanCuoi: string) =>
+    connection.query
+      .insertInto('eduBaoLuu')
+      .values({
+        hocVienId,
+        coSoId,
+        ngayBatDau: addDays(todayVn(), -40),
+        hanCuoi,
+        soBuoiDongBang: 10,
+        soBuoiCho: 0,
+        trangThai: 'dang_bao_luu',
+        lyDo: 'suc_khoe',
+        nguoiTaoId: 'u1',
+        createdAt: new Date(),
+      })
+      .execute();
+  // A ran out yesterday; B ends today, so that student still has the day.
+  await freeze(ids.hocVienA, ids.coSoA, addDays(todayVn(), -1));
+  await freeze(ids.hocVienB, ids.coSoB, todayVn());
+  const database = testApp.application.container.resolve(databaseManagerToken);
+
+  expect(await expireOverdueFreezes(database, todayVn())).toEqual({
+    soBaoLuu: 1,
+    soBuoiMat: 10,
+    boQua: [],
+    loi: [],
+  });
+  expect(await expireOverdueFreezes(database, todayVn())).toEqual({
+    soBaoLuu: 0,
+    soBuoiMat: 0,
+    boQua: [],
+    loi: [],
+  });
+  const balances = await connection.query
+    .selectFrom('eduHocVien')
+    .select(['id', 'soBuoiConLai'])
+    .where('id', 'in', [ids.hocVienA, ids.hocVienB])
+    .orderBy('id')
+    .execute();
+  expect(balances.map((row) => Number(row.soBuoiConLai))).toEqual([0, 8]);
+  expect(
+    await connection.query
+      .selectFrom('eduSoDuNhatKy')
+      .select(['hocVienId', 'thayDoi', 'lyDo', 'nguoiThucHienId'])
+      .execute(),
+  ).toEqual([
+    {
+      hocVienId: ids.hocVienA,
+      thayDoi: -10,
+      lyDo: 'het_han_bao_luu',
+      nguoiThucHienId: FREEZE_JOB_USER,
+    },
+  ]);
+});
+
+test('a student who came back another way keeps every session: the status routes refuse, the job and the button skip', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  await connection.query
+    .updateTable('eduHocVien')
+    .set({ trangThai: 'tam_nghi' })
+    .where('id', '=', ids.hocVienA)
+    .execute();
+  await connection.query
+    .insertInto('eduBaoLuu')
+    .values({
+      hocVienId: ids.hocVienA,
+      coSoId: ids.coSoA,
+      ngayBatDau: addDays(todayVn(), -40),
+      hanCuoi: addDays(todayVn(), -1),
+      soBuoiDongBang: 10,
+      soBuoiCho: 0,
+      trangThai: 'dang_bao_luu',
+      lyDo: 'suc_khoe',
+      nguoiTaoId: 'u1',
+      createdAt: new Date(),
+    })
+    .execute();
+
+  // Neither status route takes the student out of the pause while the freeze runs.
+  for (const to of ['dang_hoc', 'cho_xep_lop', 'hoc_thu']) {
+    const direct = await post(admin, '/hocVien/doiTrangThai', {
+      id: ids.hocVienA,
+      trangThai: to,
+    });
+    expect(direct.status).toBe(400);
+    expect(await text(direct)).toContain('EDU_USE_RESUME_FLOW');
+  }
+  const cell = await post(admin, '/hocVien/suaO', {
+    id: ids.hocVienA,
+    field: 'trangThai',
+    value: 'dang_hoc',
+    expected: 'tam_nghi',
+  });
+  expect(cell.status).toBe(400);
+  expect(await text(cell)).toContain('EDU_USE_RESUME_FLOW');
+
+  // A status written some other way (an import): nothing is taken from the student.
+  await connection.query
+    .updateTable('eduHocVien')
+    .set({ trangThai: 'dang_hoc' })
+    .where('id', '=', ids.hocVienA)
+    .execute();
+  const freezeId = Number(
+    (
+      await connection.query
+        .selectFrom('eduBaoLuu')
+        .select('id')
+        .where('hocVienId', '=', ids.hocVienA)
+        .executeTakeFirstOrThrow()
+    ).id,
+  );
+  const database = testApp.application.container.resolve(databaseManagerToken);
+  expect(await expireOverdueFreezes(database, todayVn())).toEqual({
+    soBaoLuu: 0,
+    soBuoiMat: 0,
+    boQua: [freezeId],
+    loi: [],
+  });
+  const button = await withKey(admin, EXPIRE, {});
+  expect(button.status).toBe(200);
+  expect((await json(button)).data).toEqual({
+    soBaoLuu: 0,
+    soBuoiMat: 0,
+    boQua: [freezeId],
+  });
+  const student = await connection.query
+    .selectFrom('eduHocVien')
+    .select('soBuoiConLai')
+    .where('id', '=', ids.hocVienA)
+    .executeTakeFirstOrThrow();
+  expect(Number(student.soBuoiConLai)).toBe(10);
+  expect(
+    await connection.query.selectFrom('eduSoDuNhatKy').select('id').execute(),
+  ).toHaveLength(0);
+});
+
+test('a freeze left behind by a direct status write can be closed with nothing lost, and cannot be re-armed', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, managerA, ids } = await setup(testApp, connection);
+  const database = testApp.application.container.resolve(databaseManagerToken);
+  const status = (trangThai: string) =>
+    connection.query
+      .updateTable('eduHocVien')
+      .set({ trangThai })
+      .where('id', '=', ids.hocVienA)
+      .execute();
+  await connection.query
+    .insertInto('eduBaoLuu')
+    .values({
+      hocVienId: ids.hocVienA,
+      coSoId: ids.coSoA,
+      ngayBatDau: addDays(todayVn(), -40),
+      hanCuoi: addDays(todayVn(), -1),
+      soBuoiDongBang: 10,
+      soBuoiCho: 0,
+      trangThai: 'dang_bao_luu',
+      lyDo: 'suc_khoe',
+      nguoiTaoId: 'u1',
+      createdAt: new Date(),
+    })
+    .execute();
+  const { id } = await connection.query
+    .selectFrom('eduBaoLuu')
+    .select('id')
+    .where('hocVienId', '=', ids.hocVienA)
+    .executeTakeFirstOrThrow();
+  const freezeId = Number(id);
+
+  // The Lark update made the student `dang_hoc`: staff cannot pause him again while the freeze is open.
+  await status('dang_hoc');
+  const again = await post(admin, '/hocVien/doiTrangThai', {
+    id: ids.hocVienA,
+    trangThai: 'tam_nghi',
+    lyDo: 'suc_khoe',
+  });
+  expect(again.status).toBe(400);
+  expect(await text(again)).toContain('EDU_USE_RESUME_FLOW');
+
+  // Another direct write puts him back to paused, but he has bought a package since the freeze started.
+  await status('tam_nghi');
+  await connection.query
+    .insertInto('eduGoiHoc')
+    .values({
+      hocVienId: ids.hocVienA,
+      soBuoi: 20,
+      donGia: 150_000,
+      thanhTien: 3_000_000,
+      tienSach: 0,
+      chiaDot: false,
+      ngayMua: addDays(todayVn(), -5),
+      nguoiTaoId: 'u1',
+    })
+    .execute();
+  expect(await expireOverdueFreezes(database, todayVn())).toEqual({
+    soBaoLuu: 0,
+    soBuoiMat: 0,
+    boQua: [freezeId],
+    loi: [],
+  });
+  const listed = (await json(await post(managerA.session, LIST, {}))).data;
+  expect(listed.rows[0]).toMatchObject({ quaHan: true, coTheDong: true });
+
+  const closed = await withKey(managerA.session, RESUME, { id: freezeId });
+  expect(closed.status).toBe(200);
+  expect(
+    await connection.query
+      .selectFrom('eduBaoLuu')
+      .select(['trangThai', 'ngayHocLai', 'nguoiHocLaiId', 'soBuoiMat'])
+      .where('id', '=', freezeId)
+      .executeTakeFirstOrThrow(),
+  ).toMatchObject({
+    trangThai: 'da_hoc_lai',
+    nguoiHocLaiId: managerA.id,
+    soBuoiMat: null,
+  });
+  const student = await connection.query
+    .selectFrom('eduHocVien')
+    .select(['soBuoiConLai', 'trangThai'])
+    .where('id', '=', ids.hocVienA)
+    .executeTakeFirstOrThrow();
+  expect(Number(student.soBuoiConLai)).toBe(10);
+  expect(student.trangThai).toBe('tam_nghi');
+
+  // Closed: the status can be changed again.
+  expect(
+    (
+      await post(admin, '/hocVien/doiTrangThai', {
+        id: ids.hocVienA,
+        trangThai: 'dang_hoc',
+      })
+    ).status,
+  ).toBe(200);
 });

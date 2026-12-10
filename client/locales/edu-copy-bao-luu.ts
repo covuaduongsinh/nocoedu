@@ -100,9 +100,34 @@ export const EDU_BAO_LUU_ROWS: readonly Row[] = [
   ['baoLuu.expire', 'Xử lý hết hạn', 'Process expired', '处理过期'],
   [
     'baoLuu.expireHint',
-    'Các bảo lưu quá hạn mà chưa học lại sẽ mất số buổi, một lần, không hoàn tiền.',
-    'Freezes past their deadline without resuming lose their sessions, once, with no refund.',
-    '逾期仍未复课的保留将失去课时，仅一次，不退款。',
+    'Các bảo lưu quá hạn mà chưa học lại sẽ mất số buổi, một lần, không hoàn tiền. Hệ thống tự xử lý mỗi đêm; nút này xử lý ngay.',
+    'Freezes past their deadline without resuming lose their sessions, once, with no refund. The system does this every night; this button does it now.',
+    '逾期仍未复课的保留将失去课时，仅一次，不退款。系统每晚自动处理；此按钮立即处理。',
+  ],
+  ['baoLuu.close', 'Đóng bảo lưu', 'Close freeze', '结束休学'],
+  [
+    'baoLuu.closeTitle',
+    'Đóng bảo lưu của học viên {{id}}',
+    'Close the freeze of student {{id}}',
+    '结束学员 {{id}} 的休学',
+  ],
+  [
+    'baoLuu.closeHint',
+    'Bảo lưu đã quá hạn nhưng học viên đã đi học lại. Đóng bảo lưu không làm mất buổi nào và không đổi trạng thái.',
+    'The deadline has passed but the student has come back. Closing the freeze takes no sessions and leaves the status as it is.',
+    '休学已过期，但学员已复课。结束休学不会扣除任何课时，也不改变状态。',
+  ],
+  [
+    'baoLuu.skipped',
+    'Bỏ qua {{count}} bảo lưu vì học viên đã đi học lại; hãy bấm "Đóng bảo lưu".',
+    'Skipped {{count}} freezes because the student has come back; use "Close freeze" on them.',
+    '已跳过 {{count}} 条休学记录（学员已复课），请点击“结束休学”。',
+  ],
+  [
+    'errors.EDU_USE_RESUME_FLOW',
+    'Học viên còn bảo lưu chưa đóng. Vào tab Bảo lưu trong Học phí, bấm "Cho học lại" hoặc "Đóng bảo lưu" trước.',
+    'This student has a freeze that is not closed. On the freeze tab of Tuition, use "Bring back" or "Close freeze" first.',
+    '该学员还有未结束的休学记录。请先在学费页的休学标签中点击“复课”或“结束休学”。',
   ],
   [
     'baoLuu.expired',

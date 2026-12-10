@@ -61,7 +61,15 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduNhanXetThang',
 ] as const;
 
-/** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */
+/**
+ * `/api` prefixes refused by `nb_call_api`, whatever the stored settings say.
+ */
 export const EDU_MCP_BLOCKED_API_PREFIXES: readonly string[] = [
+  // The record routes of the monthly comments (D4-02), one of the tables above.
   '/api/nhanXetThang',
+  // Reports, some of which name children and say why they left. The whole path, because the report is chosen in the
+  // body; the assistant keeps the summary reports through its own tool `edu_bao_cao_tong_hop`.
+  '/api/baoCao',
+  // The status history with the reasons for leaving (D2-06): never for MCP.
+  '/api/hocVien/lichSuTrangThai',
 ];
