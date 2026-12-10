@@ -21,6 +21,7 @@ import {
   TRANG_THAI_GHI_CHU_MAX,
   type TrangThaiNguon,
 } from '../../shared/edu-ly-do-nghi.js';
+import { stopNeedsDecision } from '../edu/bao-luu.js';
 import { asText } from '../edu/names.js';
 import {
   recordStatusChange,
@@ -75,7 +76,9 @@ export interface StatusChangeRequest {
 /**
  * Changes the status of one student and writes the history row in the same transaction. The routes that change a
  * status (`/hocVien/doiTrangThai`, the cell of the students table) all come through here. A leave or a stop needs a
- * reason (400 `EDU_REASON_REQUIRED`). Returns whether the status changed.
+ * reason (400 `EDU_REASON_REQUIRED`). A stop for good of a student who still has sessions (or a running freeze) is
+ * refused (400 `EDU_USE_STOP_FLOW`): it goes through the preview of `/nghiHan/xacNhan`. Returns whether the status
+ * changed.
  */
 export async function changeStudentStatus(
   database: DatabaseManager,
@@ -116,6 +119,17 @@ export async function changeStudentStatus(
       );
     }
     if (request.to === from) return false;
+    if (
+      request.to === 'da_nghi' &&
+      (await stopNeedsDecision(connection, request.id))
+    ) {
+      throw eduError(
+        'FAILED_PRECONDITION',
+        'EDU_USE_STOP_FLOW',
+        'This student still has sessions or a running freeze. Stop them from the freeze tab, which shows what is lost.',
+        'trangThai',
+      );
+    }
     // The previous status is part of the predicate, so two writers cannot both succeed.
     const updated = await repository.updateMany({
       filter: (f) =>
