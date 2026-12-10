@@ -1,0 +1,300 @@
+{
+  "data": {
+    "hocVien": {
+      "id": "id#1",
+      "ma": "HS-A",
+      "hoTen": "Học viên Mẫu A",
+      "levelKey": "tot",
+      "trangThai": "dang_hoc",
+      "lopId": "lopId#1",
+      "lopTen": "Lớp Mẫu A1",
+      "nhomId": "nhomId#1",
+      "nhomTen": "Nhóm Mẫu",
+      "coSoId": "coSoId#1",
+      "coSoTen": "Cơ sở Mẫu A"
+    },
+    "phuHuynhChinh": {
+      "id": "id#1",
+      "hoTen": "Phụ huynh Mẫu 2",
+      "soDienThoai": "0900000022",
+      "quanHe": "me"
+    },
+    "tongHop": {
+      "soBuoiConLai": -1,
+      "soBuoiChoCong": 8,
+      "dai": "vuot_goi",
+      "canThu": true,
+      "tongSoBuoiDaMua": 5,
+      "tongSoBuoiDaHoc": 6,
+      "vuotSoDu": 1,
+      "tongTienHocPhi": 400000,
+      "tongDaThanhToan": 310000,
+      "tongConNoHocPhi": 90000,
+      "tienSachDaPhat": 40000,
+      "tienSachDaNop": 10000,
+      "quySach": -30000,
+      "congNoSach": 30000
+    },
+    "hocPhi": {
+      "cacKy": [
+        {
+          "kySo": 1,
+          "goiHocId": "goiHocId#1",
+          "loai": "mua",
+          "trangThaiGoi": "hieu_luc",
+          "ngayMua": "2026-09-01",
+          "soBuoi": 2,
+          "donGia": 100000,
+          "thanhTien": 200000,
+          "daThanhToan": 200000,
+          "conNo": 0,
+          "chuaRoTien": false,
+          "daDung": 2,
+          "conLai": 0,
+          "tienDo": 100
+        },
+        {
+          "kySo": 2,
+          "goiHocId": "goiHocId#2",
+          "loai": "mua",
+          "trangThaiGoi": "hieu_luc",
+          "ngayMua": "2026-10-01",
+          "soBuoi": 2,
+          "donGia": 100000,
+          "thanhTien": 200000,
+          "daThanhToan": 110000,
+          "conNo": 90000,
+          "chuaRoTien": false,
+          "daDung": 2,
+          "conLai": 0,
+          "tienDo": 100
+        },
+        {
+          "kySo": 3,
+          "goiHocId": "goiHocId#3",
+          "loai": "mua",
+          "trangThaiGoi": "hieu_luc",
+          "ngayMua": "2026-10-05",
+          "soBuoi": 1,
+          "donGia": 0,
+          "thanhTien": 0,
+          "daThanhToan": 0,
+          "conNo": 0,
+          "chuaRoTien": true,
+          "daDung": 1,
+          "conLai": 0,
+          "tienDo": 100
+        }
+      ],
+      "cacLanNop": [
+        {
+          "id": "id#1",
+          "ngay": "2026-10-03",
+          "soTien": 999000,
+          "soPhieu": null,
+          "daHuy": true,
+          "hinhThuc": "chuyen_khoan",
+          "kySo": 2
+        },
+        {
+          "id": "id#2",
+          "ngay": "2026-10-02",
+          "soTien": 60000,
+          "soPhieu": null,
+          "daHuy": false,
+          "hinhThuc": "khong_ro",
+          "kySo": null
+        },
+        {
+          "id": "id#3",
+          "ngay": "2026-09-01",
+          "soTien": 230000,
+          "soPhieu": "BL-000001",
+          "daHuy": false,
+          "hinhThuc": "tien_mat",
+          "kySo": 1
+        }
+      ],
+      "cacLanBao": [
+        {
+          "id": "id#1",
+          "goiHocId": "goiHocId#2",
+          "ngay": "2026-10-10",
+          "soBuoiConLai": 1,
+          "nguoiBao": "dv-ql-a"
+        }
+      ],
+      "vuotSoDu": 1,
+      "tongSoBuoiDaMua": 5,
+      "tongTienHocPhi": 400000,
+      "tongDaThanhToan": 310000,
+      "tongConNo": 90000
+    },
+    "buoiHoc": [
+      {
+        "diemDanhId": "diemDanhId#1",
+        "buoiHocId": "buoiHocId#1",
+        "stt": 1,
+        "ngay": "2026-09-04",
+        "gioBatDau": "18:00",
+        "gioKetThuc": "19:30",
+        "lopId": "lopId#1",
+        "lopTen": "Lớp Mẫu A1",
+        "trangThai": "co_mat",
+        "daLamBtvn": true,
+        "yThucDiem": 8,
+        "nhanXet": "",
+        "soBuoiDaTru": 1,
+        "kySo": 1,
+        "vuotSoDu": false
+      },
+      {
+        "diemDanhId": "diemDanhId#2",
+        "buoiHocId": "buoiHocId#2",
+        "stt": 2,
+        "ngay": "2026-09-11",
+        "gioBatDau": "18:00",
+        "gioKetThuc": "19:30",
+        "lopId": "lopId#1",
+        "lopTen": "Lớp Mẫu A1",
+        "trangThai": "co_mat",
+        "daLamBtvn": false,
+        "yThucDiem": null,
+        "nhanXet": "Tốt",
+        "soBuoiDaTru": 1,
+        "kySo": 1,
+        "vuotSoDu": false
+      },
+      {
+        "diemDanhId": "diemDanhId#3",
+        "buoiHocId": "buoiHocId#3",
+        "stt": 3,
+        "ngay": "2026-09-18",
+        "gioBatDau": "18:00",
+        "gioKetThuc": "19:30",
+        "lopId": "lopId#1",
+        "lopTen": "Lớp Mẫu A1",
+        "trangThai": "co_mat",
+        "daLamBtvn": false,
+        "yThucDiem": null,
+        "nhanXet": "",
+        "soBuoiDaTru": 1,
+        "kySo": 2,
+        "vuotSoDu": false
+      },
+      {
+        "diemDanhId": "diemDanhId#4",
+        "buoiHocId": "buoiHocId#4",
+        "stt": 4,
+        "ngay": "2026-09-25",
+        "gioBatDau": "18:00",
+        "gioKetThuc": "19:30",
+        "lopId": "lopId#1",
+        "lopTen": "Lớp Mẫu A1",
+        "trangThai": "vang_co_phep",
+        "daLamBtvn": false,
+        "yThucDiem": null,
+        "nhanXet": "",
+        "soBuoiDaTru": 0,
+        "kySo": null,
+        "vuotSoDu": false
+      },
+      {
+        "diemDanhId": "diemDanhId#5",
+        "buoiHocId": "buoiHocId#5",
+        "stt": 5,
+        "ngay": "2026-10-02",
+        "gioBatDau": "18:00",
+        "gioKetThuc": "19:30",
+        "lopId": "lopId#1",
+        "lopTen": "Lớp Mẫu A1",
+        "trangThai": "co_mat",
+        "daLamBtvn": false,
+        "yThucDiem": null,
+        "nhanXet": "",
+        "soBuoiDaTru": 1,
+        "kySo": 2,
+        "vuotSoDu": false
+      },
+      {
+        "diemDanhId": "diemDanhId#6",
+        "buoiHocId": "buoiHocId#6",
+        "stt": 6,
+        "ngay": "2026-10-09",
+        "gioBatDau": "18:00",
+        "gioKetThuc": "19:30",
+        "lopId": "lopId#1",
+        "lopTen": "Lớp Mẫu A1",
+        "trangThai": "hoc_bu",
+        "daLamBtvn": false,
+        "yThucDiem": null,
+        "nhanXet": "",
+        "soBuoiDaTru": 0,
+        "kySo": null,
+        "vuotSoDu": false
+      },
+      {
+        "diemDanhId": "diemDanhId#7",
+        "buoiHocId": "buoiHocId#7",
+        "stt": 7,
+        "ngay": "2026-10-16",
+        "gioBatDau": "18:00",
+        "gioKetThuc": "19:30",
+        "lopId": "lopId#1",
+        "lopTen": "Lớp Mẫu A1",
+        "trangThai": "co_mat",
+        "daLamBtvn": false,
+        "yThucDiem": null,
+        "nhanXet": "",
+        "soBuoiDaTru": 1,
+        "kySo": 3,
+        "vuotSoDu": false
+      },
+      {
+        "diemDanhId": "diemDanhId#8",
+        "buoiHocId": "buoiHocId#8",
+        "stt": 8,
+        "ngay": "2026-10-23",
+        "gioBatDau": "18:00",
+        "gioKetThuc": "19:30",
+        "lopId": "lopId#1",
+        "lopTen": "Lớp Mẫu A1",
+        "trangThai": "co_mat",
+        "daLamBtvn": false,
+        "yThucDiem": null,
+        "nhanXet": "",
+        "soBuoiDaTru": 1,
+        "kySo": null,
+        "vuotSoDu": true
+      }
+    ],
+    "sach": {
+      "cacLanPhat": [
+        {
+          "id": "id#1",
+          "sachId": "sachId#1",
+          "kyHieu": "CT1",
+          "tenSach": "Sách Mẫu 1",
+          "ngay": "2026-09-04",
+          "giaBia": 60000,
+          "uuDai": 10000,
+          "tienSach": 40000,
+          "ghiChu": ""
+        }
+      ],
+      "daPhat": 40000,
+      "daNop": 10000,
+      "conLai": -30000,
+      "congNo": 30000
+    },
+    "kienThuc": {
+      "tong": 1,
+      "daHoc": 1,
+      "dat": 1,
+      "chuaVung": 0,
+      "phanTram": 100,
+      "levelKey": "tot",
+      "canBu": 0
+    }
+  }
+}
