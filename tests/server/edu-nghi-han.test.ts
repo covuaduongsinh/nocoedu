@@ -244,6 +244,89 @@ test('the choice "freeze" makes exactly one freeze, needs a deadline and session
   ).toEqual([{ trangThai: 'het_han', soBuoiMat: 15 }]);
 });
 
+test('the older status routes do not stop a student who still has sessions or a running freeze', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  const id = ids.hocVienA;
+  const stop = { id, trangThai: 'da_nghi', lyDo: 'hoc_phi' };
+  const refused = async (path: string, body: Record<string, unknown>) => {
+    const response = await post(admin, path, body);
+    expect(response.status).toBe(400);
+    expect(await text(response)).toContain('EDU_USE_STOP_FLOW');
+  };
+  // Sessions left: neither the status route nor the cell of the table.
+  await refused('/hocVien/doiTrangThai', stop);
+  await refused('/hocVien/suaO', {
+    id,
+    field: 'trangThai',
+    value: 'da_nghi',
+    expected: 'dang_hoc',
+    lyDo: 'hoc_phi',
+  });
+  // Nothing left but an instalment waiting to be credited.
+  await connection.query
+    .updateTable('eduHocVien')
+    .set({ soBuoiConLai: 0 })
+    .where('id', '=', id)
+    .execute();
+  await refused('/hocVien/doiTrangThai', stop);
+  await connection.query
+    .updateTable('eduDotThu')
+    .set({ trangThai: 'da_cong' })
+    .allowAllRows()
+    .execute();
+  // A running freeze, even with a balance of 0.
+  await connection.query
+    .insertInto('eduBaoLuu')
+    .values({
+      hocVienId: id,
+      coSoId: ids.coSoA,
+      ngayBatDau: todayVn(),
+      hanCuoi: addDays(todayVn(), 30),
+      soBuoiDongBang: 0,
+      soBuoiCho: 0,
+      trangThai: 'dang_bao_luu',
+      lyDo: 'suc_khoe',
+      nguoiTaoId: 'u1',
+      createdAt: new Date(),
+    })
+    .execute();
+  await refused('/hocVien/doiTrangThai', stop);
+  expect(
+    (
+      await connection.query
+        .selectFrom('eduHocVien')
+        .select('trangThai')
+        .where('id', '=', id)
+        .executeTakeFirstOrThrow()
+    ).trangThai,
+  ).toBe('dang_hoc');
+  expect(
+    await connection.query
+      .selectFrom('eduHocVienTrangThai')
+      .select('id')
+      .execute(),
+  ).toHaveLength(0);
+  // A pause still goes through; with nothing left to decide, so does a stop.
+  expect(
+    (
+      await post(admin, '/hocVien/doiTrangThai', {
+        id,
+        trangThai: 'tam_nghi',
+        lyDo: 'khac',
+      })
+    ).status,
+  ).toBe(200);
+  await connection.query
+    .updateTable('eduBaoLuu')
+    .set({ trangThai: 'da_hoc_lai' })
+    .allowAllRows()
+    .execute();
+  expect((await post(admin, '/hocVien/doiTrangThai', stop)).status).toBe(200);
+});
+
 test('with no sessions left there is nothing to freeze: the only way out is to stop', async ({
   testApp,
   connection,
