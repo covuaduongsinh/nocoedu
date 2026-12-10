@@ -58,7 +58,31 @@ const COACH: readonly Row[] = [
     'Copy the link of {{name}}',
     '复制 {{name}} 的链接',
   ],
-  ['btvn.copyAll', 'Sao chép tất cả', 'Copy all', '全部复制'],
+  [
+    'btvn.sendPrivately',
+    'Gửi riêng từng link cho đúng học viên hoặc phụ huynh. Không dán danh sách link vào nhóm chat của lớp: bạn khác mở được sẽ làm thay và khoá bài của em đó.',
+    'Send each link privately to its own student or parent. Never paste the links into a class chat: another child could open one, play it and lock that student’s exercises.',
+    '请将每个链接单独发送给对应的学员或家长。不要把链接贴到班级群：其他孩子打开后可能代做并锁定该学员的练习。',
+  ],
+  ['btvn.reset', 'Làm lại', 'Reset', '重做'],
+  [
+    'btvn.resetFor',
+    'Xoá bài đã làm và tạo link mới cho {{name}}',
+    'Clear the work of {{name}} and make a new link',
+    '清除 {{name}} 的作答并生成新链接',
+  ],
+  [
+    'btvn.leftClass',
+    '{{count}} học viên đã rời lớp vẫn còn link dùng được.',
+    '{{count}} students who left the class still hold a live link.',
+    '{{count}} 名已离班学员仍持有有效链接。',
+  ],
+  [
+    'btvn.revokeLeft',
+    'Thu hồi các link đó',
+    'Revoke those links',
+    '撤销这些链接',
+  ],
   ['btvn.count', 'Số bài', 'Exercises', '练习数'],
   ['btvn.state', 'Trạng thái', 'State', '状态'],
   ['btvn.stateOpen', 'Đang mở', 'Open', '进行中'],
@@ -210,6 +234,12 @@ const STUDENT: readonly Row[] = [
     '不对，再试一次。',
   ],
   [
+    'bt.stopped',
+    'Em đã thử sai nhiều lần ở nước này nên bài dừng lại. Hãy hỏi thầy cô nhé.',
+    'Too many wrong tries at this move, so the exercise has stopped. Ask your coach about it.',
+    '这一步错误次数过多，本题已停止。请向老师请教。',
+  ],
+  [
     'bt.refreshed',
     'Bài đã được cập nhật, hãy đi lại.',
     'The exercise was updated; play your move again.',
@@ -300,6 +330,12 @@ const ERRORS: readonly Row[] = [
     'Bài về nhà không có bài này.',
     'The homework has no such exercise.',
     '作业中没有该练习。',
+  ],
+  [
+    'errors.EDU_BTVN_RESET_NEEDS_STUDENT',
+    'Hãy chọn học viên cần làm lại.',
+    'Choose the students whose work is reset.',
+    '请选择要重做的学员。',
   ],
 ];
 

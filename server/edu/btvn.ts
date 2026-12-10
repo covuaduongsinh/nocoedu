@@ -36,6 +36,11 @@ export const LINK_DAYS_DEFAULT = 14;
 export const LINK_DAYS_MAX = 60;
 /** Moves one student may try on one exercise; beyond it the exercise refuses more (a bot, not a child). */
 export const MAX_TRIES = 200;
+/**
+ * Wrong moves one student may try at one step; the last one closes the exercise as `xem_loi_giai` (not solved), so
+ * trying every legal move in turn never counts as solving it.
+ */
+export const MAX_WRONG_PER_STEP = 10;
 /** Students one request may make links for. */
 export const MAX_LINKS_PER_REQUEST = 200;
 /** How many common wrong moves the class view shows per exercise. */
@@ -210,17 +215,23 @@ export function judgeStudentMove(
     ...work.nuocThu,
     [work.buoc, input.nuoc, right ? 1 : 0],
   ];
-  if (verdict.verdict === 'wrong')
+  if (verdict.verdict === 'wrong') {
+    const wrongHere = nuocThu.filter(
+      ([step, , ok]) => step === work.buoc && ok === 0,
+    ).length;
     return {
       kind: 'judged',
       verdict,
       next: {
         ...work,
+        trangThai:
+          wrongHere >= MAX_WRONG_PER_STEP ? 'xem_loi_giai' : work.trangThai,
         soLanSai: work.soLanSai + 1,
         soLanThu: work.soLanThu + 1,
         nuocThu,
       },
     };
+  }
   return {
     kind: 'judged',
     verdict,

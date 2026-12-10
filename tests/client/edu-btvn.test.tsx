@@ -150,6 +150,26 @@ describe('the public homework page', () => {
     expect(screen.getByText(/Đã giải 1\/1 bài/u)).toBeInTheDocument();
   });
 
+  it('stops the exercise when the server closes it after too many wrong tries', async () => {
+    moveAnswer = {
+      data: {
+        ketQua: 'sai',
+        buoc: 0,
+        soLanSai: 10,
+        trangThai: 'xem_loi_giai',
+        fen: MATE,
+      },
+    };
+    const user = userEvent.setup();
+    await renderPublic();
+    await screen.findByText('BTVN tuần Mẫu');
+    await user.click(screen.getByRole('button', { name: 'a1: Xe trắng' }));
+    await user.click(screen.getByRole('button', { name: 'a2' }));
+    expect(await screen.findByText(/bài dừng lại/u)).toBeInTheDocument();
+    // The board takes no more moves.
+    expect(screen.queryByRole('button', { name: 'a1: Xe trắng' })).toBeNull();
+  });
+
   it('offers the solution only after a wrong try, when the homework allows it', async () => {
     moveAnswer = {
       data: { ketQua: 'sai', buoc: 0, soLanSai: 1, fen: MATE },
@@ -233,6 +253,7 @@ const coachApi = vi.fn(({ method, path }: ApiCall) => {
       ],
     };
   if (path === 'btvn/tao') return { data: { id: 3, soBai: 1 } };
+  if (path === 'btvn/thuHoi') return { data: { soLink: 1 } };
   if (path === 'btvn/taoLink')
     return {
       data: { link: [{ hocVienId: 21, token: TOKEN, hetHan: '2026-12-24' }] },
@@ -256,10 +277,11 @@ const coachApi = vi.fn(({ method, path }: ApiCall) => {
             link: { trangThai: 'hoat_dong', hetHan: '2026-12-24' },
             soDung: 0,
             soXemLoiGiai: 0,
-            soLanSai: 0,
-            daLam: false,
+            soLanSai: 2,
+            daLam: true,
           },
         ],
+        roiLop: [{ hocVienId: 22, hetHan: '2026-12-24' }],
         baiTap: [],
       },
     };
@@ -338,6 +360,16 @@ describe('homework by link in the library', () => {
       await within(dialog).findByText(/link chỉ hiện một lần/u),
     ).toBeInTheDocument();
     expect(within(dialog).getByText('Học viên Mẫu A')).toBeInTheDocument();
+    // One link at a time, with a warning against pasting them into a class chat; no "copy all".
+    expect(within(dialog).getByText(/nhóm chat của lớp/u)).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: /tất cả/u }),
+    ).toBeNull();
+    expect(
+      within(dialog).getByRole('button', {
+        name: 'Sao chép link của Học viên Mẫu A',
+      }),
+    ).toBeInTheDocument();
     expect(coachCalls('btvn/tao')[0]?.json).toEqual({
       ten: 'Bộ chiếu hết',
       boBaiTapId: 5,
@@ -352,6 +384,39 @@ describe('homework by link in the library', () => {
     await renderLibrary('/bai-tap-co?tab=btvn');
     expect(await screen.findByText('BTVN tuần Mẫu')).toBeInTheDocument();
     expect(screen.getByText('Lớp Mẫu A1')).toBeInTheDocument();
+  });
+
+  it('resets a student’s work with a new link, and revokes the links of students who left', async () => {
+    const user = userEvent.setup();
+    await renderLibrary('/bai-tap-co?tab=btvn');
+    await user.click(
+      await screen.findByRole('button', { name: 'Xem BTVN tuần Mẫu' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      await within(dialog).findByRole('button', {
+        name: 'Xoá bài đã làm và tạo link mới cho Học viên Mẫu A',
+      }),
+    );
+    await waitFor(() =>
+      expect(coachCalls('btvn/taoLink')[0]?.json).toEqual({
+        id: 3,
+        hocVienIds: [21],
+        datLai: true,
+      }),
+    );
+    expect(
+      within(dialog).getByText(/1 học viên đã rời lớp/u),
+    ).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Thu hồi các link đó' }),
+    );
+    await waitFor(() =>
+      expect(coachCalls('btvn/thuHoi')[0]?.json).toEqual({
+        id: 3,
+        hocVienId: 22,
+      }),
+    );
   });
 
   it('shows neither the tab nor the button while the server has the feature off', async () => {

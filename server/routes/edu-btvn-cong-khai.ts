@@ -316,6 +316,8 @@ export default [
                   ketQua: 'sai',
                   buoc: next.buoc,
                   soLanSai: next.soLanSai,
+                  // `xem_loi_giai` after too many wrong moves at one step: the exercise is closed, not solved.
+                  trangThai: next.trangThai,
                   fen: work.fen,
                 }
               : {

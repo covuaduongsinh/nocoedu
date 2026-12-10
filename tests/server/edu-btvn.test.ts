@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   MAX_TRIES,
+  MAX_WRONG_PER_STEP,
   TOKEN_PATTERN,
   commonWrongMoves,
   freezeExercise,
@@ -108,6 +109,44 @@ describe('the rules of homework by link', () => {
       soLanSai: 0,
       nuocThu: [[0, 'e6e7', 1]],
     });
+  });
+
+  it('closes an exercise as not solved after too many wrong moves at one step', () => {
+    const at = (buoc: number, wrong: number) => ({
+      trangThai: 'dang_lam' as const,
+      buoc,
+      soLanSai: wrong,
+      soLanThu: wrong,
+      fen: 'x',
+      nuocThu: Array.from({ length: wrong }, (): [number, string, 0] => [
+        0,
+        'h6h7',
+        0,
+      ]),
+    });
+    const ninth = judgeStudentMove(combo, at(0, MAX_WRONG_PER_STEP - 2), {
+      buoc: 0,
+      nuoc: 'h6h7',
+    });
+    expect(ninth.kind === 'judged' && ninth.next.trangThai).toBe('dang_lam');
+    const last = judgeStudentMove(combo, at(0, MAX_WRONG_PER_STEP - 1), {
+      buoc: 0,
+      nuoc: 'h6h7',
+    });
+    expect(last.kind === 'judged' && last.next).toMatchObject({
+      trangThai: 'xem_loi_giai',
+      buoc: 0,
+      soLanSai: MAX_WRONG_PER_STEP,
+    });
+    // Wrong moves at an earlier step do not count against the next one.
+    const nextStep = judgeStudentMove(
+      combo,
+      { ...at(0, MAX_WRONG_PER_STEP - 1), buoc: 1 },
+      { buoc: 1, nuoc: 'h6h7' },
+    );
+    expect(nextStep.kind === 'judged' && nextStep.next.trangThai).toBe(
+      'dang_lam',
+    );
   });
 
   it('counts the common wrong moves of a class by students, then by times', () => {
@@ -495,6 +534,159 @@ test('the solution is shown only when the homework allows it, and only after a w
     nuoc: 'e6e7',
   });
   expect((await errorOf(after)).reason).toBe('EDU_BTVN_EXERCISE_DONE');
+});
+
+test('trying every move does not solve an exercise: too many wrong moves at one step close it', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { hlvA, btvnId, link } = await arrange(testApp, connection);
+  const move = (nuoc: string) =>
+    publicPost(request, '/btvnCongKhai/nuoc', {
+      token: link.token,
+      bai: 0,
+      buoc: 0,
+      nuoc,
+    });
+  const answers: { ketQua: string; trangThai: string }[] = [];
+  for (let i = 0; i < MAX_WRONG_PER_STEP; i += 1)
+    answers.push(await dataOf(await move('h6h7')));
+  expect(answers.slice(0, -1).every((a) => a.trangThai === 'dang_lam')).toBe(
+    true,
+  );
+  expect(answers.at(-1)).toMatchObject({
+    ketQua: 'sai',
+    trangThai: 'xem_loi_giai',
+  });
+  // The right move now is refused: the exercise is closed, not solved.
+  const late = await move('e6e7');
+  expect((await errorOf(late)).reason).toBe('EDU_BTVN_EXERCISE_DONE');
+  const detail = await dataOf(
+    await post(hlvA.session, '/btvn/chiTiet', { id: btvnId }),
+  );
+  expect(detail.hocVien[0]).toMatchObject({ soDung: 0, soXemLoiGiai: 1 });
+});
+
+test('the coach can clear a student’s work with a new link, the old link then dead', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { hlvA, btvnId, ids, link } = await arrange(testApp, connection);
+  await publicPost(request, '/btvnCongKhai/nuoc', {
+    token: link.token,
+    bai: 0,
+    buoc: 0,
+    nuoc: 'h6h7',
+  });
+  await publicPost(request, '/btvnCongKhai/nuoc', {
+    token: link.token,
+    bai: 0,
+    buoc: 0,
+    nuoc: 'e6e7',
+  });
+  // A reset names its students.
+  const unnamed = await post(hlvA.session, '/btvn/taoLink', {
+    id: btvnId,
+    datLai: true,
+  });
+  expect(unnamed.status).toBe(400);
+  expect((await errorOf(unnamed)).reason).toBe('EDU_BTVN_RESET_NEEDS_STUDENT');
+
+  const reset = await post(hlvA.session, '/btvn/taoLink', {
+    id: btvnId,
+    hocVienIds: [ids.hocVienA],
+    datLai: true,
+  });
+  expect(reset.status).toBe(200);
+  const fresh = (await dataOf(reset)).link[0].token as string;
+  expect(
+    (await publicPost(request, '/btvnCongKhai/mo', { token: link.token }))
+      .status,
+  ).toBe(404);
+  const view = await dataOf(
+    await publicPost(request, '/btvnCongKhai/mo', { token: fresh }),
+  );
+  expect(view.baiTap[0]).toMatchObject({
+    trangThai: 'dang_lam',
+    buoc: 0,
+    soLanSai: 0,
+    nuocMoDau: 'f2g3',
+  });
+  const works = await (connection as { query: any }).query
+    .selectFrom('eduBtvnLuotLam')
+    .selectAll()
+    .where('btvnId', '=', btvnId)
+    .execute();
+  for (const work of works) {
+    expect(Number(work.soLanThu)).toBe(0);
+    expect(work.nuocThu).toBeNull();
+  }
+});
+
+test('a student who left the class loses the link: revoked one by one or all at once', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const q = (connection as { query: any }).query;
+  const leave = (hocVienId: number, lopId: number) =>
+    q
+      .updateTable('eduHocVien')
+      .set({ lopId })
+      .where('id', '=', hocVienId)
+      .execute();
+  const open = (token: string) =>
+    publicPost(request, '/btvnCongKhai/mo', { token });
+
+  // One by one.
+  const first = await arrange(testApp, connection);
+  await leave(first.ids.hocVienA, first.ids.lopB);
+  const detail = await dataOf(
+    await post(first.hlvA.session, '/btvn/chiTiet', { id: first.btvnId }),
+  );
+  // Listed without a name, so the coach can revoke it.
+  expect(detail.roiLop).toEqual([
+    expect.objectContaining({ hocVienId: first.ids.hocVienA }),
+  ]);
+  expect(JSON.stringify(detail.roiLop)).not.toContain('Học viên Mẫu A');
+  expect(
+    await dataOf(
+      await post(first.hlvA.session, '/btvn/thuHoi', {
+        id: first.btvnId,
+        hocVienId: first.ids.hocVienA,
+      }),
+    ),
+  ).toEqual({ soLink: 1 });
+  expect((await open(first.link.token)).status).toBe(404);
+  // A student who never had a link of this homework is not found; another class's coach still gets 404.
+  expect(
+    (
+      await post(first.hlvA.session, '/btvn/thuHoi', {
+        id: first.btvnId,
+        hocVienId: first.ids.hocVienB,
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await post(first.hlvB.session, '/btvn/thuHoi', {
+        id: first.btvnId,
+        hocVienId: first.ids.hocVienA,
+      })
+    ).status,
+  ).toBe(404);
+
+  // All at once.
+  const second = await arrange(testApp, connection);
+  await leave(second.ids.hocVienA, second.ids.lopB);
+  expect(
+    await dataOf(
+      await post(second.hlvA.session, '/btvn/thuHoi', { id: second.btvnId }),
+    ),
+  ).toEqual({ soLink: 1 });
+  expect((await open(second.link.token)).status).toBe(404);
 });
 
 test('the coach side follows the class scope and the permission', async ({

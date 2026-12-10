@@ -84,6 +84,8 @@ const LinkInput = z.object({
     .min(1)
     .max(LINK_DAYS_MAX)
     .default(LINK_DAYS_DEFAULT),
+  // Also clear what these students did on this homework (a link that was shared and played by someone else).
+  datLai: z.boolean().default(false),
 });
 const RevokeInput = z.object({ id: Id, hocVienId: Id.optional() });
 
@@ -441,6 +443,17 @@ export default [
                 : null,
             };
           });
+        // A student who has left or changed class but still holds a live link: no name (the caller may no longer see
+        // them), only what the coach needs to revoke it.
+        const roiLop = [...latestLink.entries()]
+          .filter(
+            ([sid, link]) =>
+              !visible.has(sid) && linkState(link, now) === 'hoat_dong',
+          )
+          .map(([sid, link]) => ({
+            hocVienId: sid,
+            hetHan: iso(link.hetHan),
+          }));
         const baiTap = exercises.map((exercise, index) => {
           const mine = works.filter((work) => num(work.baiSo) === index);
           return {
@@ -465,6 +478,7 @@ export default [
           data: {
             ...presentHomework(row, asText(lop.ten)),
             hocVien,
+            roiLop,
             baiTap,
           },
         });
@@ -488,6 +502,13 @@ export default [
             'FAILED_PRECONDITION',
             'EDU_BTVN_CLOSED',
             'The homework is closed.',
+          );
+        if (input.datLai && !input.hocVienIds)
+          throw eduError(
+            'INVALID_ARGUMENT',
+            'EDU_BTVN_RESET_NEEDS_STUDENT',
+            'Name the students whose work is reset.',
+            'hocVienIds',
           );
         const students = await studentsOf(c, num(row.lopId));
         const chosen = input.hocVienIds
@@ -538,6 +559,23 @@ export default [
                   createdAt: now,
                 })
                 .execute();
+              if (input.datLai)
+                for (const [baiSo, exercise] of exercises.entries())
+                  await q
+                    .updateTable('eduBtvnLuotLam')
+                    .set({
+                      trangThai: 'dang_lam',
+                      buoc: 0,
+                      soLanSai: 0,
+                      soLanThu: 0,
+                      fen: startFenOf(exercise),
+                      nuocThu: null,
+                      capNhatLuc: null,
+                    })
+                    .where('btvnId', '=', input.id)
+                    .where('hocVienId', '=', hocVienId)
+                    .where('baiSo', '=', baiSo)
+                    .execute();
               // The work rows exist before the first move, so a move only ever updates (guarded by `soLanThu`).
               const existing = new Set(
                 (
@@ -587,32 +625,34 @@ export default [
       apiValidator('json', RevokeInput),
       async (c) => {
         const input = c.req.valid('json');
-        const { row } = await homeworkOf(c, input.id);
-        const visible = new Set(
-          (await studentsOf(c, num(row.lopId))).map((s) => num(s.id)),
-        );
-        if (input.hocVienId !== undefined && !visible.has(input.hocVienId))
-          throw eduError(
-            'NOT_FOUND',
-            'EDU_STUDENT_NOT_FOUND',
-            'Student not found.',
-            'hocVienId',
-          );
-        const targets =
-          input.hocVienId === undefined ? [...visible] : [input.hocVienId];
-        let soLink = 0;
-        if (targets.length) {
-          const result = await database
-            .connection()
-            .query.updateTable('eduBtvnLink')
-            .set({ thuHoiLuc: new Date() })
+        // The caller's right is the homework's class (`homeworkOf`). The links to revoke are the homework's own, so a
+        // student who has since left or changed class loses theirs too.
+        await homeworkOf(c, input.id);
+        const query = database.connection().query;
+        if (input.hocVienId !== undefined) {
+          const holds = await query
+            .selectFrom('eduBtvnLink')
+            .select('id')
             .where('btvnId', '=', input.id)
-            .where('hocVienId', 'in', targets)
-            .where('thuHoiLuc', 'is', null)
-            .execute();
-          soLink = Number(result.updatedCount);
+            .where('hocVienId', '=', input.hocVienId)
+            .executeTakeFirst();
+          if (!holds)
+            throw eduError(
+              'NOT_FOUND',
+              'EDU_STUDENT_NOT_FOUND',
+              'Student not found.',
+              'hocVienId',
+            );
         }
-        return c.json({ data: { soLink } });
+        let revoke = query
+          .updateTable('eduBtvnLink')
+          .set({ thuHoiLuc: new Date() })
+          .where('btvnId', '=', input.id)
+          .where('thuHoiLuc', 'is', null);
+        if (input.hocVienId !== undefined)
+          revoke = revoke.where('hocVienId', '=', input.hocVienId);
+        const result = await revoke.execute();
+        return c.json({ data: { soLink: Number(result.updatedCount) } });
       },
     );
 

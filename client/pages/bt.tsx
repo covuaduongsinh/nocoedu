@@ -173,6 +173,7 @@ export default function HomeworkLinkPage(): ReactElement {
           buoc: number;
           soLanSai: number;
           xong?: boolean;
+          trangThai?: ExerciseState;
           traLoi?: Move | null;
           fen: string;
         };
@@ -183,11 +184,18 @@ export default function HomeworkLinkPage(): ReactElement {
       });
       const answer = body.data;
       const right = answer.ketQua === 'dung';
+      // Too many wrong moves at one step close the exercise, not solved.
+      const stopped = !right && answer.trangThai === 'xem_loi_giai';
       patch(exercise.so, {
         buoc: answer.buoc,
         soLanSai: answer.soLanSai,
         fen: answer.fen,
-        trangThai: right && answer.xong ? 'dung' : exercise.trangThai,
+        trangThai:
+          right && answer.xong
+            ? 'dung'
+            : stopped
+              ? 'xem_loi_giai'
+              : exercise.trangThai,
       });
       setLastMove(right ? (answer.traLoi ?? { from, to }) : undefined);
       setNote(
@@ -196,7 +204,10 @@ export default function HomeworkLinkPage(): ReactElement {
               tone: 'ok',
               text: answer.xong ? t('edu.bt.solved') : t('edu.bt.right'),
             }
-          : { tone: 'bad', text: t('edu.bt.wrong') },
+          : {
+              tone: 'bad',
+              text: stopped ? t('edu.bt.stopped') : t('edu.bt.wrong'),
+            },
       );
     } catch (error) {
       const { status } = failure(error);

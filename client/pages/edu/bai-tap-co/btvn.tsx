@@ -65,6 +65,8 @@ interface StudentResult {
 
 interface HomeworkDetail extends HomeworkRow {
   readonly hocVien: readonly StudentResult[];
+  /** Students who left or changed class and still hold a live link: no name, only what revoking needs. */
+  readonly roiLop: readonly { readonly hocVienId: number }[];
   readonly baiTap: readonly {
     readonly so: number;
     readonly ten: string;
@@ -100,14 +102,14 @@ function LinkList(props: {
 }): ReactElement {
   const { t } = useTranslation();
   const linkOf = useLinkOf();
-  const lines = props.links.map(
-    (link) =>
-      `${props.names.get(link.hocVienId) ?? link.hocVienId}: ${linkOf(link.token)}`,
-  );
+  // One link at a time, never all at once: a list pasted into a class chat lets one child play another's homework.
   return (
     <div className='flex flex-col gap-2'>
       <p role='status' className='text-sm text-muted-foreground'>
         {t('edu.btvn.linksOnce')}
+      </p>
+      <p role='alert' className='text-sm font-medium text-destructive'>
+        {t('edu.btvn.sendPrivately')}
       </p>
       <ul className='max-h-64 overflow-y-auto rounded-md border text-sm'>
         {props.links.map((link) => (
@@ -131,13 +133,6 @@ function LinkList(props: {
           </li>
         ))}
       </ul>
-      <Button
-        variant='outline'
-        disabled={lines.length === 0}
-        onClick={() => void copyText(lines.join('\n'))}
-      >
-        {t('edu.btvn.copyAll')}
-      </Button>
     </div>
   );
 }
@@ -411,6 +406,25 @@ function HomeworkDetailDialog(props: {
                             >
                               {t('edu.btvn.newLink')}
                             </Button>
+                            {student.daLam ? (
+                              <Button
+                                size='sm'
+                                variant='outline'
+                                disabled={busy}
+                                aria-label={t('edu.btvn.resetFor', {
+                                  name: student.hoTen,
+                                })}
+                                onClick={() =>
+                                  void act('/btvn/taoLink', {
+                                    id: props.id,
+                                    hocVienIds: [student.hocVienId],
+                                    datLai: true,
+                                  })
+                                }
+                              >
+                                {t('edu.btvn.reset')}
+                              </Button>
+                            ) : null}
                             {student.link?.trangThai === 'hoat_dong' ? (
                               <Button
                                 size='sm'
@@ -437,6 +451,31 @@ function HomeworkDetailDialog(props: {
                 </TableBody>
               </Table>
             </div>
+            {data.roiLop.length ? (
+              <div className='flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm'>
+                <span>
+                  {t('edu.btvn.leftClass', { count: data.roiLop.length })}
+                </span>
+                {props.canManage ? (
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    disabled={busy}
+                    onClick={() =>
+                      void (async () => {
+                        for (const left of data.roiLop)
+                          await act('/btvn/thuHoi', {
+                            id: props.id,
+                            hocVienId: left.hocVienId,
+                          });
+                      })()
+                    }
+                  >
+                    {t('edu.btvn.revokeLeft')}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             <h3 className='mt-2 text-sm font-semibold'>
               {t('edu.btvn.commonWrong')}
             </h3>
