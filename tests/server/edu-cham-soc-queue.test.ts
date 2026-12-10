@@ -208,6 +208,45 @@ describe('the rules of the care queue', () => {
     expect(review).toBeUndefined();
   });
 
+  it('lists an open complaint past its deadline first, and drops it once resolved or while it is not due', () => {
+    const complaint = (id: number, over: Record<string, unknown> = {}) => ({
+      id,
+      coSoId: 1,
+      trangThai: 'moi',
+      hanXuLy: new Date('2026-03-09T03:00:00Z'),
+      ...over,
+    });
+    const items = computeCareQueue(
+      empty({
+        contacts: [contact(1, { ngayTao: '2026-03-09' })],
+        complaints: [
+          complaint(7),
+          // Not due until tomorrow, resolved, closed: none of them is an item.
+          complaint(8, { hanXuLy: new Date('2026-03-11T03:00:00Z') }),
+          complaint(9, { trangThai: 'da_giai_quyet' }),
+          complaint(10, { trangThai: 'dong' }),
+        ],
+      }),
+      NOW,
+    );
+    expect(items.map((i) => `${i.tinHieu}:${i.loai}:${i.id}`)).toEqual([
+      'phan_anh_qua_han:phanAnh:7',
+      'lead_moi:lienHe:1',
+    ]);
+    expect(items[0]).toMatchObject({ quaHanGio: 24 });
+    // A call to the family does not close a complaint: only resolving it does.
+    expect(
+      computeCareQueue(
+        empty({
+          complaints: [complaint(7)],
+          talks: [talk({ phuHuynhId: 1 })],
+        }),
+        NOW,
+      ).map((i) => i.tinHieu),
+    ).toEqual(['phan_anh_qua_han']);
+    expect(countQueue(items).theoTinHieu.phan_anh_qua_han).toBe(1);
+  });
+
   it('orders by weight and then by how late, and counts what is past its deadline', () => {
     const items = computeCareQueue(
       empty({
@@ -317,6 +356,45 @@ test('a manager sees the queue of their branch only; a coach and a signed-out ca
       (m) => m.tinHieu === 'lead_moi',
     ),
   ).toHaveLength(2);
+});
+
+test('an overdue complaint is in the queue by its code only, for who may read complaints', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, managerA, ids } = await setup(testApp, connection);
+  await connection.query
+    .insertInto('eduPhanAnh')
+    .values({
+      ma: 'PA00001',
+      coSoId: ids.coSoA,
+      kenh: 'goi',
+      noiDung: 'Phụ huynh Nội Dung Riêng đã gọi vì lớp bị đổi giờ.',
+      mucDo: 'nghiem_trong',
+      trangThai: 'moi',
+      ngay: '2020-01-01',
+      hanXuLy: new Date('2020-01-04T00:00:00Z'),
+      nguoiGhiId: 'u1',
+      createdAt: new Date('2020-01-01T00:00:00Z'),
+    })
+    .execute();
+  type Answer = {
+    data: {
+      muc: { tinHieu: string; ten: string; soDienThoai: string | null }[];
+    };
+  };
+  for (const who of [admin, managerA.session]) {
+    const response = await post(who, '/chamSoc/homNay', {});
+    const text = JSON.stringify(await response.clone().json());
+    const found = ((await response.json()) as Answer).data.muc.filter(
+      (item) => item.tinHieu === 'phan_anh_qua_han',
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ ten: 'PA00001', soDienThoai: null });
+    // What the family said is never in the queue.
+    expect(text).not.toContain('Nội Dung Riêng');
+  }
+  expect((await post(hlvA.session, '/chamSoc/homNay', {})).status).toBe(403);
 });
 
 test('150 prospects due today are all counted, and a call removes one from the queue', async ({

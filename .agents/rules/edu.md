@@ -407,7 +407,14 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Routes under `/phanAnh/*`: `tao`, `capNhat`, `danhSach` (the most urgent first, `quaHan` filter and count), `chiTiet` (with the timeline), `hoiHaiLong` (1 to 5, also a `khao_sat` row in the care log), `thongKe`. Rights on `edu.phanAnh`: `view`, `record`, `downgrade` (lowering a severity needs its own action). Marking `da_giai_quyet` needs `cachGiaiQuyet` (`EDU_RESOLUTION_REQUIRED`); `dong` needs the complaint resolved first (`EDU_COMPLAINT_NOT_RESOLVED`).
 - Who sees it: the administrator and the branch manager (own branches) record and read; the accountant reads. The coach and the API-document set get nothing, because a complaint may be about the coach. Page `edu.phanAnh` and the composite grant come from one seed, `202612110009_edu_phan_anh_grant`.
 - Client: `/phan-anh` (`client/pages/edu/phan-anh.tsx`), tabs open / overdue / resolved / closed, a log dialog, an update dialog, a detail dialog with the timeline, "Hỏi hài lòng". Tests: `tests/server/edu-phan-anh.test.ts`, migration `202612110010`.
-- Not done yet: the 360° label "Có phản ánh đang mở", the `phan_anh_qua_han` signal of the care queue (D2-04b) and the reminder type (D2-08), and a client test of the page.
+- Not done yet: the 360° label "Có phản ánh đang mở", the reminder type (D2-08), and a client test of the page. The `phan_anh_qua_han` signal is in the care queue (D2-04b).
+
+## The care page (`/cham-soc`, D2-04b)
+
+- Page `edu.chamSoc` (client `cham-soc-hang-doi.tsx`, route `chamSoc` in the daily group) shows the queue of `POST /chamSoc/homNay` as cards: the signal, the reason, how late, a `tel:` link, a Zalo link, the care-log button and a link to `/phan-anh`. The home page has a count card (`cham-soc-the.tsx`, `POST /chamSoc/dem`).
+- New signal `phan_anh_qua_han` (weight 95): an open complaint past `hanXuLy` is an item of kind `phanAnh`. It is read only when the viewer holds `edu.phanAnh` `view` (`optionalPolicy`), and it is shown by its code and severity only, never the parent's words or phone.
+- Who sees the page: administrator, branch manager and accountant, from the seed `202612110011_edu_cham_soc_page_grant` (the composite `edu.chamSoc` rights already come from D2-04a). The coach does not.
+- Tests: `tests/server/edu-cham-soc-queue.test.ts`, `tests/client/edu-cham-soc-the.test.tsx`.
 
 ## Freezing the sessions (`server/routes/edu-bao-luu.ts`, `server/edu/bao-luu.ts`, L4-1)
 

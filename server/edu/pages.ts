@@ -29,6 +29,8 @@ export const PAGES = {
   bangGia: 'edu.bangGia',
   // Granted by `202612110009_edu_phan_anh_grant` (D2-07): the complaints. The coach has no access.
   phanAnh: 'edu.phanAnh',
+  // Granted by `202612110011_edu_cham_soc_page_grant` (D2-04b): the care queue `/cham-soc`. The coach has no access.
+  chamSoc: 'edu.chamSoc',
   // Granted by `202612110012_edu_luat_nhac_grant` (D2-08): the reminder rules. Administrator only.
   luatNhac: 'edu.luatNhac',
 } as const;
