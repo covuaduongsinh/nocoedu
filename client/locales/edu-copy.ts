@@ -24,6 +24,7 @@ import { EDU_DU_BAO_THU_ROWS } from './edu-copy-du-bao-thu.js';
 import { EDU_GHI_NHAN_ROWS } from './edu-copy-ghi-nhan.js';
 import { EDU_KPI_ROWS } from './edu-copy-kpi.js';
 import { EDU_KPI_CHAM_SOC_ROWS } from './edu-copy-kpi-cham-soc.js';
+import { EDU_ROI_BO_ROWS } from './edu-copy-roi-bo.js';
 
 import { EDU_DU_LIEU_THIEU_ROWS } from './edu-copy-du-lieu-thieu.js';
 import { EDU_KIEN_THUC_ROWS } from './edu-copy-kien-thuc.js';
@@ -34,6 +35,7 @@ import { EDU_BANG_GIA_ROWS } from './edu-copy-bang-gia.js';
 import { EDU_THANH_TOAN_HUY_ROWS } from './edu-copy-thanh-toan-huy.js';
 import { EDU_DIEU_CHINH_ROWS } from './edu-copy-dieu-chinh.js';
 import { EDU_CHAM_CONG_ROWS } from './edu-copy-cham-cong.js';
+import { EDU_HOM_NAY_CUA_TOI_ROWS } from './edu-copy-hom-nay-cua-toi.js';
 import { EDU_BAO_LUU_ROWS } from './edu-copy-bao-luu.js';
 import { EDU_CHO_XEP_LOP_ROWS } from './edu-copy-cho-xep-lop.js';
 import { EDU_DE_NGHI_THU_ROWS } from './edu-copy-de-nghi-thu.js';
@@ -420,6 +422,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_NHOM_ROWS,
     ...EDU_KPI_ROWS,
     ...EDU_KPI_CHAM_SOC_ROWS,
+    ...EDU_ROI_BO_ROWS,
     ...EDU_GHI_NHAN_ROWS,
     ...EDU_DU_BAO_THU_ROWS,
 
@@ -432,6 +435,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_THANH_TOAN_HUY_ROWS,
     ...EDU_DIEU_CHINH_ROWS,
     ...EDU_CHAM_CONG_ROWS,
+    ...EDU_HOM_NAY_CUA_TOI_ROWS,
     ...EDU_DE_NGHI_THU_ROWS,
     ...EDU_BAO_LUU_ROWS,
     ...EDU_CHO_XEP_LOP_ROWS,

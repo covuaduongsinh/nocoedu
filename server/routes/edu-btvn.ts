@@ -413,7 +413,13 @@ export default [
           .filter(
             (student) =>
               asText(student.trangThai) === 'dang_hoc' ||
-              latestLink.has(num(student.id)),
+              latestLink.has(num(student.id)) ||
+              // Their link may have been cleaned up while their work is still kept.
+              works.some(
+                (work) =>
+                  num(work.hocVienId) === num(student.id) &&
+                  num(work.soLanThu) > 0,
+              ),
           )
           .map((student) => {
             const sid = num(student.id);

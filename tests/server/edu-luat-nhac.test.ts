@@ -10,7 +10,9 @@ import { formatMoc, parseMoc } from '../../shared/edu-luat-nhac.js';
 import { addDays } from '../../server/edu/luat-nhac.js';
 import {
   ADMISSIONS_REMINDER_KIND,
+  COMPLAINT_REMINDER_KIND,
   dispatchAdmissionsReminders,
+  dispatchComplaintReminders,
   dispatchTuitionReminders,
 } from '../../server/edu/reminders.js';
 import { todayVn } from '../../server/edu/so-du.js';
@@ -139,6 +141,7 @@ test('with no row each kind is on, on the day itself, for the people it always t
     'tuyen_sinh',
     'hoc_phi',
     'sinh_nhat',
+    'phan_anh',
   ]);
   for (const row of list.rows) {
     expect(row.batDat).toBe(true);
@@ -390,4 +393,78 @@ test('the recipients of a rule decide who is told besides the branch managers', 
     .where('userId', '=', keToan.id)
     .execute();
   expect(keToanItems).toHaveLength(0);
+});
+
+test('an overdue complaint reminds the managers of its branch once a day, with a count only', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, managerA, ids } = await setup(testApp, connection);
+  const notifications = testApp.application.container.resolve(
+    notificationServiceToken,
+  );
+  const database = testApp.application.container.resolve(databaseManagerToken);
+  const student = await connection.query
+    .selectFrom('eduHocVien')
+    .select('id')
+    .where('coSoId', '=', ids.coSoA)
+    .executeTakeFirstOrThrow();
+  const created = await post(managerA.session, '/phanAnh/tao', {
+    coSoId: ids.coSoA,
+    hocVienId: Number(student.id),
+    kenh: 'goi',
+    noiDung: 'Nội dung phản ánh bịa để thử.',
+    mucDo: 'trung_binh',
+  });
+  expect(created.status).toBe(201);
+
+  // The list narrows to one student: this is what the label on the student file asks.
+  const totalOf = async (hocVienId: number) =>
+    (
+      await data<{ total: number }>(
+        await post(managerA.session, '/phanAnh/danhSach', {
+          trangThai: 'mo',
+          hocVienId,
+        }),
+      )
+    ).total;
+  expect(await totalOf(Number(student.id))).toBe(1);
+  expect(await totalOf(Number(student.id) + 100_000)).toBe(0);
+
+  // Still inside its deadline: nothing to say.
+  const early = await dispatchComplaintReminders(database, notifications);
+  expect(early.totalRecords).toBe(0);
+
+  const later = new Date(Date.now() + 30 * 24 * 3_600_000);
+  const preview = await post(admin, '/luatNhac/xemTruoc', { loai: 'phan_anh' });
+  expect(preview.status).toBe(200);
+
+  const first = await dispatchComplaintReminders(database, notifications, {
+    now: later,
+  });
+  expect(first.totalRecords).toBe(1);
+  const items = () =>
+    connection.query
+      .selectFrom('notificationInAppItems')
+      .select(['title', 'body'])
+      .where('userId', '=', managerA.id)
+      .where('kind', '=', COMPLAINT_REMINDER_KIND)
+      .execute();
+  await expect.poll(async () => (await items()).length).toBe(1);
+  expect(JSON.stringify(await items())).not.toContain('Nội dung phản ánh bịa');
+  // The same day again adds nothing.
+  await dispatchComplaintReminders(database, notifications, { now: later });
+  await expect.poll(async () => (await items()).length).toBe(1);
+
+  // Switched off: nothing.
+  await post(admin, '/luatNhac/luu', {
+    loai: 'phan_anh',
+    batDat: false,
+    mocNgay: [0],
+    nguoiNhan: ['edu_quan_tri'],
+  });
+  const off = await dispatchComplaintReminders(database, notifications, {
+    now: later,
+  });
+  expect(off.notificationsSent).toBe(0);
 });

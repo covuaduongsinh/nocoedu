@@ -27,6 +27,7 @@ import {
   Sprout,
   Megaphone,
   Puzzle,
+  Sun,
 } from 'lucide-react';
 import personalSettingsRoutes from './pages/me/routes.js';
 import eduSettingsRoutes from './pages/settings/edu-routes.js';
@@ -144,6 +145,19 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   // The sidebar is six sections (docs/plans/2026-11-17-tai-cau-truc-nocoedu.md, section 2): daily work, students,
   // tuition and books, the catalogue, and the reports. Page ids, paths and `authz` are unchanged by the grouping.
   eduGroup('nhomHangNgay', 10, [
+    {
+      // "Hôm nay của tôi", the phone screen of a coach (L7). It writes the same registers as the attendance page, so it
+      // opens with that page's grant and needs no grant of its own.
+      auth: 'required' as const,
+      authz: {
+        resource: { type: 'page' as const, id: 'edu.diemDanh' },
+        action: 'access',
+      },
+      componentLoader: () => import('./pages/edu/hom-nay-cua-toi/index.js'),
+      name: 'edu-homNayCuaToi',
+      navigation: { title: 'edu.nav.homNayCuaToi', icon: Sun, order: 0 },
+      path: '/hom-nay',
+    },
     ...eduPage(
       'diemDanh',
       '/diem-danh',

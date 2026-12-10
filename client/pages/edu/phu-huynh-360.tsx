@@ -14,6 +14,7 @@ import {
 } from '#components/ui/dialog';
 
 import { useRequest } from './kit.js';
+import type { FamilyRisk } from './use-family-risks.js';
 
 interface Line {
   readonly ma: string;
@@ -34,6 +35,8 @@ interface Family {
   readonly lyDo: readonly Line[];
   readonly con: readonly Child[];
   readonly ngayGoiGanNhat: string | null;
+  /** Open complaints of the family; null when the caller may not read complaints. */
+  readonly phanAnhMo: number | null;
   readonly thieu: readonly string[];
 }
 
@@ -42,6 +45,20 @@ const TONE = {
   trung_binh: 'warning',
   cao: 'warning',
 } as const;
+
+export function RiskBadge({
+  risk,
+}: {
+  readonly risk: Pick<FamilyRisk, 'diem' | 'muc'> | undefined;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!risk) return null;
+  return (
+    <StatusBadge size='sm' tone={TONE[risk.muc]}>
+      {t(`edu.giaDinh.level.${risk.muc}`)} ({risk.diem})
+    </StatusBadge>
+  );
+}
 
 function FamilyBody({
   phuHuynhId,
@@ -78,6 +95,11 @@ function FamilyBody({
         <StatusBadge size='sm' tone='info'>
           {t('edu.giaDinh.stage')}: {t(`edu.giaDinh.stages.${family.giaiDoan}`)}
         </StatusBadge>
+        {family.phanAnhMo ? (
+          <StatusBadge size='sm' tone='warning'>
+            {t('edu.phanAnh.openLabel')}
+          </StatusBadge>
+        ) : null}
       </div>
       <section aria-label={t('edu.giaDinh.reasons')}>
         <h3 className='mb-1 font-medium'>{t('edu.giaDinh.reasons')}</h3>

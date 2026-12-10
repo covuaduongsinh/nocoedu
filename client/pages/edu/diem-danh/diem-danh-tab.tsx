@@ -58,26 +58,19 @@ import {
 } from '../kit.js';
 import { saveCsvStream } from '../download.js';
 import { addDays, daysIn, periodOf } from './periods.js';
+import {
+  QUICK_TAGS,
+  STATUSES,
+  TRIAL_STATUSES,
+  useRoster,
+  useTrialStudents,
+  type Loading,
+  type Status,
+} from './roster.js';
+import { SessionAssistantsDialog } from './session-assistants.js';
 import { sessionLock, useHolidays } from './session-lock.js';
 import { CallOffDialog } from './session-off.js';
 import { ChangeTeacherDialog } from './session-teacher.js';
-
-const STATUSES = [
-  'co_mat',
-  'vang_co_phep',
-  'vang_khong_phep',
-  'hoc_bu',
-  // Present, nothing deducted (`server/edu/so-du.ts`).
-  'hoc_thu',
-  'tang',
-] as const;
-type Status = (typeof STATUSES)[number];
-/** A child who only comes to try: marked "trial" or absent, never anything that takes a lesson off him (D2-02a). */
-const TRIAL_STATUSES = [
-  'hoc_thu',
-  'vang_co_phep',
-  'vang_khong_phep',
-] as const satisfies readonly Status[];
 
 interface Mark {
   trangThai: Status;
@@ -105,15 +98,8 @@ const EMPTY_CONTENT: Content = {
   keHoachBuoiSau: '',
 };
 
-const QUICK_TAGS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
-
 type TimeFilter = 'today' | 'yesterday' | 'this_week' | 'all';
 type StatusFilter = 'all' | 'chua_diem_danh' | 'da_diem_danh' | 'hoan' | 'huy';
-
-type Loading<T> =
-  | { readonly state: 'loading' }
-  | { readonly state: 'error' }
-  | { readonly state: 'ready'; readonly value: T };
 
 /** The session with this id, read on its own (the page no longer loads every session to find one). */
 function useSession(
@@ -154,69 +140,6 @@ function useSession(
   };
 }
 
-/** The students of one class who are still studying: one request for the class, not for every student of the club. */
-function useRoster(lopId: number): Loading<Row[]> {
-  const api = useApiClient();
-  const [result, setResult] = useState<{
-    lopId: number;
-    value: Loading<Row[]>;
-  }>();
-  useEffect(() => {
-    if (!lopId) return;
-    let live = true;
-    api
-      .request<{ data: Row[] }>({
-        path: 'hocVien/findMany',
-        method: 'POST',
-        json: { filter: { lopId, trangThai: 'dang_hoc' }, limit: 100 },
-      })
-      .then((response) => {
-        if (live)
-          setResult({
-            lopId,
-            value: { state: 'ready', value: response.data },
-          });
-      })
-      .catch(() => {
-        if (live) setResult({ lopId, value: { state: 'error' } });
-      });
-    return () => {
-      live = false;
-    };
-  }, [api, lopId]);
-  return lopId && result?.lopId === lopId ? result.value : { state: 'loading' };
-}
-
-/**
- * The children who booked a trial lesson on the day of this session. They are in no class, so the class list does not
- * hold them. `undefined` while loading; an account that may not read them keeps the plain class list.
- */
-function useTrialStudents(buoiHocId: number): Row[] | undefined {
-  const api = useApiClient();
-  const [result, setResult] = useState<{ id: number; rows: Row[] }>();
-  useEffect(() => {
-    if (!buoiHocId) return;
-    let live = true;
-    api
-      .request<{ data?: { hocVien?: Row[] } }>({
-        path: '/hocThu/theoBuoi',
-        method: 'POST',
-        json: { buoiHocId },
-      })
-      .then((response) => {
-        if (live)
-          setResult({ id: buoiHocId, rows: response.data?.hocVien ?? [] });
-      })
-      .catch(() => {
-        if (live) setResult({ id: buoiHocId, rows: [] });
-      });
-    return () => {
-      live = false;
-    };
-  }, [api, buoiHocId]);
-  return result?.id === buoiHocId ? result.rows : undefined;
-}
-
 /** The "Điểm danh" tab: today's sessions, a session picker and the register of the chosen session. */
 export function DiemDanhTab({
   tabs,
@@ -249,6 +172,7 @@ export function DiemDanhTab({
   });
   const [callingOff, setCallingOff] = useState(false);
   const [changingTeacher, setChangingTeacher] = useState(false);
+  const [assisting, setAssisting] = useState(false);
   const { can: canGenerate } = useCan({
     resource: { type: 'composite', id: 'edu.buoiHoc' },
     action: 'manage',
@@ -769,6 +693,18 @@ export function DiemDanhTab({
                   {t('edu.diemDanh.teacher.button')}
                 </Button>
               ) : null}
+              {session &&
+              canAssign &&
+              (session.trangThai !== 'da_diem_danh' || canAssignMarked) ? (
+                <Button
+                  variant='outline'
+                  size='sm'
+                  className='text-xs'
+                  onClick={() => setAssisting(true)}
+                >
+                  {t('edu.diemDanh.assistants.button')}
+                </Button>
+              ) : null}
               <Button
                 variant='outline'
                 size='sm'
@@ -976,6 +912,19 @@ export function DiemDanhTab({
                     reason: lock.reason,
                   })}
             </p>
+          ) : null}
+
+          {assisting && session ? (
+            <SessionAssistantsDialog
+              sessionId={session.id}
+              title={t('edu.diemDanh.assistants.title', {
+                name: className(session.lopId),
+                time: timeOf(session),
+                date: text(session.ngay),
+              })}
+              marked={session.trangThai === 'da_diem_danh'}
+              onClose={() => setAssisting(false)}
+            />
           ) : null}
 
           {changingTeacher && session ? (
