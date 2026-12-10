@@ -16,7 +16,11 @@ import { z } from 'zod';
 import { anyOf } from '../edu/filters.js';
 import { asText, shortName } from '../edu/names.js';
 import { chunksOf, PAGE, readAllRows, type Row } from '../edu/read-all.js';
-import { eduMessage, PERIOD_PATTERN } from '../edu/nhan-xet.js';
+import {
+  eduMessage,
+  PERIOD_PATTERN,
+  sessionsOfPeriod,
+} from '../edu/nhan-xet.js';
 import { ABSENT_STATUSES, asBoolean, isPresentStatus } from '../edu/so-du.js';
 import {
   currentUserId,
@@ -81,10 +85,6 @@ interface HistoryRow {
   lopTen: string;
 }
 
-/** The sessions of a month can be told apart from the rest by the start of their date. */
-const monthOf = (value: string | undefined): string | undefined =>
-  value && /^\d{4}-\d{2}$/u.test(value) ? value : undefined;
-
 export default [
   defineApiRoutes<AppPluginApplication>((app) => {
     const auth = app.container.resolve(authenticationToken);
@@ -96,13 +96,14 @@ export default [
      * The student, only when the caller's `edu.hocVien` scope covers them (anything else is "not found"), and the
      * attendance of that student the caller may see, newest first, with the session behind each row. Attendance and
      * sessions are read through the policies of `edu.diemDanh` and `edu.buoiHoc`; the awareness score is not a
-     * permission field, so it is read directly for the rows the policy already returned.
+     * permission field, so it is read directly for the rows the policy already returned. A period key (month, `Kn`
+     * or `CN`) keeps the sessions of that period only; without one, every session, or the newest `fallbackLimit`.
      */
     async function studentHistory(
       c: Parameters<typeof policiesOf>[0],
       hocVienId: number,
       thang: string | undefined,
-      limit?: number,
+      fallbackLimit?: number,
     ): Promise<{ student: Row; rows: HistoryRow[] }> {
       const studentPolicy = (await policiesOf(c, 'edu.hocVien', 'view'))
         .eduHocVien;
@@ -154,13 +155,20 @@ export default [
       }
       let joined = marks.flatMap((mark) => {
         const session = sessions.get(Number(mark.buoiHocId));
-        return session ? [{ mark, session }] : [];
+        return session
+          ? [
+              {
+                mark,
+                session,
+                ngay: asText(session.ngay),
+                gioBatDau: asText(session.gioBatDau),
+                trangThai: asText(mark.trangThai),
+              },
+            ]
+          : [];
       });
-      if (thang) {
-        joined = joined.filter(({ session }) =>
-          asText(session.ngay).startsWith(thang),
-        );
-      }
+      const period = thang && PERIOD_PATTERN.test(thang) ? thang : undefined;
+      if (period) joined = sessionsOfPeriod(joined, period);
       joined.sort(
         (a, b) =>
           asText(b.session.ngay).localeCompare(asText(a.session.ngay)) ||
@@ -168,7 +176,7 @@ export default [
             asText(a.session.gioBatDau),
           ),
       );
-      if (limit) joined = joined.slice(0, limit);
+      if (!period && fallbackLimit) joined = joined.slice(0, fallbackLimit);
 
       const classPolicy = await (async () => {
         try {
@@ -383,11 +391,7 @@ export default [
       apiValidator('json', HistoryInput),
       async (c) => {
         const input = c.req.valid('json');
-        const { rows } = await studentHistory(
-          c,
-          input.hocVienId,
-          monthOf(input.thang),
-        );
+        const { rows } = await studentHistory(c, input.hocVienId, input.thang);
         const tongBuoi = rows.length;
         const soBuoiCoMat = rows.filter((r) =>
           isPresentStatus(String(r.trangThai)),
@@ -437,11 +441,11 @@ export default [
       apiValidator('json', AiPromptInput),
       async (c) => {
         const input = c.req.valid('json');
-        // The student must be one the caller sees; the last 20 sessions of the month, through the same policies.
+        // The student must be one the caller sees; the sessions of the period, through the same policies.
         const { student, rows } = await studentHistory(
           c,
           input.hocVienId,
-          monthOf(input.thang),
+          input.thang,
           20,
         );
         const name = shortName(asText(student.hoTen));
