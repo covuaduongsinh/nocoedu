@@ -1,10 +1,15 @@
-import { ApiClientError, useApiClient } from '@nocobase/app-client';
+import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement } from 'react';
-import { Navigate, useLocation } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 
 import { Button } from '#components/ui/button';
 
+import {
+  PORTAL_MESSAGE_KEYS,
+  portalRefusal,
+  type PortalRefusal,
+} from './edu/cong-phu-huynh/portal-refusal.js';
 import { formatDayVn } from './edu/format.js';
 
 interface Overview {
@@ -18,34 +23,8 @@ interface Overview {
 
 type Loaded =
   | { readonly state: 'loading' }
-  | { readonly state: 'off' }
-  | { readonly state: 'unavailable' }
-  | { readonly state: 'signedOut' }
-  | { readonly state: 'limited' }
-  | { readonly state: 'failed' }
+  | { readonly state: PortalRefusal }
   | { readonly state: 'ready'; readonly data: Overview };
-
-/** What a refusal means: a dead link, no session, too many tries, or no such paths at all (the portal is off). */
-function stateOf(error: unknown): Loaded {
-  const { status, reason } = (error instanceof ApiClientError ? error : {}) as {
-    status?: number;
-    reason?: string;
-  };
-  // A token mangled so badly that the request itself is refused is a dead link too.
-  if (reason === 'EDU_PORTAL_LINK_UNAVAILABLE' || status === 400)
-    return { state: 'unavailable' };
-  if (status === 401) return { state: 'signedOut' };
-  if (status === 429) return { state: 'limited' };
-  if (status === 404) return { state: 'off' };
-  return { state: 'failed' };
-}
-
-const MESSAGE_KEYS = {
-  unavailable: 'edu.errors.EDU_PORTAL_LINK_UNAVAILABLE',
-  signedOut: 'edu.ph.signedOut',
-  limited: 'edu.errors.EDU_PORTAL_RATE_LIMITED',
-  failed: 'edu.ph.failed',
-} as const;
 
 /**
  * `/ph#<token>`: the parent portal (D4-01b). No account: the private link is the key. The token is read from the address
@@ -95,7 +74,7 @@ export default function ParentPortalPage(): ReactElement {
       return { state: 'ready', data: body.data };
     };
     void open()
-      .catch(stateOf)
+      .catch((error: unknown): Loaded => ({ state: portalRefusal(error) }))
       .then((next) => {
         if (live) setLoaded(next);
       });
@@ -116,7 +95,7 @@ export default function ParentPortalPage(): ReactElement {
       });
       setLoaded({ state: 'signedOut' });
     } catch (error) {
-      setLoaded(stateOf(error));
+      setLoaded({ state: portalRefusal(error) });
     } finally {
       setLeaving(false);
     }
@@ -140,18 +119,23 @@ export default function ParentPortalPage(): ReactElement {
                 </h2>
                 <ul className='flex flex-col gap-2'>
                   {loaded.data.con.map((child) => (
-                    <li
-                      key={child.id}
-                      className='flex flex-col gap-1 rounded-lg border bg-card p-4 text-card-foreground'
-                    >
-                      <span className='text-base font-medium break-words'>
-                        {child.ten}
-                      </span>
-                      <span className='text-sm text-muted-foreground'>
-                        {child.lop
-                          ? t('edu.ph.class', { name: child.lop })
-                          : t('edu.ph.noClass')}
-                      </span>
+                    <li key={child.id}>
+                      <Link
+                        to={`/ph/hoc-vien/${child.id}`}
+                        className='flex flex-col gap-1 rounded-lg border bg-card p-4 text-card-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring'
+                      >
+                        <span className='text-base font-medium break-words'>
+                          {child.ten}
+                        </span>
+                        <span className='text-sm text-muted-foreground'>
+                          {child.lop
+                            ? t('edu.ph.class', { name: child.lop })
+                            : t('edu.ph.noClass')}
+                        </span>
+                        <span className='text-sm font-medium underline'>
+                          {t('edu.ph.open')}
+                        </span>
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -178,7 +162,7 @@ export default function ParentPortalPage(): ReactElement {
           </>
         ) : (
           <>
-            <p role='alert'>{t(MESSAGE_KEYS[loaded.state])}</p>
+            <p role='alert'>{t(PORTAL_MESSAGE_KEYS[loaded.state])}</p>
             {loaded.state === 'failed' || loaded.state === 'limited' ? (
               <Button
                 variant='outline'

@@ -491,6 +491,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     name: 'ph',
     path: '/ph',
   },
+  {
+    // One child in the parent portal (D4-03b): the same rules as `/ph`; the session cookie is the key.
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/ph-hoc-vien.js'),
+    name: 'ph-hoc-vien',
+    path: '/ph/hoc-vien/:id',
+  },
 ]);
 
 // The System settings shell shows only the modules a viewer may open. The Users and Authorization plugins contribute

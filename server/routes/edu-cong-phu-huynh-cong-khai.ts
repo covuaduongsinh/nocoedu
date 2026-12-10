@@ -25,7 +25,14 @@ import {
   portalLacksTrustedProxies,
   portalOn,
 } from '../edu/cong-phu-huynh.js';
-import { activeParents, childrenOf, readSession } from '../edu/gia-dinh.js';
+import { readParentChildPage } from '../edu/cong-phu-huynh-hoc-vien.js';
+import {
+  activeParents,
+  childNotFound,
+  childrenOf,
+  readSession,
+  requireChild,
+} from '../edu/gia-dinh.js';
 import { createRateLimiter, envInt } from '../edu/gioi-han.js';
 import { UNKNOWN_CLIENT } from '../edu/tiep-nhan.js';
 import { closedWhenPortalOff } from './edu-cong-phu-huynh.js';
@@ -39,7 +46,8 @@ import { closedWhenPortalOff } from './edu-cong-phu-huynh.js';
  *   answers the router's own 404, the same as a path that does not exist.
  * - A wrong, expired or revoked link, and the link of a parent that was merged or deleted, answer the same 404
  *   `EDU_PORTAL_LINK_UNAVAILABLE`. No session, an ended one or a made-up cookie answer the same 401.
- * - What a session sees comes from `server/edu/gia-dinh.ts` and nowhere else.
+ * - What a session sees comes from `server/edu/gia-dinh.ts` and nowhere else; what it sees of one child is
+ *   `shared/edu-cong-phu-huynh.ts` (D4-03b).
  * - Limits per client address, per link, per session and for wrong links; the address is only counted in memory, never
  *   stored. These requests are left out of the audit log, and nothing logs a token, a name or a phone number.
  */
@@ -63,11 +71,13 @@ export function resetPortalLimits(): void {
 // Any short text: a malformed token must answer the same 404 as a wrong one.
 const OpenInput = z.strictObject({ token: z.string().max(200) });
 const NoInput = z.strictObject({});
+const ChildInput = z.strictObject({ hocVienId: z.number().int().positive() });
 
 const PATHS = [
   '/congPhuHuynh/moLink',
   '/congPhuHuynh/dangXuat',
   '/congPhuHuynh/tongQuan',
+  '/congPhuHuynh/hocVien',
 ];
 
 const unavailable = () =>
@@ -128,6 +138,19 @@ export default [
     const query = () => database.connection().query;
     const callerAddress = (c: Context): string =>
       auth.clientAddress(c.req.raw, getClientAddress(c)) ?? UNKNOWN_CLIENT;
+    /** The session of the cookie, counted against the limits; 401 without one. */
+    const signedIn = async (c: Context) => {
+      const address = callerAddress(c);
+      if (!perClient.hit(address)) throw tooMany();
+      const value = getCookie(c, cookie.name);
+      const session = await readSession(query(), value);
+      if (!session) {
+        if (value && !misses.hit(address)) throw tooMany();
+        throw signedOut();
+      }
+      if (!perSession.hit(String(session.id))) throw tooMany();
+      return session;
+    };
 
     for (const path of PATHS) {
       router.use(
@@ -225,21 +248,35 @@ export default [
       describeAudit(false),
       apiValidator('json', NoInput),
       async (c) => {
-        const address = callerAddress(c);
-        if (!perClient.hit(address)) throw tooMany();
-        const value = getCookie(c, cookie.name);
-        const session = await readSession(query(), value);
-        if (!session) {
-          if (value && !misses.hit(address)) throw tooMany();
-          throw signedOut();
-        }
-        if (!perSession.hit(String(session.id))) throw tooMany();
+        const session = await signedIn(c);
         return c.json({
           data: {
             con: await childrenOf(query(), session),
             hetHan: session.hetHan.toISOString(),
           },
         });
+      },
+    );
+
+    router.post(
+      '/congPhuHuynh/hocVien',
+      declare(
+        'One child of the signed-in parent: sessions, timetable and published comments',
+        'getParentChild',
+      ),
+      describeAudit(false),
+      apiValidator('json', ChildInput),
+      async (c) => {
+        const session = await signedIn(c);
+        // The only way in: another family's child answers exactly what a student that does not exist answers.
+        const child = await requireChild(
+          query(),
+          session,
+          c.req.valid('json').hocVienId,
+        );
+        const page = await readParentChildPage(database, child);
+        if (!page) throw childNotFound();
+        return c.json({ data: page });
       },
     );
 

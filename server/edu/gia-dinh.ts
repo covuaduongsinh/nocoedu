@@ -143,6 +143,14 @@ export async function childrenOf(
   }));
 }
 
+export const childNotFound = (): ApiError =>
+  new ApiError({
+    status: 'NOT_FOUND',
+    reason: 'EDU_PORTAL_CHILD_NOT_FOUND',
+    domain: 'edu',
+    message: 'Student not found.',
+  });
+
 /**
  * One child of the session. A child of another family answers exactly what a student that does not exist answers, so an
  * id tells nothing.
@@ -155,12 +163,6 @@ export async function requireChild(
   const child = (await childrenOf(query, session)).find(
     (item) => item.id === hocVienId,
   );
-  if (!child)
-    throw new ApiError({
-      status: 'NOT_FOUND',
-      reason: 'EDU_PORTAL_CHILD_NOT_FOUND',
-      domain: 'edu',
-      message: 'Student not found.',
-    });
+  if (!child) throw childNotFound();
   return child;
 }
