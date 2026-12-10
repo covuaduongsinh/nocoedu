@@ -21,6 +21,8 @@ import {
   TRANG_THAI_GHI_CHU_MAX,
   type TrangThaiNguon,
 } from '../../shared/edu-ly-do-nghi.js';
+import { lockBalance } from '../edu/balance.js';
+import { FREEZE_ACTIVE } from '../edu/bao-luu.js';
 import { asText } from '../edu/names.js';
 import {
   recordStatusChange,
@@ -116,6 +118,26 @@ export async function changeStudentStatus(
       );
     }
     if (request.to === from) return false;
+    // While a freeze runs nothing is deducted and its deadline still counts: coming back goes through "Cho học lại",
+    // which closes the freeze. A stop has its own flow.
+    if (from === 'tam_nghi' && request.to !== 'da_nghi') {
+      // Locked first, so a freeze being made at the same moment is seen.
+      await lockBalance(connection, request.id);
+      const running = await connection.query
+        .selectFrom('eduBaoLuu')
+        .select('id')
+        .where('hocVienId', '=', request.id)
+        .where('trangThai', '=', FREEZE_ACTIVE)
+        .executeTakeFirst();
+      if (running) {
+        throw eduError(
+          'FAILED_PRECONDITION',
+          'EDU_USE_RESUME_FLOW',
+          'This student has a freeze running: bring him back from the freeze list.',
+          'trangThai',
+        );
+      }
+    }
     // The previous status is part of the predicate, so two writers cannot both succeed.
     const updated = await repository.updateMany({
       filter: (f) =>

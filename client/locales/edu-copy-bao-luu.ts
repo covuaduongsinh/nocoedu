@@ -105,6 +105,18 @@ export const EDU_BAO_LUU_ROWS: readonly Row[] = [
     '逾期仍未复课的保留将失去课时，仅一次，不退款。系统每晚自动处理；此按钮立即处理。',
   ],
   [
+    'baoLuu.skipped',
+    'Bỏ qua {{count}} bảo lưu vì học viên không còn ở trạng thái tạm nghỉ; cần kiểm tra lại.',
+    'Skipped {{count}} freezes because the student is no longer paused; please check them.',
+    '已跳过 {{count}} 条休学记录（学员已不是暂停状态），请核对。',
+  ],
+  [
+    'errors.EDU_USE_RESUME_FLOW',
+    'Học viên đang bảo lưu. Hãy dùng nút "Cho học lại" ở tab Bảo lưu trong Học phí.',
+    'This student has a freeze running. Use "Bring back" on the freeze tab of Tuition.',
+    '该学员正在休学保课。请在学费页的休学标签中点击“复课”。',
+  ],
+  [
     'baoLuu.expired',
     'Đã xử lý {{count}} bảo lưu, mất {{sessions}} buổi.',
     'Processed {{count}} freezes, {{sessions}} sessions lost.',

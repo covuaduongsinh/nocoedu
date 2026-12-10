@@ -283,18 +283,53 @@ export async function expireFreeze(
   return { soBuoiMat };
 }
 
+/**
+ * `expireFreeze` for a freeze whose deadline passed, as the nightly job and the button run it. The student is locked
+ * first, then his status is read: only a student who is still paused (`tam_nghi`) loses anything. One whose status was
+ * changed some other way has come back (or left), so the freeze is left as it is for a person to look at.
+ */
+export async function expireOverdueFreeze(
+  connection: Queryable,
+  freeze: { id: number; hocVienId: number },
+  userId: string,
+): Promise<{ soBuoiMat: number } | 'not_paused' | null> {
+  await lockBalance(connection, freeze.hocVienId);
+  const student = await connection.query
+    .selectFrom('eduHocVien')
+    .select('trangThai')
+    .where('id', '=', freeze.hocVienId)
+    .executeTakeFirst();
+  if (asText(student?.trangThai) !== 'tam_nghi') return 'not_paused';
+  return expireFreeze(connection, freeze, userId);
+}
+
+/** A short code of an error, safe for a log: never the message, which can quote the values of a row. */
+function errorCode(error: unknown): string {
+  const { reason, code, name } = (error ?? {}) as Record<string, unknown>;
+  for (const value of [reason, code, name])
+    if (typeof value === 'string' && /^[\w.-]{1,64}$/u.test(value))
+      return value;
+  return 'unknown';
+}
+
 /** Who the ledger names when the nightly job, not a person, processes a freeze. */
 export const FREEZE_JOB_USER = 'system:bao-luu';
 
 /**
  * The nightly job: processes every freeze whose deadline has passed, the same way the button "Xử lý hết hạn" does. Each
  * freeze has a transaction of its own (the student is locked first), so one that fails does not hold the others back
- * and is picked up again the next night. Running it twice loses nothing twice.
+ * and is picked up again the next night. Running it twice loses nothing twice. `boQua` are the freezes of students who
+ * are no longer paused: nothing is taken from them.
  */
 export async function expireOverdueFreezes(
   database: DatabaseManager,
   today: string,
-): Promise<{ soBaoLuu: number; soBuoiMat: number; loi: number[] }> {
+): Promise<{
+  soBaoLuu: number;
+  soBuoiMat: number;
+  boQua: number[];
+  loi: { id: number; ma: string }[];
+}> {
   const rows = await database
     .connection()
     .query.selectFrom('eduBaoLuu')
@@ -305,22 +340,26 @@ export async function expireOverdueFreezes(
     .execute();
   let soBaoLuu = 0;
   let soBuoiMat = 0;
-  const loi: number[] = [];
+  const boQua: number[] = [];
+  const loi: { id: number; ma: string }[] = [];
   for (const row of rows) {
     const freeze = { id: Number(row.id), hocVienId: Number(row.hocVienId) };
     try {
-      const done = await database.transaction(async (connection) => {
-        await lockBalance(connection, freeze.hocVienId);
-        return expireFreeze(connection, freeze, FREEZE_JOB_USER);
-      });
+      const done = await database.transaction((connection) =>
+        expireOverdueFreeze(connection, freeze, FREEZE_JOB_USER),
+      );
+      if (done === 'not_paused') {
+        boQua.push(freeze.id);
+        continue;
+      }
       if (!done) continue;
       soBaoLuu += 1;
       soBuoiMat += done.soBuoiMat;
-    } catch {
-      loi.push(freeze.id);
+    } catch (error) {
+      loi.push({ id: freeze.id, ma: errorCode(error) });
     }
   }
-  return { soBaoLuu, soBuoiMat, loi };
+  return { soBaoLuu, soBuoiMat, boQua, loi };
 }
 
 /** The count of the freezes on the dashboard: running, ending within the warning days, and past their deadline. */

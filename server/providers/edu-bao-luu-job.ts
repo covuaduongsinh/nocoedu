@@ -26,13 +26,20 @@ export default class EduBaoLuuJobProvider extends ServiceProvider<AppPluginAppli
       validate: () => ({ valid: true }),
       async start() {
         const done = await expireOverdueFreezes(database, todayVn());
-        // Ids only: the ones that failed are tried again the next night.
+        // Ids and error codes only: the ones that failed are tried again the next night.
         if (done.loi.length > 0)
-          throw new Error(`Freezes not processed: ${done.loi.join(', ')}`);
+          throw new Error(
+            `Freezes not processed: ${done.loi.map((f) => `${f.id} (${f.ma})`).join(', ')}`,
+          );
         return {
           state: 'completed',
           outcome: 'succeeded',
-          result: { soBaoLuu: done.soBaoLuu, soBuoiMat: done.soBuoiMat },
+          result: {
+            soBaoLuu: done.soBaoLuu,
+            soBuoiMat: done.soBuoiMat,
+            // Past their deadline but the student is no longer paused: somebody has to look at them.
+            boQua: done.boQua,
+          },
         };
       },
     });

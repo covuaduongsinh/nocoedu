@@ -94,14 +94,26 @@ export function FreezeSection(props: {
                 void post(api, '/baoLuu/xuLyHetHan', {}).then((response) => {
                   const done = (
                     response as {
-                      data?: { soBaoLuu: number; soBuoiMat: number };
+                      data?: {
+                        soBaoLuu: number;
+                        soBuoiMat: number;
+                        boQua?: number[];
+                      };
                     }
                   ).data;
+                  const skipped = done?.boQua?.length ?? 0;
                   setNote(
-                    t('edu.baoLuu.expired', {
-                      count: done?.soBaoLuu ?? 0,
-                      sessions: done?.soBuoiMat ?? 0,
-                    }),
+                    [
+                      t('edu.baoLuu.expired', {
+                        count: done?.soBaoLuu ?? 0,
+                        sessions: done?.soBuoiMat ?? 0,
+                      }),
+                      skipped > 0
+                        ? t('edu.baoLuu.skipped', { count: skipped })
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' '),
                   );
                   changed();
                 });

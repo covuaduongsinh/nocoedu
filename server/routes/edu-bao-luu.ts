@@ -21,7 +21,7 @@ import {
   FREEZE_ACTIVE,
   FREEZE_RETURNED,
   FREEZE_STATUSES,
-  expireFreeze,
+  expireOverdueFreeze,
   previewFreeze,
   startFreeze,
 } from '../edu/bao-luu.js';
@@ -427,6 +427,7 @@ export default [
         const result = await executeIdempotentMutation<{
           soBaoLuu: number;
           soBuoiMat: number;
+          boQua: number[];
         }>({
           connection: database.connection(),
           key,
@@ -448,9 +449,10 @@ export default [
               } as never)) as Record<string, unknown>[];
             let soBaoLuu = 0;
             let soBuoiMat = 0;
+            const boQua: number[] = [];
             for (const freeze of list) {
               if (asText(freeze.hanCuoi) >= today) continue;
-              const done = await expireFreeze(
+              const done = await expireOverdueFreeze(
                 transaction,
                 {
                   id: Number(freeze.id),
@@ -458,12 +460,16 @@ export default [
                 },
                 userId,
               );
+              if (done === 'not_paused') {
+                boQua.push(Number(freeze.id));
+                continue;
+              }
               if (!done) continue;
               soBaoLuu += 1;
               soBuoiMat += done.soBuoiMat;
               noteAudit(c, 'eduBaoLuu', Number(freeze.id));
             }
-            return { soBaoLuu, soBuoiMat };
+            return { soBaoLuu, soBuoiMat, boQua };
           },
         });
         c.header('Idempotency-Replayed', String(result.replayed));
