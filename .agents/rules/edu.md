@@ -296,7 +296,7 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Right: composite `edu.soDuDieuChinh` action `adjust` (slots `data` = the ledger, `students`), held over all records by the administrator and the accountant only (seed `202612110001_edu_so_du_dieu_chinh_grant`); never a branch manager or a coach (decision 12). It is a separate composite, like `edu.thanhToanHuy` and `edu.goiHocChuyen`, so no existing grant changes.
 - The reason lives in `eduSoDuNhatKy.lyDoDieuChinh`, which is NOT in `FIELDS.soDuNhatKy.read`: a coach reads the ledger of the class through `edu.soDu`. `FIELDS` gained only `loaiDieuChinh` and `daoNguocId`. `POST /soDu/nhatKy {hocVienId}` is the ledger for people (kind, who, when, `coTheDao`, `daDao`); the reason is returned only to a person who holds `adjust`.
 - `fromLedger` (`phan-bo-goi.ts`) is still the only place that holds the rule: an adjustment and the row that reverses it cancel each other and take no part in the allocation, so after the pair every package, notice and `/goiHoc/chiTiet` is what it was. The ledger loader of `phan-bo-doc.ts` reads `daoNguocId`. An adjustment only moves the balance in use; the waiting instalments of L3 (`cho_cong`) are untouched.
-- Client: "Điều chỉnh số buổi" and "Đảo" on the ledger of the student file (`hoc-vien-chi-tiet/dieu-chinh.tsx`, copy in `edu-copy-dieu-chinh.ts`), shown through `useCan` on `edu.soDuDieuChinh`. Not done here: the link "Mở hồ sơ để điều chỉnh" in the `soDuAm` report.
+- Client: "Điều chỉnh số buổi" and "Đảo" on the ledger of the student file (`hoc-vien-chi-tiet/dieu-chinh.tsx`, copy in `edu-copy-dieu-chinh.ts`), shown through `useCan` on `edu.soDuDieuChinh`. The `soDuAm` report has "Mở hồ sơ để điều chỉnh" on each row for who holds `adjust`.
 - Tests: `tests/server/edu-dieu-chinh.test.ts` (SQLite and Postgres), `tests/server/edu-phan-bo-goi.test.ts` (pair cancels), `tests/client/edu-dieu-chinh.test.tsx`, migration `202612110002`.
 
 ## Assistants and co-teachers (`server/routes/edu-giang-day.ts`, D3-01b)
@@ -306,7 +306,8 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - The assistant opens the session through `edu.mySessions` (`record-access.ts` reads `eduBuoiHocGiaoVien` in the same yesterday-to-tomorrow window) and nothing else of the class.
 - `/diemDanh/traCuu` mode `giaoVien` adds `soCaChinh` and `soCaTroGiang` per teacher; marks stay with the main teacher; a `hlvId` filter also matches the sessions that teacher assisted.
 - `eduHoSoGv.thuLaoTroGiang` (pay of one session of an assistant, dong, null = not set) is NOT in `FIELDS.hoSoGv`, so the record API and MCP never carry it. `POST /hoSoGv/thuLaoTroGiang {userId, thuLaoTroGiang}` sets it (`edu.hoSoGv` `manage`: the administrator only today; give the accountant a grant on `edu.hoSoGv` when the club wants that). `/hoSoGv/thuLao` returns `soBuoiTroGiang`, `thuLaoTroGiang`, `tongTroGiang` beside the main figures and `thamKhao: true`: the pay of the coaches is made by the pay periods of L5, these month views are for reference. L5-1 reads the roles from this table.
-- Tests: `tests/server/edu-giang-day.test.ts` (SQLite and Postgres).
+- Client: "Trợ giảng" on the session of the attendance page (`diem-danh/session-assistants.tsx`, shown like "Đổi giáo viên"); on `/ho-so-gv` the month pay table shows the assisted sessions and their pay, and `edu.hoSoGv` `manage` sets the rate there.
+- Tests: `tests/server/edu-giang-day.test.ts` (SQLite and Postgres), `tests/client/edu-tro-giang.test.tsx`.
 
 ## Admissions states and the board (D2-00)
 

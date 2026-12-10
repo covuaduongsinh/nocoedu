@@ -58,6 +58,7 @@ import {
 } from '../kit.js';
 import { saveCsvStream } from '../download.js';
 import { addDays, daysIn, periodOf } from './periods.js';
+import { SessionAssistantsDialog } from './session-assistants.js';
 import { sessionLock, useHolidays } from './session-lock.js';
 import { CallOffDialog } from './session-off.js';
 import { ChangeTeacherDialog } from './session-teacher.js';
@@ -249,6 +250,7 @@ export function DiemDanhTab({
   });
   const [callingOff, setCallingOff] = useState(false);
   const [changingTeacher, setChangingTeacher] = useState(false);
+  const [assisting, setAssisting] = useState(false);
   const { can: canGenerate } = useCan({
     resource: { type: 'composite', id: 'edu.buoiHoc' },
     action: 'manage',
@@ -769,6 +771,18 @@ export function DiemDanhTab({
                   {t('edu.diemDanh.teacher.button')}
                 </Button>
               ) : null}
+              {session &&
+              canAssign &&
+              (session.trangThai !== 'da_diem_danh' || canAssignMarked) ? (
+                <Button
+                  variant='outline'
+                  size='sm'
+                  className='text-xs'
+                  onClick={() => setAssisting(true)}
+                >
+                  {t('edu.diemDanh.assistants.button')}
+                </Button>
+              ) : null}
               <Button
                 variant='outline'
                 size='sm'
@@ -976,6 +990,19 @@ export function DiemDanhTab({
                     reason: lock.reason,
                   })}
             </p>
+          ) : null}
+
+          {assisting && session ? (
+            <SessionAssistantsDialog
+              sessionId={session.id}
+              title={t('edu.diemDanh.assistants.title', {
+                name: className(session.lopId),
+                time: timeOf(session),
+                date: text(session.ngay),
+              })}
+              marked={session.trangThai === 'da_diem_danh'}
+              onClose={() => setAssisting(false)}
+            />
           ) : null}
 
           {changingTeacher && session ? (
