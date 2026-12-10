@@ -29,6 +29,8 @@ const list = {
     {
       id: 3,
       hocVienId: 1,
+      coSoId: 1,
+      lopCuId: 5,
       ngayBatDau: '2027-02-01',
       hanCuoi: '2027-04-01',
       soBuoiDongBang: 15,
@@ -54,6 +56,16 @@ const api = vi.fn(({ method, path }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: { unrestricted: true, permissions: [] } };
   if (path === 'baoLuu/danhSach') return { data: list };
+  if (path === 'baoLuu/hocLai') return { data: { id: 3 } };
+  if (path === 'lop/findMany')
+    return {
+      data: [
+        { id: 5, ten: 'Lớp cũ', coSoId: 1, trangThai: 'dang_mo' },
+        { id: 6, ten: 'Lớp cùng cơ sở', coSoId: 1, trangThai: 'dang_mo' },
+        { id: 7, ten: 'Lớp đã đóng', coSoId: 1, trangThai: 'da_dong' },
+        { id: 8, ten: 'Lớp cơ sở khác', coSoId: 2, trangThai: 'dang_mo' },
+      ],
+    };
   if (path === 'baoLuu/xemTruoc') return { data: preview };
   if (path === 'baoLuu/tao') return { data: { id: 4, soBuoiDongBang: 15 } };
   if (path === 'nghiHan/xemTruoc')
@@ -149,5 +161,23 @@ describe('the freezes of the sessions', () => {
       lyDo: 'hoc_phi',
     });
     expect(sent).not.toHaveProperty('soTien');
+  });
+
+  it('resuming offers the open classes of the same branch by name and sends the one picked', async () => {
+    await render(
+      <FreezeSection studentId='1' reloadKey={0} onChanged={() => undefined} />,
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cho học lại' }),
+    );
+    const picker = await screen.findByLabelText(/Chuyển sang lớp khác/);
+    await screen.findByRole('option', { name: 'Lớp cùng cơ sở' });
+    for (const name of ['Lớp cũ', 'Lớp đã đóng', 'Lớp cơ sở khác'])
+      expect(screen.queryByRole('option', { name })).toBeNull();
+    await userEvent.selectOptions(picker, '6');
+    const submit = await screen.findAllByRole('button', { name: 'Cho học lại' });
+    await userEvent.click(submit[submit.length - 1]!);
+    await waitFor(() => expect(callsTo('baoLuu/hocLai')).toHaveLength(1));
+    expect(callsTo('baoLuu/hocLai')[0]!.json).toEqual({ id: 3, lopMoiId: 6 });
   });
 });
