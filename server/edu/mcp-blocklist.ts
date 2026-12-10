@@ -41,6 +41,9 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduChiLuong',
   // The trial lessons (D2-02a): a child who has not enrolled, with the note of a coach.
   'eduHocThu',
+  // Names of children and guests who registered for an event (D2-10a).
+  'eduSuKien',
+  'eduSuKienDangKy',
 ] as const;
 
 /** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */

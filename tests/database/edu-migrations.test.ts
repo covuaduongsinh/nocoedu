@@ -1595,3 +1595,27 @@ describeMigration('202612110013_create_edu_hoc_thu', {
     await expectCollection('eduLienHe').not.toHaveField('hocVienId');
   },
 });
+
+describeMigration('202612110015_create_edu_su_kien', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduSuKien').toExist();
+    await expectCollection('eduSuKienDangKy').toExist();
+    await expectCollection('eduSuKienDangKy').toHaveIndex(
+      ['suKienId', 'khoaTrung'],
+      { unique: true },
+    );
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduSuKien').not.toExist();
+    await expectCollection('eduSuKienDangKy').not.toExist();
+  },
+});

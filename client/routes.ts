@@ -23,6 +23,7 @@ import {
   ScanSearch,
   Users,
   Wallet,
+  Ticket,
 } from 'lucide-react';
 import personalSettingsRoutes from './pages/me/routes.js';
 import eduSettingsRoutes from './pages/settings/edu-routes.js';
@@ -59,7 +60,8 @@ function eduPage(
     | 'soQuy'
     | 'bangGia'
     | 'phanAnh'
-    | 'chamSoc',
+    | 'chamSoc'
+    | 'suKien',
   path: string,
   icon: typeof Home,
   order: number,
@@ -184,6 +186,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       MessageSquareWarning,
       6,
       () => import('./pages/edu/phan-anh.js'),
+    ),
+    // The events with seats, the waiting list and check-in (D2-10a).
+    ...eduPage(
+      'suKien',
+      '/su-kien',
+      Ticket,
+      7,
+      () => import('./pages/edu/su-kien.js'),
     ),
   ]),
   eduGroup('nhomHocVien', 20, [
@@ -408,6 +418,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     componentLoader: () => import('./pages/dang-ky.js'),
     name: 'dang-ky',
     path: '/dang-ky',
+  },
+  {
+    // The public page of the events (D2-10a): like `/dang-ky`, no page grant for a visitor, and closed unless the
+    // server says it is open (`EDU_EVENT_PUBLIC_PAGE`).
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/su-kien-dang-ky.js'),
+    name: 'su-kien-dang-ky',
+    path: '/su-kien-dang-ky',
   },
 ]);
 

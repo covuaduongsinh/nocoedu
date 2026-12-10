@@ -480,3 +480,10 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Reminder kind `sinh_nhat` of the rules (07:00 VN, schedule `edu.student-birthday`). A day of 0 is the birthday itself, N is N days ahead. Only students `dang_hoc`; never a coach. A child born on 29 February celebrates on the 28th in other years.
 - The notification carries the call name and the class: the one reminder that names anyone. No full name, no birth year. One per branch, day and milestone (the idempotency key has no occurrence id, so a second run that day sends nothing).
 - `/hocVien/sinhNhat` (needs `edu.hocVien` manage, its record scope) feeds the home card with the coming 7 days.
+
+## Events (`server/edu/su-kien.ts`, `server/routes/edu-su-kien.ts`, `eduSuKien`, `eduSuKienDangKy`, D2-10a)
+
+- Seats and the waiting list are the server's: every registration, cancel and check-in runs under the lock `edu:su-kien`; a group is never split; a cancel or a larger capacity lets the waiting in, in order of arrival.
+- A registration is a student (`hocVienId`) or a guest (name and birth year only; the phone stays on the admissions contact made through the intake gate with `nguon: su_kien`). `khoaTrung` holds no readable personal data. Deleting or purging a contact sets `lienHeId` to null; `/suKien/donKhach` hides guest data 365 days after the event.
+- `edu.suKien`: `view` (a coach sees the events of the branches of their classes), `checkIn`, `manage`. Phones are returned only to who may `manage` that event.
+- **Public page OFF by default** (`/su-kien-dang-ky`, `GET /suKien/congKhai`, `POST /suKien/dangKyCongKhai`): set `EDU_EVENT_PUBLIC_PAGE=1` to open it. Rate limited, honeypot, one answer for new, repeat and waiting. The list names only who agreed (student: consent `xep_hang_cong_khai`; guest: the box), as initials and call name.
