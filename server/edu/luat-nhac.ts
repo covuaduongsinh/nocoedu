@@ -32,6 +32,8 @@ interface NhacKind {
 export const NHAC_REGISTRY: Readonly<Record<NhacLoai, NhacKind>> = {
   tuyen_sinh: { coMoc: true, nguoiNhan: ['edu_quan_tri'] },
   hoc_phi: { coMoc: false, nguoiNhan: ['edu_quan_tri', 'edu_ke_toan'] },
+  // Days before the birthday (D2-11); 0 is the day itself only.
+  sinh_nhat: { coMoc: true, nguoiNhan: ['edu_quan_tri'] },
 };
 
 export function defaultRule(loai: NhacLoai): NhacRule {

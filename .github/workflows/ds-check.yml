@@ -132,3 +132,4 @@ jobs:
           tests/server/edu-nghi-han.test.ts
           tests/server/edu-cho-xep-lop.test.ts
           tests/server/edu-hoc-thu.test.ts
+          tests/server/edu-sinh-nhat.test.ts

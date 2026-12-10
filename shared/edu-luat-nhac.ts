@@ -2,7 +2,7 @@
  * The reminder kinds the administrator can configure (D2-08) and the rules a value must follow, shared by the server
  * (validation, the dispatch) and the settings page, so a rule is spelled in one place.
  */
-export const NHAC_LOAI = ['tuyen_sinh', 'hoc_phi'] as const;
+export const NHAC_LOAI = ['tuyen_sinh', 'hoc_phi', 'sinh_nhat'] as const;
 export type NhacLoai = (typeof NHAC_LOAI)[number];
 
 /** At most this many days before the due day, and this many days in a list. */

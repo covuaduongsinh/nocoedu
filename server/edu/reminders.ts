@@ -8,14 +8,17 @@ import type { DatabaseManager } from '@nocobase/db';
 import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
 import { addDays, loadRule } from './luat-nhac.js';
 import { asText } from './names.js';
+import { birthdayNames, findBirthdays, type Birthday } from './sinh-nhat.js';
 import { LOW_BALANCE_THRESHOLD, todayVn } from './so-du.js';
 
 /*
  * Reminders carry counts only. A notification shows on a locked phone screen (web push), and the names are children
- * and parents, so no name or code is put in the title, the body or the data.
+ * and parents, so no name or code is put in the title, the body or the data. The one exception is the birthday
+ * reminder (D2-11): the call name and the class, never the full name or the birth year.
  */
 export const ADMISSIONS_REMINDER_KIND = 'edu.admissions-due';
 export const TUITION_REMINDER_KIND = 'edu.tuition-collection-due';
+export const BIRTHDAY_REMINDER_KIND = 'edu.student-birthday';
 
 export interface BranchReminderGroup {
   readonly coSoId: number;
@@ -102,6 +105,35 @@ export function renderTuitionReminderContent({
   };
 }
 
+export function renderBirthdayReminderContent({
+  locale,
+  data,
+}: {
+  readonly locale: string;
+  readonly data: NotificationKindData;
+}): NotificationTemplateContent {
+  const branchName = asText(data.branchName);
+  const count = asText(data.count ?? 0);
+  const names = asText(data.names);
+  const before = Number(data.moc ?? 0);
+  if (locale.startsWith('zh')) {
+    return {
+      title: `[${branchName}] ${count} 名学员${before > 0 ? `将在 ${before} 天后过生日` : '今天过生日'}`,
+      body: names,
+    };
+  }
+  if (locale.startsWith('en')) {
+    return {
+      title: `[${branchName}] ${count} student birthday(s) ${before > 0 ? `in ${before} day(s)` : 'today'}`,
+      body: names,
+    };
+  }
+  return {
+    title: `[${branchName}] ${count} học viên sinh nhật ${before > 0 ? `sau ${before} ngày` : 'hôm nay'}`,
+    body: names,
+  };
+}
+
 async function branchNamesMap(
   database: DatabaseManager,
   coSoIds: readonly number[],
@@ -155,6 +187,29 @@ export async function findDueAdmissionsByBranch(
     coSoId,
     branchName: names.get(coSoId) || `#${coSoId}`,
     count: entry.count,
+  }));
+}
+
+export interface BirthdayGroup extends BranchReminderGroup {
+  readonly birthdays: readonly Birthday[];
+}
+
+/** The students whose birthday is exactly `moc` days from today, by branch. */
+export async function findBirthdaysByBranch(
+  database: DatabaseManager,
+  today: string = todayVn(),
+  moc = 0,
+): Promise<readonly BirthdayGroup[]> {
+  const grouped = new Map<number, Birthday[]>();
+  for (const item of await findBirthdays(database, addDays(today, moc), 1)) {
+    grouped.set(item.coSoId, [...(grouped.get(item.coSoId) ?? []), item]);
+  }
+  const names = await branchNamesMap(database, [...grouped.keys()]);
+  return [...grouped.entries()].map(([coSoId, birthdays]) => ({
+    coSoId,
+    branchName: names.get(coSoId) || `#${coSoId}`,
+    count: birthdays.length,
+    birthdays,
   }));
 }
 
@@ -311,6 +366,49 @@ export async function dispatchTuitionReminders(
     });
     notificationsSent += 1;
     branchesNotified += 1;
+  }
+
+  return { notificationsSent, branchesNotified, totalRecords };
+}
+
+export async function dispatchBirthdayReminders(
+  database: DatabaseManager,
+  notifications: NotificationService,
+  options: { readonly today?: string } = {},
+): Promise<DispatchSummary> {
+  const today = options.today ?? todayVn();
+  const rule = await loadRule(database, 'sinh_nhat');
+  let notificationsSent = 0;
+  let branchesNotified = 0;
+  let totalRecords = 0;
+  if (!rule.batDat)
+    return { notificationsSent, branchesNotified, totalRecords };
+
+  for (const moc of rule.moc) {
+    for (const group of await findBirthdaysByBranch(database, today, moc)) {
+      totalRecords += group.count;
+      const recipients = await recipientsForBranch(database, group.coSoId, [
+        ...rule.nguoiNhan,
+        'root',
+      ]);
+      if (recipients.length === 0) continue;
+
+      await notifications.notify(BIRTHDAY_REMINDER_KIND, {
+        to: recipients,
+        data: {
+          branchName: group.branchName,
+          count: group.count,
+          names: birthdayNames(group.birthdays),
+          moc,
+        },
+        target: { type: 'route', path: '/' },
+        source: { type: 'eduCoSo', referenceId: String(group.coSoId) },
+        // One per branch, day and milestone, however often the schedule runs that day.
+        idempotencyKey: `${BIRTHDAY_REMINDER_KIND}:${today}:coSo:${group.coSoId}:moc${moc}`,
+      });
+      notificationsSent += 1;
+      branchesNotified += 1;
+    }
   }
 
   return { notificationsSent, branchesNotified, totalRecords };

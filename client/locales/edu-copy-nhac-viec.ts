@@ -50,6 +50,25 @@ export const EDU_NHAC_VIEC_ROWS: readonly Row[] = [
     '每天 08:30 发送，当学员剩余课时很少或已欠课时。',
   ],
   [
+    'nhacViec.loai.sinh_nhat.title',
+    'Sinh nhật học viên',
+    'Student birthdays',
+    '学员生日',
+  ],
+  [
+    'nhacViec.loai.sinh_nhat.hint',
+    'Gửi 07:00 mỗi ngày: tên gọi và lớp của học viên đang học, không có năm sinh. Mốc 1 là báo trước một ngày.',
+    'Sent at 07:00 every day: call name and class of students who are studying, no birth year. A day of 1 tells one day ahead.',
+    '每天 07:00 发送：在读学员的称呼和班级，不含出生年份。设为 1 表示提前一天提醒。',
+  ],
+  [
+    'sinhNhat.title',
+    'Sinh nhật trong 7 ngày tới',
+    'Birthdays in the next 7 days',
+    '未来 7 天的生日',
+  ],
+  ['sinhNhat.today', 'Hôm nay', 'Today', '今天'],
+  [
     'nhacViec.isDefault',
     '(đang dùng mặc định)',
     '(using the default)',

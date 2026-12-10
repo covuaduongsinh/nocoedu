@@ -326,7 +326,8 @@ export default [
     );
 
     // The full date of birth is personal data of a child (knowledge document 05). It is not in any permission field list,
-    // so no standard record API returns it. This route is the only reader: it needs the `manage` action, which an
+    // so no standard record API returns it. Apart from the birthday list (`/hocVien/sinhNhat`, day and month only) this
+    // route is the only reader: it needs the `manage` action, which an
     // administrator and a branch manager hold and a coach, an accountant and the read-only API do not, and it finds the
     // student through that action's own record scope first (a manager sees only their branch).
     router.post(

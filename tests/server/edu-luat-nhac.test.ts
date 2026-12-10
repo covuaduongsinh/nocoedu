@@ -135,7 +135,11 @@ test('with no row each kind is on, on the day itself, for the people it always t
       nguoiNhan: string[];
     }[];
   }>(await post(admin, '/luatNhac/danhSach', {}));
-  expect(list.rows.map((row) => row.loai)).toEqual(['tuyen_sinh', 'hoc_phi']);
+  expect(list.rows.map((row) => row.loai)).toEqual([
+    'tuyen_sinh',
+    'hoc_phi',
+    'sinh_nhat',
+  ]);
   for (const row of list.rows) {
     expect(row.batDat).toBe(true);
     expect(row.mocNgay).toEqual([0]);
