@@ -279,6 +279,10 @@ export default function BaoCaoPage(): ReactElement {
     resource: { type: 'composite', id: 'edu.hocVien' },
     action: 'view',
   });
+  const { can: canAdjust } = useCan({
+    resource: { type: 'composite', id: 'edu.soDuDieuChinh' },
+    action: 'adjust',
+  });
   const kinds = [
     'siSo',
     'sapHetBuoi',
@@ -624,6 +628,9 @@ export default function BaoCaoPage(): ReactElement {
                       {t(`edu.baoCao.col.${column.key}`)}
                     </TableHead>
                   ))}
+                  {kind === 'soDuAm' && canAdjust ? (
+                    <TableHead>{t('edu.common.actions')}</TableHead>
+                  ) : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -634,6 +641,17 @@ export default function BaoCaoPage(): ReactElement {
                         {renderCell(column.key, row[column.key], row)}
                       </TableCell>
                     ))}
+                    {kind === 'soDuAm' && canAdjust ? (
+                      <TableCell>
+                        {studentIdByMa.has(text(row.ma)) ? (
+                          <RecordLink
+                            to={`/hoc-vien/${studentIdByMa.get(text(row.ma))}`}
+                          >
+                            {t('edu.baoCao.openToAdjust')}
+                          </RecordLink>
+                        ) : null}
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>
