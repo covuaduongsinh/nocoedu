@@ -54,6 +54,7 @@ interface Today {
   duLieuThieu?: { tong: number } | null;
   deNghiThu?: { tong: number; quaHan: number } | null;
   baoLuu?: { dangBaoLuu: number; sapHetHan: number; quaHan: number } | null;
+  goi40?: { sapDenHan: number; quaHan: number } | null;
   thietLap: {
     coSoId: number;
     ten: string;
@@ -186,6 +187,19 @@ export function TodayPanel(): ReactElement | null {
                 : 'neutral'
             }
             onClick={() => void navigate('/hoc-phi?tab=bao-luu')}
+          />
+        ) : null}
+        {data.goi40 && data.goi40.sapDenHan + data.goi40.quaHan > 0 ? (
+          <MetricCard
+            title={t('edu.homNay.forty')}
+            value={data.goi40.sapDenHan + data.goi40.quaHan}
+            subtitle={t('edu.homNay.fortySplit', {
+              soon: data.goi40.sapDenHan,
+              late: data.goi40.quaHan,
+            })}
+            icon={Wallet}
+            tone='warning'
+            onClick={() => void navigate('/hoc-phi?tab=cong-no')}
           />
         ) : null}
         <MetricCard

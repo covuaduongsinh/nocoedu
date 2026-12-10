@@ -160,6 +160,14 @@ test('an overdue 40 is listed, never converted by itself, and only the manager o
   expect(late.data).toMatchObject({ tong: 1, quaHan: 1 });
   // Overdue, and still a 40 until somebody presses the button.
   expect(Number((await packageRow(connection, pack)).soBuoi)).toBe(40);
+  // The "Hôm nay" page counts it for the manager of the branch, and for nobody asking about another branch.
+  const today = async (who: Session, body = {}) =>
+    (await json(await post(who, '/trangChu/homNay', body))).data.goi40;
+  expect(await today(managerA.session)).toEqual({ sapDenHan: 0, quaHan: 1 });
+  expect(await today(admin, { coSoId: ids.coSoB })).toEqual({
+    sapDenHan: 0,
+    quaHan: 0,
+  });
 
   expect((await post(keToan.session, CONVERT, { goiHocId: pack })).status).toBe(
     403,
