@@ -55,6 +55,8 @@ export const COLLECTIONS = {
   phanAnh: { name: 'eduPhanAnh', title: 'Phản ánh của phụ huynh' },
   luatNhac: { name: 'eduLuatNhac', title: 'Luật nhắc việc' },
   hocThu: { name: 'eduHocThu', title: 'Học thử' },
+  suKien: { name: 'eduSuKien', title: 'Sự kiện' },
+  suKienDangKy: { name: 'eduSuKienDangKy', title: 'Đăng ký sự kiện' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -549,6 +551,41 @@ export const FIELDS = {
   },
   // A trial lesson (D2-02a): written only by the routes of `edu-hoc-thu.ts`. The contact it came from is not a field of
   // it, so a coach who reads it learns nothing about the family.
+  // Events (D2-10a): written only by the routes of `/suKien/*` (the seats and the waiting list are the server's).
+  suKien: {
+    read: [
+      'id',
+      'coSoId',
+      'ten',
+      'loai',
+      'ngay',
+      'gio',
+      'diaDiem',
+      'moTa',
+      'sucChua',
+      'hanDangKy',
+      'hanKhach',
+      'trangThai',
+      'choCongKhai',
+    ],
+    write: [],
+  },
+  suKienDangKy: {
+    read: [
+      'id',
+      'suKienId',
+      'coSoId',
+      'hocVienId',
+      'hoTenThamGia',
+      'namSinh',
+      'fideId',
+      'soNguoi',
+      'trangThai',
+      'congKhaiTen',
+      'createdAt',
+    ],
+    write: [],
+  },
   hocThu: {
     read: [
       'id',
@@ -1179,6 +1216,33 @@ export const hocThu = defineCompositeResource('edu.hocThu', (r) =>
     )
     .action('ghiNhanXet', (a) =>
       a.title('Ghi nhận xét sau buổi học thử').grant('data', hocThuRead),
+    ),
+);
+
+// Events (D2-10a): `view` reads them and who registered, `manage` creates an event, registers and cancels (and sees the
+// phone of a family), `checkIn` marks who arrived. `data` is the events, `dangKy` the registrations.
+const suKienRead = perm('suKien', FIELDS.suKien);
+const suKienDangKyRead = perm('suKienDangKy', FIELDS.suKienDangKy);
+export const suKien = defineCompositeResource('edu.suKien', (r) =>
+  r
+    .title('Sự kiện')
+    .action('view', (a) =>
+      a
+        .title('Xem sự kiện và danh sách đăng ký')
+        .grant('data', suKienRead)
+        .grant('dangKy', suKienDangKyRead),
+    )
+    .action('manage', (a) =>
+      a
+        .title('Tạo sự kiện, đăng ký và hủy đăng ký')
+        .grant('data', suKienRead)
+        .grant('dangKy', suKienDangKyRead),
+    )
+    .action('checkIn', (a) =>
+      a
+        .title('Ghi người đã đến')
+        .grant('data', suKienRead)
+        .grant('dangKy', suKienDangKyRead),
     ),
 );
 

@@ -68,6 +68,8 @@ const SCOPED_COLLECTIONS = [
   'eduChoXepLop',
   'eduPhanAnh',
   'eduHocThu',
+  'eduSuKien',
+  'eduSuKienDangKy',
 ] as const;
 
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -218,6 +220,10 @@ export function registerEduRecordAccess(
       case 'eduBuoiHoc':
       case 'eduNhanXetThang':
         return scope.lopIds.length ? anyOf('lopId', scope.lopIds) : false;
+      case 'eduSuKien':
+      case 'eduSuKienDangKy':
+        // An event belongs to a branch: its manager, and the coaches who teach there (they check people in).
+        return scope.coSoIds.length ? anyOf('coSoId', scope.coSoIds) : false;
       case 'eduHocThu':
       case 'eduBaiKiemTra':
         // A trial lesson and a test name their own branch and class: structural filters on the row, so a test made in this request is in scope.

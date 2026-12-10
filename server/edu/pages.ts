@@ -33,4 +33,6 @@ export const PAGES = {
   chamSoc: 'edu.chamSoc',
   // Granted by `202612110012_edu_luat_nhac_grant` (D2-08): the reminder rules. Administrator only.
   luatNhac: 'edu.luatNhac',
+  // Granted by `202612110016_edu_su_kien_grant` (D2-10a): the events.
+  suKien: 'edu.suKien',
 } as const;

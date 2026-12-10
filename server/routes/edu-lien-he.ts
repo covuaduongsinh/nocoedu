@@ -88,9 +88,14 @@ export default [
             .deleteFrom('eduTuongTac')
             .where('lienHeId', '=', id)
             .execute();
-          // The trial lessons stay (they belong to the student); they only forget the contact.
+          // The trial lessons and event registrations stay; they only forget the contact.
           await connection.query
             .updateTable('eduHocThu')
+            .set({ lienHeId: null })
+            .where('lienHeId', '=', id)
+            .execute();
+          await connection.query
+            .updateTable('eduSuKienDangKy')
             .set({ lienHeId: null })
             .where('lienHeId', '=', id)
             .execute();
@@ -132,6 +137,11 @@ export default [
               .execute();
             await connection.query
               .updateTable('eduHocThu')
+              .set({ lienHeId: null })
+              .where('lienHeId', '=', Number(row.id))
+              .execute();
+            await connection.query
+              .updateTable('eduSuKienDangKy')
               .set({ lienHeId: null })
               .where('lienHeId', '=', Number(row.id))
               .execute();

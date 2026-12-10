@@ -43,6 +43,7 @@ import {
   baoLuu,
   choXepLop,
   hocThu,
+  suKien,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -82,7 +83,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'bangGia' &&
       key !== 'phanAnh' &&
       key !== 'chamSoc' &&
-      key !== 'luatNhac',
+      key !== 'luatNhac' &&
+      key !== 'suKien',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -109,6 +111,8 @@ const phanAnhPage = page(PAGES.phanAnh);
 const chamSocPage = page(PAGES.chamSoc);
 // The reminder rules page is the last: `202612110012_edu_luat_nhac_grant` (D2-08). Administrator only.
 const luatNhacPage = page(PAGES.luatNhac);
+// The events page is the last: `202612110016_edu_su_kien_grant` (D2-10a). The accountant has neither it nor its grant.
+const suKienPage = page(PAGES.suKien);
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
 const tableViewsCustomize = {
@@ -314,6 +318,15 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       ghiNhanXet: { data: ALL },
     }),
   )
+  // The events (D2-10a): `202612110016_edu_su_kien_grant`.
+  .grant(suKienPage)
+  .grant(
+    suKien.reference().grant({
+      view: { data: ALL, dangKy: ALL },
+      manage: { data: ALL, dangKy: ALL },
+      checkIn: { data: ALL, dangKy: ALL },
+    }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -493,6 +506,15 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       ghiNhanXet: { data: MY_BRANCHES },
     }),
   )
+  // The events (D2-10a): `202612110016_edu_su_kien_grant`.
+  .grant(suKienPage)
+  .grant(
+    suKien.reference().grant({
+      view: { data: MY_BRANCHES, dangKy: MY_BRANCHES },
+      manage: { data: MY_BRANCHES, dangKy: MY_BRANCHES },
+      checkIn: { data: MY_BRANCHES, dangKy: MY_BRANCHES },
+    }),
+  )
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -563,6 +585,14 @@ export const eduHlv = definePermissionSet('edu_hlv')
     hocThu.reference().grant({
       view: { data: MY_CLASSES },
       ghiNhanXet: { data: MY_CLASSES },
+    }),
+  )
+  // The events (D2-10a): `202612110016_edu_su_kien_grant`.
+  .grant(suKienPage)
+  .grant(
+    suKien.reference().grant({
+      view: { data: MY_CLASSES, dangKy: MY_CLASSES },
+      checkIn: { data: MY_CLASSES, dangKy: MY_CLASSES },
     }),
   )
   .build();

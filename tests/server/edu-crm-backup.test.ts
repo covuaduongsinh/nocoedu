@@ -1076,6 +1076,40 @@ async function everyTable(
       createdAt: new Date('2027-01-03T01:00:00.000Z'),
     })
     .execute();
+  // An event with one student registered (D2-10a).
+  await q
+    .insertInto('eduSuKien')
+    .values({
+      coSoId: ids.coSoA,
+      ten: 'Khai giảng Mẫu',
+      loai: 'khai_giang',
+      ngay: '2027-01-05',
+      sucChua: 20,
+      trangThai: 'mo',
+      choCongKhai: false,
+      nguoiTaoId: 'u1',
+      createdAt: new Date('2027-01-03T01:00:00.000Z'),
+    })
+    .execute();
+  const event = await q
+    .selectFrom('eduSuKien')
+    .select('id')
+    .where('ten', '=', 'Khai giảng Mẫu')
+    .executeTakeFirstOrThrow();
+  await q
+    .insertInto('eduSuKienDangKy')
+    .values({
+      suKienId: Number(event.id),
+      coSoId: ids.coSoA,
+      hocVienId: ids.hocVienA,
+      soNguoi: 1,
+      trangThai: 'xac_nhan',
+      congKhaiTen: false,
+      khoaTrung: `hv:${ids.hocVienA}`,
+      nguoiTaoId: 'u1',
+      createdAt: new Date('2027-01-03T01:00:00.000Z'),
+    })
+    .execute();
   // A care interaction with the parent of a student.
   await q
     .insertInto('eduTuongTac')
@@ -1194,7 +1228,7 @@ async function everyTable(
     .execute();
 }
 
-test('a snapshot holds all 51 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 53 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1202,8 +1236,8 @@ test('a snapshot holds all 51 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.21');
-  expect(before.data.tongSoBang).toBe(51);
+  expect(before.data.phienBan).toBe('2.22');
+  expect(before.data.tongSoBang).toBe(53);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,
