@@ -1,5 +1,6 @@
 import type { DatabaseManager, RepositoryPolicy } from '@nocobase/db';
 
+import { endAccessIfChildrenHidden } from './cong-phu-huynh.js';
 import {
   REQUIRED_COLUMNS,
   nameKey,
@@ -485,6 +486,7 @@ export async function applyImport(
         parentIds.set(row.phone, parentId);
       }
       if (!links.has(linkKey(studentId, parentId))) {
+        await endAccessIfChildrenHidden(connection, parentId, policies.hocVien);
         await connection.repository('eduHocVienPhuHuynh').createOne({
           values: {
             hocVienId: studentId,

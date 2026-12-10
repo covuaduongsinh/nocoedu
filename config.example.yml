@@ -139,6 +139,12 @@ secrets:
 # MAILERS_SYSTEM_ENABLED=true
 
 auth:
+  # The reverse proxies in front of the application (IP addresses or CIDR ranges, as the application sees them), so
+  # each visitor is counted by their own address. AUTH_TRUSTED_PROXIES=10.0.1.7,172.16.0.0/12 sets it from the
+  # environment. NocoEdu's parent portal (EDU_PARENT_PORTAL) stays closed in production without it.
+  # advanced:
+  #   ipAddress:
+  #     trustedProxies: [172.16.0.0/12]
   # Set app.publicOrigin before explicitly enabling automatic password recovery. System settings › Sign-in and
   # authentication checks all three conditions and shows where each effective auth value comes from.
   # passwordReset:

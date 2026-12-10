@@ -470,8 +470,10 @@ export default [
               .where(column, '=', boId)
               .execute();
           }
-          // The merged parent signs in nowhere any more: its portal link and sessions end with the merge (D4-01a).
-          await revokeAccess(q, [boId]);
+          // Both parents' portal links and sessions end with the merge: the merged one signs in nowhere any more, and
+          // an open session of the one kept would now see the other's children, which a wrong merge must not allow.
+          // Staff make a new link once the merge is checked.
+          await revokeAccess(q, [giuId, boId]);
           // Nothing may still name the parent that goes, except its consents (evidence) and its revoked portal links:
           // a row written between the read above and these updates would otherwise stay on the tombstone.
           for (const { table, column, strategy } of PARENT_REFERENCES) {

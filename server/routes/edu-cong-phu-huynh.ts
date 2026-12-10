@@ -21,6 +21,7 @@ import {
   DAY_MS,
   PORTAL_LINK_DAYS,
   PORTAL_LOCK,
+  portalLacksTrustedProxies,
   portalOn,
   revokeAccess,
 } from '../edu/cong-phu-huynh.js';
@@ -87,7 +88,8 @@ const iso = (value: unknown): string | null =>
 export default [
   defineApiRoutes<AppPluginApplication>((app) => {
     // Off at start: nothing is registered, so the paths do not exist (nor appear in the API document).
-    if (!portalOn()) return new Hono();
+    // Also while the public side is shut for want of trusted proxies: a link made then would open nothing.
+    if (!portalOn() || portalLacksTrustedProxies(app)) return new Hono();
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const database = app.container.resolve(databaseManagerToken);
