@@ -4,6 +4,7 @@ import {
   HOC_VIEN_STATUSES,
   statusWithClass,
 } from '../../shared/edu-hoc-vien-status.js';
+import { endAccessOnNewChildren } from './cong-phu-huynh.js';
 import { LEVEL_KEYS, levelOrder } from './levels.js';
 import { asText, codeFromId, normalizePhone, tempCode } from './names.js';
 
@@ -59,6 +60,8 @@ export interface ImportReport {
   readonly problems: readonly { line: number; code: ImportProblem }[];
   /** Rows written (0 on a dry run or when there are problems). */
   readonly written: number;
+  /** Parents whose portal link was ended because the file gave them another child; absent when there was none. */
+  readonly soLinkThuHoi?: number;
 }
 
 /** Parses CSV text (quotes, doubled quotes, CRLF, a leading byte order mark). Blank lines are skipped. */
@@ -273,7 +276,9 @@ export async function importStudents(
     return { rows, valid: candidates.length, problems, written: 0 };
   }
 
-  await database.transaction(async (connection) => {
+  const soLinkThuHoi = await database.transaction(async (connection) => {
+    // Parents that were there before this file and get a child from it: see `endAccessOnNewChild`.
+    const gained = new Set<number>();
     const parentIds = new Map<string, number>();
     for (const [id, phone] of parents) parentIds.set(phone, id);
     for (const item of candidates) {
@@ -315,6 +320,8 @@ export async function importStudents(
           .where('id', '=', parentId)
           .execute();
         parentIds.set(item.phone, parentId);
+      } else if (parents.has(parentId)) {
+        gained.add(parentId);
       }
       await connection.repository('eduHocVienPhuHuynh').createOne({
         values: {
@@ -325,11 +332,15 @@ export async function importStudents(
         },
       });
     }
+    // Last, so a link the running application made while the rows were written is ended too. The command is a process
+    // of its own and cannot take the portal lock of the server (it is held in memory).
+    return endAccessOnNewChildren(connection.query, gained);
   });
   return {
     rows,
     valid: candidates.length,
     problems,
     written: candidates.length,
+    ...(soLinkThuHoi ? { soLinkThuHoi } : {}),
   };
 }

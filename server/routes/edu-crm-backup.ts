@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { describeAudit } from '@nocobase/audit';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
@@ -12,12 +13,16 @@ import {
   defineApiRoutes,
   describeRoute,
 } from '@nocobase/app-server/router';
-import { databaseManagerToken } from '@nocobase/db';
+import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import { Hono } from 'hono';
 import type { MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import {
+  endAccessOnNewChildren,
+  withPortalLock,
+} from '../edu/cong-phu-huynh.js';
 import { toCsv } from '../edu/csv.js';
 import { mergedParents } from '../edu/gop-trung-db.js';
 import { asText } from '../edu/names.js';
@@ -302,6 +307,30 @@ const STATUS_LABEL: Record<string, string> = {
   vang_khong_phep: 'Vắng không phép',
 };
 
+/**
+ * The parents that may see a child after a restore that they did not see before: those of a restored link, and those
+ * whose existing link points at a student the restore brought back.
+ */
+async function parentsWithNewChild(
+  query: ReturnType<DatabaseManager['connection']>['query'],
+  written: Record<string, Record<string, unknown>[]>,
+): Promise<number[]> {
+  const parents = (written.eduHocVienPhuHuynh ?? []).map((row) =>
+    Number(row.phuHuynhId),
+  );
+  const students = (written.eduHocVien ?? []).map((row) => Number(row.id));
+  for (const part of chunksOf(students, 500)) {
+    for (const link of await query
+      .selectFrom('eduHocVienPhuHuynh')
+      .select('phuHuynhId')
+      .where('hocVienId', 'in', part)
+      .execute()) {
+      parents.push(Number(link.phuHuynhId));
+    }
+  }
+  return parents;
+}
+
 const outOfScope = () =>
   eduError(
     'PERMISSION_DENIED',
@@ -314,6 +343,7 @@ export default [
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const database = app.container.resolve(databaseManagerToken);
+    const concurrency = app.container.resolve(concurrencyServiceToken);
     const router = new Hono<EduEnv>();
 
     // The webhook has no session: its own guard, small body.
@@ -620,25 +650,36 @@ export default [
           });
         }
 
-        // 3. One transaction: everything is written, or nothing is.
+        // 3. One transaction: everything is written, or nothing is. Under the portal lock: a restore can tie a child
+        //    to a parent that has a portal link, which then ends (see `endAccessOnNewChild`).
         let sequencesReset = true;
+        let soLinkThuHoi = 0;
         try {
-          await database.transaction(async (connection) => {
-            for (const table of BACKUP_TABLES) {
-              for (const part of chunksOf(
-                toWrite[table] ?? [],
-                RESTORE_BATCH,
-              )) {
-                await connection.query.insertInto(table).values(part).execute();
+          await withPortalLock(concurrency, () =>
+            database.transaction(async (connection) => {
+              for (const table of BACKUP_TABLES) {
+                for (const part of chunksOf(
+                  toWrite[table] ?? [],
+                  RESTORE_BATCH,
+                )) {
+                  await connection.query
+                    .insertInto(table)
+                    .values(part)
+                    .execute();
+                }
               }
-            }
-            sequencesReset = await resetSequences(
-              connection,
-              BACKUP_TABLES.filter(
-                (table) => (toWrite[table]?.length ?? 0) > 0,
-              ),
-            );
-          });
+              soLinkThuHoi = await endAccessOnNewChildren(
+                connection.query,
+                await parentsWithNewChild(connection.query, toWrite),
+              );
+              sequencesReset = await resetSequences(
+                connection,
+                BACKUP_TABLES.filter(
+                  (table) => (toWrite[table]?.length ?? 0) > 0,
+                ),
+              );
+            }),
+          );
         } catch {
           throw eduError(
             'FAILED_PRECONDITION',
@@ -658,6 +699,8 @@ export default [
             bang: plan,
             // false: the sequences of PostgreSQL could not be moved; see `.agents/rules/edu.md` for the statement to run.
             dayTuTangDaDat: sequencesReset,
+            // Parents whose portal link ended because the restore gave them a child; the staff make a new link.
+            soLinkThuHoi,
             thongBao: `Đã khôi phục thành công ${moi} bản ghi vào hệ thống.`,
           },
         });
