@@ -73,6 +73,7 @@ import {
 import { SessionBalanceBadge } from './edu-ui-parts.js';
 import { FilterSelect } from './filter-select.js';
 import { FormDialog, TextField } from './form-parts.js';
+import { EnrolTrialNotice } from './hoc-thu/chuyen-dang-hoc.js';
 import { formatDay, formatDayVn, formatMoney } from './format.js';
 import { GenericImportDialog } from './generic-import-dialog.js';
 import {
@@ -795,6 +796,9 @@ function Served(props: {
             donGia={sell.donGia}
             packs={sellPacks}
           />
+          {text(row.trangThai) === 'hoc_thu' ? (
+            <EnrolTrialNotice studentId={row.id} onDone={reload} />
+          ) : null}
         </FormDialog>
       ) : null}
 

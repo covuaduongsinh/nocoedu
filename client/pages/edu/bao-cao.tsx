@@ -267,6 +267,10 @@ export default function BaoCaoPage(): ReactElement {
     resource: { type: 'composite', id: 'edu.kienThuc' },
     action: 'view',
   });
+  const { can: canAdmissions } = useCan({
+    resource: { type: 'composite', id: 'edu.tuyenSinh' },
+    action: 'view',
+  });
   const { can: canCare } = useCan({
     resource: { type: 'composite', id: 'edu.chamSoc' },
     action: 'view',
@@ -288,6 +292,8 @@ export default function BaoCaoPage(): ReactElement {
     ...(canPackages && canLedger ? ['taiTuc'] : []),
     // The care KPIs (D2-13): who reads the care log.
     ...(canCare ? ['kpiChamSoc'] : []),
+    // The admissions funnel (D2-02b): who reads the contacts.
+    ...(canAdmissions ? ['pheuTuyenSinh'] : []),
     // The gaps to make up (GĐ 4): offered to whoever may view the knowledge of students.
     ...(canKnowledge && canAttendance ? ['loHongKienThuc'] : []),
     // What the import left incomplete (D1-12): its own route, the server sends the groups the caller may read.
@@ -340,7 +346,8 @@ export default function BaoCaoPage(): ReactElement {
     kind === 'doanhThu' ||
     kind === 'kpiGiuChan' ||
     kind === 'doanhThuGhiNhan' ||
-    kind === 'taiTuc';
+    kind === 'taiTuc' ||
+    kind === 'pheuTuyenSinh';
   // The unearned tuition is a snapshot: one day, no range.
   const asOfDay = kind === 'hocPhiChuaDay';
   const hasFilters = Boolean(
@@ -649,6 +656,11 @@ export default function BaoCaoPage(): ReactElement {
           {kind === 'kpiChamSoc' ? (
             <p className='mt-3 text-xs text-muted-foreground'>
               {t('edu.baoCao.kpiChamSocDefinitions')}
+            </p>
+          ) : null}
+          {kind === 'pheuTuyenSinh' ? (
+            <p className='mt-3 text-xs text-muted-foreground'>
+              {t('edu.baoCao.pheuTuyenSinhDefinitions')}
             </p>
           ) : null}
           {kind === 'taiTuc' ? (

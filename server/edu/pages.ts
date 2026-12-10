@@ -35,4 +35,6 @@ export const PAGES = {
   luatNhac: 'edu.luatNhac',
   // Granted by `202612110016_edu_su_kien_grant` (D2-10a): the events.
   suKien: 'edu.suKien',
+  // Granted by `202612110017_edu_hoc_thu_page_grant` (D2-02b): the week of trial lessons `/hoc-thu`.
+  hocThu: 'edu.hocThu',
 } as const;

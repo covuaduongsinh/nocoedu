@@ -84,7 +84,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'phanAnh' &&
       key !== 'chamSoc' &&
       key !== 'luatNhac' &&
-      key !== 'suKien',
+      key !== 'suKien' &&
+      key !== 'hocThu',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -113,6 +114,8 @@ const chamSocPage = page(PAGES.chamSoc);
 const luatNhacPage = page(PAGES.luatNhac);
 // The events page is the last: `202612110016_edu_su_kien_grant` (D2-10a). The accountant has neither it nor its grant.
 const suKienPage = page(PAGES.suKien);
+// The trial lessons page is the last: `202612110017_edu_hoc_thu_page_grant` (D2-02b).
+const hocThuPage = page(PAGES.hocThu);
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
 const tableViewsCustomize = {
@@ -327,6 +330,8 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       checkIn: { data: ALL, dangKy: ALL },
     }),
   )
+  // The trial lessons page (D2-02b): `202612110017_edu_hoc_thu_page_grant`.
+  .grant(hocThuPage)
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -515,6 +520,8 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       checkIn: { data: MY_BRANCHES, dangKy: MY_BRANCHES },
     }),
   )
+  // The trial lessons page (D2-02b): `202612110017_edu_hoc_thu_page_grant`.
+  .grant(hocThuPage)
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -595,6 +602,8 @@ export const eduHlv = definePermissionSet('edu_hlv')
       checkIn: { data: MY_CLASSES, dangKy: MY_CLASSES },
     }),
   )
+  // The trial lessons page (D2-02b): `202612110017_edu_hoc_thu_page_grant`.
+  .grant(hocThuPage)
   .build();
 
 export const eduKeToan = definePermissionSet('edu_ke_toan')

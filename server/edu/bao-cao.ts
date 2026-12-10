@@ -12,6 +12,7 @@ import {
   unearnedTuitionReport,
 } from './doanh-thu-ghi-nhan-bao-cao.js';
 import { careKpiReport } from './kpi-cham-soc-bao-cao.js';
+import { funnelReport } from './pheu-tuyen-sinh.js';
 import { kpiReport } from './kpi-bao-cao.js';
 import { renewalReport } from './tai-tuc-bao-cao.js';
 import { activeSkills, readCatalog, readGaps } from './kien-thuc-doc.js';
@@ -35,6 +36,7 @@ export const REPORTS = [
 
   'taiTuc',
   'kpiChamSoc',
+  'pheuTuyenSinh',
 ] as const;
 
 export type ReportKind = (typeof REPORTS)[number];
@@ -84,6 +86,8 @@ export const REPORT_GATE: Record<ReportKind, string> = {
   taiTuc: 'edu.goiHoc',
   // The care KPIs (D2-13): who reads the care log.
   kpiChamSoc: 'edu.chamSoc',
+  // The admissions funnel (D2-02b): who reads the contacts.
+  pheuTuyenSinh: 'edu.tuyenSinh',
 };
 
 const PAGE = 100;
@@ -216,6 +220,11 @@ export async function generateEduReport(
   if (input.loai === 'kpiChamSoc') {
     if (!gate.eduTuongTac) throw denied();
     return careKpiReport(database, authz, input, gate.eduTuongTac);
+  }
+
+  if (input.loai === 'pheuTuyenSinh') {
+    if (!gate.eduLienHe) throw denied();
+    return funnelReport(database, input, gate.eduLienHe);
   }
 
   if (input.loai === 'doanhThu') {

@@ -12,6 +12,32 @@ export const HOC_THU_KET_QUA = [
 ] as const;
 export type HocThuKetQua = (typeof HOC_THU_KET_QUA)[number];
 
+/** Why a family did not enrol; a code, so the funnel report can count them. */
+export const LY_DO_KHONG_CHOT = [
+  'hoc_phi',
+  'lich_hoc',
+  'xa',
+  'con_chua_thich',
+  'hoc_noi_khac',
+  'khong_lien_lac_duoc',
+  'khac',
+] as const;
+export type LyDoKhongChot = (typeof LY_DO_KHONG_CHOT)[number];
+
+/** The same reasons in Vietnamese, for the report and its CSV (the pages translate the code). */
+export const LY_DO_KHONG_CHOT_TEN: Record<LyDoKhongChot, string> = {
+  hoc_phi: 'Học phí',
+  lich_hoc: 'Lịch học',
+  xa: 'Xa nhà',
+  con_chua_thich: 'Con chưa thích',
+  hoc_noi_khac: 'Học nơi khác',
+  khong_lien_lac_duoc: 'Không liên lạc được',
+  khac: 'Lý do khác',
+};
+
+/** The widest period the list of trial lessons answers in one request. */
+export const HOC_THU_DANH_SACH_MAX_DAYS = 62;
+
 /** Whether the child came, read from the attendance of the day (never stored). */
 export type HocThuDen = 'da_den' | 'vang' | 'chua_diem_danh';
 
