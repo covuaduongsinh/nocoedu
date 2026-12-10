@@ -36,6 +36,20 @@ Không có giao diện (D4-01b). Không có nội dung học tập của con (D4
 | Gộp trùng phụ huynh              | Thu hồi link và phiên của **cả hai** hồ sơ (thay quyết định ở bảng trên)                      | Gộp nhầm thì phiên đang mở không được thấy con nhà khác                                 |
 | Gắn thêm con vào phụ huynh đã có | Phụ huynh đang có link thì link **luôn** bị thu hồi, ai gắn cũng vậy; nhân viên được báo      | Một số điện thoại có thể là của hai gia đình, thấy hết các con không chứng minh được gì |
 
+## D4-03b: trang của một con (`/ph/hoc-vien/:id`)
+
+Chỉ những gì quyết định 26 cho phép: số buổi, lịch, nhận xét tháng đã phát hành. Không có tiền.
+
+| Việc                             | Chọn                                                                         | Lý do                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Trường trả về                    | Chép từng trường vào `ParentChildPage`; test giữ nguyên danh sách tên trường | Dịch vụ hồ sơ có tiền, SĐT, tên nhân viên, nhận xét buổi |
+| Buổi gần đây                     | Ngày, giờ, lớp, có mặt hay vắng; không có tick bài tập về nhà                | Quyết định 26 không nhắc tới                             |
+| Lịch sắp tới                     | 28 ngày; buổi hoãn, hủy, nghỉ lễ ghi rõ; không ghi lý do                     | Lý do là ghi chú của nhân viên                           |
+| Học viên tạm nghỉ hoặc đã nghỉ   | Không hiện lịch                                                              | Tránh báo phụ huynh đưa con tới lớp                      |
+| Khối cần Thầy xác nhận thêm (T7) | **Chưa làm**: % kỹ năng và lộ trình 6 cấp, kết quả kiểm tra, lịch sử lên cấp | Ngoài danh sách quyết định 26                            |
+
+Còn lại để xong D4-03b: 3–5 phụ huynh thử thật xác nhận đọc hiểu được (sau khi cổng được phép bật).
+
 ## Trước khi bật cờ (Thầy và Ops)
 
 1. D1-12 rà xong số điện thoại dùng chung. Nếu một hồ sơ phụ huynh đang gắn nhầm con nhà khác thì link sẽ cho xem con đó.

@@ -20,13 +20,14 @@ import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import PhuHuynhPage from '../../client/pages/edu/phu-huynh.js';
+import ParentChildPortalPage from '../../client/pages/ph-hoc-vien.js';
 import ParentPortalPage from '../../client/pages/ph.js';
 import viVN from '../../client/locales/vi-VN.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
 /**
- * The parent portal on the client (D4-01b): the parent's public page `/ph#<token>` and the staff's link button. Every
- * name and number is made up.
+ * The parent portal on the client (D4-01b, D4-03b): the parent's public pages `/ph#<token>` and `/ph/hoc-vien/:id`, and
+ * the staff's link button. Every name and number is made up.
  */
 const TOKEN = 'A'.repeat(43);
 
@@ -34,10 +35,12 @@ const failure = (status: number, reason: string) =>
   Response.json({ error: { status: 'X', reason, message: 'no' } }, { status });
 
 let openAnswer: Response | object;
+let childAnswer: () => Response | object;
 let overviewAnswer: () => Response | object;
 const publicApi = vi.fn(({ path }: ApiCall) => {
   if (path === 'congPhuHuynh/moLink') return openAnswer;
   if (path === 'congPhuHuynh/tongQuan') return overviewAnswer();
+  if (path === 'congPhuHuynh/hocVien') return childAnswer();
   if (path === 'congPhuHuynh/dangXuat') return { data: { ok: true } };
   return new Response(null, { status: 404 });
 });
@@ -51,6 +54,7 @@ async function renderPortal(route = `/ph#${TOKEN}`) {
       <Routes>
         <Route path='/' element={<p>Trang gốc</p>} />
         <Route path='/ph' element={<ParentPortalPage />} />
+        <Route path='/ph/hoc-vien/:id' element={<ParentChildPortalPage />} />
       </Routes>
     </AuthenticationProvider>,
     {
@@ -150,6 +154,128 @@ describe('the parent portal page', () => {
     openAnswer = { data: { hetHan: '2027-01-10T00:00:00.000Z' } };
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByText('Nguyễn M. An')).toBeInTheDocument();
+  });
+});
+
+const CHILD = {
+  con: {
+    id: 1,
+    ten: 'Nguyễn M. An',
+    lop: 'Lớp Mẫu A1',
+    lichTuan: [{ thu: 3, gioBatDau: '18:00', gioKetThuc: '19:30' }],
+  },
+  soBuoi: {
+    dangHoc: 7,
+    choCong: 20,
+    ky: { kySo: 2, soBuoi: 10, daHoc: 3, conLai: 7 },
+  },
+  buoiGanDay: [
+    {
+      ngay: '2027-01-05',
+      gioBatDau: '18:00',
+      gioKetThuc: '19:30',
+      lop: 'Lớp Mẫu A1',
+      trangThai: 'vang_co_phep',
+    },
+  ],
+  nhanXetThang: [
+    { ky: '2026-12', noiDung: 'Con tiến bộ ở tàn cuộc.' },
+    { ky: '2026-K3', noiDung: 'Con tập trung hơn.' },
+  ],
+  lichSapToi: [
+    {
+      ngay: '2027-01-12',
+      gioBatDau: '18:00',
+      gioKetThuc: '19:30',
+      trangThai: 'huy',
+      hocBu: false,
+    },
+    {
+      ngay: '2027-01-19',
+      gioBatDau: '18:00',
+      gioKetThuc: '19:30',
+      trangThai: 'du_kien',
+      hocBu: false,
+    },
+  ],
+};
+
+describe('the page of one child in the parent portal', () => {
+  beforeEach(() => {
+    publicApi.mockClear();
+    childAnswer = () => ({ data: CHILD });
+    overviewAnswer = () => ({
+      data: {
+        con: [{ id: 1, ten: 'Nguyễn M. An', lop: 'Lớp Mẫu A1' }],
+        hetHan: '2027-01-10T00:00:00.000Z',
+      },
+    });
+  });
+
+  it('is one tap from the link and shows the sessions, lessons, attendance and comments', async () => {
+    const user = userEvent.setup();
+    await renderPortal('/ph');
+    await user.click(
+      await screen.findByRole('link', { name: /Nguyễn M\. An/u }),
+    );
+    const sessions = await screen.findByRole('region', { name: 'Số buổi' });
+    expect(sessions).toHaveTextContent('Đang học7');
+    expect(sessions).toHaveTextContent('Chờ cộng20');
+    expect(sessions).toHaveTextContent('Kỳ 2: đã học 3/10 buổi, còn 7 buổi.');
+    expect(publicCalls('congPhuHuynh/hocVien')[0]?.json).toEqual({
+      hocVienId: 1,
+    });
+
+    const lessons = screen.getByRole('region', { name: 'Lịch sắp tới' });
+    expect(lessons).toHaveTextContent('Thứ Ba 18:00–19:30');
+    expect(lessons).toHaveTextContent('Thứ Ba 12/01/2027');
+    expect(within(lessons).getByText('Đã hủy')).toBeInTheDocument();
+    const recent = screen.getByRole('region', { name: 'Điểm danh gần đây' });
+    expect(recent).toHaveTextContent('05/01/2027');
+    expect(recent).toHaveTextContent('Vắng có phép');
+    const comments = screen.getByRole('region', { name: 'Nhận xét' });
+    expect(comments).toHaveTextContent('Tháng 12/2026');
+    expect(comments).toHaveTextContent('Con tiến bộ ở tàn cuộc.');
+    expect(comments).toHaveTextContent('Nhận xét định kỳ lần 3 năm 2026');
+  });
+
+  it('says how many sessions were attended beyond the ones registered', async () => {
+    childAnswer = () => ({
+      data: { ...CHILD, soBuoi: { dangHoc: -2, choCong: 0, ky: null } },
+    });
+    await renderPortal('/ph/hoc-vien/1');
+    const sessions = await screen.findByRole('region', { name: 'Số buổi' });
+    expect(sessions).toHaveTextContent('Đang học0');
+    expect(sessions).toHaveTextContent('vượt số buổi đã đăng ký: 2 buổi');
+  });
+
+  it('says a child that is not of this family was not found', async () => {
+    childAnswer = () => failure(404, 'EDU_PORTAL_CHILD_NOT_FOUND');
+    await renderPortal('/ph/hoc-vien/99');
+    expect(
+      await screen.findByText('Không tìm thấy học viên này.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('asks nothing for an address that is not a number', async () => {
+    await renderPortal('/ph/hoc-vien/abc');
+    expect(
+      await screen.findByText('Không tìm thấy học viên này.'),
+    ).toBeInTheDocument();
+    expect(publicCalls('congPhuHuynh/hocVien')).toHaveLength(0);
+  });
+
+  it('asks for the private link again without a session, and leaves when the portal is off', async () => {
+    childAnswer = () => failure(401, 'EDU_PORTAL_SESSION_REQUIRED');
+    const first = await renderPortal('/ph/hoc-vien/1');
+    expect(
+      await screen.findByText(/Hãy mở lại link riêng/u),
+    ).toBeInTheDocument();
+    first.unmount();
+    childAnswer = () => failure(404, 'ROUTE_NOT_FOUND');
+    await renderPortal('/ph/hoc-vien/1');
+    expect(await screen.findByText('Trang gốc')).toBeInTheDocument();
   });
 });
 

@@ -33,6 +33,8 @@ describe('app client routes', () => {
         '/bt',
         // The parent portal (D4-01b): `auth: 'optional'`, `authz: 'skip'`, off by flag.
         '/ph',
+        // One child in the parent portal (D4-03b): `auth: 'optional'`, `authz: 'skip'`, off by the same flag.
+        '/ph/hoc-vien/:id',
       ]),
     );
   });
