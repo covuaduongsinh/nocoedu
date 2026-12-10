@@ -458,6 +458,16 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     name: 'su-kien-dang-ky',
     path: '/su-kien-dang-ky',
   },
+  {
+    // A student's homework by link (D3-06): no account and no page grant; the token after `#` is the key. Closed unless
+    // the server has it on (`EDU_BTVN_PUBLIC_PAGE`): while off the server has no such paths and the page goes where an
+    // unknown address goes.
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/bt.js'),
+    name: 'bt',
+    path: '/bt',
+  },
 ]);
 
 // The System settings shell shows only the modules a viewer may open. The Users and Authorization plugins contribute

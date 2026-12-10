@@ -1680,6 +1680,36 @@ describeMigration('202612110023_create_edu_bai_tap_co', {
   },
 });
 
+describeMigration('202612110028_create_edu_btvn', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduBtvn').toExist();
+    await expectCollection('eduBtvn').toHaveField('choXemLoiGiai', {
+      nullable: false,
+    });
+    await expectCollection('eduBtvnLink').toHaveIndex(['tokenHash'], {
+      unique: true,
+    });
+    await expectCollection('eduBtvnLuotLam').toHaveIndex(
+      ['btvnId', 'hocVienId', 'baiSo'],
+      { unique: true },
+    );
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduBtvnLuotLam').not.toExist();
+    await expectCollection('eduBtvnLink').not.toExist();
+    await expectCollection('eduBtvn').not.toExist();
+  },
+});
+
 describeMigration('202612110015_create_edu_su_kien', {
   sources: [
     {

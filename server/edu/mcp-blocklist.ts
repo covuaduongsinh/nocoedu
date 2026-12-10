@@ -52,6 +52,10 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduBaiTapCo',
   'eduBoBaiTap',
   'eduBoBaiTapMuc',
+  // Homework by link (D3-06): the links (hashes of bearer tokens) and the moves a child tried.
+  'eduBtvn',
+  'eduBtvnLink',
+  'eduBtvnLuotLam',
 ] as const;
 
 /** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */

@@ -1378,6 +1378,29 @@ export const baiTapCo = defineCompositeResource('edu.baiTapCo', (r) =>
     ),
 );
 
+// Homework by link (D3-06): `view` reads the homework of a class and its results, `manage` gives a set to a class, makes
+// and revokes the links of its students and closes it. The homework tables have no permission of their own (the
+// pattern of `eduPhieuBao`): the routes of `edu-btvn.ts` read a homework only when its class is one the `lop` policy
+// returns, and its students through the `hocVien` policy. Two collections: used with `needs()` only.
+const btvnLopRead = perm('lop', FIELDS.lop);
+const btvnHocVienRead = perm('hocVien', FIELDS.hocVien);
+export const btvn = defineCompositeResource('edu.btvn', (r) =>
+  r
+    .title('Bài tập về nhà qua link')
+    .action('view', (a) =>
+      a
+        .title('Xem bài tập về nhà và kết quả')
+        .grant('lop', btvnLopRead)
+        .grant('hocVien', btvnHocVienRead),
+    )
+    .action('manage', (a) =>
+      a
+        .title('Giao bài, tạo và thu hồi link')
+        .grant('lop', btvnLopRead)
+        .grant('hocVien', btvnHocVienRead),
+    ),
+);
+
 const sachHocRead = perm('sachHoc', FIELDS.sachHoc);
 export const sachHoc = defineCompositeResource('edu.sachHoc', (r) =>
   r

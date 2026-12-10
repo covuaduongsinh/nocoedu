@@ -42,6 +42,7 @@ import { EDU_SU_KIEN_ROWS } from './edu-copy-su-kien.js';
 import { EDU_MARKETING_ROWS } from './edu-copy-marketing.js';
 import { EDU_GOP_TRUNG_ROWS } from './edu-copy-gop-trung.js';
 import { EDU_BAI_TAP_CO_ROWS } from './edu-copy-bai-tap-co.js';
+import { EDU_BTVN_ROWS } from './edu-copy-btvn.js';
 import { EDU_NHAC_VIEC_ROWS } from './edu-copy-nhac-viec.js';
 
 import { EDU_HANG_DOI_ROWS } from './edu-copy-hang-doi.js';
@@ -439,6 +440,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_MARKETING_ROWS,
     ...EDU_GOP_TRUNG_ROWS,
     ...EDU_BAI_TAP_CO_ROWS,
+    ...EDU_BTVN_ROWS,
     ...EDU_NHAC_VIEC_ROWS,
 
     ...EDU_HANG_DOI_ROWS,

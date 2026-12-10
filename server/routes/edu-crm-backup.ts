@@ -145,6 +145,10 @@ export const BACKUP_TABLES = [
   'eduBaiTapCo',
   'eduBoBaiTap',
   'eduBoBaiTapMuc',
+  // Homework by link (D3-06): the homework with its frozen exercises, then the work of each student. Their links are
+  // left out (`BACKUP_EXCLUDED_TABLES`): the coach makes new links after a restore.
+  'eduBtvn',
+  'eduBtvnLuotLam',
 ] as const;
 
 /**
@@ -159,6 +163,8 @@ export const BACKUP_EXCLUDED_TABLES = {
     'Lark import log: a record of what was imported, not of the club.',
   eduBoDem:
     'Voucher counters of the cash book: derived data, the next number is always above the highest one in the ledger.',
+  eduBtvnLink:
+    'Homework links (D3-06): hashes of bearer tokens with their expiry; a snapshot never carries them, the coach makes new links after a restore.',
 } as const;
 
 /**
@@ -166,7 +172,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.25';
+export const BACKUP_VERSION = '2.26';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -195,6 +201,7 @@ const SUPPORTED_VERSIONS = [
   '2.23',
   '2.24',
   '2.25',
+  '2.26',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;

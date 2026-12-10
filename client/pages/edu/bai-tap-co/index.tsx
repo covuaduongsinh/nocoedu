@@ -21,6 +21,8 @@ import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { TextField } from '../form-parts.js';
 import { useRequest } from '../kit.js';
 import { useUrlState } from '../url-state.js';
+import { useHomework } from './btvn-on.js';
+import { GiveHomework, HomeworkTab } from './btvn.js';
 import { draftOf, newDraft, type ExerciseDraft } from './draft.js';
 import { ExerciseEditor } from './exercise-editor.js';
 import { ImportExercises } from './import-csv.js';
@@ -108,6 +110,10 @@ export default function BaiTapCoPage(): ReactElement {
   const [draft, setDraft] = useState<ExerciseDraft>();
   const [setOpen, setSetOpen] = useState<{ set?: ExerciseSet }>();
   const [printSet, setPrintSet] = useState<number>();
+  // Homework by link (D3-06) shows only when the server has it on and the caller may see it.
+  const homework = useHomework();
+  const showHomework = tab === 'btvn' && homework.on;
+  const [giveSet, setGiveSet] = useState<ExerciseSet>();
 
   const filters = {
     ...(tim ? { tim } : {}),
@@ -143,9 +149,12 @@ export default function BaiTapCoPage(): ReactElement {
               {t('edu.baiTapCo.tabExercises')}
             </TabsTrigger>
             <TabsTrigger value='bo'>{t('edu.baiTapCo.tabSets')}</TabsTrigger>
+            {homework.on ? (
+              <TabsTrigger value='btvn'>{t('edu.btvn.tab')}</TabsTrigger>
+            ) : null}
           </TabsList>
         </Tabs>
-        {canManage ? (
+        {canManage && !showHomework ? (
           <div className='flex flex-wrap gap-2'>
             {tab === 'bai' ? (
               <>
@@ -168,7 +177,11 @@ export default function BaiTapCoPage(): ReactElement {
         ) : null}
       </div>
 
-      <div className='mb-3 flex flex-wrap items-end gap-3'>
+      <div
+        className={
+          showHomework ? 'hidden' : 'mb-3 flex flex-wrap items-end gap-3'
+        }
+      >
         <div className='w-56'>
           <TextField
             id='btc-tim'
@@ -216,13 +229,15 @@ export default function BaiTapCoPage(): ReactElement {
           </div>
         ) : null}
       </div>
-      {failed ? (
+      {failed && !showHomework ? (
         <p role='alert' className='mb-3 text-sm text-destructive'>
           {t('edu.baiTapCo.loadFailed')}
         </p>
       ) : null}
 
-      {tab === 'bai' ? (
+      {showHomework ? (
+        <HomeworkTab canManage={homework.canManage} />
+      ) : tab !== 'bo' ? (
         <>
           <div className='overflow-x-auto rounded-lg border'>
             <Table>
@@ -356,6 +371,18 @@ export default function BaiTapCoPage(): ReactElement {
                         >
                           {t('edu.baiTapCo.print.open')}
                         </Button>
+                        {homework.canManage && set.soBai > 0 ? (
+                          <Button
+                            size='sm'
+                            variant='outline'
+                            aria-label={t('edu.btvn.giveOne', {
+                              name: set.ten,
+                            })}
+                            onClick={() => setGiveSet(set)}
+                          >
+                            {t('edu.btvn.give')}
+                          </Button>
+                        ) : null}
                         {set.coTheSua && canManage ? (
                           <Button
                             size='sm'
@@ -412,6 +439,13 @@ export default function BaiTapCoPage(): ReactElement {
           onClose={() => setPrintSet(undefined)}
         />
       )}
+      {giveSet ? (
+        <GiveHomework
+          setId={giveSet.id}
+          setName={giveSet.ten}
+          onClose={() => setGiveSet(undefined)}
+        />
+      ) : null}
     </PageContainer>
   );
 }

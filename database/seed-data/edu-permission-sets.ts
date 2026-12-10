@@ -47,6 +47,7 @@ import {
   marketing,
   gopTrung,
   baiTapCo,
+  btvn,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -364,6 +365,13 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   // The exercise library (D3-05a): `202612110024_edu_bai_tap_co_grant`.
   .grant(baiTapCoPage)
   .grant(baiTapCoGrant)
+  // Homework by link (D3-06): `202612110029_edu_btvn_grant`.
+  .grant(
+    btvn.reference().grant({
+      view: { lop: ALL, hocVien: ALL },
+      manage: { lop: ALL, hocVien: ALL },
+    }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -560,6 +568,13 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
   // The exercise library (D3-05a): `202612110024_edu_bai_tap_co_grant`.
   .grant(baiTapCoPage)
   .grant(baiTapCoGrant)
+  // Homework by link (D3-06): `202612110029_edu_btvn_grant`.
+  .grant(
+    btvn.reference().grant({
+      view: { lop: MY_BRANCHES, hocVien: MY_BRANCHES },
+      manage: { lop: MY_BRANCHES, hocVien: MY_BRANCHES },
+    }),
+  )
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -645,6 +660,13 @@ export const eduHlv = definePermissionSet('edu_hlv')
   // The exercise library (D3-05a): `202612110024_edu_bai_tap_co_grant`.
   .grant(baiTapCoPage)
   .grant(baiTapCoGrant)
+  // Homework by link (D3-06): `202612110029_edu_btvn_grant`.
+  .grant(
+    btvn.reference().grant({
+      view: { lop: MY_CLASSES, hocVien: MY_CLASSES },
+      manage: { lop: MY_CLASSES, hocVien: MY_CLASSES },
+    }),
+  )
   .build();
 
 export const eduKeToan = definePermissionSet('edu_ke_toan')
