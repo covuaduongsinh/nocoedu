@@ -15,7 +15,7 @@ import {
 } from '../../server/edu/cong-phu-huynh.js';
 import auth from '../../server/config/auth.js';
 import { readSession, requireChild } from '../../server/edu/gia-dinh.js';
-import { IMPORT_COLUMNS } from '../../server/edu/import-csv.js';
+import { IMPORT_COLUMNS, importStudents } from '../../server/edu/import-csv.js';
 import { resetPortalLimits } from '../../server/routes/edu-cong-phu-huynh-cong-khai.js';
 import {
   BACKUP_EXCLUDED_TABLES,
@@ -232,6 +232,11 @@ describe('the rules of the parent portal', () => {
       ['10.0.1.7', '0.0.0.0/0'],
       ['::/0', '172.16.0.0/12'],
       ['10.0.1.7', '10.0.0.0/00'],
+      // Two halves of everything, and other ranges wide enough to hold public addresses.
+      ['0.0.0.0/1', '128.0.0.0/1'],
+      ['10.0.0.0/7'],
+      ['::/1', '8000::/1'],
+      ['2000::/3'],
     ])
       expect([
         entries,
@@ -241,6 +246,7 @@ describe('the rules of the parent portal', () => {
       ['10.0.1.7'],
       ['172.16.0.0/12'],
       ['10.0.1.7', 'fd00::/8'],
+      ['10.0.0.0/8', 'fc00::/7'],
     ])
       expect(portalLacksTrustedProxies(app('production', entries))).toBe(false);
     // Development and tests have no proxy in front.
@@ -718,6 +724,89 @@ test('an imported row that ties a child to a parent with a link ends it and says
   });
   expect((await overview(request, own)).status).toBe(401);
   expect((await overview(request, other)).status).toBe(200);
+});
+
+test('the command-line import ends the link of a parent it gives another child, and of nobody else', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { admin, phA, phB } = await arrange(testApp, connection);
+  const own = await open(request, await makeToken(admin, phA));
+  const other = await open(request, await makeToken(admin, phB));
+  const database = testApp.application.container.resolve(databaseManagerToken);
+  const csv = [
+    IMPORT_COLUMNS.join(','),
+    'Học viên Nhập 01,2016,CS-A,,tot,Phụ huynh Nhập 01,0911000001,,me',
+    // A parent the file creates has no link to end.
+    'Học viên Nhập 02,2016,CS-A,,tot,Phụ huynh Nhập 02,0911000009,,me',
+  ].join('\r\n');
+
+  // A dry run changes nothing.
+  await importStudents(database, csv, { dryRun: true });
+  expect((await overview(request, own)).status).toBe(200);
+
+  expect(await importStudents(database, csv, { dryRun: false })).toMatchObject({
+    written: 2,
+    soLinkThuHoi: 1,
+  });
+  expect((await overview(request, own)).status).toBe(401);
+  expect((await overview(request, other)).status).toBe(200);
+});
+
+test('a restore that brings a child back to a parent ends the link, and no other', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { q, admin, ids, phA, phB } = await arrange(testApp, connection);
+  const tie = await q
+    .selectFrom('eduHocVienPhuHuynh')
+    .selectAll()
+    .where('phuHuynhId', '=', phA)
+    .executeTakeFirstOrThrow();
+  await q.deleteFrom('eduHocVienPhuHuynh').where('id', '=', tie.id).execute();
+  // Made while the parent has no child tied: a link inserted by hand, as `taoLink` refuses a parent without one.
+  const token = newToken();
+  await q
+    .insertInto('eduLinkPhuHuynh')
+    .values({
+      phuHuynhId: phA,
+      tokenHash: hashToken(token),
+      hetHan: new Date(Date.now() + DAY),
+      soLanMo: 0,
+      nguoiTaoId: 'test',
+      createdAt: new Date(),
+    })
+    .execute();
+  const own = await open(request, token);
+  const other = await open(request, await makeToken(admin, phB));
+  expect(await childIds(request, own)).toEqual([]);
+  const restore = (extra: object) =>
+    post(admin, '/heThong/backup/importJson', {
+      data: { eduHocVienPhuHuynh: [tie] },
+      xacNhan: 'XAC_NHAN_KHOI_PHUC',
+      ...extra,
+    });
+
+  // Only counting changes nothing.
+  expect((await restore({ chiKiemTra: true })).status).toBe(200);
+  expect((await overview(request, own)).status).toBe(200);
+
+  const restored = await restore({});
+  expect(restored.status).toBe(200);
+  expect(await dataOf(restored)).toMatchObject({ moi: 1, soLinkThuHoi: 1 });
+  expect((await overview(request, own)).status).toBe(401);
+  expect((await overview(request, other)).status).toBe(200);
+
+  // Restoring again adds nothing, so nothing ends: a new link survives.
+  const renewed = await open(request, await makeToken(admin, phA));
+  expect(await childIds(request, renewed)).toEqual([ids.hocVienA]);
+  expect(await dataOf(await restore({}))).toMatchObject({
+    moi: 0,
+    soLinkThuHoi: 0,
+  });
+  expect((await overview(request, renewed)).status).toBe(200);
 });
 
 test('a merge and a new link never run at the same time', async ({

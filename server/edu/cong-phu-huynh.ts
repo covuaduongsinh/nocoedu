@@ -24,6 +24,12 @@ export const portalOn = (): boolean =>
     (process.env.EDU_PARENT_PORTAL ?? '').trim().toLowerCase(),
   );
 
+/**
+ * The widest range accepted as a proxy: `/8` for IPv4 (the private block `10.0.0.0/8`) and `/7` for IPv6 (the unique
+ * local block `fc00::/7`). Anything wider takes in public addresses: `0.0.0.0/1` with `128.0.0.0/1` is every sender.
+ */
+const MIN_PREFIX = { ipv4: 8, ipv6: 7 } as const;
+
 const isAddressOrRange = (entry: unknown): boolean => {
   if (typeof entry !== 'string') return false;
   const [address, prefix, ...rest] = entry.trim().split('/');
@@ -31,17 +37,21 @@ const isAddressOrRange = (entry: unknown): boolean => {
   if (!family || rest.length) return false;
   if (prefix === undefined) return true;
   const bits = Number(prefix);
-  // A /0 range would trust every sender, so any visitor could write the address they are counted by.
-  return /^\d+$/u.test(prefix) && bits > 0 && bits <= (family === 4 ? 32 : 128);
+  // A very wide range trusts senders that are not the proxy, so a visitor could write the address they are counted by.
+  return (
+    /^\d+$/u.test(prefix) &&
+    bits >= (family === 4 ? MIN_PREFIX.ipv4 : MIN_PREFIX.ipv6) &&
+    bits <= (family === 4 ? 32 : 128)
+  );
 };
 
 /**
  * Whether the portal must stay shut because the application cannot tell one visitor from another: in production the
  * requests come through a reverse proxy, and without `auth.advanced.ipAddress.trustedProxies`
  * (`AUTH_TRUSTED_PROXIES`) every family has the proxy's address and shares one rate limit, so one visitor can lock all
- * the others out. There must be at least one entry and **every** entry must be an IP address or a CIDR range other
- * than `/0`: one `/0` among good entries already lets any visitor choose the address they are counted by, and a mistyped
- * entry means the proxy it was meant to name is not trusted.
+ * the others out. There must be at least one entry and **every** entry must be an IP address or a CIDR range no wider
+ * than `MIN_PREFIX`: one wide range among good entries already lets a visitor choose the address they are counted by,
+ * and a mistyped entry means the proxy it was meant to name is not trusted.
  */
 export function portalLacksTrustedProxies(app: {
   readonly nodeEnv?: string;
@@ -170,6 +180,39 @@ export async function endAccessOnNewChild(
   if (!live) return false;
   await revokeAccess(query, [phuHuynhId]);
   return true;
+}
+
+/**
+ * The bulk form of {@link endAccessOnNewChild}, for what ties many children at once (the restore of a snapshot, the
+ * command-line CSV import). Reads the unended links once, so naming thousands of parents costs little. Returns how many
+ * parents had a live link ended. Call it in the same transaction as the writes that tie the children.
+ */
+export async function endAccessOnNewChildren(
+  query: Query,
+  phuHuynhIds: Iterable<number>,
+): Promise<number> {
+  const gained = new Set(phuHuynhIds);
+  if (!gained.size) return 0;
+  const now = Date.now();
+  const ended = [
+    ...new Set(
+      (
+        await query
+          .selectFrom('eduLinkPhuHuynh')
+          .select(['phuHuynhId', 'hetHan', 'thuHoiLuc'])
+          .where('thuHoiLuc', 'is', null)
+          .execute()
+      )
+        .filter(
+          (link) =>
+            gained.has(Number(link.phuHuynhId)) &&
+            linkState(link, now) === 'hoat_dong',
+        )
+        .map((link) => Number(link.phuHuynhId)),
+    ),
+  ];
+  for (const part of chunksOf(ended, 400)) await revokeAccess(query, part);
+  return ended.length;
 }
 
 /**

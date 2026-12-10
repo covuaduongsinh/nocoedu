@@ -134,6 +134,7 @@ export default function SaoLuuPage(): ReactElement {
           tongKhoiPhuc: number;
           thongBao: string;
           dayTuTangDaDat?: boolean;
+          soLinkThuHoi?: number;
         };
       }>({
         path: '/heThong/backup/importJson',
@@ -144,12 +145,20 @@ export default function SaoLuuPage(): ReactElement {
           ...(preview.phienBan ? { phienBan: preview.phienBan } : {}),
         },
       });
+      const linksEnded = res.data.soLinkThuHoi ?? 0;
       setStatusMessage({
         type: res.data.dayTuTangDaDat === false ? 'error' : 'success',
-        text:
+        text: [
+          res.data.thongBao,
           res.data.dayTuTangDaDat === false
-            ? `${res.data.thongBao} ${t('edu.saoLuu.sequenceWarning')}`
-            : res.data.thongBao,
+            ? t('edu.saoLuu.sequenceWarning')
+            : '',
+          linksEnded > 0
+            ? t('edu.phLink.endedByImport', { count: linksEnded })
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
       });
       setPreview(null);
       setCheck(null);

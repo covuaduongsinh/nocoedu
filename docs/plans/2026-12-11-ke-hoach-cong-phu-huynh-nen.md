@@ -58,7 +58,16 @@ Còn lại để xong D4-03b: 3–5 phụ huynh thử thật xác nhận đọc 
 4. Rà soát bảo mật riêng, rồi Thầy duyệt bật `EDU_PARENT_PORTAL` (biến này cũng phải có trong `docker-compose.yml`).
 5. Sau khi bật: mở thử một link trên điện thoại, và xem log không còn cảnh báo `parent portal stays closed`.
 6. Kiểm **hai máy khác nhau được đếm là hai địa chỉ**: từ máy A (ví dụ điện thoại dùng 4G) mở link sai quá 20 lần trong 10 phút tới khi bị báo "quá nhiều lượt"; ngay lúc đó máy B (mạng khác) mở link thật phải vẫn vào được. Nếu B cũng bị chặn thì `AUTH_TRUSTED_PROXIES` chưa đúng: tắt cờ lại.
-7. Sau khi bật, **không chạy lệnh CLI nhập CSV hay lượt nhập Lark nào** mà không thu hồi toàn bộ link ngay sau đó. Hai đường này gắn con vào phụ huynh mà không đi qua chỗ thu hồi link.
+7. Sau khi bật, **không chạy lượt nhập Lark nào** mà không thu hồi toàn bộ link ngay sau đó: đường này gắn con vào phụ huynh mà không đi qua chỗ thu hồi link. Lệnh CLI nhập CSV và khôi phục từ tệp sao lưu **đã tự thu hồi** link của phụ huynh được gắn thêm con, và báo số link bị thu hồi; kiểm từng gia đình rồi tạo link mới. Không chạy lệnh CLI nhập CSV trong lúc có người đang tạo link: lệnh là tiến trình riêng, không dùng chung khoá với máy chủ.
+
+## Sửa sau D4-03b: các đường gắn con còn lại
+
+| Việc                       | Chọn                                                                                                                                       | Lý do                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Khôi phục từ tệp sao lưu   | Trong cùng giao dịch, dưới khoá cổng: thu hồi link của phụ huynh nhận thêm liên kết, kể cả liên kết cũ trỏ tới học viên vừa được khôi phục | Link mở ra mọi con của phụ huynh                   |
+| Lệnh CLI nhập CSV          | Thu hồi link của phụ huynh đã có từ trước mà tệp gắn thêm con, trong cùng giao dịch                                                        | Như đường nhập CSV trên màn hình                   |
+| Nhập Lark                  | Không sửa; giữ bước thủ công ở mục 7                                                                                                       | Mã nhập Lark đang đóng băng cho đợt chuyển dữ liệu |
+| Dải `AUTH_TRUSTED_PROXIES` | IPv4 từ `/8`, IPv6 từ `/7` trở lên mới nhận                                                                                                | `0.0.0.0/1` cùng `128.0.0.0/1` là mọi địa chỉ      |
 
 ## Việc còn lại
 
