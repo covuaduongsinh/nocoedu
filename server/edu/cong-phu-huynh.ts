@@ -1,6 +1,7 @@
 import { isIP } from 'node:net';
 
-import type { DatabaseManager, RepositoryPolicy } from '@nocobase/db';
+import type { ConcurrencyService } from '@nocobase/app-plugin-concurrency/server';
+import type { DatabaseManager } from '@nocobase/db';
 import {
   createAppCookieScope,
   joinBasePath,
@@ -38,7 +39,9 @@ const isAddressOrRange = (entry: unknown): boolean => {
  * Whether the portal must stay shut because the application cannot tell one visitor from another: in production the
  * requests come through a reverse proxy, and without `auth.advanced.ipAddress.trustedProxies`
  * (`AUTH_TRUSTED_PROXIES`) every family has the proxy's address and shares one rate limit, so one visitor can lock all
- * the others out. At least one entry must be an IP address or a CIDR range.
+ * the others out. There must be at least one entry and **every** entry must be an IP address or a CIDR range other
+ * than `/0`: one `/0` among good entries already lets any visitor choose the address they are counted by, and a mistyped
+ * entry means the proxy it was meant to name is not trusted.
  */
 export function portalLacksTrustedProxies(app: {
   readonly nodeEnv?: string;
@@ -48,7 +51,11 @@ export function portalLacksTrustedProxies(app: {
   const auth = app.config.get('auth') as
     { advanced?: { ipAddress?: { trustedProxies?: unknown } } } | undefined;
   const entries = auth?.advanced?.ipAddress?.trustedProxies;
-  return !(Array.isArray(entries) && entries.some(isAddressOrRange));
+  return !(
+    Array.isArray(entries) &&
+    entries.length > 0 &&
+    entries.every(isAddressOrRange)
+  );
 }
 
 export const PORTAL_LINK_DAYS = 90;
@@ -57,8 +64,21 @@ export const PORTAL_SESSION_DAYS = 30;
 export const PORTAL_LINK_KEEP_DAYS = 30;
 /** A session that ended this many days ago is deleted. */
 export const PORTAL_SESSION_KEEP_DAYS = 7;
-/** The lock under which a link is made, so one parent never gets two live links from two requests. */
+/**
+ * The lock under which a link is made, so one parent never gets two live links from two requests. Whatever changes the
+ * children of a parent (tying one to an existing parent, merging two parents) runs under it too: otherwise a link being
+ * made at the same moment could be written after the change ended the old ones, and survive it.
+ */
 export const PORTAL_LOCK = 'edu:cong-phu-huynh';
+
+/** Runs `run` under {@link PORTAL_LOCK}. Take it before opening a transaction, never inside one. */
+export async function withPortalLock<T>(
+  concurrency: ConcurrencyService,
+  run: () => Promise<T>,
+): Promise<T> {
+  const manager = await concurrency.getManager();
+  return (await manager.createSynchronous(PORTAL_LOCK)).run(run);
+}
 
 export const DAY_MS = 86_400_000;
 
@@ -130,20 +150,14 @@ export async function revokeAccess(
 }
 
 /**
- * Called before a student is tied to a parent record that already exists. A link shows every child of the parent and
- * was made by somebody who saw them all; when the person adding a child does not see every child the parent has, they
- * cannot know the record is this family's (one phone number, two families), so the link and its sessions end and a new
- * one has to be made by somebody who does. Returns whether anything was ended.
+ * Called when a student is tied to a parent record that already exists. A link shows every child of the parent, and the
+ * record may have been reused only because two families share a phone number, so a live link and its sessions always
+ * end, whoever adds the child; the staff check the family and make a new link. Returns whether a live link was ended.
  */
-export async function endAccessIfChildrenHidden(
-  connection: Pick<
-    ReturnType<DatabaseManager['connection']>,
-    'query' | 'repository'
-  >,
+export async function endAccessOnNewChild(
+  query: Query,
   phuHuynhId: number,
-  studentPolicy: RepositoryPolicy,
 ): Promise<boolean> {
-  const { query } = connection;
   const now = Date.now();
   const live = (
     await query
@@ -154,21 +168,8 @@ export async function endAccessIfChildrenHidden(
       .execute()
   ).some((link) => linkState(link, now) === 'hoat_dong');
   if (!live) return false;
-  const children = await query
-    .selectFrom('eduHocVienPhuHuynh')
-    .select('hocVienId')
-    .where('phuHuynhId', '=', phuHuynhId)
-    .execute();
-  const students = connection
-    .repository('eduHocVien')
-    .withPolicy(studentPolicy);
-  for (const child of children) {
-    if (await students.findOne({ filter: { id: Number(child.hocVienId) } }))
-      continue;
-    await revokeAccess(query, [phuHuynhId]);
-    return true;
-  }
-  return false;
+  await revokeAccess(query, [phuHuynhId]);
+  return true;
 }
 
 /**

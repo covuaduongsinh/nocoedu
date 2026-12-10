@@ -25,6 +25,7 @@ interface Report {
   readonly problems: readonly { line: number; code: string }[];
   readonly warnings?: readonly { line: number; code: string }[];
   readonly written: number;
+  readonly soLinkThuHoi?: number;
   readonly hocVienMoi: number;
   readonly hocVienTrung: number;
   readonly chiLienKet: number;
@@ -58,6 +59,7 @@ export function ImportCsv(props: {
   const [csv, setCsv] = useState<string>();
   const [report, setReport] = useState<Report>();
   const [done, setDone] = useState<number>();
+  const [linksEnded, setLinksEnded] = useState(0);
   const [busy, setBusy] = useState<'preview' | 'confirm'>();
   const [error, setError] = useState<string>();
 
@@ -66,6 +68,7 @@ export function ImportCsv(props: {
     setCsv(undefined);
     setReport(undefined);
     setDone(undefined);
+    setLinksEnded(0);
     setError(undefined);
   };
 
@@ -82,6 +85,7 @@ export function ImportCsv(props: {
       if (kind === 'preview') setReport(answer.data);
       else {
         setDone(answer.data.written);
+        setLinksEnded(answer.data.soLinkThuHoi ?? 0);
         setReport(undefined);
         setCsv(undefined);
         props.onImported();
@@ -102,6 +106,7 @@ export function ImportCsv(props: {
   const choose = async (file: File | undefined): Promise<void> => {
     setReport(undefined);
     setDone(undefined);
+    setLinksEnded(0);
     setError(undefined);
     setCsv(undefined);
     if (!file) return;
@@ -220,6 +225,11 @@ export function ImportCsv(props: {
             {done !== undefined ? (
               <p role='status' className='text-sm'>
                 {t('edu.import.done', { count: done })}
+              </p>
+            ) : null}
+            {linksEnded > 0 ? (
+              <p role='alert' className='text-sm font-medium text-destructive'>
+                {t('edu.phLink.endedByImport', { count: linksEnded })}
               </p>
             ) : null}
             {error ? (

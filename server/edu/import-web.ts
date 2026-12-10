@@ -1,6 +1,6 @@
 import type { DatabaseManager, RepositoryPolicy } from '@nocobase/db';
 
-import { endAccessIfChildrenHidden } from './cong-phu-huynh.js';
+import { endAccessOnNewChild } from './cong-phu-huynh.js';
 import {
   REQUIRED_COLUMNS,
   nameKey,
@@ -54,6 +54,8 @@ export interface WebImportReport extends ImportCounts {
   }[];
   /** CSV rows that changed data (0 on a preview or when there are problems). */
   readonly written: number;
+  /** Parent portal links ended because a row tied a child to their parent (set by a confirmed import). */
+  readonly soLinkThuHoi?: number;
 }
 
 export interface ImportScope {
@@ -436,6 +438,7 @@ export async function applyImport(
   const parentIds = new Map(plan.parents);
   const links = new Set(plan.links);
   let written = 0;
+  let soLinkThuHoi = 0;
   await database.transaction(async (connection) => {
     for (const { row, action, studentKey } of plan.steps) {
       if (action === 'trung') continue;
@@ -486,7 +489,8 @@ export async function applyImport(
         parentIds.set(row.phone, parentId);
       }
       if (!links.has(linkKey(studentId, parentId))) {
-        await endAccessIfChildrenHidden(connection, parentId, policies.hocVien);
+        if (await endAccessOnNewChild(connection.query, parentId))
+          soLinkThuHoi += 1;
         await connection.repository('eduHocVienPhuHuynh').createOne({
           values: {
             hocVienId: studentId,
@@ -502,7 +506,7 @@ export async function applyImport(
     }
     await log(connection.query);
   });
-  return { ...plan.report, written };
+  return { ...plan.report, written, soLinkThuHoi };
 }
 
 function chunks<T>(items: readonly T[], size: number): T[][] {

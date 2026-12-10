@@ -15,6 +15,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { withPortalLock } from '../edu/cong-phu-huynh.js';
 import { anyOf } from '../edu/filters.js';
 import { keptParentId, mergedParents } from '../edu/gop-trung-db.js';
 import { IMPORT_COLUMNS } from '../edu/import-csv.js';
@@ -293,16 +294,19 @@ export default [
               'Some rows have a problem; nothing was written.',
             );
           }
-          return applyImport(
-            database,
-            result,
-            { hocVien: policyOf(c, 'eduHocVien') },
-            (query) =>
-              logRun(query, userId, startedAt, 'thanh_cong', {
-                ...result.report,
-                written: result.steps.filter((s) => s.action !== 'trung')
-                  .length,
-              }),
+          // A row may tie a child to a parent that has a portal link: see `withPortalLock`.
+          return withPortalLock(concurrency, () =>
+            applyImport(
+              database,
+              result,
+              { hocVien: policyOf(c, 'eduHocVien') },
+              (query) =>
+                logRun(query, userId, startedAt, 'thanh_cong', {
+                  ...result.report,
+                  written: result.steps.filter((s) => s.action !== 'trung')
+                    .length,
+                }),
+            ),
           );
         });
         return c.json({ data: report });

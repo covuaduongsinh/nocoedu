@@ -28,13 +28,13 @@ Không có giao diện (D4-01b). Không có nội dung học tập của con (D4
 
 ## D4-01b: giao diện và hai sửa bảo mật
 
-| Việc                             | Chọn                                                                                          | Lý do                                                                   |
-| -------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Trang phụ huynh                  | `/ph`, ngoài khung ứng dụng; token đọc từ `#` rồi xoá khỏi thanh địa chỉ; không lưu trong máy | Link không nằm lại trong lịch sử trình duyệt                            |
-| Nút nhân viên                    | Ở trang Phụ huynh và tab Phụ huynh của hồ sơ học viên; chỉ hiện khi máy chủ đang mở cổng      | Cờ tắt thì không có gì thay đổi trên màn hình                           |
-| Thiếu `AUTH_TRUSTED_PROXIES`     | Ở production, cổng không mở dù cờ bật; ứng dụng vẫn chạy và ghi một cảnh báo                  | Nếu không, mọi gia đình chung một giới hạn, khoảng 300 lượt là khoá hết |
-| Gộp trùng phụ huynh              | Thu hồi link và phiên của **cả hai** hồ sơ (thay quyết định ở bảng trên)                      | Gộp nhầm thì phiên đang mở không được thấy con nhà khác                 |
-| Gắn thêm con vào phụ huynh đã có | Người gắn không thấy hết các con của phụ huynh đó thì link bị thu hồi                         | Một số điện thoại có thể là của hai gia đình                            |
+| Việc                             | Chọn                                                                                          | Lý do                                                                                   |
+| -------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Trang phụ huynh                  | `/ph`, ngoài khung ứng dụng; token đọc từ `#` rồi xoá khỏi thanh địa chỉ; không lưu trong máy | Link không nằm lại trong lịch sử trình duyệt                                            |
+| Nút nhân viên                    | Ở trang Phụ huynh và tab Phụ huynh của hồ sơ học viên; chỉ hiện khi máy chủ đang mở cổng      | Cờ tắt thì không có gì thay đổi trên màn hình                                           |
+| Thiếu `AUTH_TRUSTED_PROXIES`     | Ở production, cổng không mở dù cờ bật; ứng dụng vẫn chạy và ghi một cảnh báo                  | Nếu không, mọi gia đình chung một giới hạn, khoảng 300 lượt là khoá hết                 |
+| Gộp trùng phụ huynh              | Thu hồi link và phiên của **cả hai** hồ sơ (thay quyết định ở bảng trên)                      | Gộp nhầm thì phiên đang mở không được thấy con nhà khác                                 |
+| Gắn thêm con vào phụ huynh đã có | Phụ huynh đang có link thì link **luôn** bị thu hồi, ai gắn cũng vậy; nhân viên được báo      | Một số điện thoại có thể là của hai gia đình, thấy hết các con không chứng minh được gì |
 
 ## Trước khi bật cờ (Thầy và Ops)
 
@@ -43,6 +43,8 @@ Không có giao diện (D4-01b). Không có nội dung học tập của con (D4
 3. Trên máy chủ, thêm `AUTH_TRUSTED_PROXIES=<địa chỉ hoặc dải mạng của reverse proxy>` vào `.env` **và** thêm dòng `AUTH_TRUSTED_PROXIES: ${AUTH_TRUSTED_PROXIES:-}` vào mục `environment:` của dịch vụ `app` trong `docker-compose.yml`. Chỉ ghi vào `.env` thì biến không tới được container.
 4. Rà soát bảo mật riêng, rồi Thầy duyệt bật `EDU_PARENT_PORTAL` (biến này cũng phải có trong `docker-compose.yml`).
 5. Sau khi bật: mở thử một link trên điện thoại, và xem log không còn cảnh báo `parent portal stays closed`.
+6. Kiểm **hai máy khác nhau được đếm là hai địa chỉ**: từ máy A (ví dụ điện thoại dùng 4G) mở link sai quá 20 lần trong 10 phút tới khi bị báo "quá nhiều lượt"; ngay lúc đó máy B (mạng khác) mở link thật phải vẫn vào được. Nếu B cũng bị chặn thì `AUTH_TRUSTED_PROXIES` chưa đúng: tắt cờ lại.
+7. Sau khi bật, **không chạy lệnh CLI nhập CSV hay lượt nhập Lark nào** mà không thu hồi toàn bộ link ngay sau đó. Hai đường này gắn con vào phụ huynh mà không đi qua chỗ thu hồi link.
 
 ## Việc còn lại
 

@@ -23,7 +23,7 @@ import {
   HOC_THU_TEN_DA_AN,
 } from '../../shared/edu-hoc-thu.js';
 import { anyOf } from '../edu/filters.js';
-import { endAccessIfChildrenHidden } from '../edu/cong-phu-huynh.js';
+import { endAccessOnNewChild, withPortalLock } from '../edu/cong-phu-huynh.js';
 import { reusableParent } from '../edu/gop-trung-db.js';
 import { anonymiseBefore, readArrivals } from '../edu/hoc-thu.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
@@ -168,8 +168,10 @@ export default [
         const executor = await (
           await concurrency.getManager()
         ).createSynchronous(BOOKING_LOCK);
-        const result = await executor.run(() =>
+        // And under the portal lock: the booking may tie a child to a parent that has a link.
+        const book = () =>
           database.transaction(async (connection) => {
+            let thuHoiLinkCong = false;
             const contact = await connection
               .repository('eduLienHe')
               .withPolicy(contactPolicy)
@@ -335,10 +337,9 @@ export default [
               .where('phuHuynhId', '=', phuHuynhId)
               .executeTakeFirst();
             if (!linked) {
-              await endAccessIfChildrenHidden(
-                connection,
+              thuHoiLinkCong = await endAccessOnNewChild(
+                connection.query,
                 phuHuynhId,
-                studentPolicy,
               );
               await connection.repository('eduHocVienPhuHuynh').createOne({
                 values: {
@@ -454,8 +455,16 @@ export default [
               .where('id', '=', input.lienHeId)
               .where('chuyenDoiLuc', 'is', null)
               .execute();
-            return { hocThuId, hocVienId, hocVienMa, daCo: !isNew };
-          }),
+            return {
+              hocThuId,
+              hocVienId,
+              hocVienMa,
+              daCo: !isNew,
+              ...(thuHoiLinkCong ? { thuHoiLinkCong } : {}),
+            };
+          });
+        const result = await executor.run(() =>
+          withPortalLock(concurrency, book),
         );
         noteAudit(c, 'eduHocThu', result.hocThuId);
         return c.json({ data: result }, 201);
