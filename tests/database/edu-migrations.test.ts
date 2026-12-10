@@ -1648,6 +1648,38 @@ describeMigration('202612110020_edu_gop_trung_phu_huynh', {
   },
 });
 
+describeMigration('202612110023_create_edu_bai_tap_co', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduBaiTapCo').toExist();
+    await expectCollection('eduBaiTapCo').toHaveIndex(
+      ['nguoiTaoId', 'nguonMa'],
+      { unique: true },
+    );
+    await expectCollection('eduBaiTapCo').toHaveField('chiaSe', {
+      nullable: false,
+    });
+    await expectCollection('eduBoBaiTap').toExist();
+    await expectCollection('eduBoBaiTapMuc').toHaveIndex(
+      ['boBaiTapId', 'baiTapCoId'],
+      { unique: true },
+    );
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduBoBaiTapMuc').not.toExist();
+    await expectCollection('eduBoBaiTap').not.toExist();
+    await expectCollection('eduBaiTapCo').not.toExist();
+  },
+});
+
 describeMigration('202612110015_create_edu_su_kien', {
   sources: [
     {
@@ -1669,5 +1701,35 @@ describeMigration('202612110015_create_edu_su_kien', {
   down: async ({ expectCollection }) => {
     await expectCollection('eduSuKien').not.toExist();
     await expectCollection('eduSuKienDangKy').not.toExist();
+  },
+});
+
+describeMigration('202612110022_edu_nhan_xet_ky_dai', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    // `2026-K10` is eight characters.
+    await expectCollection('eduNhanXetThang').toHaveField('thang', {
+      length: 8,
+      nullable: false,
+    });
+    // Altering the column keeps the one-comment-per-coach-and-period rule.
+    await expectCollection('eduNhanXetThang').toHaveIndex(
+      ['hocVienId', 'thang', 'hlvId'],
+      { unique: true },
+    );
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduNhanXetThang').toHaveField('thang', {
+      length: 7,
+      nullable: false,
+    });
   },
 });

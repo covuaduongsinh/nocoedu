@@ -124,6 +124,10 @@ export async function seedSchool(
     // The knowledge system (GĐ 4) points at students, sessions and groups.
     'eduHocVienKyNang',
     'eduBuoiHocKyNang',
+    // The exercise library (D3-05a) names skills.
+    'eduBoBaiTapMuc',
+    'eduBoBaiTap',
+    'eduBaiTapCo',
     'eduKyNang',
     'eduChuDe',
     'eduSachHoc',

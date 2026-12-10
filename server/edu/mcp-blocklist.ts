@@ -47,6 +47,11 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduSuKienDangKy',
   // The campaigns and their costs (D2-09): money, read only through `/marketing`.
   'eduChienDich',
+  // The exercise library (D3-05a): a coach's exercises and sets are private until shared, a rule only the routes
+  // `/baiTapCo/*` and `/boBaiTap/*` apply (the permission itself reads every record).
+  'eduBaiTapCo',
+  'eduBoBaiTap',
+  'eduBoBaiTapMuc',
 ] as const;
 
 /** `/api` prefixes of the record routes of the tables above, refused by `nb_call_api`. */

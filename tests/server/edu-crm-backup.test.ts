@@ -1088,6 +1088,48 @@ async function everyTable(
       createdAt: new Date('2027-01-03T01:00:00.000Z'),
     })
     .execute();
+  // A chess exercise in a set (D3-05a).
+  await q
+    .insertInto('eduBaiTapCo')
+    .values({
+      ten: 'Bài Mẫu',
+      fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',
+      loiGiai: 'a1a8',
+      nguon: 'hlv',
+      chiaSe: false,
+      trangThai: 'hoat_dong',
+      nguoiTaoId: 'u1',
+      createdAt: new Date('2027-01-03T01:00:00.000Z'),
+      updatedAt: new Date('2027-01-03T01:00:00.000Z'),
+    })
+    .execute();
+  await q
+    .insertInto('eduBoBaiTap')
+    .values({
+      ten: 'Bộ Mẫu',
+      chiaSe: true,
+      trangThai: 'hoat_dong',
+      nguoiTaoId: 'u1',
+      createdAt: new Date('2027-01-03T01:00:00.000Z'),
+      updatedAt: new Date('2027-01-03T01:00:00.000Z'),
+    })
+    .execute();
+  const exercise = await q
+    .selectFrom('eduBaiTapCo')
+    .select('id')
+    .executeTakeFirstOrThrow();
+  const exerciseSet = await q
+    .selectFrom('eduBoBaiTap')
+    .select('id')
+    .executeTakeFirstOrThrow();
+  await q
+    .insertInto('eduBoBaiTapMuc')
+    .values({
+      boBaiTapId: exerciseSet.id,
+      baiTapCoId: exercise.id,
+      thuTu: 1,
+    })
+    .execute();
   // An event with one student registered (D2-10a).
   await q
     .insertInto('eduSuKien')
@@ -1264,7 +1306,7 @@ async function everyTable(
     .execute();
 }
 
-test('a snapshot holds all 55 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 58 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1272,8 +1314,8 @@ test('a snapshot holds all 55 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.24');
-  expect(before.data.tongSoBang).toBe(55);
+  expect(before.data.phienBan).toBe('2.25');
+  expect(before.data.tongSoBang).toBe(58);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,
