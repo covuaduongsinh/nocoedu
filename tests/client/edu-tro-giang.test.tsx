@@ -79,7 +79,9 @@ async function render(element: React.ReactElement): Promise<void> {
 }
 
 describe('assistants of a session', () => {
-  beforeEach(() => api.mockClear());
+  beforeEach(() => {
+    api.mockClear();
+  });
 
   it('lists them, adds one with a role and takes one off', async () => {
     await render(
