@@ -24,6 +24,7 @@ import { OpenComplaintLabel } from '../phan-anh-nhan.js';
 import { NoteButton, RowManage } from '../sua-xoa.js';
 import { useUrlState } from '../url-state.js';
 import { Sessions } from './buoi-hoc.js';
+import { ConsentHistory } from './dong-y-lich-su.js';
 import { Tuition } from './hoc-phi.js';
 import { PrintSheet } from './in-phieu.js';
 import { Knowledge } from './kien-thuc.js';
@@ -395,6 +396,9 @@ function StudentFile({
         {visible['phu-huynh'] ? (
           <TabsContent value='phu-huynh' className='pt-4'>
             <Parents studentId={student.id} />
+            <div className='pt-6'>
+              <ConsentHistory studentId={Number(student.id)} />
+            </div>
           </TabsContent>
         ) : null}
       </Tabs>

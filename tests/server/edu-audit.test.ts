@@ -13,6 +13,7 @@ import {
 import { createTestApp } from '@nocobase/app-testing/server';
 import { expect, it } from 'vitest';
 
+import { PHIEN_BAN_DONG_Y } from '../../server/edu/dieu-khoan.js';
 import { createApp } from '../../server/app.js';
 import appRuntime from '../../server/runtime.js';
 import { post, seedSchool } from '../helpers/edu.js';
@@ -198,7 +199,7 @@ it('audits sensitive NocoEdu mutations and redacts parent phone/Zalo fields', as
         mucDich: 'anh_video',
         dongY: true,
         treDongY: true,
-        phienBanDieuKhoan: 'v1',
+        phienBanDieuKhoan: PHIEN_BAN_DONG_Y,
         kenh: 'giay',
       },
       'recordConsent',

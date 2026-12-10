@@ -1,5 +1,6 @@
 import { describeAudit } from '@nocobase/audit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -17,6 +18,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 
+import { CONSENT_PURPOSES } from '../../shared/edu-dong-y.js';
 import { TOKEN_PATTERN, hashToken, linkState, newToken } from '../edu/btvn.js';
 import {
   DAY_MS,
@@ -24,14 +26,23 @@ import {
   portalCookie,
   portalLacksTrustedProxies,
   portalOn,
+  withPortalLock,
 } from '../edu/cong-phu-huynh.js';
 import { readParentChildPage } from '../edu/cong-phu-huynh-hoc-vien.js';
+import { PHIEN_BAN_DONG_Y } from '../edu/dieu-khoan.js';
+import {
+  childMustAgree,
+  readFamilyConsents,
+  recordFamilyConsent,
+  withdrawFamilyConsent,
+} from '../edu/dong-y.js';
 import {
   activeParents,
   childNotFound,
   childrenOf,
   readSession,
   requireChild,
+  type FamilySession,
 } from '../edu/gia-dinh.js';
 import { createRateLimiter, envInt } from '../edu/gioi-han.js';
 import { UNKNOWN_CLIENT } from '../edu/tiep-nhan.js';
@@ -48,6 +59,7 @@ import { closedWhenPortalOff } from './edu-cong-phu-huynh.js';
  *   `EDU_PORTAL_LINK_UNAVAILABLE`. No session, an ended one or a made-up cookie answer the same 401.
  * - What a session sees comes from `server/edu/gia-dinh.ts` and nowhere else; what it sees of one child is
  *   `shared/edu-cong-phu-huynh.ts` (D4-03b).
+ * - The one thing a parent writes is their consent for a child (D4-07, `server/edu/dong-y.ts`).
  * - Limits per client address, per link, per session and for wrong links; the address is only counted in memory, never
  *   stored. These requests are left out of the audit log, and nothing logs a token, a name or a phone number.
  */
@@ -59,6 +71,11 @@ const perSession = createRateLimiter(
   WINDOW_MS,
 );
 const misses = createRateLimiter(envInt('EDU_PH_RATE_MISS', 20), WINDOW_MS);
+/** Answers and withdrawals of consent per session: each one may add a row that is kept for good. */
+const consentWrites = createRateLimiter(
+  envInt('EDU_PH_RATE_CONSENT', 30),
+  WINDOW_MS,
+);
 
 /** Forgets every count (tests). */
 export function resetPortalLimits(): void {
@@ -66,18 +83,35 @@ export function resetPortalLimits(): void {
   perLink.reset();
   perSession.reset();
   misses.reset();
+  consentWrites.reset();
 }
 
 // Any short text: a malformed token must answer the same 404 as a wrong one.
 const OpenInput = z.strictObject({ token: z.string().max(200) });
 const NoInput = z.strictObject({});
 const ChildInput = z.strictObject({ hocVienId: z.number().int().positive() });
+const ConsentInput = z.strictObject({
+  hocVienId: z.number().int().positive(),
+  mucDich: z.enum(CONSENT_PURPOSES),
+  dongY: z.boolean(),
+  /** The child agrees too; needed to agree for a child of 7 or more. */
+  treDongY: z.boolean().default(false),
+  /** The version of the wording the parent read. */
+  phienBan: z.string().max(32),
+});
+const WithdrawInput = z.strictObject({
+  hocVienId: z.number().int().positive(),
+  mucDich: z.enum(CONSENT_PURPOSES),
+});
 
 const PATHS = [
   '/congPhuHuynh/moLink',
   '/congPhuHuynh/dangXuat',
   '/congPhuHuynh/tongQuan',
   '/congPhuHuynh/hocVien',
+  '/congPhuHuynh/dongY',
+  '/congPhuHuynh/dongY/ghiNhan',
+  '/congPhuHuynh/dongY/rutLai',
 ];
 
 const unavailable = () =>
@@ -133,6 +167,7 @@ export default [
     }
     const auth = app.container.resolve(authenticationToken);
     const database = app.container.resolve(databaseManagerToken);
+    const concurrency = app.container.resolve(concurrencyServiceToken);
     const cookie = portalCookie(app.publicBasePath);
     const router = new Hono();
     const query = () => database.connection().query;
@@ -150,6 +185,36 @@ export default [
       }
       if (!perSession.hit(String(session.id))) throw tooMany();
       return session;
+    };
+
+    /**
+     * Writes for one child of the session: under the portal lock and in one transaction, so a child that was just
+     * untied, or a link that was just revoked by a change of the children, writes nothing. `write` gets the parent of
+     * the session that is tied to the child.
+     */
+    const writeForChild = async (
+      c: Context,
+      session: FamilySession,
+      hocVienId: number,
+      write: (q: ReturnType<typeof query>, phuHuynhId: number) => Promise<void>,
+    ) => {
+      if (!consentWrites.hit(String(session.id))) throw tooMany();
+      await withPortalLock(concurrency, () =>
+        database.transaction(async (connection) => {
+          const q = connection.query;
+          const live = await readSession(q, getCookie(c, cookie.name));
+          if (!live) throw signedOut();
+          await requireChild(q, live, hocVienId);
+          const tie = await q
+            .selectFrom('eduHocVienPhuHuynh')
+            .select('phuHuynhId')
+            .where('hocVienId', '=', hocVienId)
+            .where('phuHuynhId', 'in', [...live.phuHuynhIds])
+            .executeTakeFirstOrThrow();
+          await write(q, Number(tie.phuHuynhId));
+        }),
+      );
+      return readFamilyConsents(query(), hocVienId);
     };
 
     for (const path of PATHS) {
@@ -277,6 +342,99 @@ export default [
         const page = await readParentChildPage(database, child);
         if (!page) throw childNotFound();
         return c.json({ data: page });
+      },
+    );
+
+    router.post(
+      '/congPhuHuynh/dongY',
+      declare(
+        'The consents of one child of the signed-in parent, with the wording to agree to',
+        'getParentConsents',
+      ),
+      describeAudit(false),
+      apiValidator('json', ChildInput),
+      async (c) => {
+        const session = await signedIn(c);
+        const child = await requireChild(
+          query(),
+          session,
+          c.req.valid('json').hocVienId,
+        );
+        return c.json({ data: await readFamilyConsents(query(), child.id) });
+      },
+    );
+
+    router.post(
+      '/congPhuHuynh/dongY/ghiNhan',
+      declare(
+        'The signed-in parent agrees or disagrees for one child',
+        'recordParentConsent',
+      ),
+      // The row of the consent is the record: who, when, through what and to which version.
+      describeAudit(false),
+      apiValidator('json', ConsentInput),
+      async (c) => {
+        const session = await signedIn(c);
+        const input = c.req.valid('json');
+        const data = await writeForChild(
+          c,
+          session,
+          input.hocVienId,
+          async (q, phuHuynhId) => {
+            if (input.phienBan !== PHIEN_BAN_DONG_Y)
+              throw new ApiError({
+                status: 'INVALID_ARGUMENT',
+                reason: 'EDU_CONSENT_TERMS_VERSION',
+                domain: 'edu',
+                message: 'The terms have changed; read them again.',
+              });
+            const childNeeded = await childMustAgree(q, input.hocVienId);
+            if (input.dongY && childNeeded && !input.treDongY)
+              throw new ApiError({
+                status: 'INVALID_ARGUMENT',
+                reason: 'EDU_CONSENT_CHILD_REQUIRED',
+                domain: 'edu',
+                message: 'A child of 7 or more has to agree too.',
+              });
+            await recordFamilyConsent(q, {
+              hocVienId: input.hocVienId,
+              phuHuynhId,
+              mucDich: input.mucDich,
+              dongY: input.dongY,
+              treDongY: input.dongY && childNeeded,
+              now: new Date(),
+            });
+          },
+        );
+        return c.json({ data });
+      },
+    );
+
+    router.post(
+      '/congPhuHuynh/dongY/rutLai',
+      declare(
+        'The signed-in parent withdraws a consent for one child',
+        'withdrawParentConsent',
+      ),
+      describeAudit(false),
+      apiValidator('json', WithdrawInput),
+      async (c) => {
+        const session = await signedIn(c);
+        const input = c.req.valid('json');
+        const data = await writeForChild(
+          c,
+          session,
+          input.hocVienId,
+          async (q, phuHuynhId) => {
+            await withdrawFamilyConsent(q, {
+              hocVienId: input.hocVienId,
+              phuHuynhId,
+              mucDich: input.mucDich,
+              now: new Date(),
+            });
+          },
+        );
+        return c.json({ data });
       },
     );
 

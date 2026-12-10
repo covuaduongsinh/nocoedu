@@ -36,7 +36,7 @@ Năm bộ quyền được tạo một lần bằng seed, không gán cho ai. Qu
 Đều cần đăng nhập (hoặc API key); chưa đăng nhập trả 401, thiếu quyền trả 403.
 
 - Bản ghi chuẩn `POST /api/<tên>/findMany|findOne|count|createOne|updateOne|deleteOne` với tên `coSo`, `coSoQuanLy`, `lop`, `lopLich`, `hocVien`, `phuHuynh`, `lienKet`, `dongY` (chỉ các thao tác mỗi tên được mở). Ghi cần header `Idempotency-Key`. `coSo` và `lop` không xoá được (đóng bằng trạng thái); `lop.hlvId` chỉ nhận người đang được gán trực tiếp bộ quyền `edu_hlv`; `lienKet` không tạo được qua đường này (dùng `/api/phuHuynh/taoMoi`); `lop` và `lopLich` chỉ tạo được khi cơ sở hoặc lớp cha nằm trong phạm vi người gọi; đổi lớp của học viên dùng `/api/hocVien/chuyenLop`. Số điện thoại trùng với phụ huynh ngoài phạm vi thì tạo bản ghi phụ huynh riêng, Quản trị gộp sau.
-- Nghiệp vụ: `POST /api/hocVien/taoMoi`, `/hocVien/capNhatGhiChu`, `/hocVien/lenCap`, `/phuHuynh/taoMoi`, `/dongY/ghiNhan`, `/dongY/rutLai`.
+- Nghiệp vụ: `POST /api/hocVien/taoMoi`, `/hocVien/capNhatGhiChu`, `/hocVien/lenCap`, `/phuHuynh/taoMoi`, `/dongY/ghiNhan`, `/dongY/rutLai`. Từ D4-07, `phienBanDieuKhoan` của `/dongY/ghiNhan` phải là phiên bản hiện hành trong `server/edu/dieu-khoan.ts`.
 - Buổi học và học phí (B2):
   - Chỉ đọc qua bản ghi chuẩn: `buoiHoc`, `diemDanh`, `goiHoc`, `thanhToan`, `soDuNhatKy`.
   - `POST /api/buoiHoc/taoTheoLich` `{lopId, tuNgay, denNgay}`: tạo buổi theo lịch lớp (`thu`: 2 = thứ hai … 7 = thứ bảy, 8 = chủ nhật), bỏ qua buổi đã có, tối đa 93 ngày.

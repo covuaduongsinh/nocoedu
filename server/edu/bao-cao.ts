@@ -11,6 +11,7 @@ import {
   recognisedRevenueReport,
   unearnedTuitionReport,
 } from './doanh-thu-ghi-nhan-bao-cao.js';
+import { studentsWithConsent } from './dong-y.js';
 import { careKpiReport } from './kpi-cham-soc-bao-cao.js';
 import { funnelReport } from './pheu-tuyen-sinh.js';
 import { kpiReport } from './kpi-bao-cao.js';
@@ -481,21 +482,11 @@ export async function generateEduReport(
     }
     case 'thieuDongY': {
       const studying = students.filter((s) => s.trangThai === 'dang_hoc');
-      const covered = new Set<number>();
-      for (const part of chunks(
+      const covered = await studentsWithConsent(
+        q(),
+        'hoc_tap',
         studying.map((s) => num(s.id)),
-        400,
-      )) {
-        const given = await q()
-          .selectFrom('eduDongY')
-          .select('hocVienId')
-          .where('hocVienId', 'in', part)
-          .where('mucDich', '=', 'hoc_tap')
-          .where('dongY', '=', true)
-          .where('rutLaiLuc', 'is', null)
-          .execute();
-        for (const row of given) covered.add(num(row.hocVienId));
-      }
+      );
       const rows = studying
         .filter((s) => !covered.has(num(s.id)))
         .sort(
