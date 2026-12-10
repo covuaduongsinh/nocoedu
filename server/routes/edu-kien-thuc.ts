@@ -49,6 +49,7 @@ import {
 import { LEVELS, LEVEL_KEYS, levelOrder } from '../edu/levels.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
+import { asBoolean } from '../edu/so-du.js';
 import {
   currentUserId,
   eduError,
@@ -1240,6 +1241,39 @@ export default [
         );
     }
 
+    /**
+     * Active exercises of the library per skill that the caller may use (shared ones and their own), or `null` when
+     * the caller does not hold `edu.baiTapCo` `view` (D3-05a). Reads only the active rows of the skills of one page.
+     */
+    async function exerciseCounts(
+      c: Context,
+      kyNangIds: readonly number[],
+    ): Promise<Map<number, number> | null> {
+      const policy = await optionalPolicy(
+        c,
+        'edu.baiTapCo',
+        'view',
+        'eduBaiTapCo',
+      );
+      if (!policy) return null;
+      const counts = new Map<number, number>();
+      if (!kyNangIds.length) return counts;
+      const userId = currentUserId(c);
+      const rows = await database
+        .connection()
+        .query.selectFrom('eduBaiTapCo')
+        .select(['kyNangId', 'chiaSe', 'nguoiTaoId'])
+        .where('kyNangId', 'in', [...kyNangIds])
+        .where('trangThai', '=', 'hoat_dong')
+        .execute();
+      for (const row of rows) {
+        if (!asBoolean(row.chiaSe) && asText(row.nguoiTaoId) !== userId)
+          continue;
+        counts.set(num(row.kyNangId), (counts.get(num(row.kyNangId)) ?? 0) + 1);
+      }
+      return counts;
+    }
+
     router.post(
       '/kienThuc/loHong',
       declare(
@@ -1333,6 +1367,12 @@ export default [
             ),
           }));
         const offset = (input.trang - 1) * input.limit;
+        const page = list.slice(offset, offset + input.limit);
+        // D3-05a: how many exercises of the library the caller may use for each gap (`null` without the library).
+        const exercises = await exerciseCounts(
+          c,
+          page.map((item) => item.kyNangId),
+        );
         return c.json({
           data: {
             che: mode,
@@ -1340,7 +1380,10 @@ export default [
             tongCap: gaps.length,
             trang: input.trang,
             limit: input.limit,
-            kyNang: list.slice(offset, offset + input.limit),
+            kyNang: page.map((item) => ({
+              ...item,
+              soBaiTap: exercises ? (exercises.get(item.kyNangId) ?? 0) : null,
+            })),
           },
         });
       },
