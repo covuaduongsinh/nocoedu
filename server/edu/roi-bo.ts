@@ -59,7 +59,8 @@ export function leavesOf(history: readonly StatusRow[]): Leave[] {
     for (const row of rows) {
       const to = row.denTrangThai;
       if (to === 'da_nghi' || to === 'tam_nghi') {
-        if (open?.loai === 'da_nghi' || open?.loai === to) continue;
+        // Already away: stopped, or the same kind of leave again.
+        if (open && ['da_nghi', to].includes(open.loai)) continue;
         open = {
           hocVienId: row.hocVienId,
           coSoId: row.coSoId,
