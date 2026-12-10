@@ -1,0 +1,186 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { Phone } from 'lucide-react';
+import type { ReactElement } from 'react';
+import { Link } from 'react-router';
+
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { StatusBadge } from '#components/status-badge';
+import { buttonVariants } from '#components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '#components/ui/card';
+
+import { CareLogButton, type CareSubject } from './tuong-tac/cham-soc.js';
+import { formatDay } from './format.js';
+import { useRequest } from './kit.js';
+
+interface QueueItem {
+  readonly khoa: string;
+  readonly tinHieu: string;
+  readonly loai: 'lienHe' | 'hocVien' | 'phanAnh';
+  readonly id: number;
+  readonly ngay: string;
+  readonly hanChot: string | null;
+  readonly quaHanGio: number;
+  readonly diem: number;
+  readonly ten: string;
+  readonly ma?: string;
+  readonly soDienThoai: string | null;
+  readonly phuHuynhId?: number | null;
+}
+
+interface Today {
+  readonly ngay: string;
+  readonly dem: { readonly tong: number; readonly quaHan: number };
+  readonly muc: readonly QueueItem[];
+}
+
+interface Counts {
+  readonly tong: number;
+  readonly quaHan: number;
+  readonly slaTuan: { readonly tong: number; readonly dungHan: number };
+}
+
+const digits = (phone: string): string => phone.replace(/\D/gu, '');
+
+/** Who a care log of this item is written for; a complaint has its own page and a student's family needs a readable parent. */
+function subjectOf(item: QueueItem): CareSubject | undefined {
+  if (item.loai === 'lienHe') return { lienHeId: item.id };
+  if (item.loai === 'hocVien' && item.phuHuynhId)
+    return { phuHuynhId: item.phuHuynhId };
+  return undefined;
+}
+
+/**
+ * "Chăm sóc hôm nay" (`/cham-soc`, D2-04b): the care queue of the branches the caller reads, the most urgent first. Each
+ * card says why, how late it is, and offers a call, Zalo, the quick log and a fixed opening line (no generated text).
+ * The server decides what is shown; the phone is only there for who may read parents.
+ */
+export default function ChamSocHangDoiPage(): ReactElement {
+  const { t } = useTranslation();
+  const today = useRequest<Today>('/chamSoc/homNay', { limit: 100 });
+  const counts = useRequest<Counts>('/chamSoc/dem', {});
+  const data = today.result.state === 'ready' ? today.result.data : undefined;
+  const sla =
+    counts.result.state === 'ready' ? counts.result.data.slaTuan : undefined;
+
+  return (
+    <PageContainer className='mx-auto max-w-4xl space-y-6'>
+      <PageHeader
+        title={t('edu.hangDoi.title')}
+        description={t('edu.hangDoi.description')}
+      />
+      {data ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('edu.hangDoi.summary', {
+            total: data.dem.tong,
+            late: data.dem.quaHan,
+          })}
+          {sla && sla.tong > 0
+            ? ` ${t('edu.hangDoi.sla', { done: sla.dungHan, total: sla.tong })}`
+            : ''}
+        </p>
+      ) : null}
+      {today.result.state === 'error' ? (
+        <p role='alert' className='text-sm text-destructive'>
+          {t('edu.hangDoi.loadError')}
+        </p>
+      ) : null}
+      {data && data.muc.length === 0 ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('edu.hangDoi.empty')}
+        </p>
+      ) : null}
+      <div className='flex flex-col gap-3'>
+        {data?.muc.map((item) => {
+          const subject = subjectOf(item);
+          return (
+            <Card key={item.khoa} className='shadow-xs'>
+              <CardHeader className='pb-2'>
+                <div className='flex flex-wrap items-center justify-between gap-2'>
+                  <CardTitle className='text-base'>
+                    {item.ten || item.ma}
+                    {item.ma && item.loai === 'hocVien' ? (
+                      <span className='ml-2 font-mono text-xs text-muted-foreground'>
+                        {item.ma}
+                      </span>
+                    ) : null}
+                  </CardTitle>
+                  <div className='flex items-center gap-2'>
+                    <StatusBadge
+                      size='sm'
+                      tone={item.quaHanGio > 0 ? 'warning' : 'info'}
+                    >
+                      {t(`edu.hangDoi.signal.${item.tinHieu}`)}
+                    </StatusBadge>
+                    {item.quaHanGio > 0 ? (
+                      <StatusBadge size='sm' tone='warning'>
+                        {t('edu.hangDoi.late', { hours: item.quaHanGio })}
+                      </StatusBadge>
+                    ) : null}
+                  </div>
+                </div>
+                <CardDescription>
+                  {t(`edu.hangDoi.why.${item.tinHieu}`, {
+                    day: formatDay(item.ngay),
+                  })}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className='flex flex-col gap-3'>
+                <p className='text-sm italic text-muted-foreground'>
+                  {t(`edu.hangDoi.script.${item.tinHieu}`)}
+                </p>
+                <div className='flex flex-wrap items-center gap-2'>
+                  {item.soDienThoai ? (
+                    <>
+                      <a
+                        href={`tel:${digits(item.soDienThoai)}`}
+                        className={buttonVariants({
+                          size: 'sm',
+                          variant: 'outline',
+                        })}
+                      >
+                        <Phone className='h-3.5 w-3.5' />
+                        {t('edu.hangDoi.call')}
+                      </a>
+                      <a
+                        href={`https://zalo.me/${digits(item.soDienThoai)}`}
+                        target='_blank'
+                        rel='noreferrer'
+                        className={buttonVariants({
+                          size: 'sm',
+                          variant: 'outline',
+                        })}
+                      >
+                        {t('edu.hangDoi.zalo')}
+                      </a>
+                    </>
+                  ) : null}
+                  {subject ? (
+                    <CareLogButton subject={subject} name={item.ten} />
+                  ) : null}
+                  {item.loai === 'phanAnh' ? (
+                    <Link
+                      to='/phan-anh'
+                      className={buttonVariants({
+                        size: 'sm',
+                        variant: 'outline',
+                      })}
+                    >
+                      {t('edu.hangDoi.openComplaint')}
+                    </Link>
+                  ) : null}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    </PageContainer>
+  );
+}

@@ -84,6 +84,8 @@ describe('app client routes', () => {
       { name: 'edu-nhanXet', authorizedAs: 'edu.nhanXet' },
       { name: 'edu-tuyenSinh', authorizedAs: 'edu.tuyenSinh' },
       { name: 'edu-lich-nghi', authorizedAs: 'edu.diemDanh' },
+      // The care queue (D2-04b).
+      { name: 'edu-chamSoc', authorizedAs: 'edu.chamSoc' },
       // The complaints (D2-07).
       { name: 'edu-phanAnh', authorizedAs: 'edu.phanAnh' },
       { name: 'edu-hocVien', authorizedAs: 'edu.hocVien' },
