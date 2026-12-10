@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { checkExercise, planExerciseCsv } from '../../server/edu/bai-tap-co.js';
 import {
@@ -378,4 +378,113 @@ test('a CSV preview writes nothing and a confirmation writes every row or none',
   const text = JSON.stringify(log);
   expect(text).toContain('csv_bai_tap_co');
   expect(text).not.toContain('Chiếu hết');
+});
+
+test('a Lichess read asks one puzzle at a time, stops on 429 and writes nothing', async ({
+  testApp,
+  connection,
+}) => {
+  const admin = await adminSession(testApp);
+  const hlvA = await userWithRole(testApp, admin, 'li-hlv-a', 'edu_hlv');
+  const manager = await userWithRole(
+    testApp,
+    admin,
+    'li-ql',
+    'edu_quan_ly_co_so',
+  );
+  const accountant = await userWithRole(testApp, admin, 'li-kt', 'edu_ke_toan');
+  await seedSchool(connection as never, {
+    hlvA: hlvA.id,
+    managerA: manager.id,
+  });
+  const q = (connection as unknown as { query: any }).query;
+  const count = async () =>
+    (await q.selectFrom('eduBaiTapCo').select('id').execute()).length;
+
+  // The Lichess answer of puzzle K69di (CC0), trimmed to what is read.
+  const puzzle = {
+    game: { id: 'VpVdGbna', pgn: 'd4 Nf6' },
+    puzzle: {
+      id: 'K69di',
+      rating: 1830,
+      solution: ['e1e7', 'f4f6', 'e7f6'],
+      themes: ['mateIn2', 'endgame'],
+      fen: '8/8/8/7p/5rpk/5p1r/5K2/4Q3 w - - 0 1',
+    },
+  };
+  const asked: string[] = [];
+  const original = globalThis.fetch;
+  vi.stubGlobal(
+    'fetch',
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.startsWith('https://lichess.org/')) return original(input, init);
+      const id = url.split('/').at(-1) ?? '';
+      asked.push(id);
+      // AAAAA answers the puzzle of another id.
+      if (id === 'K69di' || id === 'AAAAA') return Response.json(puzzle);
+      if (id === 'BBBBB') return new Response('', { status: 404 });
+      return new Response('', { status: 429 });
+    },
+  );
+  try {
+    const read = await post(hlvA.session, '/baiTapCo/lichess', {
+      ma: ['K69di', 'AAAAA', 'BBBBB', 'CCCCC', 'DDDDD'],
+    });
+    expect(read.status).toBe(200);
+    const data = await dataOf(read);
+    expect(data.baiTap).toEqual([
+      expect.objectContaining({
+        ma: 'K69di',
+        fen: '8/8/8/7p/5rpk/5p1r/5K2/4Q3 w - - 0 1',
+        loiGiai: 'e1e7 f4f6 e7f6',
+        nguoiGiai: 'white',
+        doKho: 1830,
+        daCo: false,
+      }),
+    ]);
+    expect(data.loi).toEqual([
+      { ma: 'AAAAA', code: 'INVALID' },
+      { ma: 'BBBBB', code: 'NOT_FOUND' },
+      { ma: 'CCCCC', code: 'RATE_LIMITED' },
+      { ma: 'DDDDD', code: 'RATE_LIMITED' },
+    ]);
+    expect(data.dungLai).toBe(true);
+    // DDDDD was never asked: the 429 stopped the run.
+    expect(asked).toEqual(['K69di', 'AAAAA', 'BBBBB', 'CCCCC']);
+    expect(await count()).toBe(0);
+
+    // Saved as the coach's own Lichess exercise; reading it again says so, and a second copy is refused.
+    const exercise = {
+      ten: 'Lichess K69di',
+      fen: data.baiTap[0].fen,
+      loiGiai: data.baiTap[0].loiGiai,
+      nguon: 'lichess',
+      nguonMa: 'K69di',
+    };
+    expect((await post(hlvA.session, '/baiTapCo/luu', exercise)).status).toBe(
+      200,
+    );
+    const again = await dataOf(
+      await post(hlvA.session, '/baiTapCo/lichess', { ma: ['K69di'] }),
+    );
+    expect(again.baiTap[0].daCo).toBe(true);
+    expect((await post(hlvA.session, '/baiTapCo/luu', exercise)).status).toBe(
+      409,
+    );
+
+    // Not an id, or not allowed to write the library: refused before anything is asked.
+    const before = asked.length;
+    const notAnId = await post(hlvA.session, '/baiTapCo/lichess', {
+      ma: ['../admin'],
+    });
+    expect(notAnId.status).toBe(400);
+    const refused = await post(accountant.session, '/baiTapCo/lichess', {
+      ma: ['K69di'],
+    });
+    expect(refused.status).toBe(403);
+    expect(asked.length).toBe(before);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
