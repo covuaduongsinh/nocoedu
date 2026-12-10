@@ -1,6 +1,13 @@
 /** Events (D2-10a): `[key, vi, en, zh]`. */
 export const EDU_SU_KIEN_ROWS: readonly [string, string, string, string][] = [
   ['nav.suKien', 'Sự kiện', 'Events', '活动'],
+  ['suKien.trf', 'Xuất TRF', 'Export TRF', '导出TRF'],
+  [
+    'errors.EDU_EVENT_NO_PLAYER',
+    'Chưa có ai được xác nhận.',
+    'Nobody is confirmed yet.',
+    '还没有已确认的参加者。',
+  ],
   ['suKien.title', 'Sự kiện', 'Events', '活动'],
   [
     'suKien.description',

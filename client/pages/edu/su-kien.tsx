@@ -24,7 +24,7 @@ import {
   SU_KIEN_LOAI,
   SU_KIEN_TRANG_THAI,
 } from '../../../shared/edu-su-kien.js';
-import { saveCsvStream } from './download.js';
+import { saveBlob, saveCsvStream } from './download.js';
 import { formatDayVn } from './format.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { post, text, useErrorMessage, useRequest, useRows } from './kit.js';
@@ -425,6 +425,27 @@ function EventDetail({
               >
                 {t('edu.suKien.csv')}
               </Button>
+              {suKien.loai === 'giai_dau' ? (
+                <Button
+                  size='sm'
+                  variant='outline'
+                  onClick={() =>
+                    void run(async () => {
+                      const stream = await api.stream({
+                        path: '/suKien/xuatTrf',
+                        method: 'POST',
+                        json: { suKienId: id },
+                      });
+                      saveBlob(
+                        await new Response(stream).blob(),
+                        `su-kien-${id}.trf`,
+                      );
+                    })
+                  }
+                >
+                  {t('edu.suKien.trf')}
+                </Button>
+              ) : null}
             </>
           ) : null}
           <Button size='sm' variant='outline' onClick={() => window.print()}>
