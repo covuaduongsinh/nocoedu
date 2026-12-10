@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { text, useListState, usePagedRows } from './kit.js';
 import { ListPage } from './list-page.js';
 import { RowManage } from './sua-xoa.js';
+import { FamilyRiskButton } from './phu-huynh-360.js';
 import { CareLogButton } from './tuong-tac/cham-soc.js';
 
 export default function PhuHuynhPage(): ReactElement {
@@ -26,6 +27,10 @@ export default function PhuHuynhPage(): ReactElement {
         <>
           <CareLogButton
             subject={{ phuHuynhId: Number(row.id) }}
+            name={text(row.hoTen)}
+          />
+          <FamilyRiskButton
+            phuHuynhId={Number(row.id)}
             name={text(row.hoTen)}
           />
           <RowManage kind='phuHuynh' row={row} onChanged={reload} />
