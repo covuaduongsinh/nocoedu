@@ -53,6 +53,7 @@ import eduNghiHan from './edu-nghi-han.js';
 import eduDeNghiThu from './edu-de-nghi-thu.js';
 import eduKyLuong from './edu-ky-luong.js';
 import eduHocThu from './edu-hoc-thu.js';
+import eduSinhNhat from './edu-sinh-nhat.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
   ...eduData,
@@ -106,6 +107,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   ...eduChoXepLop,
   ...eduKyLuong,
   ...eduHocThu,
+  ...eduSinhNhat,
   ...eduExt,
 ];
 

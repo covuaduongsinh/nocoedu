@@ -9,10 +9,13 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
   ADMISSIONS_REMINDER_KIND,
+  BIRTHDAY_REMINDER_KIND,
   TUITION_REMINDER_KIND,
   dispatchAdmissionsReminders,
+  dispatchBirthdayReminders,
   dispatchTuitionReminders,
   renderAdmissionsReminderContent,
+  renderBirthdayReminderContent,
   renderTuitionReminderContent,
 } from '../edu/reminders.js';
 
@@ -89,6 +92,32 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
           names: 'Nguyễn Văn A (HS001), Trần Thị B (HS002)',
         },
       }),
+      registry.register({
+        id: BIRTHDAY_REMINDER_KIND,
+        contributor: 'nocoedu',
+        contributorLabel: 'NocoEdu',
+        categoryKey: 'edu-reminders',
+        category: 'Nhắc việc NocoEdu',
+        name: 'Sinh nhật học viên',
+        trigger: 'Lịch tự động 07:00 mỗi ngày (Asia/Ho_Chi_Minh)',
+        recipients: 'Quản lý cơ sở phụ trách và Quản trị hệ thống',
+        businessRule:
+          'Gửi khi có học viên đang học có sinh nhật đúng mốc ngày đã cấu hình. Chỉ tên gọi và lớp, không có năm sinh.',
+        locales: ['vi-VN', 'en-US', 'zh-CN'],
+        languagePolicy: 'Gửi theo ngôn ngữ ưu tiên của từng người nhận',
+        variables: [
+          { name: 'branchName', description: 'Tên cơ sở' },
+          { name: 'count', description: 'Số học viên' },
+          { name: 'names', description: 'Tên gọi và lớp' },
+        ],
+        channels: { 'in-app': 'required', 'web-push': 'on' },
+        content: renderBirthdayReminderContent,
+        sample: {
+          branchName: 'Cơ sở Mẫu 1',
+          count: 2,
+          names: 'An (Lớp Mẫu 1), Bình (Lớp Mẫu 2)',
+        },
+      }),
     );
 
     if (this.app.container.has(schedulerServiceToken)) {
@@ -105,20 +134,31 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
             return { valid: false, reason: 'config-must-be-an-object' };
           }
           const kind = (config as { kind?: unknown }).kind;
-          if (kind !== 'admissions-due' && kind !== 'tuition-collection-due') {
+          if (
+            kind !== 'admissions-due' &&
+            kind !== 'tuition-collection-due' &&
+            kind !== 'student-birthday'
+          ) {
             return { valid: false, reason: 'unsupported-reminder-kind' };
           }
           return { valid: true };
         },
         async start(config, context) {
+          const options = { occurrenceId: context.occurrenceId };
           const summary =
             config.kind === 'admissions-due'
-              ? await dispatchAdmissionsReminders(database, notifications, {
-                  occurrenceId: context.occurrenceId,
-                })
-              : await dispatchTuitionReminders(database, notifications, {
-                  occurrenceId: context.occurrenceId,
-                });
+              ? await dispatchAdmissionsReminders(
+                  database,
+                  notifications,
+                  options,
+                )
+              : config.kind === 'student-birthday'
+                ? await dispatchBirthdayReminders(database, notifications)
+                : await dispatchTuitionReminders(
+                    database,
+                    notifications,
+                    options,
+                  );
           return {
             state: 'completed',
             outcome: 'succeeded',
@@ -140,6 +180,18 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
         target: {
           type: REMINDER_TARGET_TYPE,
           config: { kind: 'admissions-due' },
+        },
+      });
+
+      scheduler.defineSchedule({
+        key: 'edu.student-birthday',
+        title: 'Nhắc sinh nhật học viên hằng ngày',
+        description:
+          'Gửi thông báo trong app & Web Push khi có học viên đang học đến sinh nhật.',
+        schedule: { cron: '0 7 * * *', timezone: 'Asia/Ho_Chi_Minh' },
+        target: {
+          type: REMINDER_TARGET_TYPE,
+          config: { kind: 'student-birthday' },
         },
       });
 

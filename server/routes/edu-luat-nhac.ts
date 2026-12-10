@@ -28,6 +28,7 @@ import {
   type NhacRule,
 } from '../edu/luat-nhac.js';
 import {
+  findBirthdaysByBranch,
   findDueAdmissionsByBranch,
   findTuitionDueByBranch,
 } from '../edu/reminders.js';
@@ -44,8 +45,7 @@ import {
 /**
  * The reminder rules (D2-08). `/luatNhac/danhSach` lists every kind with the rule that applies (the default when no row
  * exists), `/luatNhac/luu` turns a kind on or off and sets its days and recipients, `/luatNhac/xemTruoc` counts what a
- * rule would send today, by branch, without sending anything. Only counts leave the server: a reminder never carries a
- * name or a phone.
+ * rule would send today, by branch, without sending anything. Only counts leave these routes: no name, no phone.
  */
 const ResultSchema = z.object({}).passthrough();
 
@@ -224,12 +224,12 @@ export default [
             })),
           });
         } else {
+          const find =
+            input.loai === 'sinh_nhat'
+              ? findBirthdaysByBranch
+              : findDueAdmissionsByBranch;
           for (const moc of days) {
-            const groups = await findDueAdmissionsByBranch(
-              database,
-              today,
-              moc,
-            );
+            const groups = await find(database, today, moc);
             slots.push({
               moc,
               branches: groups.map((g) => ({
