@@ -14,6 +14,8 @@ export default function PhuHuynhPage(): ReactElement {
     page: list.page,
     search: list.applied,
     searchFields: ['ma', 'hoTen', 'soDienThoai'],
+    // A merged parent (D2-05) stays only as a tombstone of the merge: the list shows the parent it was merged into.
+    whereEmpty: ['gopVaoId'],
   });
   return (
     <ListPage

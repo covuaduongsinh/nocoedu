@@ -19,6 +19,7 @@ import {
   statusWithClass,
 } from '../../shared/edu-hoc-vien-status.js';
 import { STUDENT_CELL_FIELDS } from '../../shared/edu-table-plus.js';
+import { activeParentWithPhone } from '../edu/gop-trung.js';
 import { LEVEL_KEYS, levelOrder } from '../edu/levels.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
@@ -590,11 +591,12 @@ export default [
           }
           // One parent, several children: the same phone number reuses the existing parent record, but only one
           // the caller may already see. A parent of another branch is never reused (that would link the caller to
-          // it and expose its details); a separate record is created instead and an administrator merges them.
+          // it and expose its details); a separate record is created instead and an administrator merges them. A merged
+          // parent (D2-05) is never reused: the one it was merged into stands for the family.
           const existing = await connection
             .repository('eduPhuHuynh')
             .withPolicy(policyOf(c, 'eduPhuHuynh'))
-            .findOne({ filter: { soDienThoai: phone } });
+            .findOne({ filter: activeParentWithPhone(phone) });
           let id: number;
           let ma: string;
           if (existing) {
@@ -689,6 +691,20 @@ export default [
               'FAILED_PRECONDITION',
               'EDU_PARENT_IN_USE',
               'The parent is still linked to a student or has a consent on record.',
+            );
+          }
+          // A merge (D2-05) is kept for good: the merged parent and the one it was merged into answer the old code.
+          const merged = parent.gopVaoId != null;
+          const mergedInto = await connection.query
+            .selectFrom('eduPhuHuynh')
+            .select('id')
+            .where('gopVaoId', '=', id)
+            .executeTakeFirst();
+          if (merged || mergedInto) {
+            throw eduError(
+              'FAILED_PRECONDITION',
+              'EDU_PARENT_MERGED',
+              'The parent is part of a merge and is kept.',
             );
           }
           // The care log of the parent goes with it (a foreign key points at the parent).

@@ -1,4 +1,4 @@
-import { Bell, Bot, Database } from 'lucide-react';
+import { Bell, Bot, Database, Users } from 'lucide-react';
 import {
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
@@ -31,6 +31,25 @@ const eduSettingsRoutes: AppClientRouteContribution =
       },
       breadcrumb: { title: 'edu.nav.saoLuu' },
       componentLoader: () => import('../edu/sao-luu.js'),
+    },
+    {
+      // Merging duplicate parents (D2-05): an administration of the club's data, the administrator's alone (decision 12).
+      // The server decides (`edu.gopTrung` `view` / `merge`); the page grant only hides the entry from everybody else.
+      parent: SYSTEM_SETTINGS_CATEGORIES.system,
+      name: 'edu-gop-trung',
+      path: '/gop-trung',
+      auth: 'required',
+      authz: {
+        resource: { type: 'page', id: 'edu.gopTrung' },
+        action: 'access',
+      },
+      navigation: {
+        title: 'edu.nav.gopTrung',
+        description: 'edu.gopTrung.navDescription',
+        icon: Users,
+      },
+      breadcrumb: { title: 'edu.nav.gopTrung' },
+      componentLoader: () => import('./gop-trung.js'),
     },
     {
       parent: SYSTEM_SETTINGS_CATEGORIES.automation,

@@ -23,6 +23,7 @@ import {
   HOC_THU_TEN_DA_AN,
 } from '../../shared/edu-hoc-thu.js';
 import { anyOf } from '../edu/filters.js';
+import { activeParentWithPhone } from '../edu/gop-trung.js';
 import { anonymiseBefore, readArrivals } from '../edu/hoc-thu.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
 import { isHoliday } from '../edu/ngay-nghi.js';
@@ -296,13 +297,13 @@ export default [
             }
 
             // The parent: one the caller already sees with this phone number, else a new one. A parent of another
-            // branch is never reused (as `/phuHuynh/taoMoi`).
+            // branch is never reused (as `/phuHuynh/taoMoi`), nor a merged one (D2-05).
             let phuHuynhId = Number(converted.phuHuynhId ?? 0);
             if (!phuHuynhId) {
               const existing = await connection
                 .repository('eduPhuHuynh')
                 .withPolicy(parentPolicy)
-                .findOne({ filter: { soDienThoai: phone } });
+                .findOne({ filter: activeParentWithPhone(phone) });
               if (existing) {
                 phuHuynhId = Number(existing.id);
               } else {

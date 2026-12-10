@@ -497,3 +497,12 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - One cost cell (`chiPhiUocTinh`, an estimate); when `maPhieuChi` names a live payment voucher the caller may read, the amount of the cash book is used. No second expense ledger.
 - The report is counts only. Counts are the contacts of the window; unit costs divide by everything the campaign ever brought. Contacts counted are those of the branches the caller sees; the cost of a whole-club campaign is `null` for who does not see every branch.
 - `edu.marketing` (seed `202612110019`): administrator `view`/`manage`; branch manager `view` (own branches and whole-club campaigns); accountant `view`.
+
+## Merging duplicate parents (`server/edu/gop-trung.ts`, `server/routes/edu-gop-trung.ts`, `eduGopTrung`, D2-05)
+
+- Administrator only: `edu.gopTrung` `view`/`merge` and the page `/settings/gop-trung` (seed `202612110021`). `eduGopTrung` is on the MCP block list.
+- Two confirmations: `/gopTrung/xemTruoc` counts what moves and returns `phienBan` (a hash of both parents and every row naming them); `/gopTrung/gop` needs that `phienBan` (otherwise 409 `EDU_MERGE_STALE`) and the code of the parent that goes (`xacNhanMa`). One lock (`edu:gop-trung`), one transaction; the ledger row is written last, so a failure changes nothing.
+- The parent that goes is a tombstone: `gopVaoId` (no foreign key: a self-reference breaks the restore on PostgreSQL) and `gopLuc`. Merging it again is 409 `EDU_ALREADY_MERGED`; merging into it is 400 `EDU_MERGE_TARGET_MERGED`; deleting it (or a parent others were merged into) is 400 `EDU_PARENT_MERGED`. Lists, the phone reuse of `taoMoi`, trial lessons and CSV import, and "data to complete" skip tombstones.
+- `PARENT_REFERENCES` is the catalogue of every table with `phuHuynhId`: links move (a duplicate child link is removed, the main contact kept), care log, complaints and contacts move, **consents stay** on the parent who gave them and are found through the chain (`chainMembers`). `tests/server/edu-backup-guard.test.ts` fails when a new table names a parent and is not in the catalogue.
+- `GET /ext/phuHuynh/maGiu?ma=` answers the code kept for an old code (`edu.ext` `readParents`); `/ext/phuHuynh` leaves tombstones out.
+- Lark import is unchanged and does not know tombstones yet (the filter planned in `server/edu/lark/ghi.ts` is left for later): by phone or by a known contact key it may pick a tombstone. Merge only after the last Lark import.

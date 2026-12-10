@@ -45,6 +45,7 @@ import {
   hocThu,
   suKien,
   marketing,
+  gopTrung,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -87,7 +88,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'luatNhac' &&
       key !== 'suKien' &&
       key !== 'hocThu' &&
-      key !== 'marketing',
+      key !== 'marketing' &&
+      key !== 'gopTrung',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -120,6 +122,8 @@ const suKienPage = page(PAGES.suKien);
 const hocThuPage = page(PAGES.hocThu);
 // The campaigns page is the last: `202612110019_edu_marketing_grant` (D2-09).
 const marketingPage = page(PAGES.marketing);
+// The duplicate parents page is the last: `202612110021_edu_gop_trung_grant` (D2-05). Administrator only.
+const gopTrungPage = page(PAGES.gopTrung);
 
 // Saving one's own table settings: `202612070001_edu_table_views_grant` (not the coach set).
 const tableViewsCustomize = {
@@ -340,6 +344,14 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(marketingPage)
   .grant(
     marketing.reference().grant({ view: { data: ALL }, manage: { data: ALL } }),
+  )
+  // Merging duplicate parents (D2-05), administrator only (decision 12): `202612110021_edu_gop_trung_grant`.
+  .grant(gopTrungPage)
+  .grant(
+    gopTrung.reference().grant({
+      view: { data: ALL, parents: ALL },
+      merge: { data: ALL, parents: ALL },
+    }),
   )
   .build();
 

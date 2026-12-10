@@ -158,6 +158,8 @@ export default [
               .selectFrom('eduPhuHuynh')
               .select(['id', 'soDienThoai'])
               .where('soDienThoai', 'in', phones.slice(i, i + 100))
+              // A merged parent (D2-05) is never reused: the one it was merged into holds the family.
+              .where('gopVaoId', 'is', null)
               .orderBy('id')
               .execute();
             if (rows.length === 0) continue;

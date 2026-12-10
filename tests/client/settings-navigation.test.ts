@@ -310,6 +310,8 @@ it('places database browsing and NocoEdu backup in System and keeps the working 
       'systemSettings.system',
       [
         ['edu-sao-luu', '/settings/sao-luu'],
+        // Merging duplicate parents (D2-05).
+        ['edu-gop-trung', '/settings/gop-trung'],
         ['databaseExplorer', '/settings/database-explorer'],
       ],
     ],
@@ -317,7 +319,13 @@ it('places database browsing and NocoEdu backup in System and keeps the working 
   expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
     account,
     workflowCategory,
-    ['systemSettings.system', [['edu-sao-luu', '/settings/sao-luu']]],
+    [
+      'systemSettings.system',
+      [
+        ['edu-sao-luu', '/settings/sao-luu'],
+        ['edu-gop-trung', '/settings/gop-trung'],
+      ],
+    ],
   ]);
   // The working menu: home, the sections with the pages inside them, the reports; the settings entry last.
   expect(

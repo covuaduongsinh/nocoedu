@@ -1621,6 +1621,33 @@ describeMigration('202612110018_create_edu_chien_dich', {
   },
 });
 
+describeMigration('202612110020_edu_gop_trung_phu_huynh', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduGopTrung').toExist();
+    await expectCollection('eduGopTrung').toHaveIndex(['khoa'], {
+      unique: true,
+    });
+    await expectCollection('eduPhuHuynh').toHaveField('gopVaoId', {
+      nullable: true,
+    });
+    await expectCollection('eduPhuHuynh').toHaveIndex(['gopVaoId']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduGopTrung').not.toExist();
+    await expectCollection('eduPhuHuynh').not.toHaveField('gopVaoId');
+    await expectCollection('eduPhuHuynh').not.toHaveField('gopLuc');
+  },
+});
+
 describeMigration('202612110015_create_edu_su_kien', {
   sources: [
     {
