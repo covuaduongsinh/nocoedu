@@ -482,6 +482,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     name: 'bt',
     path: '/bt',
   },
+  {
+    // The parent portal (D4-01b): no account and no page grant; the token after `#` is the key, then a session cookie.
+    // Closed unless the server has it open (`EDU_PARENT_PORTAL`): while off the page goes where an unknown address goes.
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/ph.js'),
+    name: 'ph',
+    path: '/ph',
+  },
 ]);
 
 // The System settings shell shows only the modules a viewer may open. The Users and Authorization plugins contribute

@@ -1,4 +1,6 @@
-import type { DatabaseManager } from '@nocobase/db';
+import { isIP } from 'node:net';
+
+import type { DatabaseManager, RepositoryPolicy } from '@nocobase/db';
 import {
   createAppCookieScope,
   joinBasePath,
@@ -20,6 +22,34 @@ export const portalOn = (): boolean =>
   ['1', 'true'].includes(
     (process.env.EDU_PARENT_PORTAL ?? '').trim().toLowerCase(),
   );
+
+const isAddressOrRange = (entry: unknown): boolean => {
+  if (typeof entry !== 'string') return false;
+  const [address, prefix, ...rest] = entry.trim().split('/');
+  const family = isIP(address ?? '');
+  if (!family || rest.length) return false;
+  if (prefix === undefined) return true;
+  const bits = Number(prefix);
+  // A /0 range would trust every sender, so any visitor could write the address they are counted by.
+  return /^\d+$/u.test(prefix) && bits > 0 && bits <= (family === 4 ? 32 : 128);
+};
+
+/**
+ * Whether the portal must stay shut because the application cannot tell one visitor from another: in production the
+ * requests come through a reverse proxy, and without `auth.advanced.ipAddress.trustedProxies`
+ * (`AUTH_TRUSTED_PROXIES`) every family has the proxy's address and shares one rate limit, so one visitor can lock all
+ * the others out. At least one entry must be an IP address or a CIDR range.
+ */
+export function portalLacksTrustedProxies(app: {
+  readonly nodeEnv?: string;
+  readonly config: { get(path: string): unknown };
+}): boolean {
+  if (app.nodeEnv !== 'production') return false;
+  const auth = app.config.get('auth') as
+    { advanced?: { ipAddress?: { trustedProxies?: unknown } } } | undefined;
+  const entries = auth?.advanced?.ipAddress?.trustedProxies;
+  return !(Array.isArray(entries) && entries.some(isAddressOrRange));
+}
 
 export const PORTAL_LINK_DAYS = 90;
 export const PORTAL_SESSION_DAYS = 30;
@@ -97,6 +127,48 @@ export async function revokeAccess(
     );
   }
   return { soLink, soPhien };
+}
+
+/**
+ * Called before a student is tied to a parent record that already exists. A link shows every child of the parent and
+ * was made by somebody who saw them all; when the person adding a child does not see every child the parent has, they
+ * cannot know the record is this family's (one phone number, two families), so the link and its sessions end and a new
+ * one has to be made by somebody who does. Returns whether anything was ended.
+ */
+export async function endAccessIfChildrenHidden(
+  connection: Pick<
+    ReturnType<DatabaseManager['connection']>,
+    'query' | 'repository'
+  >,
+  phuHuynhId: number,
+  studentPolicy: RepositoryPolicy,
+): Promise<boolean> {
+  const { query } = connection;
+  const now = Date.now();
+  const live = (
+    await query
+      .selectFrom('eduLinkPhuHuynh')
+      .select(['hetHan', 'thuHoiLuc'])
+      .where('phuHuynhId', '=', phuHuynhId)
+      .where('thuHoiLuc', 'is', null)
+      .execute()
+  ).some((link) => linkState(link, now) === 'hoat_dong');
+  if (!live) return false;
+  const children = await query
+    .selectFrom('eduHocVienPhuHuynh')
+    .select('hocVienId')
+    .where('phuHuynhId', '=', phuHuynhId)
+    .execute();
+  const students = connection
+    .repository('eduHocVien')
+    .withPolicy(studentPolicy);
+  for (const child of children) {
+    if (await students.findOne({ filter: { id: Number(child.hocVienId) } }))
+      continue;
+    await revokeAccess(query, [phuHuynhId]);
+    return true;
+  }
+  return false;
 }
 
 /**

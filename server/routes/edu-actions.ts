@@ -35,7 +35,10 @@ import {
   policyOf,
   type EduEnv,
 } from './edu-support.js';
-import { deleteAccess } from '../edu/cong-phu-huynh.js';
+import {
+  deleteAccess,
+  endAccessIfChildrenHidden,
+} from '../edu/cong-phu-huynh.js';
 import {
   changeStudentStatus,
   StatusReasonFields,
@@ -637,6 +640,10 @@ export default [
               'This parent is already linked to the student.',
             );
           }
+          // The parent may be another family's record under the same phone number: see `endAccessIfChildrenHidden`.
+          const thuHoiLinkCong = existing
+            ? await endAccessIfChildrenHidden(connection, id, studentPolicy)
+            : false;
           await connection.repository('eduHocVienPhuHuynh').createOne({
             values: {
               hocVienId: input.hocVienId,
@@ -645,7 +652,7 @@ export default [
               lienHeChinh: input.lienHeChinh,
             },
           });
-          return { id, ma };
+          return { id, ma, ...(thuHoiLinkCong ? { thuHoiLinkCong } : {}) };
         });
         noteAudit(c, 'eduPhuHuynh', result.id);
         return c.json({ data: result }, 201);

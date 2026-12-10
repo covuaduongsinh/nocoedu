@@ -1,5 +1,6 @@
 import { describeAudit } from '@nocobase/audit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   ApiError,
@@ -21,6 +22,7 @@ import {
   DAY_MS,
   PORTAL_SESSION_DAYS,
   portalCookie,
+  portalLacksTrustedProxies,
   portalOn,
 } from '../edu/cong-phu-huynh.js';
 import { activeParents, childrenOf, readSession } from '../edu/gia-dinh.js';
@@ -108,6 +110,17 @@ export default [
   defineApiRoutes<AppPluginApplication>((app) => {
     // Off at start: nothing is registered, so the paths do not exist (nor appear in the API document).
     if (!portalOn()) return new Hono();
+    // On, but every visitor would look like the reverse proxy: the portal stays shut, the application runs on.
+    if (portalLacksTrustedProxies(app)) {
+      if (app.container.has(loggingToken))
+        app.container
+          .resolve(loggingToken)
+          .getLogger('edu-parent-portal')
+          .warn(
+            'EDU_PARENT_PORTAL is on, but AUTH_TRUSTED_PROXIES (auth.advanced.ipAddress.trustedProxies) names no proxy address or range: the parent portal stays closed.',
+          );
+      return new Hono();
+    }
     const auth = app.container.resolve(authenticationToken);
     const database = app.container.resolve(databaseManagerToken);
     const cookie = portalCookie(app.publicBasePath);
@@ -180,9 +193,21 @@ export default [
               createdAt: now,
             })
             .execute();
+          // The first write locks the row until the transaction ends, so the count read after it is the latest one
+          // and two openings at the same moment are both counted.
           await connection.query
             .updateTable('eduLinkPhuHuynh')
-            .set({ soLanMo: Number(link.soLanMo) + 1, moLanCuoiLuc: now })
+            .set({ moLanCuoiLuc: now })
+            .where('id', '=', Number(link.id))
+            .execute();
+          const { soLanMo } = await connection.query
+            .selectFrom('eduLinkPhuHuynh')
+            .select('soLanMo')
+            .where('id', '=', Number(link.id))
+            .executeTakeFirstOrThrow();
+          await connection.query
+            .updateTable('eduLinkPhuHuynh')
+            .set({ soLanMo: Number(soLanMo) + 1 })
             .where('id', '=', Number(link.id))
             .execute();
         });

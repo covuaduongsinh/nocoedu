@@ -31,6 +31,8 @@ describe('app client routes', () => {
         '/dang-ky',
         // A student's homework by link (D3-06): `auth: 'optional'`, `authz: 'skip'`, off by flag.
         '/bt',
+        // The parent portal (D4-01b): `auth: 'optional'`, `authz: 'skip'`, off by flag.
+        '/ph',
       ]),
     );
   });

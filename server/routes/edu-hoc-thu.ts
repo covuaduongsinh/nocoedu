@@ -23,6 +23,7 @@ import {
   HOC_THU_TEN_DA_AN,
 } from '../../shared/edu-hoc-thu.js';
 import { anyOf } from '../edu/filters.js';
+import { endAccessIfChildrenHidden } from '../edu/cong-phu-huynh.js';
 import { reusableParent } from '../edu/gop-trung-db.js';
 import { anonymiseBefore, readArrivals } from '../edu/hoc-thu.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
@@ -334,6 +335,11 @@ export default [
               .where('phuHuynhId', '=', phuHuynhId)
               .executeTakeFirst();
             if (!linked) {
+              await endAccessIfChildrenHidden(
+                connection,
+                phuHuynhId,
+                studentPolicy,
+              );
               await connection.repository('eduHocVienPhuHuynh').createOne({
                 values: {
                   hocVienId,

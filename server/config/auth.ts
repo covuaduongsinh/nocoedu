@@ -1,4 +1,4 @@
-import type { AppConfigFactory } from '@nocobase/app-server/config';
+import { envStrings, type AppConfigFactory } from '@nocobase/app-server/config';
 import { apiKey } from '@nocobase/app-plugin-api-keys/server';
 import {
   defineAuthConfig,
@@ -60,6 +60,15 @@ const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
     emailAndPassword: { enabled: true, autoSignIn: true },
     session: { storeSessionInDatabase: true },
     account: { encryptOAuthTokens: true },
+  },
+  env: {
+    // The reverse proxies whose `x-forwarded-for` is believed, so each visitor is counted by their own address. The
+    // parent portal does not open in production without it (`server/edu/cong-phu-huynh.ts`).
+    AUTH_TRUSTED_PROXIES: envStrings('advanced.ipAddress.trustedProxies', ',', {
+      required: false,
+      description:
+        'Comma-separated IP addresses or CIDR ranges of the reverse proxies in front of the application.',
+    }),
   },
 });
 

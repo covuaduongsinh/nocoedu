@@ -1,6 +1,8 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
+import { PortalLinkButton } from '../cong-phu-huynh/link-button.js';
+import { usePortal } from '../cong-phu-huynh/use-portal.js';
 import { text, usePagedRows, useRowsByIds } from '../kit.js';
 import { RowsTable } from '../list-page.js';
 import { UnlinkButton } from '../sua-xoa.js';
@@ -12,6 +14,7 @@ export function Parents({
   readonly studentId: number;
 }): ReactElement {
   const { t } = useTranslation();
+  const portal = usePortal();
   const links = usePagedRows('lienKet', {
     page: 1,
     where: { hocVienId: studentId },
@@ -57,7 +60,16 @@ export function Parents({
         },
       ]}
       rowActions={(row) => (
-        <UnlinkButton linkId={row.id} onChanged={links.reload} />
+        <>
+          {portal.on ? (
+            <PortalLinkButton
+              phuHuynhId={Number(row.phuHuynhId)}
+              name={text(parents.get(Number(row.phuHuynhId))?.hoTen)}
+              canManage={portal.canManage}
+            />
+          ) : null}
+          <UnlinkButton linkId={row.id} onChanged={links.reload} />
+        </>
       )}
     />
   );

@@ -8,6 +8,8 @@ import { RowManage } from './sua-xoa.js';
 import { FamilyRiskButton, RiskBadge } from './phu-huynh-360.js';
 import { useFamilyRisks } from './use-family-risks.js';
 import { CareLogButton } from './tuong-tac/cham-soc.js';
+import { PortalLinkButton } from './cong-phu-huynh/link-button.js';
+import { usePortal } from './cong-phu-huynh/use-portal.js';
 
 export default function PhuHuynhPage(): ReactElement {
   const { t } = useTranslation();
@@ -34,6 +36,7 @@ export default function PhuHuynhPage(): ReactElement {
     (risks.data?.rows ?? []).map((risk) => [risk.phuHuynhId, risk]),
   );
   const worst = useFamilyRisks(attention ? {} : null);
+  const portal = usePortal();
 
   const rowActions = (row: Row): ReactElement => (
     <>
@@ -42,6 +45,13 @@ export default function PhuHuynhPage(): ReactElement {
         name={text(row.hoTen)}
       />
       <FamilyRiskButton phuHuynhId={Number(row.id)} name={text(row.hoTen)} />
+      {portal.on ? (
+        <PortalLinkButton
+          phuHuynhId={Number(row.id)}
+          name={text(row.hoTen)}
+          canManage={portal.canManage}
+        />
+      ) : null}
       {attention ? null : (
         <RowManage kind='phuHuynh' row={row} onChanged={reload} />
       )}

@@ -7,9 +7,11 @@ import {
   PORTAL_LINK_KEEP_DAYS,
   PORTAL_SESSION_DAYS,
   portalCookie,
+  portalLacksTrustedProxies,
   portalOn,
   purgeOldPortalAccess,
 } from '../../server/edu/cong-phu-huynh.js';
+import auth from '../../server/config/auth.js';
 import { readSession, requireChild } from '../../server/edu/gia-dinh.js';
 import { resetPortalLimits } from '../../server/routes/edu-cong-phu-huynh-cong-khai.js';
 import {
@@ -18,6 +20,7 @@ import {
 } from '../../server/routes/edu-crm-backup.js';
 import {
   adminSession,
+  idByMa,
   post,
   seedSchool,
   test,
@@ -199,6 +202,51 @@ describe('the rules of the parent portal', () => {
       expect(portalOn()).toBe(false);
     }
     process.env.EDU_PARENT_PORTAL = '1';
+  });
+
+  it('stays shut in production until a reverse proxy is trusted', () => {
+    const app = (nodeEnv: string | undefined, trustedProxies?: unknown) => ({
+      nodeEnv,
+      config: {
+        get: (key: string) =>
+          key === 'auth'
+            ? { advanced: { ipAddress: { trustedProxies } } }
+            : undefined,
+      },
+    });
+    for (const entries of [
+      undefined,
+      [],
+      [''],
+      ['traefik'],
+      ['0.0.0.0/0'],
+      ['::/0'],
+      ['10.0.0.0/33'],
+      '10.0.0.1',
+    ])
+      expect([
+        entries,
+        portalLacksTrustedProxies(app('production', entries)),
+      ]).toEqual([entries, true]);
+    for (const entries of [
+      ['10.0.1.7'],
+      ['172.16.0.0/12'],
+      ['nope', 'fd00::/8'],
+    ])
+      expect(portalLacksTrustedProxies(app('production', entries))).toBe(false);
+    // Development and tests have no proxy in front.
+    for (const nodeEnv of [undefined, 'development', 'test'])
+      expect(portalLacksTrustedProxies(app(nodeEnv))).toBe(false);
+  });
+
+  it('reads the trusted proxies from AUTH_TRUSTED_PROXIES', () => {
+    const mapping = auth.rules?.env?.AUTH_TRUSTED_PROXIES;
+    expect(mapping?.path).toBe('advanced.ipAddress.trustedProxies');
+    expect(mapping?.parse?.(' 10.0.1.7, 172.16.0.0/12 ,')).toEqual([
+      '10.0.1.7',
+      '172.16.0.0/12',
+    ]);
+    expect(mapping?.parse?.('')).toEqual([]);
   });
 
   it('keeps the cookie to the portal API under the base path the application runs at', () => {
@@ -532,8 +580,11 @@ test('a merged parent keeps no access through the old link', async ({
   });
   expect(reopened.status).toBe(404);
   expect(await reasonOf(reopened)).toBe('EDU_PORTAL_LINK_UNAVAILABLE');
-  // The parent kept has both children now; no new link can be made for the merged one.
-  expect(await childIds(request, b)).toEqual([ids.hocVienA, ids.hocVienB]);
+  // The parent kept is signed out too: after a wrong merge an open session would show another family's child.
+  expect((await overview(request, b)).status).toBe(401);
+  // A link made after the merge shows both children; no new link can be made for the merged one.
+  const after = await open(request, await makeToken(admin, phB));
+  expect(await childIds(request, after)).toEqual([ids.hocVienA, ids.hocVienB]);
   const refused = await post(admin, '/congPhuHuynh/taoLink', {
     phuHuynhId: phA,
   });
@@ -554,6 +605,77 @@ test('a merged parent keeps no access through the old link', async ({
   expect(
     (await send(request, '/congPhuHuynh/moLink', { token: tokenA })).status,
   ).toBe(404);
+});
+
+test('a child added to a parent by somebody who does not see all their children ends the link', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { q, admin, managerA, ids, phA, parent } = await arrange(
+    testApp,
+    connection,
+  );
+  const student = async (ma: string) => {
+    await q
+      .insertInto('eduHocVien')
+      .values({
+        ma,
+        hoTen: `Học viên ${ma}`,
+        namSinh: 2017,
+        levelKey: 'tot',
+        levelOrder: 1,
+        lopId: ids.lopA,
+        coSoId: ids.coSoA,
+      })
+      .execute();
+    return idByMa({ query: q }, 'eduHocVien', ma);
+  };
+  const add = (hocVienId: number, soDienThoai: string) =>
+    post(managerA.session, '/phuHuynh/taoMoi', {
+      hocVienId,
+      hoTen: 'Phụ huynh nhập tay',
+      soDienThoai,
+      quanHe: 'me',
+    });
+  // A parent with a child at each branch: the manager of A sees the record, but not the child at B.
+  const both = await parent('PH-HAI', '0911000003', [
+    ids.hocVienA,
+    ids.hocVienB,
+  ]);
+  const hidden = await open(request, await makeToken(admin, both));
+  const own = await open(request, await makeToken(admin, phA));
+
+  const added = await add(await student('HS-A2'), '0911000003');
+  expect(added.status).toBe(201);
+  expect(await dataOf(added)).toMatchObject({
+    id: both,
+    thuHoiLinkCong: true,
+  });
+  expect((await overview(request, hidden)).status).toBe(401);
+
+  // The manager sees every child of this one, so the family keeps its link and now sees both children.
+  const second = await student('HS-A3');
+  const kept = await add(second, '0911000001');
+  expect(kept.status).toBe(201);
+  expect(await dataOf(kept)).not.toHaveProperty('thuHoiLinkCong');
+  expect(await childIds(request, own)).toEqual([ids.hocVienA, second]);
+});
+
+test('openings at the same moment are all counted', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { q, admin, phA } = await arrange(testApp, connection);
+  const token = await makeToken(admin, phA);
+  await Promise.all(Array.from({ length: 5 }, () => open(request, token)));
+  const link = await q
+    .selectFrom('eduLinkPhuHuynh')
+    .select('soLanMo')
+    .where('tokenHash', '=', hashToken(token))
+    .executeTakeFirstOrThrow();
+  expect(Number(link.soLanMo)).toBe(5);
 });
 
 test('only who may, over their own branch, makes, sees and revokes links', async ({
