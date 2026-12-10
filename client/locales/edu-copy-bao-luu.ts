@@ -100,9 +100,9 @@ export const EDU_BAO_LUU_ROWS: readonly Row[] = [
   ['baoLuu.expire', 'Xử lý hết hạn', 'Process expired', '处理过期'],
   [
     'baoLuu.expireHint',
-    'Các bảo lưu quá hạn mà chưa học lại sẽ mất số buổi, một lần, không hoàn tiền.',
-    'Freezes past their deadline without resuming lose their sessions, once, with no refund.',
-    '逾期仍未复课的保留将失去课时，仅一次，不退款。',
+    'Các bảo lưu quá hạn mà chưa học lại sẽ mất số buổi, một lần, không hoàn tiền. Hệ thống tự xử lý mỗi đêm; nút này xử lý ngay.',
+    'Freezes past their deadline without resuming lose their sessions, once, with no refund. The system does this every night; this button does it now.',
+    '逾期仍未复课的保留将失去课时，仅一次，不退款。系统每晚自动处理；此按钮立即处理。',
   ],
   [
     'baoLuu.expired',

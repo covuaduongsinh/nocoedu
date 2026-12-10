@@ -1,7 +1,12 @@
+import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
 import { applyDeductionDifference } from '../../server/edu/balance.js';
-import { addMonths } from '../../server/edu/bao-luu.js';
+import {
+  FREEZE_JOB_USER,
+  addMonths,
+  expireOverdueFreezes,
+} from '../../server/edu/bao-luu.js';
 import { addDays, todayVn } from '../../server/edu/so-du.js';
 import {
   adminSession,
@@ -495,4 +500,67 @@ test('past the deadline the sessions are lost once, with no refund and no way ba
   expect(
     await connection.query.selectFrom('eduSoQuy').select('id').execute(),
   ).toHaveLength(0);
+});
+
+test('the nightly job takes the sessions of overdue freezes only, once, under its own name', async ({
+  testApp,
+  connection,
+}) => {
+  const { ids } = await setup(testApp, connection);
+  await connection.query
+    .updateTable('eduHocVien')
+    .set({ soBuoiConLai: 8, trangThai: 'tam_nghi' })
+    .where('id', '=', ids.hocVienB)
+    .execute();
+  const freeze = (hocVienId: number, coSoId: number, hanCuoi: string) =>
+    connection.query
+      .insertInto('eduBaoLuu')
+      .values({
+        hocVienId,
+        coSoId,
+        ngayBatDau: addDays(todayVn(), -40),
+        hanCuoi,
+        soBuoiDongBang: 10,
+        soBuoiCho: 0,
+        trangThai: 'dang_bao_luu',
+        lyDo: 'suc_khoe',
+        nguoiTaoId: 'u1',
+        createdAt: new Date(),
+      })
+      .execute();
+  // A ran out yesterday; B ends today, so that student still has the day.
+  await freeze(ids.hocVienA, ids.coSoA, addDays(todayVn(), -1));
+  await freeze(ids.hocVienB, ids.coSoB, todayVn());
+  const database = testApp.application.container.resolve(databaseManagerToken);
+
+  expect(await expireOverdueFreezes(database, todayVn())).toEqual({
+    soBaoLuu: 1,
+    soBuoiMat: 10,
+    loi: [],
+  });
+  expect(await expireOverdueFreezes(database, todayVn())).toEqual({
+    soBaoLuu: 0,
+    soBuoiMat: 0,
+    loi: [],
+  });
+  const balances = await connection.query
+    .selectFrom('eduHocVien')
+    .select(['id', 'soBuoiConLai'])
+    .where('id', 'in', [ids.hocVienA, ids.hocVienB])
+    .orderBy('id')
+    .execute();
+  expect(balances.map((row) => Number(row.soBuoiConLai))).toEqual([0, 8]);
+  expect(
+    await connection.query
+      .selectFrom('eduSoDuNhatKy')
+      .select(['hocVienId', 'thayDoi', 'lyDo', 'nguoiThucHienId'])
+      .execute(),
+  ).toEqual([
+    {
+      hocVienId: ids.hocVienA,
+      thayDoi: -10,
+      lyDo: 'het_han_bao_luu',
+      nguoiThucHienId: FREEZE_JOB_USER,
+    },
+  ]);
 });

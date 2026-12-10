@@ -283,6 +283,46 @@ export async function expireFreeze(
   return { soBuoiMat };
 }
 
+/** Who the ledger names when the nightly job, not a person, processes a freeze. */
+export const FREEZE_JOB_USER = 'system:bao-luu';
+
+/**
+ * The nightly job: processes every freeze whose deadline has passed, the same way the button "Xử lý hết hạn" does. Each
+ * freeze has a transaction of its own (the student is locked first), so one that fails does not hold the others back
+ * and is picked up again the next night. Running it twice loses nothing twice.
+ */
+export async function expireOverdueFreezes(
+  database: DatabaseManager,
+  today: string,
+): Promise<{ soBaoLuu: number; soBuoiMat: number; loi: number[] }> {
+  const rows = await database
+    .connection()
+    .query.selectFrom('eduBaoLuu')
+    .select(['id', 'hocVienId'])
+    .where('trangThai', '=', FREEZE_ACTIVE)
+    .where('hanCuoi', '<', today)
+    .orderBy('id')
+    .execute();
+  let soBaoLuu = 0;
+  let soBuoiMat = 0;
+  const loi: number[] = [];
+  for (const row of rows) {
+    const freeze = { id: Number(row.id), hocVienId: Number(row.hocVienId) };
+    try {
+      const done = await database.transaction(async (connection) => {
+        await lockBalance(connection, freeze.hocVienId);
+        return expireFreeze(connection, freeze, FREEZE_JOB_USER);
+      });
+      if (!done) continue;
+      soBaoLuu += 1;
+      soBuoiMat += done.soBuoiMat;
+    } catch {
+      loi.push(freeze.id);
+    }
+  }
+  return { soBaoLuu, soBuoiMat, loi };
+}
+
 /** The count of the freezes on the dashboard: running, ending within the warning days, and past their deadline. */
 export function freezeCounts(
   rows: readonly Record<string, unknown>[],
