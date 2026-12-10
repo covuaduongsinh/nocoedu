@@ -170,7 +170,7 @@ Each signed-in person creates, lists and revokes **their own** API keys on `/kho
 
 ## MCP block list (`server/edu/mcp-blocklist.ts`)
 
-The generic MCP tools (`nb_*`) read any collection the caller's policy allows, so sensitive NocoEdu tables are forced out of them: `EduAgentProvider` calls `mcpServerService.blockCollections(...)`, which the stored settings cannot undo. A table about children, families, bank lines or a log adds its name to `EDU_MCP_BLOCKED_COLLECTIONS` in the change that creates it (its `/api` record-route prefixes go to `EDU_MCP_BLOCKED_API_PREFIXES`); `tests/server/edu-mcp-blocklist.test.ts` pins the list. Domain tools (`edu_*`) and `/api/ext` are separate and read through their own policies.
+The generic MCP tools (`nb_*`) read any collection the caller's policy allows, so sensitive NocoEdu tables are forced out of them: `EduAgentProvider` calls `mcpServerService.blockCollections(...)`, which the stored settings cannot undo. A table about children, families, bank lines or a log adds its name to `EDU_MCP_BLOCKED_COLLECTIONS` in the change that creates it (its `/api` record-route prefixes go to `EDU_MCP_BLOCKED_API_PREFIXES`); `tests/server/edu-mcp-blocklist.test.ts` pins the list. Domain tools (`edu_*`) and `/api/ext` are separate and read through their own policies. `nb_call_api` also refuses `/api/baoCao` (some reports name children and say why they left; the assistant uses `edu_bao_cao_tong_hop`) and `/api/hocVien/lichSuTrangThai`; the MCP plugin rejects a path with percent-encoding or anything the URL parser would rewrite, so the prefix cannot be written around. Other domain routes of the blocked tables are still reachable by a person who may call them.
 
 ## Backup guard (`tests/server/edu-backup-guard.test.ts`)
 
