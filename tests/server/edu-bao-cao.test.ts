@@ -428,7 +428,7 @@ test('a periodic review and a year-end summary are comments of their own, apart 
   );
   expect((await text('2026-CN'))[0]).toContain('Tổng kết cuối năm 2026');
   // Keys that are neither a month nor a review are refused.
-  for (const thang of ['2026-13', '2026-K0', '2026-K10', '2026-XX'])
+  for (const thang of ['2026-13', '2026-K0', '2026-K100', '2026-XX'])
     expect(
       (
         await post(hlvA.session, '/nhanXet/luu', {
