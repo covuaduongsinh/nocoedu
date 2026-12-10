@@ -107,7 +107,7 @@ function EventDialog({
     hanKhach: event?.hanKhach ?? '',
     trangThai: event?.trangThai ?? 'mo',
   });
-  const [choCongKhai, setPublic] = useState(event?.choCongKhai ?? false);
+  const [choCongKhai, setChoCongKhai] = useState(event?.choCongKhai ?? false);
   const set = (key: keyof typeof values) => (value: string) =>
     setValues((current) => ({ ...current, [key]: value }));
   const field = (
@@ -193,7 +193,7 @@ function EventDialog({
         id='sk-cong-khai'
         label={t('edu.suKien.f.choCongKhai')}
         checked={choCongKhai}
-        onChange={setPublic}
+        onChange={setChoCongKhai}
       />
     </FormDialog>
   );
@@ -214,13 +214,13 @@ function RegisterDialog({
   const api = useApiClient();
   const [ma, setMa] = useState('');
   const [hoTen, setHoTen] = useState('');
-  const [soDienThoai, setPhone] = useState('');
+  const [soDienThoai, setSoDienThoai] = useState('');
   const [thamGia, setThamGia] = useState('');
   const [namSinh, setNamSinh] = useState('');
   const [fideId, setFideId] = useState('');
   const [soNguoi, setSoNguoi] = useState('1');
   const [dongY, setDongY] = useState(false);
-  const [congKhaiTen, setCongKhai] = useState(false);
+  const [congKhaiTen, setCongKhaiTen] = useState(false);
   return (
     <FormDialog
       open
@@ -288,7 +288,7 @@ function RegisterDialog({
             type='tel'
             value={soDienThoai}
             required
-            onChange={setPhone}
+            onChange={setSoDienThoai}
           />
         </>
       ) : (
@@ -327,7 +327,7 @@ function RegisterDialog({
             id='sk-ten-cong-khai'
             label={t('edu.suKien.publicName')}
             checked={congKhaiTen}
-            onChange={setCongKhai}
+            onChange={setCongKhaiTen}
           />
         </>
       ) : null}
