@@ -6,7 +6,12 @@ import {
   type FreezeTalk,
 } from './bao-luu-goi.js';
 import { needsCollection } from './can-thu.js';
-import { isHandled, missedCalls, renewalHandled } from './cham-soc-quy-tac.js';
+import {
+  isHandled,
+  missedCalls,
+  renewalHandled,
+  talksSince,
+} from './cham-soc-quy-tac.js';
 import { addDays } from './so-du.js';
 import type { RenewalCycle } from './chu-ky-tai-tuc.js';
 
@@ -18,6 +23,9 @@ import type { RenewalCycle } from './chu-ky-tai-tuc.js';
  * The signals:
  * - `lead_moi`: a new prospect nobody has called (SLA 24 hours from the end of the day it came in);
  * - `lead_den_hen`: an open prospect whose call-back day has come;
+ * - `lead_bo_quen` (V-15): an open prospect nobody has reached for 7 days, with no day ahead;
+ * - `hoc_thu_ngay_mai` (V-15): a trial lesson tomorrow, to be confirmed today. The talk the booking wrote itself does
+ *   not count;
  * - `goi_sau_nhan_xet`: 14 days after the end of the month of a monthly comment, a call to the family (SLA 72 hours);
  * - `sap_het_buoi`: a studying student who needs to pay for the next term. A notice sent hides it for a few days, like
  *   a message; so does a talk, or what the family said about going on (V-12). Sessions already paid for and waiting to
@@ -50,6 +58,8 @@ export const CARE_SIGNALS = [
   'bao_luu_sap_het',
   'bao_luu_qua_han',
   'bao_luu_hen_ve',
+  'lead_bo_quen',
+  'hoc_thu_ngay_mai',
 ] as const;
 export type CareSignal = (typeof CARE_SIGNALS)[number];
 
@@ -65,6 +75,10 @@ export const NEW_STUDENT_DAYS = 14;
 export const WIN_BACK_DAYS = 60;
 /** A trial with no outcome is dropped after this long: the family has made up its mind by then. */
 export const TRIAL_CALL_WINDOW_DAYS = 30;
+/** A prospect nobody has reached for this long, with nothing arranged, is shown again. */
+export const FORGOTTEN_LEAD_DAYS = 7;
+/** The results of a talk that mean somebody on the other side was reached. */
+const REACHED: readonly string[] = ['lien_lac_duoc', 'hen_lai', 'tu_choi'];
 
 /** Weight of each signal; the hours past the deadline add up to `OVERDUE_BONUS` more. */
 export const SIGNAL_WEIGHT: Readonly<Record<CareSignal, number>> = {
@@ -83,6 +97,9 @@ export const SIGNAL_WEIGHT: Readonly<Record<CareSignal, number>> = {
   bao_luu_qua_han: 100,
   bao_luu_sap_het: 88,
   bao_luu_hen_ve: 55,
+  // A place is kept for this child tomorrow.
+  hoc_thu_ngay_mai: 75,
+  lead_bo_quen: 50,
 };
 export const OVERDUE_BONUS = 10;
 const OVERDUE_BONUS_HOURS = 72;
@@ -283,7 +300,7 @@ export function computeCareQueue(
       ...extra,
     });
   };
-  /** Adds an item of the general rules unless a talk has closed it or put it off. */
+  /** Adds an item of the general rules unless a talk has closed it or put it off; says whether it was added. */
   const addUnlessHandled = (
     list: readonly QueueTalk[],
     tinHieu: CareSignal,
@@ -292,9 +309,10 @@ export function computeCareQueue(
     coSoId: number,
     ngay: string,
     due: number | null,
-  ): void => {
-    if (!isHandled('general', list, ngay, today))
-      add(tinHieu, loai, id, coSoId, ngay, due, missedCalls(list, ngay));
+  ): boolean => {
+    if (isHandled('general', list, ngay, today)) return false;
+    add(tinHieu, loai, id, coSoId, ngay, due, missedCalls(list, ngay));
+    return true;
   };
 
   const open = LIEN_HE_OPEN_STATUSES as readonly string[];
@@ -302,15 +320,18 @@ export function computeCareQueue(
     if (!open.includes(c.trangThai)) continue;
     const list = talks.contact(c.id);
     if (c.ngayNhac && c.ngayNhac <= today) {
-      addUnlessHandled(
-        list,
-        'lead_den_hen',
-        'lienHe',
-        c.id,
-        c.coSoId,
-        c.ngayNhac,
-        null,
-      );
+      if (
+        addUnlessHandled(
+          list,
+          'lead_den_hen',
+          'lienHe',
+          c.id,
+          c.coSoId,
+          c.ngayNhac,
+          null,
+        )
+      )
+        continue;
     } else if (c.trangThai === 'moi') {
       addUnlessHandled(
         list,
@@ -322,6 +343,25 @@ export function computeCareQueue(
         dayStart(c.ngayTao) + DAY_MS + LEAD_SLA_HOURS * HOUR_MS,
       );
     }
+    // Left alone: nothing arranged ahead and nobody reached for a week.
+    if (c.trangThai === 'moi' || (c.ngayNhac && c.ngayNhac > today)) continue;
+    const all = talksSince(list, '');
+    if (all.some((t) => t.henLai && t.henLai > today)) continue;
+    const reached = all.filter((t) => REACHED.includes(t.ketQua ?? '')).at(-1);
+    const last = [c.ngayTao, c.ngayNhac ?? '', reached?.ngay ?? '']
+      .sort()
+      .at(-1) as string;
+    const signalDay = addDays(last, FORGOTTEN_LEAD_DAYS);
+    if (signalDay <= today)
+      addUnlessHandled(
+        list,
+        'lead_bo_quen',
+        'lienHe',
+        c.id,
+        c.coSoId,
+        signalDay,
+        null,
+      );
   }
 
   for (const complaint of input.complaints ?? []) {
@@ -395,7 +435,25 @@ export function computeCareQueue(
     const list = talks.student(s.id, parents);
 
     if (s.trangThai === 'hoc_thu') {
+      const tomorrow = addDays(today, 1);
       const trial = lastTrial.get(s.id);
+      if (trial && trial.ngay === tomorrow && !trial.ketQua) {
+        const since = list.filter(
+          (t) =>
+            t.ngay >= today &&
+            !(t.ketQua === 'hen_lai' && t.henLai === tomorrow),
+        );
+        if (!isHandled('trialReminder', since, today, today))
+          add(
+            'hoc_thu_ngay_mai',
+            'hocVien',
+            s.id,
+            s.coSoId,
+            today,
+            null,
+            missedCalls(since, today),
+          );
+      }
       if (
         trial &&
         !trial.ketQua &&

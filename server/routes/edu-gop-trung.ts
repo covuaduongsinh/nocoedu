@@ -154,7 +154,8 @@ async function readState(
       )
       .where(column, 'in', [giuId, boId])
       .execute();
-    rows[table] = { giu: [], bo: [] };
+    // One table may name a parent in two columns: both add to the same lists.
+    rows[table] ??= { giu: [], bo: [] };
     for (const row of found) {
       const side = Number(row[column]) === giuId ? 'giu' : 'bo';
       const main = isTrue(row.lienHeChinh);

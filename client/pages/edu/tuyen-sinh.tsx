@@ -51,6 +51,7 @@ import {
 import { ListPage } from './list-page.js';
 import { CareLogButton } from './tuong-tac/cham-soc.js';
 import { useLienHeCounts } from './tuyen-sinh-counts.js';
+import { ReferrerField } from './tuyen-sinh-gioi-thieu.js';
 import { SamePhoneNotice } from './tuyen-sinh-trung-so.js';
 
 const STATUSES = LIEN_HE_STATUSES;
@@ -61,6 +62,7 @@ interface Form {
   soDienThoai: string;
   coSoId: string;
   kenh: string;
+  gioiThieuPhuHuynhId: string;
   ngayNhac: string;
   ghiChu: string;
 }
@@ -142,6 +144,7 @@ export default function TuyenSinhPage(): ReactElement {
     soDienThoai: '',
     coSoId: branchRows.length === 1 ? String(branchRows[0]?.id) : '',
     kenh: '',
+    gioiThieuPhuHuynhId: '',
     ngayNhac: '',
     ghiChu: '',
   });
@@ -411,6 +414,7 @@ export default function TuyenSinhPage(): ReactElement {
                         soDienThoai: text(row.soDienThoai),
                         coSoId: text(row.coSoId),
                         kenh: text(row.kenh),
+                        gioiThieuPhuHuynhId: text(row.gioiThieuPhuHuynhId),
                         ngayNhac: text(row.ngayNhac),
                         ghiChu: text(row.ghiChu),
                       })
@@ -678,6 +682,9 @@ export default function TuyenSinhPage(): ReactElement {
               soDienThoai: form.soDienThoai.trim(),
               coSoId: form.coSoId ? Number(form.coSoId) : null,
               kenh: form.kenh.trim() || null,
+              gioiThieuPhuHuynhId: form.gioiThieuPhuHuynhId
+                ? Number(form.gioiThieuPhuHuynhId)
+                : null,
               ngayNhac: form.ngayNhac.trim() || null,
               ghiChu: form.ghiChu.trim() || null,
             };
@@ -721,6 +728,12 @@ export default function TuyenSinhPage(): ReactElement {
             label={t('edu.tuyenSinh.kenh')}
             value={form.kenh}
             onChange={(kenh) => setForm({ ...form, kenh })}
+          />
+          <ReferrerField
+            value={form.gioiThieuPhuHuynhId}
+            onChange={(gioiThieuPhuHuynhId) =>
+              setForm({ ...form, gioiThieuPhuHuynhId })
+            }
           />
           <TextField
             id='ts-ngay-nhac'

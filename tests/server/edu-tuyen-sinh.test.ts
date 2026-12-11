@@ -296,3 +296,55 @@ test('a contact is closed with a reason, put off with a day, and closed by enrol
       .status,
   ).toBe(403);
 });
+
+test('a contact may name the parent who referred it, and forgets them when that parent is deleted', async ({
+  testApp,
+  connection,
+}) => {
+  const admin = await adminSession(testApp);
+  const hlv = await userWithRole(testApp, admin, 'ts3-hlv', 'edu_hlv');
+  const ids = await seedSchool(connection, {
+    hlvA: hlv.id,
+    hlvB: hlv.id,
+    managerA: hlv.id,
+  });
+  await connection.query
+    .insertInto('eduPhuHuynh')
+    .values({
+      ma: 'PH90001',
+      hoTen: 'Phụ huynh Giới Thiệu',
+      soDienThoai: '0900000031',
+    })
+    .execute();
+  const parent = Number(
+    (
+      await connection.query
+        .selectFrom('eduPhuHuynh')
+        .select('id')
+        .where('ma', '=', 'PH90001')
+        .executeTakeFirstOrThrow()
+    ).id,
+  );
+  const created = await post(admin, '/lienHe/createOne', {
+    values: {
+      hoTen: 'Phụ huynh Mẫu',
+      soDienThoai: '0900000032',
+      coSoId: ids.coSoA,
+      trangThai: 'moi',
+      ngayTao: '2026-05-01',
+      gioiThieuPhuHuynhId: parent,
+    },
+  });
+  expect([200, 201]).toContain(created.status);
+  const listed = async () =>
+    (
+      (await (await post(admin, '/lienHe/findMany', {})).json()) as {
+        data: { gioiThieuPhuHuynhId: number | null }[];
+      }
+    ).data.map((row) =>
+      row.gioiThieuPhuHuynhId == null ? null : Number(row.gioiThieuPhuHuynhId),
+    );
+  expect(await listed()).toEqual([parent]);
+  expect((await post(admin, '/phuHuynh/xoa', { id: parent })).status).toBe(200);
+  expect(await listed()).toEqual([null]);
+});

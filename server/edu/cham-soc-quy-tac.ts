@@ -28,6 +28,14 @@ export const CARE_RULES = {
     hen_lai: 'callback',
     tu_choi: 30,
   },
+  /** The call that confirms tomorrow's trial lesson (V-15): a call nobody answered leaves it on the list. */
+  trialReminder: {
+    lien_lac_duoc: 'close',
+    khong_nghe: 0,
+    da_nhan: 'close',
+    hen_lai: 'close',
+    tu_choi: 'close',
+  },
   /** A freeze about to end (V-13): a message nobody answered does not mean they were told. */
   freeze: {
     lien_lac_duoc: 'close',

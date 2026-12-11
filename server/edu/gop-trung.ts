@@ -50,6 +50,8 @@ export const PARENT_REFERENCES = [
   { table: 'eduYeuCauGiaHan', column: 'phuHuynhId', strategy: 'chuyen' },
   // The parent a converted contact became (D2-02a): no foreign key.
   { table: 'eduLienHe', column: 'phuHuynhId', strategy: 'chuyen' },
+  // The parent who referred a contact (V-15): no foreign key.
+  { table: 'eduLienHe', column: 'gioiThieuPhuHuynhId', strategy: 'chuyen' },
   { table: 'eduLinkPhuHuynh', column: 'phuHuynhId', strategy: 'thu_hoi' },
 ] as const;
 
