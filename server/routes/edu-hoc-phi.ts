@@ -10,8 +10,8 @@ import {
   describeRoute,
   executeIdempotentMutation,
 } from '@nocobase/app-server/router';
-import { databaseManagerToken } from '@nocobase/db';
-import { Hono } from 'hono';
+import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
@@ -28,6 +28,7 @@ import {
 } from '../edu/thanh-toan.js';
 import {
   collectInstalment,
+  monthLocked,
   packageExtras,
   sellPackage,
 } from '../edu/ban-goi.js';
@@ -173,6 +174,43 @@ export default [
     const authz = app.container.resolve(authorizationToken);
     const database = app.container.resolve(databaseManagerToken);
     const router = new Hono<EduEnv>();
+
+    /**
+     * One payment per `Idempotency-Key` (V-03): sent again, the first answer comes back and nothing is written. A request
+     * without a key is written as before.
+     */
+    const once = async <T extends object>(
+      c: Context<EduEnv>,
+      operation: string,
+      input: unknown,
+      write: (connection: DatabaseConnection) => Promise<T>,
+    ): Promise<T> => {
+      const key = c.req.header('idempotency-key');
+      if (!key) return database.transaction(write);
+      const allowed = () =>
+        requiredPolicy(c, 'edu.thanhToan', 'manage', 'eduThanhToan');
+      const result = await executeIdempotentMutation<T>({
+        connection: database.connection(),
+        key,
+        principal: currentUserId(c),
+        operation,
+        input,
+        authorize: async () => {
+          await allowed();
+        },
+        authorizeReplay: async (data) => {
+          const seen = await database
+            .repository('eduThanhToan')
+            .withPolicy(await allowed())
+            .findOne({ filter: { id: Number((data as { id?: number }).id) } });
+          if (!seen)
+            throw notFound('EDU_PAYMENT_NOT_FOUND', 'Payment not found.');
+        },
+        execute: write,
+      });
+      c.header('Idempotency-Replayed', String(result.replayed));
+      return result.data;
+    };
 
     for (const path of [
       '/buoiHoc/taoTheoLich',
@@ -380,7 +418,7 @@ export default [
           );
         }
         await ensureCounters(database.connection().query);
-        const result = await database.transaction(async (connection) => {
+        const write = async (connection: DatabaseConnection) => {
           const pack = await connection
             .repository('eduGoiHoc')
             .withPolicy(packagePolicy)
@@ -453,7 +491,7 @@ export default [
             .execute();
           // L2-1: a payment becomes a receipt of the cash book, in the same transaction (nothing when the ledger has no
           // fund for it yet or the payment is dated before the ledger starts: the backfill screen picks it up later).
-          await recordPaymentReceipt(
+          const receipt = await recordPaymentReceipt(
             connection.query,
             {
               id,
@@ -464,8 +502,16 @@ export default [
             },
             userId,
           );
-          return { id, soPhieu, conNo: due - input.soTien };
-        });
+          // V-03: no money is taken into a closed month; the error undoes everything above.
+          if (receipt === 'month_locked') throw monthLocked();
+          return {
+            id,
+            soPhieu,
+            conNo: due - input.soTien,
+            chuaVaoQuy: receipt === 'no_fund',
+          };
+        };
+        const result = await once(c, 'thanhToan/ghiNhan', input, write);
         noteAudit(c, 'eduThanhToan', result.id);
         return c.json({ data: result }, 201);
       },
@@ -499,14 +545,17 @@ export default [
           );
         }
         await ensureCounters(database.connection().query);
-        const result = await database.transaction((connection) =>
+        const write = (connection: DatabaseConnection) =>
           collectInstalment(connection, {
             input,
             userId,
             paymentPolicy,
             packagePolicy,
-          }),
-        );
+          });
+        // A preview writes nothing, so it takes no key.
+        const result = input.xemTruoc
+          ? await database.transaction(write)
+          : await once(c, 'thanhToan/thuDot', input, write);
         if (!result.xemTruoc && 'id' in result)
           noteAudit(c, 'eduThanhToan', result.id);
         return c.json({ data: result }, result.xemTruoc ? 200 : 201);
@@ -537,6 +586,16 @@ export default [
             phaiThu: total,
             daThu: totals.paid,
             conNo: Math.max(0, total - totals.paid),
+            // What the payment screen fills in (V-03): an ordinary package leaves the books out and counts what it
+            // had collected before the ledger.
+            conPhaiThu: Math.max(
+              0,
+              extra.chiaDot
+                ? total - totals.paid
+                : Number(pack.thanhTien) -
+                    totals.paid -
+                    (await priorPaidOf(connection, goiHocId)),
+            ),
             dot: await dotThuCuaGoi(connection, goiHocId),
             choCong: await waitingSessions(connection, Number(pack.hocVienId)),
           },

@@ -563,6 +563,36 @@ export const EDU_MORE_ROWS: readonly (readonly [
     '取消的课次不安排补课，请改为延期。',
   ],
   [
+    'errors.EDU_MONTH_LOCKED',
+    'Tháng này đã khóa sổ quỹ nên chưa ghi được. Chọn ngày ở tháng còn mở, hoặc nhờ Quản trị mở lại tháng.',
+    'This month is closed in the cash book. Choose a day in an open month, or ask an administrator to reopen it.',
+    '该月份已结账。请选择未结账月份的日期，或请管理员重新打开。',
+  ],
+  [
+    'soQuy.noFundTitle',
+    'Đã thu nhưng chưa vào quỹ',
+    'Saved, but not in the cash book',
+    '已收款，尚未入账',
+  ],
+  [
+    'soQuy.noFundHint',
+    'Chưa có quỹ nhận khoản này. Mở quỹ rồi nhập bù ở trang Sổ quỹ.',
+    'No fund can take this payment yet. Open a fund, then add the missing receipts on the Cash book page.',
+    '暂无可接收该款项的账户。请先建立账户，再到资金账簿页面补记。',
+  ],
+  [
+    'homNay.notInFund',
+    'Phiếu thu chưa vào quỹ',
+    'Payments not in the cash book',
+    '未入账的收款',
+  ],
+  [
+    'homNay.notInFundHint',
+    'chờ nhập bù ở Sổ quỹ',
+    'waiting to be added to the cash book',
+    '等待在资金账簿补记',
+  ],
+  [
     'errors.EDU_OVERPAYMENT',
     'Số tiền lớn hơn số còn nợ của gói này.',
     'The amount is more than is still due on this package.',

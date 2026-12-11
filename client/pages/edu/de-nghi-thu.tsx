@@ -16,6 +16,7 @@ import {
 import { formatMoney } from './format.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { post, todayVn, useRequest } from './kit.js';
+import { useNoFundNotice } from './no-fund-notice.js';
 
 interface Demand {
   readonly id: number;
@@ -232,6 +233,7 @@ function ConfirmDialog(props: {
   const api = useApiClient();
   const [method, setMethod] = useState<string>(METHODS[0]);
   const [date, setDate] = useState(() => todayVn());
+  const noFundNotice = useNoFundNotice();
   return (
     <FormDialog
       open
@@ -243,11 +245,13 @@ function ConfirmDialog(props: {
       submitLabel={t('edu.deNghiThu.confirm')}
       onClose={props.onClose}
       onSubmit={async () => {
-        await post(api, '/deNghiThu/xacNhanDaThu', {
-          id: props.demand.id,
-          hinhThuc: method,
-          ngay: date,
-        });
+        noFundNotice(
+          await post(api, '/deNghiThu/xacNhanDaThu', {
+            id: props.demand.id,
+            hinhThuc: method,
+            ngay: date,
+          }),
+        );
         props.onSaved();
       }}
     >

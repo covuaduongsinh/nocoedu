@@ -284,7 +284,7 @@ export async function collectInstalment(
     .set({ soPhieu, tienSach: split.tienSach })
     .where('id', '=', id)
     .execute();
-  await recordPaymentReceipt(
+  const receipt = await recordPaymentReceipt(
     connection.query,
     {
       id,
@@ -296,6 +296,8 @@ export async function collectInstalment(
     },
     userId,
   );
+  // V-03: no money is taken into a closed month; the error undoes everything above.
+  if (receipt === 'month_locked') throw monthLocked();
   const written = await writeInstalment(connection, {
     goiHocId: input.goiHocId,
     hocVienId: Number(pack.hocVienId),
@@ -320,5 +322,15 @@ export async function collectInstalment(
     ...split,
     ...written,
     hanNopDot2,
+    /** The payment is saved but no fund can take it yet: the screen says so. */
+    chuaVaoQuy: receipt === 'no_fund',
   };
 }
+
+export const monthLocked = () =>
+  eduError(
+    'FAILED_PRECONDITION',
+    'EDU_MONTH_LOCKED',
+    'The month of this payment is closed.',
+    'ngay',
+  );

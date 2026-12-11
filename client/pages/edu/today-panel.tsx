@@ -55,6 +55,7 @@ interface Today {
   deNghiThu?: { tong: number; quaHan: number } | null;
   baoLuu?: { dangBaoLuu: number; sapHetHan: number; quaHan: number } | null;
   goi40?: { sapDenHan: number; quaHan: number } | null;
+  phieuChoVaoQuy?: number | null;
   thietLap: {
     coSoId: number;
     ten: string;
@@ -200,6 +201,16 @@ export function TodayPanel(): ReactElement | null {
             icon={Wallet}
             tone='warning'
             onClick={() => void navigate('/hoc-phi?tab=cong-no')}
+          />
+        ) : null}
+        {data.phieuChoVaoQuy ? (
+          <MetricCard
+            title={t('edu.homNay.notInFund')}
+            value={data.phieuChoVaoQuy}
+            subtitle={t('edu.homNay.notInFundHint')}
+            icon={Wallet}
+            tone='warning'
+            onClick={() => void navigate('/so-quy')}
           />
         ) : null}
         <MetricCard

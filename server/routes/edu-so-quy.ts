@@ -384,7 +384,7 @@ export default [
               userId,
             );
             if (result === 'created') created += 1;
-            else if (result === 'skipped') noFund += 1;
+            else if (result !== 'exists') noFund += 1;
           }
           return { created, noFund };
         });

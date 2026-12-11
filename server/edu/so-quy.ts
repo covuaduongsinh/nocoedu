@@ -381,7 +381,9 @@ export async function fundForPayment(
   );
 }
 
-export type ReceiptOutcome = 'created' | 'exists' | 'skipped';
+/** `before_ledger`, `month_locked` and `no_fund` say why no receipt was made (V-03). */
+export type ReceiptOutcome =
+  'created' | 'exists' | 'before_ledger' | 'month_locked' | 'no_fund';
 
 /** Makes the receipt of one payment, once. Run it inside the transaction that holds the payment. */
 export async function recordPaymentReceipt(
@@ -389,9 +391,10 @@ export async function recordPaymentReceipt(
   payment: PaymentRef,
   userId: string | null,
 ): Promise<ReceiptOutcome> {
-  if (!isLedgerDate(payment.ngay)) return 'skipped';
-  // A closed month takes no new entry: the payment has no receipt until the month is reopened and the backfill runs.
-  if (await isMonthLocked(query, monthOf(payment.ngay))) return 'skipped';
+  if (!isLedgerDate(payment.ngay)) return 'before_ledger';
+  // A closed month takes no new entry. Taking money into it is refused by the caller; an old payment without a receipt
+  // waits until the month is reopened and the backfill runs.
+  if (await isMonthLocked(query, monthOf(payment.ngay))) return 'month_locked';
   const existing = await query
     .selectFrom('eduSoQuy')
     .select('id')
@@ -400,7 +403,7 @@ export async function recordPaymentReceipt(
     .executeTakeFirst();
   if (existing) return 'exists';
   const fund = await fundForPayment(query, payment);
-  if (!fund) return 'skipped';
+  if (!fund) return 'no_fund';
   const book = Math.min(Math.max(0, payment.tienSach ?? 0), payment.soTien);
   const parts = [
     {

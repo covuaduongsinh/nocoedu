@@ -365,3 +365,41 @@ test('the notice code of an open demand carries its amount and transfer note, on
   await withKey(admin, VOID, { id: demand.id, lyDo: 'Làm nhầm gói' });
   expect((await post(admin, '/phieuBao/vietQr', ask)).status).toBe(404);
 });
+
+// V-03: the third way money is taken refuses a closed month too.
+test('confirming a demand into a closed month writes nothing and leaves it open', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  const demand = (
+    await json(
+      await withKey(admin, MAKE, {
+        hocVienId: ids.hocVienA,
+        goiHocId: null,
+        soBuoi: 40,
+      }),
+    )
+  ).data;
+  await connection.query
+    .insertInto('eduKhoaThang')
+    .values({ thang: '2027-01', khoaBoiId: 'seed', khoaLuc: new Date() })
+    .execute();
+  const refused = await withKey(admin, CONFIRM, {
+    id: demand.id,
+    hinhThuc: 'tien_mat',
+    ngay: '2027-01-05',
+  });
+  expect(refused.status).toBe(400);
+  expect(await text(refused)).toContain('EDU_MONTH_LOCKED');
+  const q = connection.query;
+  expect(
+    await q.selectFrom('eduThanhToan').select('id').execute(),
+  ).toHaveLength(0);
+  expect(await q.selectFrom('eduGoiHoc').select('id').execute()).toHaveLength(
+    0,
+  );
+  expect(
+    await q.selectFrom('eduDeNghiThu').select('trangThai').execute(),
+  ).toEqual([{ trangThai: 'mo' }]);
+});

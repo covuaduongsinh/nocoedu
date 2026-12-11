@@ -565,6 +565,7 @@ export default [
           goiHocId: number;
           thanhToanId: number;
           soPhieu: string;
+          chuaVaoQuy: boolean;
         }>({
           connection: database.connection(),
           key,
@@ -651,6 +652,7 @@ export default [
               goiHocId,
               thanhToanId: paid.id,
               soPhieu: paid.soPhieu,
+              chuaVaoQuy: paid.chuaVaoQuy,
             };
           },
         });

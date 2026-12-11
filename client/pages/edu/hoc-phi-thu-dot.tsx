@@ -8,6 +8,7 @@ import { Button } from '#components/ui/button';
 import { formatMoney } from './format.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { post, todayVn, useRequest } from './kit.js';
+import { useNoFundNotice } from './no-fund-notice.js';
 
 export interface PayState {
   readonly goiHocId: string;
@@ -21,6 +22,8 @@ interface Instalments {
   readonly phaiThu: number;
   readonly daThu: number;
   readonly conNo: number;
+  /** What the payment screen fills in. */
+  readonly conPhaiThu: number;
 }
 interface Preview {
   readonly thuTu: number;
@@ -52,9 +55,16 @@ export function PayDialog(props: {
   }).result;
   const instalments = info.state === 'ready' && info.data.chiaDot;
   const [preview, setPreview] = useState<Preview>();
+  const noFundNotice = useNoFundNotice();
+  // Until someone types, the amount is what is still owed, not the price of the package (V-03).
+  const [typed, setTyped] = useState(false);
+  const amount =
+    !typed && info.state === 'ready' && info.data.conPhaiThu > 0
+      ? String(info.data.conPhaiThu)
+      : pay.soTien;
   const body = {
     goiHocId: Number(pay.goiHocId),
-    soTien: Number(pay.soTien),
+    soTien: Number(amount),
     hinhThuc: pay.hinhThuc,
     ngay: todayVn(),
     noiDungCk: pay.noiDungCk.trim() || undefined,
@@ -66,10 +76,12 @@ export function PayDialog(props: {
       description={t('edu.hocPhi.forStudentName', { name: props.studentName })}
       onClose={props.onClose}
       onSubmit={async () => {
-        await post(
-          api,
-          instalments ? '/thanhToan/thuDot' : '/thanhToan/ghiNhan',
-          body,
+        noFundNotice(
+          await post(
+            api,
+            instalments ? '/thanhToan/thuDot' : '/thanhToan/ghiNhan',
+            body,
+          ),
         );
         props.onDone();
       }}
@@ -97,9 +109,10 @@ export function PayDialog(props: {
         id='pay-so-tien'
         label={t('edu.hocPhi.payAmount')}
         type='number'
-        value={pay.soTien}
+        value={amount}
         required
         onChange={(soTien) => {
+          setTyped(true);
           setPreview(undefined);
           props.onChange({ ...pay, soTien });
         }}
