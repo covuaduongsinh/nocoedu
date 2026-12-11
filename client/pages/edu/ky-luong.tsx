@@ -16,12 +16,14 @@ import {
 import { formatMoney } from './format.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { CloseDialog } from './khoa-ky-dialog.js';
+import { ExtraPay, type ExtraRow } from './ky-luong-khoan-them.js';
 import { post, todayVn, useRequest } from './kit.js';
 
 interface PayRow {
   readonly userId: string;
   readonly ten: string;
   readonly thuong: number;
+  readonly khoanThem?: number;
   readonly tong: number;
 }
 
@@ -30,6 +32,7 @@ interface PeriodView {
   readonly khoaLuc: string | null;
   readonly batDauTu: string;
   readonly rows: readonly PayRow[];
+  readonly khoanThem?: readonly ExtraRow[];
   readonly tong: number;
   readonly bacDangDung: readonly {
     readonly tuHocVien: number;
@@ -158,6 +161,7 @@ export function PayPeriodSection(): ReactElement {
             <TableRow>
               <TableHead>{t('edu.hoSoGv.tenVietTat')}</TableHead>
               <TableHead>{t('edu.kyLuong.bonus')}</TableHead>
+              <TableHead>{t('edu.kyLuong.extra')}</TableHead>
               <TableHead>{t('edu.hoSoGv.tong')}</TableHead>
               <TableHead>{t('edu.kyLuong.paid')}</TableHead>
             </TableRow>
@@ -169,6 +173,7 @@ export function PayPeriodSection(): ReactElement {
                 <TableRow key={row.userId}>
                   <TableCell>{row.ten}</TableCell>
                   <TableCell>{formatMoney(row.thuong)}</TableCell>
+                  <TableCell>{formatMoney(row.khoanThem ?? 0)}</TableCell>
                   <TableCell>{formatMoney(row.tong)}</TableCell>
                   <TableCell>
                     {paid ? (
@@ -198,11 +203,20 @@ export function PayPeriodSection(): ReactElement {
               );
             })}
             <TableRow>
-              <TableCell colSpan={2}>{t('edu.hoSoGv.tongCong')}</TableCell>
+              <TableCell colSpan={3}>{t('edu.hoSoGv.tongCong')}</TableCell>
               <TableCell colSpan={2}>{formatMoney(data.tong)}</TableCell>
             </TableRow>
           </TableBody>
         </Table>
+      ) : null}
+      {data && open ? (
+        <ExtraPay
+          thang={month}
+          people={data.rows}
+          rows={data.khoanThem ?? []}
+          canWrite={canManage && !data.daKhoa}
+          onSaved={reload}
+        />
       ) : null}
       {closing ? (
         <CloseDialog
