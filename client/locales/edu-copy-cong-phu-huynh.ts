@@ -6,6 +6,43 @@ type Row = readonly [key: string, vi: string, en: string, zh: string];
 
 export const EDU_CONG_PHU_HUYNH_ROWS: readonly Row[] = [
   [
+    'errors.EDU_PORTAL_PHONE_REQUIRED',
+    'Phụ huynh này chưa có số điện thoại hợp lệ. Hãy bổ sung đúng một số trong hồ sơ trước khi tạo link: phụ huynh nhập 4 số cuối để mở.',
+    'This parent has no valid phone number. Add one number to the record before making the link: its last four digits open it.',
+    '该家长没有有效的手机号。请先在档案中填写一个号码再生成链接：打开链接时需输入号码后四位。',
+  ],
+  [
+    'errors.EDU_PORTAL_DIGITS_REQUIRED',
+    'Hãy nhập 4 số cuối số điện thoại của phụ huynh.',
+    'Enter the last four digits of your phone number.',
+    '请输入您手机号的后四位。',
+  ],
+  [
+    'errors.EDU_PORTAL_DIGITS_WRONG',
+    '4 số này không khớp. Hãy kiểm tra lại, hoặc nhờ trung tâm xem số đang lưu.',
+    'Those digits do not match. Check them, or ask the centre which number it has.',
+    '后四位不匹配。请核对，或向中心确认登记的号码。',
+  ],
+  [
+    'errors.EDU_PORTAL_DIGITS_LOCKED',
+    'Nhập sai quá nhiều lần. Hãy thử lại sau 15 phút.',
+    'Too many wrong tries. Try again in 15 minutes.',
+    '输入错误次数过多。请 15 分钟后再试。',
+  ],
+  [
+    'ph.digits',
+    '4 số cuối số điện thoại của phụ huynh',
+    'Last four digits of your phone number',
+    '家长手机号后四位',
+  ],
+  [
+    'ph.digitsHint',
+    'Số phụ huynh đã đăng ký với trung tâm.',
+    'The number you gave the centre.',
+    '您在中心登记的号码。',
+  ],
+  ['ph.digitsSubmit', 'Xem thông tin của con', 'See my child', '查看孩子信息'],
+  [
     'errors.EDU_PORTAL_NO_CHILD',
     'Phụ huynh này chưa gắn với học viên nào. Hãy gắn học viên trước khi tạo link.',
     'This parent has no student yet. Link a student before making the link.',
@@ -256,9 +293,9 @@ export const EDU_CONG_PHU_HUYNH_ROWS: readonly Row[] = [
   ],
   [
     'phLink.message',
-    'Chào phụ huynh {{name}}, Cờ vua Dương Sinh gửi link riêng để phụ huynh xem thông tin của con: {{url}}\nLink dùng đến ngày {{day}}. Phụ huynh vui lòng không chuyển link cho người khác.',
-    'Hello {{name}}, here is your private link from Duong Sinh Chess to see your child: {{url}}\nThe link works until {{day}}. Please do not forward it.',
-    '{{name}} 家长您好，这是杨生国际象棋发给您的专属链接，可查看孩子的信息：{{url}}\n链接有效期至 {{day}}。请勿转发给他人。',
+    'Chào phụ huynh {{name}}, Cờ vua Dương Sinh gửi link riêng để phụ huynh xem thông tin của con: {{url}}\nLink dùng đến ngày {{day}}. Lần đầu mở, phụ huynh nhập 4 số cuối số điện thoại đã đăng ký. Phụ huynh vui lòng không chuyển link cho người khác.',
+    'Hello {{name}}, here is your private link from Duong Sinh Chess to see your child: {{url}}\nThe link works until {{day}}. The first time, enter the last four digits of the phone number you gave us. Please do not forward it.',
+    '{{name}} 家长您好，这是杨生国际象棋发给您的专属链接，可查看孩子的信息：{{url}}\n链接有效期至 {{day}}。首次打开时需输入您手机号的后四位。请勿转发给他人。',
   ],
   [
     'phLink.copy',

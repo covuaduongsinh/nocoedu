@@ -110,6 +110,39 @@ describe('the parent portal page', () => {
     ).not.toContain(TOKEN);
   });
 
+  it('asks for the last four digits, says when they are wrong, and sends them in the body', async () => {
+    openAnswer = failure(400, 'EDU_PORTAL_DIGITS_REQUIRED');
+    const user = userEvent.setup();
+    await renderPortal();
+    const field = await screen.findByLabelText(
+      '4 số cuối số điện thoại của phụ huynh',
+    );
+    expect(screen.queryByText('Nguyễn M. An')).toBeNull();
+    expect(publicCalls('congPhuHuynh/tongQuan')).toHaveLength(0);
+
+    openAnswer = failure(400, 'EDU_PORTAL_DIGITS_WRONG');
+    await user.type(field, '99a99');
+    await user.click(
+      screen.getByRole('button', { name: 'Xem thông tin của con' }),
+    );
+    expect(await screen.findByText(/4 số này không khớp/u)).toBeInTheDocument();
+
+    openAnswer = { data: { hetHan: '2027-01-10T00:00:00.000Z' } };
+    const again = screen.getByLabelText(
+      '4 số cuối số điện thoại của phụ huynh',
+    );
+    await user.clear(again);
+    await user.type(again, '0001');
+    await user.click(
+      screen.getByRole('button', { name: 'Xem thông tin của con' }),
+    );
+    expect(await screen.findByText('Nguyễn M. An')).toBeInTheDocument();
+    expect(publicCalls('congPhuHuynh/moLink').at(-1)?.json).toEqual({
+      token: TOKEN,
+      bonSo: '0001',
+    });
+  });
+
   it('uses the session cookie when opened again without a token, and signs out', async () => {
     const user = userEvent.setup();
     await renderPortal('/ph');
@@ -387,7 +420,7 @@ describe('the portal link of a parent, for the staff', () => {
       'Lời nhắn gửi phụ huynh',
     );
     expect(message).toHaveValue(
-      `Chào phụ huynh Phụ huynh Mẫu 07, Cờ vua Dương Sinh gửi link riêng để phụ huynh xem thông tin của con: ${window.location.origin}/ph#${TOKEN}\nLink dùng đến ngày 10/03/2027. Phụ huynh vui lòng không chuyển link cho người khác.`,
+      `Chào phụ huynh Phụ huynh Mẫu 07, Cờ vua Dương Sinh gửi link riêng để phụ huynh xem thông tin của con: ${window.location.origin}/ph#${TOKEN}\nLink dùng đến ngày 10/03/2027. Lần đầu mở, phụ huynh nhập 4 số cuối số điện thoại đã đăng ký. Phụ huynh vui lòng không chuyển link cho người khác.`,
     );
     await user.click(
       within(dialog).getByRole('button', { name: 'Sao chép lời nhắn Zalo' }),

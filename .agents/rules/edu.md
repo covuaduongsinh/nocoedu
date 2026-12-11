@@ -694,3 +694,7 @@ The Monday message (`server/edu/tin-thu-hai.ts`, rule `tin_thu_hai`, off by defa
 ## Book stock (V-23)
 
 `eduTonSach` holds only what a person writes: books coming in, counts and moves between branches (two rows). Books going out are the handouts; no total is stored (`server/edu/ton-sach.ts`). A book never written down for a branch has no figure there. An empty shelf only warns, never refuses a handout. A handout recorded by mistake is cancelled by the administrator (`/phatSach/huy`); anything that sums `eduPhatSach` must skip `trangThai = 'da_huy'`. The Lark import (`server/edu/lark/sach.ts`) does not touch these columns.
+
+## Parent link: last four digits (V-18)
+
+A link opens only with the last four digits of its parent's phone number; five wrong answers lock it for 15 minutes and never revoke it. `taoLink` refuses a parent without one valid number. The link keeps a salted hash of that number (`soDienThoaiHash`), and `linkPhone` (`server/edu/cong-phu-huynh.ts`) is checked at opening and at every request, so a changed number ends the link and its sessions whatever wrote it, the Lark import included. Tests open links through `tests/helpers/cong-phu-huynh.ts`.

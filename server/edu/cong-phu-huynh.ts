@@ -7,7 +7,8 @@ import {
   joinBasePath,
 } from '@nocobase/app-server/support';
 
-import { linkState } from './btvn.js';
+import { hashToken, linkState } from './btvn.js';
+import { phoneKey } from './gop-trung.js';
 import { chunksOf } from './read-all.js';
 
 /**
@@ -86,6 +87,41 @@ export function portalLacksTrustedProxies(app: {
     entries.length > 0 &&
     entries.every(isPrivateAddressOrRange)
   );
+}
+
+/** Wrong answers in a row before a link takes no answer for a while (V-18). The link itself is never ended by them. */
+export const PORTAL_WRONG_LIMIT = 5;
+export const PORTAL_WRONG_LOCK_MS = 15 * 60_000;
+
+/** The digits of a number a link can be made for, `''` when the record holds none, or more than one. */
+export function portalPhone(value: unknown): string {
+  const digits = phoneKey(typeof value === 'string' ? value : '');
+  return digits.length <= 15 ? digits : '';
+}
+
+/** What a link keeps of the number it was made for: enough to tell whether it changed, salted with the link's own hash. */
+export const phoneStamp = (tokenHash: string, digits: string): string =>
+  hashToken(`${tokenHash}:${digits}`);
+
+/** The parent's number as it is now, if it is still the one the link was made for. */
+export async function linkPhone(
+  query: ReturnType<DatabaseManager['connection']>['query'],
+  link: {
+    readonly phuHuynhId?: unknown;
+    readonly tokenHash?: unknown;
+    readonly soDienThoaiHash?: unknown;
+  },
+): Promise<string | undefined> {
+  const parent = await query
+    .selectFrom('eduPhuHuynh')
+    .select('soDienThoai')
+    .where('id', '=', Number(link.phuHuynhId))
+    .executeTakeFirst();
+  const digits = portalPhone(parent?.soDienThoai);
+  return digits &&
+    phoneStamp(String(link.tokenHash), digits) === link.soDienThoaiHash
+    ? digits
+    : undefined;
 }
 
 export const PORTAL_LINK_DAYS = 90;
