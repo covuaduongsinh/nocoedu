@@ -378,12 +378,49 @@ export function normalizePhone(value: string): string {
   return plain.replace(/\D/gu, '');
 }
 
-export function post(
+/** How long the key of an unanswered request is used again. */
+const KEY_KEPT_MS = 10 * 60_000;
+/** The keys of requests whose outcome is unknown, by path and content. */
+const unanswered = new Map<string, { key: string; at: number }>();
+
+/**
+ * Sends a write to the application's own routes. Many of them refuse a request without an `Idempotency-Key`, so every
+ * request gets one. When no answer came (the network dropped, a gateway timed out) the same request sent again keeps
+ * its key and the server answers the first one instead of writing twice. Once the server has answered, the next press
+ * is a new action.
+ */
+export async function post(
   api: ApiClient,
   path: string,
   json: unknown,
 ): Promise<unknown> {
-  return api.request({ path, method: 'POST', json });
+  const request = `${path} ${JSON.stringify(json)}`;
+  const earlier = unanswered.get(request);
+  const key =
+    earlier && Date.now() - earlier.at < KEY_KEPT_MS
+      ? earlier.key
+      : operationKey();
+  unanswered.set(request, { key, at: Date.now() });
+  try {
+    const answer = await api.request({
+      path,
+      method: 'POST',
+      json,
+      headers: { 'Idempotency-Key': key },
+    });
+    unanswered.delete(request);
+    return answer;
+  } catch (error) {
+    // 409 can mean "the first one is still being written": the key stays.
+    if (
+      error instanceof ApiClientError &&
+      error.status !== undefined &&
+      error.status < 500 &&
+      error.status !== 409
+    )
+      unanswered.delete(request);
+    throw error;
+  }
 }
 
 /** A row value as text: strings and numbers only, anything else is empty. */
