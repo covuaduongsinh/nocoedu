@@ -20,6 +20,8 @@ import {
 } from '#components/ui/table';
 import { Textarea } from '#components/ui/textarea';
 
+import { useRecentLessons } from '../diem-danh/nam-buoi-doc.js';
+import { RecentDots } from '../diem-danh/nam-buoi.js';
 import { AttendanceStatusBadge } from '../edu-ui-parts.js';
 import { FilterSelect } from '../filter-select.js';
 import { Field, FormDialog, SelectField } from '../form-parts.js';
@@ -49,6 +51,7 @@ const BEYOND = 'vuot';
  * same action and the scope of the row again.
  */
 export function Sessions(props: {
+  readonly hocVienId: number;
   readonly sessions: readonly SessionRow[];
   readonly terms: readonly Term[] | null;
   readonly onChanged: () => void;
@@ -60,6 +63,7 @@ export function Sessions(props: {
     action: 'record',
   });
   const [editing, setEditing] = useState<SessionRow>();
+  const recent = useRecentLessons([props.hocVienId]).get(props.hocVienId);
 
   const shown = props.sessions
     .filter((session) =>
@@ -87,6 +91,12 @@ export function Sessions(props: {
 
   return (
     <div className='flex flex-col gap-4'>
+      {recent && recent.length > 0 ? (
+        <div className='flex items-center gap-2 text-sm text-muted-foreground'>
+          <span>{t('edu.diemDanh.gan.title')}</span>
+          <RecentDots lessons={recent} />
+        </div>
+      ) : null}
       <div className='flex flex-wrap items-center gap-3'>
         {props.terms ? (
           <FilterSelect

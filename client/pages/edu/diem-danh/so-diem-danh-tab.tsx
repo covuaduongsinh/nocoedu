@@ -61,6 +61,8 @@ import {
   usePagedRows,
   type Row,
 } from '../kit.js';
+import { useRecentLessons } from './nam-buoi-doc.js';
+import { RecentDots } from './nam-buoi.js';
 import {
   addDays,
   displayDay,
@@ -422,6 +424,9 @@ export function SoDiemDanhTab({
   );
 
   const rows = loaded.state === 'ready' ? loaded.value.data : [];
+  const recent = useRecentLessons(
+    view === 'hocVien' ? rows.map((row) => Number(row.hocVienId)) : [],
+  );
 
   return (
     <PageContainer className='mx-auto max-w-6xl space-y-5'>
@@ -712,6 +717,7 @@ export function SoDiemDanhTab({
                   <TableHead>{t('edu.diemDanh.so.c.code')}</TableHead>
                   <TableHead>{t('edu.diemDanh.so.c.student')}</TableHead>
                   <TableHead>{t('edu.diemDanh.so.c.class')}</TableHead>
+                  <TableHead>{t('edu.diemDanh.gan.title')}</TableHead>
                   {countHeads}
                   <TableHead className='text-right'>
                     {t('edu.diemDanh.so.c.total')}
@@ -772,6 +778,9 @@ export function SoDiemDanhTab({
                       </RecordLink>
                     </TableCell>
                     <TableCell>{className(row.lopId)}</TableCell>
+                    <TableCell>
+                      <RecentDots lessons={recent.get(Number(row.hocVienId))} />
+                    </TableCell>
                     {counts(row)}
                     <TableCell className='text-right font-medium tabular-nums'>
                       {text(row.tong)}

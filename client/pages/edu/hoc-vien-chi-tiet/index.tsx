@@ -344,6 +344,7 @@ function StudentFile({
               {(loaded) =>
                 loaded.buoiHoc ? (
                   <Sessions
+                    hocVienId={student.id}
                     sessions={loaded.buoiHoc}
                     terms={loaded.hocPhi?.cacKy ?? null}
                     onChanged={reloadAll}

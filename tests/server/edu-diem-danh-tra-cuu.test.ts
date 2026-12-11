@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 
+import { addDays, todayVn } from '../../server/edu/so-du.js';
 import {
   adminSession,
   post,
@@ -478,4 +479,71 @@ test('the teacher filter offers the teachers of the classes the caller sees', as
   expect(await list(managerA.session)).toEqual([
     { id: hlvA.id, ten: 'tc-hlv-a' },
   ]);
+});
+
+test('the last lessons of a student: grey for old Lark absences, and only what the caller may read', async ({
+  testApp,
+  connection,
+}) => {
+  const { hlvA, hlvB, apiDoc, ids } = await setup(testApp, connection);
+  const q = connection.query;
+  const days = [30, 23, 16, 9, 2].map((back) => addDays(todayVn(), -back));
+  const marks = [
+    'co_mat',
+    'co_mat',
+    'vang_co_phep',
+    'vang_co_phep',
+    'vang_khong_phep',
+  ];
+  for (const [at, ngay] of days.entries()) {
+    await q
+      .insertInto('eduBuoiHoc')
+      .values({
+        lopId: ids.lopA,
+        ngay,
+        gioBatDau: '08:00',
+        gioKetThuc: '09:00',
+        trangThai: 'da_diem_danh',
+      })
+      .execute();
+    const session = await q
+      .selectFrom('eduBuoiHoc')
+      .select('id')
+      .where('lopId', '=', ids.lopA)
+      .where('ngay', '=', ngay)
+      .executeTakeFirstOrThrow();
+    await q
+      .insertInto('eduDiemDanh')
+      .values({
+        buoiHocId: Number(session.id),
+        hocVienId: ids.hocVienA,
+        trangThai: marks[at],
+        ...(at === 2 ? { externalId: 'lark:dd:test' } : {}),
+      })
+      .execute();
+  }
+  const body = { hocVienIds: [ids.hocVienA] };
+  const answer = await post(hlvA.session, '/diemDanh/ganDay', body);
+  expect(answer.status).toBe(200);
+  const { data } = (await answer.json()) as {
+    data: { hocVienId: number; buoi: { ngay: string; loai: string }[] }[];
+  };
+  expect(data[0]?.buoi.map((b) => b.loai)).toEqual([
+    'co_mat',
+    'co_mat',
+    'khong_ro',
+    'vang',
+    'vang',
+  ]);
+  expect(data[0]?.buoi.map((b) => b.ngay)).toEqual(days);
+  // The coach of another class reads nothing of this student.
+  const other = await post(hlvB.session, '/diemDanh/ganDay', body);
+  expect(
+    ((await other.json()) as { data: { buoi: unknown[] }[] }).data.flatMap(
+      (row) => row.buoi,
+    ),
+  ).toEqual([]);
+  expect((await post(apiDoc.session, '/diemDanh/ganDay', body)).status).toBe(
+    403,
+  );
 });
