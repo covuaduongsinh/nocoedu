@@ -2,6 +2,7 @@ import { ApiError } from '@nocobase/app-server/router';
 import type { DatabaseManager } from '@nocobase/db';
 
 import { TOKEN_PATTERN, hashToken, linkState } from './btvn.js';
+import { linkPhone } from './cong-phu-huynh.js';
 import { asText, shortName } from './names.js';
 
 /**
@@ -11,7 +12,8 @@ import { asText, shortName } from './names.js';
  *
  * 1. the session of the cookie exists, was not ended and has not expired;
  * 2. the link it was opened from still exists, was not revoked and has not expired;
- * 3. the parent still exists and was not merged into another record (D2-05);
+ * 3. the parent still exists, was not merged into another record (D2-05) and still has the phone number the link
+ *    was made for (V-18);
  * 4. the child is linked to that parent today (`eduHocVienPhuHuynh`).
  *
  * So removing a link, revoking, merging or deleting takes effect at the very next request. A new route of the portal
@@ -21,6 +23,8 @@ type Query = ReturnType<DatabaseManager['connection']>['query'];
 
 export interface FamilySession {
   readonly id: number;
+  /** The link the session was opened from. */
+  readonly linkId: number;
   readonly phuHuynhIds: readonly number[];
   readonly hetHan: Date;
 }
@@ -82,7 +86,13 @@ export async function readSession(
   if (session.nguon !== 'link' || session.linkId == null) return undefined;
   const link = await query
     .selectFrom('eduLinkPhuHuynh')
-    .select(['phuHuynhId', 'hetHan', 'thuHoiLuc'])
+    .select([
+      'phuHuynhId',
+      'hetHan',
+      'thuHoiLuc',
+      'tokenHash',
+      'soDienThoaiHash',
+    ])
     .where('id', '=', Number(session.linkId))
     .executeTakeFirst();
   if (!link || linkState(link, now) !== 'hoat_dong') return undefined;
@@ -90,9 +100,10 @@ export async function readSession(
     query,
     readIds(session.phuHuynhIds).filter((id) => id === Number(link.phuHuynhId)),
   );
-  if (!phuHuynhIds.length) return undefined;
+  if (!phuHuynhIds.length || !(await linkPhone(query, link))) return undefined;
   return {
     id: Number(session.id),
+    linkId: Number(session.linkId),
     phuHuynhIds,
     hetHan: new Date(session.hetHan as string),
   };

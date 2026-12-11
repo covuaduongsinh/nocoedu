@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 
 import { Button } from '#components/ui/button';
+import { Input } from '#components/ui/input';
+import { Label } from '#components/ui/label';
 
 import {
   PORTAL_MESSAGE_KEYS,
@@ -30,7 +32,8 @@ type Loaded =
  * `/ph#<token>`: the parent portal (D4-01b). No account: the private link is the key. The token is read from the address
  * fragment, which never reaches a server, and taken out of the address bar at once so it does not stay in the history,
  * in a shared screenshot or in a copied address; it is sent once, in the body of `moLink`, and from then on the browser
- * holds the session cookie. Nothing is kept in browser storage, and the page loads nothing from another site. While the
+ * holds the session cookie. Where the link is not open yet, the parent first gives the last four digits of their
+ * phone number (V-18), so a link that was passed on opens nothing by itself. Nothing is kept in browser storage, and the page loads nothing from another site. While the
  * server has the portal off the page goes where any unknown address goes.
  */
 export default function ParentPortalPage(): ReactElement {
@@ -39,10 +42,16 @@ export default function ParentPortalPage(): ReactElement {
   const { hash } = useLocation();
   const [token, setToken] = useState(() => hash.replace(/^#/u, ''));
   const [seenHash, setSeenHash] = useState(hash);
+  const [typed, setTyped] = useState('');
+  const [digits, setDigits] = useState('');
   // Another link pasted over this page.
   if (hash !== seenHash) {
     setSeenHash(hash);
-    if (hash.length > 1) setToken(hash.slice(1));
+    if (hash.length > 1) {
+      setToken(hash.slice(1));
+      setTyped('');
+      setDigits('');
+    }
   }
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
@@ -64,7 +73,7 @@ export default function ParentPortalPage(): ReactElement {
         await api.request({
           path: 'congPhuHuynh/moLink',
           method: 'POST',
-          json: { token },
+          json: digits ? { token, bonSo: digits } : { token },
         });
       const body = await api.request<{ data: Overview }>({
         path: 'congPhuHuynh/tongQuan',
@@ -81,7 +90,7 @@ export default function ParentPortalPage(): ReactElement {
     return () => {
       live = false;
     };
-  }, [api, token, version]);
+  }, [api, token, digits, version]);
 
   if (loaded.state === 'off') return <Navigate to='/' replace />;
 
@@ -160,6 +169,41 @@ export default function ParentPortalPage(): ReactElement {
               {t('edu.ph.signOut')}
             </Button>
           </>
+        ) : loaded.state === 'digits' ||
+          loaded.state === 'digitsWrong' ||
+          loaded.state === 'digitsLocked' ? (
+          <form
+            className='flex flex-col gap-3'
+            onSubmit={(event) => {
+              event.preventDefault();
+              setLoaded({ state: 'loading' });
+              setDigits(typed);
+              setVersion((value) => value + 1);
+            }}
+          >
+            {loaded.state === 'digits' ? null : (
+              <p role='alert' className='text-destructive'>
+                {t(PORTAL_MESSAGE_KEYS[loaded.state])}
+              </p>
+            )}
+            <Label htmlFor='ph-bon-so'>{t('edu.ph.digits')}</Label>
+            <p className='text-sm text-muted-foreground'>
+              {t('edu.ph.digitsHint')}
+            </p>
+            <Input
+              id='ph-bon-so'
+              inputMode='numeric'
+              autoComplete='off'
+              maxLength={4}
+              value={typed}
+              onChange={(event) =>
+                setTyped(event.target.value.replace(/\D/gu, ''))
+              }
+            />
+            <Button type='submit' size='lg' disabled={typed.length !== 4}>
+              {t('edu.ph.digitsSubmit')}
+            </Button>
+          </form>
         ) : (
           <>
             <p role='alert'>{t(PORTAL_MESSAGE_KEYS[loaded.state])}</p>

@@ -13,6 +13,7 @@ import {
   test,
   userWithRole,
 } from '../helpers/edu.js';
+import { readNumbersFrom, withDigits } from '../helpers/cong-phu-huynh.js';
 
 // D4-03b: what a parent sees of one child. Two families with something in every block, and a marker in every field
 // that must never leave the server. Every name, phone number, amount and remark is made up.
@@ -48,7 +49,12 @@ const FAMILY = {
   },
 } as const;
 
-const send = (request: Request, path: string, body: unknown, cookie?: string) =>
+const send = async (
+  request: Request,
+  path: string,
+  body: unknown,
+  cookie?: string,
+) =>
   request(path, {
     method: 'POST',
     headers: {
@@ -56,7 +62,7 @@ const send = (request: Request, path: string, body: unknown, cookie?: string) =>
       origin: 'http://localhost',
       ...(cookie ? { cookie } : {}),
     },
-    body: JSON.stringify(body),
+    body: JSON.stringify(await withDigits(path, body)),
   });
 
 const childPage = (request: Request, cookie: string, hocVienId: number) =>
@@ -85,6 +91,7 @@ async function arrange(
   request: Request,
 ) {
   const q = (connection as { query: any }).query;
+  readNumbersFrom(q);
   const admin = await adminSession(testApp);
   const hlvA = await userWithRole(testApp, admin, 'nd-hlv-a', 'edu_hlv');
   const hlvB = await userWithRole(testApp, admin, 'nd-hlv-b', 'edu_hlv');

@@ -20,8 +20,11 @@ import { hashToken, linkState, newToken } from '../edu/btvn.js';
 import {
   DAY_MS,
   PORTAL_LINK_DAYS,
+  linkPhone,
+  phoneStamp,
   portalLacksTrustedProxies,
   portalOn,
+  portalPhone,
   revokeAccess,
   withPortalLock,
 } from '../edu/cong-phu-huynh.js';
@@ -173,6 +176,20 @@ export default [
               'This parent has a student outside your branches: ask an administrator to make the link.',
               'phuHuynhId',
             );
+          const parent = await database
+            .connection()
+            .query.selectFrom('eduPhuHuynh')
+            .select('soDienThoai')
+            .where('id', '=', phuHuynhId)
+            .executeTakeFirst();
+          const phone = portalPhone(parent?.soDienThoai);
+          if (!phone)
+            throw eduError(
+              'FAILED_PRECONDITION',
+              'EDU_PORTAL_PHONE_REQUIRED',
+              'The parent needs one valid phone number first: its last four digits open the link.',
+              'phuHuynhId',
+            );
           await database.transaction(async (connection) => {
             // One live link per parent: the one before ends, with every session opened from it.
             await revokeAccess(connection.query, [phuHuynhId], now);
@@ -181,6 +198,9 @@ export default [
               .values({
                 phuHuynhId,
                 tokenHash: hashToken(token),
+                soDienThoaiHash: phoneStamp(hashToken(token), phone),
+                soLanSai: 0,
+                khoaDen: null,
                 hetHan,
                 thuHoiLuc: null,
                 soLanMo: 0,
@@ -246,11 +266,25 @@ export default [
           links.map((row) => [num(row.phuHuynhId), row]),
         );
         const now = Date.now();
+        // A link whose parent changed number opens nothing any more: shown as revoked.
+        const outdated = new Set<number>();
+        for (const row of latest.values()) {
+          if (linkState(row, now) !== 'hoat_dong') continue;
+          const q = database.connection().query;
+          const stored = await q
+            .selectFrom('eduLinkPhuHuynh')
+            .select(['phuHuynhId', 'tokenHash', 'soDienThoaiHash'])
+            .where('id', '=', num(row.id))
+            .executeTakeFirstOrThrow();
+          if (!(await linkPhone(q, stored))) outdated.add(num(row.id));
+        }
         return c.json({
           data: {
             link: [...latest.values()].map((row) => ({
               phuHuynhId: num(row.phuHuynhId),
-              trangThai: linkState(row, now),
+              trangThai: outdated.has(num(row.id))
+                ? 'thu_hoi'
+                : linkState(row, now),
               hetHan: iso(row.hetHan),
               soLanMo: num(row.soLanMo),
               moLanCuoiLuc: iso(row.moLanCuoiLuc),

@@ -10,6 +10,7 @@ import {
   test,
   userWithRole,
 } from '../helpers/edu.js';
+import { readNumbersFrom, withDigits } from '../helpers/cong-phu-huynh.js';
 
 // D4-07: a parent agrees, declines and withdraws in the portal. Every name and number is made up.
 process.env.EDU_PARENT_PORTAL = '1';
@@ -28,7 +29,12 @@ const dataOf = async (response: Response): Promise<any> =>
 const reasonOf = async (response: Response): Promise<string> =>
   ((await response.json()) as { error: { reason: string } }).error.reason;
 
-const send = (request: Request, path: string, body: unknown, cookie?: string) =>
+const send = async (
+  request: Request,
+  path: string,
+  body: unknown,
+  cookie?: string,
+) =>
   request(path, {
     method: 'POST',
     headers: {
@@ -36,7 +42,7 @@ const send = (request: Request, path: string, body: unknown, cookie?: string) =>
       origin: 'http://localhost',
       ...(cookie ? { cookie } : {}),
     },
-    body: JSON.stringify(body),
+    body: JSON.stringify(await withDigits(path, body)),
   });
 
 /** A school with two families; family A has signed in through its private link. Both children were born in 2016. */
@@ -46,6 +52,7 @@ async function arrange(
   request: Request,
 ) {
   const q = (connection as { query: any }).query;
+  readNumbersFrom(q);
   const admin = await adminSession(testApp);
   const hlvA = await userWithRole(testApp, admin, 'dy-hlv-a', 'edu_hlv');
   const hlvB = await userWithRole(testApp, admin, 'dy-hlv-b', 'edu_hlv');

@@ -24,6 +24,9 @@ import { TOKEN_PATTERN, hashToken, linkState, newToken } from '../edu/btvn.js';
 import {
   DAY_MS,
   PORTAL_SESSION_DAYS,
+  PORTAL_WRONG_LIMIT,
+  PORTAL_WRONG_LOCK_MS,
+  linkPhone,
   portalCookie,
   portalLacksTrustedProxies,
   portalOn,
@@ -102,7 +105,11 @@ export function resetPortalLimits(): void {
 }
 
 // Any short text: a malformed token must answer the same 404 as a wrong one.
-const OpenInput = z.strictObject({ token: z.string().max(200) });
+const OpenInput = z.strictObject({
+  token: z.string().max(200),
+  /** The last four digits of the parent's phone number; not needed where this link already has a session. */
+  bonSo: z.string().max(20).optional(),
+});
 const NoInput = z.strictObject({});
 const ChildInput = z.strictObject({ hocVienId: z.number().int().positive() });
 const ConsentInput = z.strictObject({
@@ -144,6 +151,27 @@ const signedOut = () =>
     reason: 'EDU_PORTAL_SESSION_REQUIRED',
     domain: 'edu',
     message: 'Open your private link again.',
+  });
+const digitsRequired = () =>
+  new ApiError({
+    status: 'INVALID_ARGUMENT',
+    reason: 'EDU_PORTAL_DIGITS_REQUIRED',
+    domain: 'edu',
+    message: 'Enter the last four digits of your phone number.',
+  });
+const digitsWrong = () =>
+  new ApiError({
+    status: 'INVALID_ARGUMENT',
+    reason: 'EDU_PORTAL_DIGITS_WRONG',
+    domain: 'edu',
+    message: 'Those digits do not match.',
+  });
+const digitsLocked = () =>
+  new ApiError({
+    status: 'RESOURCE_EXHAUSTED',
+    reason: 'EDU_PORTAL_DIGITS_LOCKED',
+    domain: 'edu',
+    message: 'Too many wrong answers; try again in 15 minutes.',
   });
 const tooMany = () =>
   new ApiError({
@@ -190,6 +218,43 @@ export default [
     const query = () => database.connection().query;
     const callerAddress = (c: Context): string =>
       auth.clientAddress(c.req.raw, getClientAddress(c)) ?? UNKNOWN_CLIENT;
+    /**
+     * Takes one answer to "the last four digits". Counted under the lock, so answers sent at the same moment cannot
+     * get past the limit; the refusal is thrown by the caller, after the count is saved.
+     */
+    const answerDigits = (linkId: number, right: boolean, now: Date) =>
+      withPortalLock(concurrency, () =>
+        database.transaction(async (connection) => {
+          const q = connection.query;
+          const row = await q
+            .selectFrom('eduLinkPhuHuynh')
+            .select(['soLanSai', 'khoaDen'])
+            .where('id', '=', linkId)
+            .executeTakeFirstOrThrow();
+          if (
+            row.khoaDen != null &&
+            new Date(row.khoaDen as string).getTime() > now.getTime()
+          )
+            return 'locked' as const;
+          const wrong = right ? 0 : Number(row.soLanSai) + 1;
+          const lock = wrong >= PORTAL_WRONG_LIMIT;
+          await q
+            .updateTable('eduLinkPhuHuynh')
+            .set({
+              soLanSai: lock ? 0 : wrong,
+              khoaDen: lock
+                ? new Date(now.getTime() + PORTAL_WRONG_LOCK_MS)
+                : null,
+            })
+            .where('id', '=', linkId)
+            .execute();
+          return right
+            ? ('right' as const)
+            : lock
+              ? ('locked' as const)
+              : ('wrong' as const);
+        }),
+      );
     /** The session of the cookie, counted against the limits; 401 without one. */
     const signedIn = async (c: Context) => {
       const address = callerAddress(c);
@@ -257,7 +322,7 @@ export default [
       describeAudit(false),
       apiValidator('json', OpenInput),
       async (c) => {
-        const { token } = c.req.valid('json');
+        const { token, bonSo } = c.req.valid('json');
         const address = callerAddress(c);
         if (!perClient.hit(address)) throw tooMany();
         const now = new Date();
@@ -269,16 +334,31 @@ export default [
               .where('tokenHash', '=', tokenHash)
               .executeTakeFirst()
           : undefined;
-        const live =
+        const phone =
           link &&
           linkState(link, now.getTime()) === 'hoat_dong' &&
-          (await activeParents(query(), [Number(link.phuHuynhId)])).length > 0;
-        if (!link || !live) {
+          (await activeParents(query(), [Number(link.phuHuynhId)])).length > 0
+            ? await linkPhone(query(), link)
+            : undefined;
+        if (!link || !phone) {
           // A guess costs: wrong links are counted apart, and far fewer are allowed.
           if (!misses.hit(address)) throw tooMany();
           throw unavailable();
         }
         if (!perLink.hit(tokenHash)) throw tooMany();
+        if (bonSo === undefined) {
+          // The same link opened again where it is already open: nothing to prove twice.
+          const open = await readSession(query(), getCookie(c, cookie.name));
+          if (open?.linkId !== Number(link.id)) throw digitsRequired();
+          return c.json({ data: { hetHan: open.hetHan.toISOString() } });
+        }
+        const answer = await answerDigits(
+          Number(link.id),
+          bonSo === phone.slice(-4),
+          now,
+        );
+        if (answer === 'locked') throw digitsLocked();
+        if (answer === 'wrong') throw digitsWrong();
         const sessionToken = newToken();
         // A session never outlives the link it came from.
         const hetHan = new Date(

@@ -7,6 +7,7 @@ import {
   PORTAL_LINK_DAYS,
   PORTAL_LINK_KEEP_DAYS,
   PORTAL_SESSION_DAYS,
+  phoneStamp,
   portalCookie,
   portalLacksTrustedProxies,
   portalOn,
@@ -29,6 +30,7 @@ import {
   test,
   userWithRole,
 } from '../helpers/edu.js';
+import { readNumbersFrom, withDigits } from '../helpers/cong-phu-huynh.js';
 
 // D4-01a: the parent portal, an attack suite on the isolation between families. The routes exist only with the switch
 // on; this file turns it on before the application starts (`edu-cong-phu-huynh-tat.test.ts` covers the switch off).
@@ -83,7 +85,7 @@ const answerOf = async (response: Response) => {
   return { status: response.status, error };
 };
 
-const send = (
+const send = async (
   request: Request,
   path: string,
   body: unknown,
@@ -98,7 +100,7 @@ const send = (
       ...(cookie ? { cookie } : {}),
       ...headers,
     },
-    body: JSON.stringify(body),
+    body: JSON.stringify(await withDigits(path, body)),
   });
 
 const portalSetCookie = (response: Response): string =>
@@ -109,6 +111,7 @@ const portalSetCookie = (response: Response): string =>
 async function arrange(testApp: TestApp, connection: unknown) {
   resetPortalLimits();
   const q = (connection as { query: any }).query;
+  readNumbersFrom(q);
   const admin = await adminSession(testApp);
   const hlvA = await userWithRole(testApp, admin, 'cph-hlv-a', 'edu_hlv');
   const hlvB = await userWithRole(testApp, admin, 'cph-hlv-b', 'edu_hlv');
@@ -792,6 +795,7 @@ test('a restore that brings a child back to a parent ends the link, and no other
     .values({
       phuHuynhId: phA,
       tokenHash: hashToken(token),
+      soDienThoaiHash: phoneStamp(hashToken(token), '0911000001'),
       hetHan: new Date(Date.now() + DAY),
       soLanMo: 0,
       nguoiTaoId: 'test',
@@ -1113,5 +1117,93 @@ test('turned off while running, every portal path answers as if it did not exist
     }
   } finally {
     process.env.EDU_PARENT_PORTAL = '1';
+  }
+});
+
+test('a link opens only with the last four digits, and five wrong answers lock it for a while', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { q, admin, ids, phA } = await arrange(testApp, connection);
+  const token = await makeToken(admin, phA);
+  const answer = (bonSo?: string, cookie?: string) =>
+    send(
+      request,
+      '/congPhuHuynh/moLink',
+      // `bonSo` is always named, so the test helper does not fill it in.
+      { token, bonSo },
+      cookie,
+    );
+
+  // Without the digits: no session, nothing about the child.
+  const bare = await send(request, '/congPhuHuynh/moLink', {
+    token,
+    bonSo: undefined,
+  });
+  expect(bare.status).toBe(400);
+  expect(await reasonOf(bare)).toBe('EDU_PORTAL_DIGITS_REQUIRED');
+  expect(portalSetCookie(bare)).toBe('');
+
+  // Four wrong answers are refused; the fifth locks the link, even against the right one.
+  for (let turn = 1; turn <= 4; turn += 1)
+    expect(await reasonOf(await answer('9999'))).toBe(
+      'EDU_PORTAL_DIGITS_WRONG',
+    );
+  const fifth = await answer('9999');
+  expect(fifth.status).toBe(429);
+  expect(await reasonOf(fifth)).toBe('EDU_PORTAL_DIGITS_LOCKED');
+  expect(await reasonOf(await answer('0001'))).toBe('EDU_PORTAL_DIGITS_LOCKED');
+  expect(await q.selectFrom('eduPhienPhuHuynh').select('id').execute()).toEqual(
+    [],
+  );
+
+  // The link was not revoked: once the 15 minutes are over it opens.
+  const stored = await q
+    .selectFrom('eduLinkPhuHuynh')
+    .select(['khoaDen', 'thuHoiLuc'])
+    .executeTakeFirstOrThrow();
+  expect(stored.thuHoiLuc).toBeNull();
+  const wait = new Date(stored.khoaDen).getTime() - Date.now();
+  expect(wait).toBeGreaterThan(14 * 60_000);
+  expect(wait).toBeLessThanOrEqual(15 * 60_000);
+  await q
+    .updateTable('eduLinkPhuHuynh')
+    .set({ khoaDen: new Date(Date.now() - 1000) })
+    .allowAllRows()
+    .execute();
+  const opened = await answer('0001');
+  expect(opened.status).toBe(200);
+  const cookie = portalSetCookie(opened).split(';')[0]!;
+  expect(await childIds(request, cookie)).toEqual([ids.hocVienA]);
+
+  // The same browser opens the link again without being asked.
+  expect((await answer(undefined, cookie)).status).toBe(200);
+
+  // A new number on the parent record ends the link and its sessions, however it was changed.
+  await q
+    .updateTable('eduPhuHuynh')
+    .set({ soDienThoai: '0911000099' })
+    .where('id', '=', phA)
+    .execute();
+  expect((await overview(request, cookie)).status).toBe(401);
+  expect((await answer('0099')).status).toBe(404);
+  expect((await answer('0001')).status).toBe(404);
+  const list = await dataOf(await post(admin, '/congPhuHuynh/danhSach', {}));
+  expect(list.link).toEqual([
+    expect.objectContaining({ phuHuynhId: phA, trangThai: 'thu_hoi' }),
+  ]);
+
+  // No valid number, no link.
+  for (const soDienThoai of ['', '12345', '0911000001/091100002']) {
+    await q
+      .updateTable('eduPhuHuynh')
+      .set({ soDienThoai })
+      .where('id', '=', phA)
+      .execute();
+    const refused = await post(admin, '/congPhuHuynh/taoLink', {
+      phuHuynhId: phA,
+    });
+    expect(await reasonOf(refused)).toBe('EDU_PORTAL_PHONE_REQUIRED');
   }
 });
