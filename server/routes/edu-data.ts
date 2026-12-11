@@ -464,6 +464,11 @@ export default [
           );
         if (values.trangThai !== undefined && !isLienHeStatus(values.trangThai))
           throw bad('trangThai', 'EDU_INVALID_STATUS');
+        // The status changes through `/lienHe/doiTrangThai` only, and a new contact is not born lost (V-15).
+        if (method === 'updateOne' && 'trangThai' in values)
+          throw bad('trangThai', 'EDU_USE_STATUS_ROUTE');
+        if (values.trangThai === 'khong_chot')
+          throw bad('trangThai', 'EDU_CONTACT_LOST_REASON_REQUIRED');
         if (
           typeof values.soDienThoai === 'string' &&
           values.soDienThoai !== '' &&

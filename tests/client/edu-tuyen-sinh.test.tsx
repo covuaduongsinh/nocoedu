@@ -31,10 +31,14 @@ const COUNTS: Record<string, number> = {
   da_chot: 30,
   khong_chot: 5,
 };
+let contacts: Record<string, unknown>[] = [];
 const api = vi.fn(({ method, path, json }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: permissions };
-  if (path === 'lienHe/findMany') return { data: [] };
+  if (path === 'lienHe/findMany') return { data: contacts };
+  if (path === 'lienHe/doiTrangThai') return { data: { id: 7 } };
+  if (path === 'lienHe/updateOne') return { data: {} };
+  if (path === 'tuongTac/danhSach') return { data: [] };
   if (path === 'lienHe/count') {
     const status = Object.keys(COUNTS).find((key) =>
       JSON.stringify(json).includes(`"${key}"`),
@@ -74,6 +78,7 @@ async function render() {
 describe('admissions page', () => {
   beforeEach(() => {
     api.mockClear();
+    contacts = [];
     permissions = { unrestricted: true, permissions: [] };
   });
 
@@ -128,5 +133,47 @@ describe('admissions page', () => {
     expect(
       within(dialog).queryByRole('button', { name: /Bắn thử/u }),
     ).not.toBeInTheDocument();
+  });
+
+  it('closes a contact only with a reason, and putting it off sets a day without closing it', async () => {
+    contacts = [
+      {
+        id: 7,
+        hoTen: 'Phụ huynh Mẫu',
+        soDienThoai: '0900000007',
+        coSoId: 1,
+        trangThai: 'dang_cham_soc',
+      },
+    ];
+    const user = userEvent.setup();
+    await render();
+    const sent = (path: string) =>
+      api.mock.calls.map(([call]) => call).filter((call) => call.path === path);
+
+    await user.click(await screen.findByRole('button', { name: 'Để sau' }));
+    let dialog = await screen.findByRole('dialog');
+    const day = within(dialog).getByLabelText(/Ngày gọi lại/);
+    await user.type(day, '2027-01-20');
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(sent('lienHe/updateOne')).toHaveLength(1));
+    expect(JSON.stringify(sent('lienHe/updateOne')[0]?.json)).toContain(
+      '"ngayNhac":"2027-01-20"',
+    );
+    expect(sent('lienHe/doiTrangThai')).toHaveLength(0);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(await screen.findByRole('button', { name: 'Không học' }));
+    dialog = await screen.findByRole('dialog');
+    await user.selectOptions(
+      within(dialog).getByLabelText(/Vì sao không học/),
+      'hoc_phi',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(sent('lienHe/doiTrangThai')).toHaveLength(1));
+    expect(sent('lienHe/doiTrangThai')[0]?.json).toEqual({
+      id: 7,
+      trangThai: 'khong_chot',
+      lyDoKhongChot: 'hoc_phi',
+    });
   });
 });

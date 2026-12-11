@@ -114,7 +114,10 @@ export default function HocVienPage(): ReactElement {
     action: 'manage',
   });
 
-  const [student, setStudent] = useState<typeof NEW_STUDENT>();
+  // `lienHeId`: the admissions contact the child comes from, closed as enrolled when the child is saved.
+  const [student, setStudent] = useState<
+    typeof NEW_STUDENT & { lienHeId?: number }
+  >();
   const [pendingParent, setPendingParent] = useState<typeof NEW_PARENT | null>(
     null,
   );
@@ -130,6 +133,7 @@ export default function HocVienPage(): ReactElement {
   useEffect(() => {
     if (searchParams.get('action') === 'create') {
       const coSoId = searchParams.get('coSoId') ?? '';
+      const lienHeId = Number(searchParams.get('lienHeId')) || undefined;
       const parentName = searchParams.get('parentName');
       const parentPhone = searchParams.get('parentPhone');
       setSearchParams({}, { replace: true });
@@ -141,6 +145,7 @@ export default function HocVienPage(): ReactElement {
           lopId: '',
           levelKey: 'tot',
           trangThai: 'dang_hoc',
+          ...(lienHeId ? { lienHeId } : {}),
         });
         if (parentName || parentPhone) {
           setPendingParent({
@@ -824,6 +829,7 @@ export default function HocVienPage(): ReactElement {
               lopId: student.lopId ? Number(student.lopId) : null,
               levelKey: student.levelKey,
               trangThai: student.trangThai,
+              ...(student.lienHeId ? { lienHeId: student.lienHeId } : {}),
             })) as { data?: { id?: number } };
             reload();
             if (pendingParent && res?.data?.id) {
