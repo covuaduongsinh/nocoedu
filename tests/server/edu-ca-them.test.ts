@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 
+import { readForecast } from '../../server/edu/du-bao-thu-doc.js';
 import { addDays, todayVn, weekdayOf } from '../../server/edu/so-du.js';
 import {
   adminSession,
@@ -128,6 +129,7 @@ async function setup(
     ids,
     q,
     lopA2,
+    slot,
     slotA2,
     slotB,
     student,
@@ -262,5 +264,110 @@ test(
     }
     // A coach does not edit student records.
     expect((await post(s.hlvA.session, ADD, body)).status).toBe(403);
+  },
+);
+
+test(
+  'the run-out day counts both lessons of the week',
+  { timeout: 180_000 },
+  async ({ testApp, connection }) => {
+    const s = await setup(testApp, connection);
+    await s.slot(s.ids.lopA, '17:30');
+    const runOut = async () =>
+      (
+        await readForecast(
+          s.q,
+          [
+            {
+              id: s.student,
+              lopId: s.ids.lopA,
+              coSoId: s.ids.coSoA,
+              soBuoiConLai: 4,
+            },
+          ],
+          s.today,
+          { withMoney: false },
+        )
+      ).nhanDinh.get(s.student)?.hetBuoi.ngay;
+    expect(await runOut()).toBe(addDays(s.today, 28));
+    await ok(s.managerA.session, ADD, {
+      hocVienId: s.student,
+      lopLichId: s.slotA2,
+      tuNgay: s.today,
+    });
+    expect(await runOut()).toBe(addDays(s.today, 14));
+  },
+);
+
+test(
+  'the head count of a lesson includes who comes to it besides their class',
+  { timeout: 180_000 },
+  async ({ testApp, connection }) => {
+    const s = await setup(testApp, connection);
+    const extra = await s.newSession(s.lopA2, s.today, '19:00');
+    const mine = async () =>
+      (await ok(s.hlvA2.session, '/homNay/cuaToi', {})).buoi[0].siSo;
+    const home = async () =>
+      (await ok(s.admin, '/trangChu/homNay', {})).lich.find(
+        (row: any) => row.id === extra,
+      ).siSo;
+    expect([await mine(), await home()]).toEqual([0, 0]);
+    await ok(s.managerA.session, ADD, {
+      hocVienId: s.student,
+      lopLichId: s.slotA2,
+      tuNgay: s.today,
+    });
+    expect([await mine(), await home()]).toEqual([1, 1]);
+  },
+);
+
+test(
+  'a family can say the child will miss the second lesson',
+  { timeout: 180_000 },
+  async ({ testApp, connection }) => {
+    const s = await setup(testApp, connection);
+    const extra = await s.newSession(s.lopA2, s.today, '19:00');
+    await ok(s.managerA.session, ADD, {
+      hocVienId: s.student,
+      lopLichId: s.slotA2,
+      tuNgay: s.today,
+    });
+    const read = () =>
+      ok(s.managerA.session, '/hocVien/baoNghi/xem', {
+        hocVienId: s.student,
+      });
+    const offered = (await read()).buoi.filter(
+      (row: any) => row.lopId === s.lopA2,
+    );
+    // From the first day of the second lesson, not before.
+    expect(offered[0]).toEqual({
+      lopId: s.lopA2,
+      lop: 'Lớp Mẫu A2',
+      ngay: s.today,
+      gioBatDau: '19:00',
+    });
+    const notice = {
+      hocVienId: s.student,
+      lopId: s.lopA2,
+      ngay: s.today,
+      gioBatDau: '19:00',
+    };
+    await ok(s.managerA.session, '/hocVien/baoNghi/ghi', notice);
+    const list = await ok(s.hlvA2.session, LIST, { buoiHocId: extra });
+    expect(onList(list, s.student).baoNghi).toBeTruthy();
+    const after = await read();
+    expect(after.baoNghi).toMatchObject([{ lop: 'Lớp Mẫu A2' }]);
+    expect(
+      after.buoi.some(
+        (row: any) => row.lopId === s.lopA2 && row.ngay === s.today,
+      ),
+    ).toBe(false);
+    // A class the student does not go to.
+    expect(
+      await refused(s.managerA.session, '/hocVien/baoNghi/ghi', {
+        ...notice,
+        lopId: s.ids.lopB,
+      }),
+    ).toEqual([400, 'EDU_NO_LESSON']);
   },
 );

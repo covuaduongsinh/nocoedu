@@ -15,6 +15,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { isNoticeOnTime } from '../../shared/edu-bao-nghi.js';
+import { covers, extraLessons } from '../edu/ca-them.js';
 import {
   BOOKING_ABSENCE,
   BOOKING_ACTIVE,
@@ -35,9 +36,10 @@ import {
  * Absence notices (V-09): a family writes on Zalo that the child will miss one lesson, and a person puts it here. The
  * lesson may not have been created yet: a notice names the student, the class, the day and the time.
  *
- * - `POST /hocVien/baoNghi/xem {hocVienId}` the coming lessons of the student's class and the notices written.
- * - `POST /hocVien/baoNghi/ghi {hocVienId, ngay, gioBatDau, baoLuc?}` writes one. `baoLuc` is when the family told the
- *   club (now when left out); it decides whether the notice is in time.
+ * - `POST /hocVien/baoNghi/xem {hocVienId}` the coming lessons of the student (their class and their extra lessons,
+ *   V-06) and the notices written.
+ * - `POST /hocVien/baoNghi/ghi {hocVienId, lopId?, ngay, gioBatDau, baoLuc?}` writes one; `lopId` is their class when
+ *   left out. `baoLuc` is when the family told the club (now when left out); it decides whether the notice is in time.
  * - `POST /hocVien/baoNghi/rut {id}` takes it back, until the register of that lesson is taken.
  *
  * No approval step and nothing moves a balance: the register does that.
@@ -45,6 +47,7 @@ import {
 const Id = z.coerce.number().int().positive();
 const StudentInput = z.object({ hocVienId: Id });
 const NoticeInput = StudentInput.extend({
+  lopId: Id.optional(),
   ngay: z.iso.date(),
   gioBatDau: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u),
   baoLuc: z.iso.datetime({ offset: true }).optional(),
@@ -163,6 +166,55 @@ export default [
       return lessons;
     };
 
+    /** The lessons a student may say they will miss: those of their class and their extra lessons. */
+    const lessonsOfStudent = async (hocVienId: number, lopId: number) => {
+      const extras = (
+        await extraLessons(
+          query(),
+          { hocVienId },
+          addDays(todayVn(), -DAYS_BACK),
+        )
+      ).filter((extra) => extra.lopId !== lopId);
+      const classIds = [
+        ...new Set([
+          ...(lopId ? [lopId] : []),
+          ...extras.map((extra) => extra.lopId),
+        ]),
+      ];
+      const found = [];
+      for (const classId of classIds)
+        for (const lesson of (await lessonsOf(classId)).values())
+          if (
+            classId === lopId ||
+            extras.some(
+              (extra) =>
+                extra.lopId === classId &&
+                covers(extra, lesson.ngay, lesson.gioBatDau),
+            )
+          )
+            found.push({ ...lesson, lopId: classId });
+      return found;
+    };
+    const keyOf = (row: {
+      lopId: number;
+      ngay: string;
+      gioBatDau: string;
+    }): string => `${row.ngay} ${row.gioBatDau} ${row.lopId}`;
+    const classNames = async (
+      ids: readonly number[],
+    ): Promise<Map<number, string>> =>
+      new Map(
+        ids.length === 0
+          ? []
+          : (
+              await query()
+                .selectFrom('eduLop')
+                .select(['id', 'ten'])
+                .where('id', 'in', [...new Set(ids)])
+                .execute()
+            ).map((row) => [Number(row.id), asText(row.ten)]),
+      );
+
     const isMarked = async (
       lopId: number,
       ngay: string,
@@ -192,10 +244,10 @@ export default [
       apiValidator('json', StudentInput),
       async (c) => {
         const student = await openStudent(c, c.req.valid('json').hocVienId);
-        const lopId = Number(student.lopId) || 0;
-        const lessons: Awaited<ReturnType<typeof lessonsOf>> = lopId
-          ? await lessonsOf(lopId)
-          : new Map<never, never>();
+        const lessons = await lessonsOfStudent(
+          Number(student.id),
+          Number(student.lopId) || 0,
+        );
         const rows = await query()
           .selectFrom('eduDangKyBuoi')
           .select(['id', 'lopId', 'ngay', 'gioBatDau', 'baoLuc'])
@@ -206,12 +258,18 @@ export default [
           .orderBy('ngay', 'asc')
           .orderBy('gioBatDau', 'asc')
           .execute();
+        const names = await classNames([
+          ...lessons.map((lesson) => lesson.lopId),
+          ...rows.map((row) => Number(row.lopId)),
+        ]);
         const baoNghi = [];
         for (const row of rows) {
           const ngay = asText(row.ngay);
           const gioBatDau = asText(row.gioBatDau);
           baoNghi.push({
             id: Number(row.id),
+            lopId: Number(row.lopId),
+            lop: names.get(Number(row.lopId)) ?? '',
             ngay,
             gioBatDau,
             dungHan: isNoticeOnTime(
@@ -222,18 +280,18 @@ export default [
             rutDuoc: !(await isMarked(Number(row.lopId), ngay, gioBatDau)),
           });
         }
-        const written = new Set(
-          baoNghi.map((row) => `${row.ngay} ${row.gioBatDau}`),
-        );
+        const written = new Set(baoNghi.map(keyOf));
         return c.json({
           data: {
-            buoi: [...lessons.entries()]
+            buoi: lessons
               .filter(
-                ([key, lesson]) =>
-                  !lesson.marked && !lesson.off && !written.has(key),
+                (lesson) =>
+                  !lesson.marked && !lesson.off && !written.has(keyOf(lesson)),
               )
-              .sort(([a], [b]) => a.localeCompare(b))
-              .map(([, lesson]) => ({
+              .sort((a, b) => keyOf(a).localeCompare(keyOf(b)))
+              .map((lesson) => ({
+                lopId: lesson.lopId,
+                lop: names.get(lesson.lopId) ?? '',
                 ngay: lesson.ngay,
                 gioBatDau: lesson.gioBatDau,
               })),
@@ -253,7 +311,8 @@ export default [
         const input = c.req.valid('json');
         const userId = currentUserId(c);
         const student = await openStudent(c, input.hocVienId);
-        const lopId = Number(student.lopId) || 0;
+        const mainClass = Number(student.lopId) || 0;
+        const lopId = input.lopId ?? mainClass;
         if (student.trangThai !== 'dang_hoc' || !lopId)
           throw eduError(
             'FAILED_PRECONDITION',
@@ -273,9 +332,9 @@ export default [
           );
         if (await isMarked(lopId, input.ngay, input.gioBatDau))
           throw alreadyMarked();
-        const lesson = (await lessonsOf(lopId)).get(
-          `${input.ngay} ${input.gioBatDau}`,
-        );
+        const lesson = (
+          await lessonsOfStudent(input.hocVienId, mainClass)
+        ).find((row) => keyOf(row) === keyOf({ ...input, lopId }));
         if (!lesson || lesson.off)
           throw eduError(
             'INVALID_ARGUMENT',

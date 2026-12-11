@@ -16,6 +16,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { extraStudentsOfLesson } from '../edu/ca-them.js';
 import { anyOf, anyOfNode } from '../edu/filters.js';
 import {
   assertEachStudentOnce,
@@ -193,6 +194,12 @@ export default [
             { lopId, trangThai: 'dang_hoc' },
             1000,
           );
+          // Those who come to this lesson besides their class (V-06).
+          const extras = await extraStudentsOfLesson(q, {
+            lopId,
+            ngay,
+            gioBatDau: asText(row.gioBatDau),
+          });
           const ownClass =
             skillPolicy && classPolicy
               ? await database
@@ -209,7 +216,10 @@ export default [
             gioKetThuc: asText(row.gioKetThuc),
             vaiTro,
             trangThai: holiday ? 'nghi_le' : asText(row.trangThai),
-            siSo: students.length,
+            siSo: new Set([
+              ...students.map((student) => Number(student.id)),
+              ...extras,
+            ]).size,
             chonKyNang: Boolean(ownClass),
           });
         }

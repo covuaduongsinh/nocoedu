@@ -20,6 +20,7 @@ import {
 } from '../edu/cham-soc-queue.js';
 import { missingData } from '../edu/du-lieu-thieu.js';
 import { waitingForties } from '../edu/goi-40-cho.js';
+import { covers, extraLessons } from '../edu/ca-them.js';
 import { asText } from '../edu/names.js';
 import {
   ABSENT_STATUSES,
@@ -144,14 +145,34 @@ export default [
               .execute()
           : [];
 
+        // Those who come to a lesson besides their class (V-06), among the students the caller reads.
+        const extrasToday = (
+          await extraLessons(
+            q,
+            { lopIds: sessions.map((row) => Number(row.lopId)) },
+            today,
+          )
+        ).filter((extra) =>
+          students.some((student) => Number(student.id) === extra.hocVienId),
+        );
+
         let marked = 0;
         let expected = 0;
         const lich = sessions.map((row) => {
           const id = Number(row.id);
           const lop = classById.get(Number(row.lopId));
-          const siSo = students.filter(
-            (student) => Number(student.lopId) === Number(row.lopId),
-          ).length;
+          const siSo = new Set([
+            ...students
+              .filter((student) => Number(student.lopId) === Number(row.lopId))
+              .map((student) => Number(student.id)),
+            ...extrasToday
+              .filter(
+                (extra) =>
+                  extra.lopId === Number(row.lopId) &&
+                  covers(extra, today, asText(row.gioBatDau)),
+              )
+              .map((extra) => extra.hocVienId),
+          ]).size;
           const holiday = holidays.find(
             (item) =>
               item.coSoId === null || Number(item.coSoId) === lop?.coSoId,

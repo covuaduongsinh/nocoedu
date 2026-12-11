@@ -1,5 +1,6 @@
 import type { DatabaseManager } from '@nocobase/db';
 
+import { covers, extraLessons, type ExtraLesson } from './ca-them.js';
 import {
   MAX_HORIZON_DAYS,
   nextTermAmount,
@@ -66,10 +67,23 @@ export async function readForecast(
 ): Promise<Forecast> {
   const until = addDays(today, MAX_HORIZON_DAYS);
   const studentIds = students.map((s) => s.id);
+  const extrasOf = new Map<number, ExtraLesson[]>();
+  for (const part of chunksOf(studentIds, IN_CHUNK)) {
+    for (const extra of await extraLessons(
+      query,
+      { hocVienIds: part },
+      today,
+    )) {
+      const list = extrasOf.get(extra.hocVienId) ?? [];
+      list.push(extra);
+      extrasOf.set(extra.hocVienId, list);
+    }
+  }
   const classIds = [
-    ...new Set(
-      students.map((s) => s.lopId).filter((id): id is number => id !== null),
-    ),
+    ...new Set([
+      ...students.map((s) => s.lopId).filter((id): id is number => id !== null),
+      ...[...extrasOf.values()].flat().map((extra) => extra.lopId),
+    ]),
   ];
 
   const slotsOf = new Map<number, Slot[]>();
@@ -201,6 +215,29 @@ export async function readForecast(
         );
       daysOfClass.set(cacheKey, days);
     }
+    // The other lessons of their week (V-06). One of the class they are in now is counted above already.
+    const extras = (extrasOf.get(student.id) ?? []).filter(
+      (extra) => extra.lopId !== student.lopId,
+    );
+    if (extras.length > 0)
+      days = [
+        ...days,
+        ...extras.flatMap((extra) =>
+          upcomingSessionDays(
+            [extra],
+            (sessionsOf.get(extra.lopId) ?? []).filter((session) =>
+              covers(extra, session.ngay, session.gioBatDau),
+            ),
+            holidaysOf(student.coSoId),
+            today,
+            until,
+          ).filter(
+            (day) =>
+              extra.tuNgay <= day &&
+              (extra.denNgay === null || day <= extra.denNgay),
+          ),
+        ),
+      ].sort();
     let soTien: number | null = null;
     if (options.withMoney) {
       const own = packages.get(student.id) ?? [];
