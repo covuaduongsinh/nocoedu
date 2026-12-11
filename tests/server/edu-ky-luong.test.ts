@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 
 import {
   adminSession,
@@ -17,6 +17,18 @@ const UNPAY = '/kyLuong/huyChi';
 const CSV = '/kyLuong/xuatCsv';
 const MANUAL = '/chamCong/chinhTay';
 const NEW_FUND = '/soQuy/quy/taoMoi';
+const CHECK = '/kyLuong/kiemTra';
+
+// A month can be closed only once it is over: these tests run in early February 2027.
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ['Date'],
+    now: new Date('2027-02-03T03:00:00Z'),
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const json = async (response: Response) => (await response.json()) as any;
 const text = async (response: Response) =>
@@ -527,4 +539,104 @@ test('a payment of a closed cash-book month stays, and two payments sent at once
   expect(
     (await q.selectFrom('eduChiLuong').select('trangThai').execute())[0],
   ).toMatchObject({ trangThai: 'hieu_luc' });
+});
+
+test('a month is not closed while a session of it is open or has no coach, whatever the reason given (V-02)', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, ids, q, session } = await setup(testApp, connection);
+  await session('2027-01-05', hlvA.id, ['co_mat']);
+  const open = await session('2027-01-12', hlvA.id, []);
+  const orphan = await session('2027-01-19', hlvA.id, ['co_mat']);
+  const set = (id: number, values: Record<string, unknown>) =>
+    q.updateTable('eduBuoiHoc').set(values).where('id', '=', id).execute();
+  await set(open, { trangThai: 'du_kien' });
+  await set(orphan, { hlvId: null });
+  const close = (thang: string) =>
+    withKey(admin, CLOSE, { thang, lyDoBoQua: 'Đã kiểm tra kỹ rồi' });
+  const refusedWith = async (thang: string, code: string) => {
+    const response = await close(thang);
+    expect(response.status).toBe(400);
+    expect(await text(response)).toContain(code);
+  };
+
+  await refusedWith('2027-02', 'EDU_PERIOD_NOT_ENDED');
+  await refusedWith('2027-01', 'EDU_PERIOD_HAS_UNMARKED');
+  const check = (await json(await post(admin, CHECK, { thang: '2027-01' })))
+    .data;
+  expect(check.chuaHetThang).toBe(false);
+  expect(check.chuaDiemDanh.map((row: any) => row.id)).toEqual([open]);
+  expect(check.thieuHlv.map((row: any) => row.id)).toEqual([orphan]);
+
+  // A holiday of the branch covers the session nobody took.
+  await q
+    .insertInto('eduNgayNghi')
+    .values({
+      coSoId: ids.coSoA,
+      tuNgay: '2027-01-12',
+      denNgay: '2027-01-12',
+      lyDo: 'Nghỉ lễ',
+      trangThai: 'hieu_luc',
+      nguoiTaoId: 'x',
+      taoLuc: new Date().toISOString(),
+    })
+    .execute();
+  await refusedWith('2027-01', 'EDU_PERIOD_HAS_NO_COACH');
+  await set(orphan, { hlvId: hlvA.id });
+  expect((await close('2027-01')).status).toBe(200);
+});
+
+test('a missing profile or assistant rate is skipped only with a reason, which is kept (V-02)', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, hlvB, ids, q, session } = await setup(
+    testApp,
+    connection,
+  );
+  const first = await session('2027-01-05', hlvA.id, ['co_mat']);
+  await session('2027-01-12', 'nguoi-khong-ho-so', []);
+  await q
+    .updateTable('eduHoSoGv')
+    .set({ thuLaoTroGiang: null, thuLaoMotBuoi: 0 })
+    .where('userId', '=', hlvB.id)
+    .execute();
+  await q
+    .insertInto('eduBuoiHocGiaoVien')
+    .values({
+      buoiHocId: first,
+      lopId: ids.lopA,
+      ngay: '2027-01-05',
+      userId: hlvB.id,
+      vaiTro: 'tro_giang',
+      nguon: 'lich',
+      createdAt: new Date(),
+    })
+    .execute();
+
+  const check = (await json(await post(admin, CHECK, { thang: '2027-01' })))
+    .data;
+  expect(check.thieuHoSo).toMatchObject([
+    { userId: 'nguoi-khong-ho-so', soBuoi: 1 },
+  ]);
+  expect(check.thieuMucTroGiang).toMatchObject([{ userId: hlvB.id }]);
+  expect(check.khongAiDen).toHaveLength(1);
+
+  for (const lyDoBoQua of [undefined, 'ngắn quá']) {
+    const refused = await withKey(admin, CLOSE, {
+      thang: '2027-01',
+      lyDoBoQua,
+    });
+    expect(refused.status).toBe(400);
+    expect(await text(refused)).toContain('EDU_PERIOD_SKIP_REASON');
+  }
+  const closed = await withKey(admin, CLOSE, {
+    thang: '2027-01',
+    lyDoBoQua: 'Cộng tác viên đã trả tiền mặt',
+  });
+  expect(closed.status).toBe(200);
+  expect(
+    (await q.selectFrom('eduKyLuong').select('lyDoBoQua').execute())[0],
+  ).toMatchObject({ lyDoBoQua: 'Cộng tác viên đã trả tiền mặt' });
 });

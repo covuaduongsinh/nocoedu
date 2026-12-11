@@ -15,6 +15,7 @@ import {
 
 import { formatMoney } from './format.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
+import { CloseDialog } from './khoa-ky-dialog.js';
 import { post, todayVn, useRequest } from './kit.js';
 
 interface PayRow {
@@ -58,7 +59,8 @@ interface Fund {
 export function PayPeriodSection(): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
-  const [month, setMonth] = useState(() => todayVn().slice(0, 7));
+  // The month that is closed and paid is the one that just ended.
+  const [month, setMonth] = useState(() => previousMonth(todayVn()));
   const [closing, setClosing] = useState(false);
   const [paying, setPaying] = useState<PayRow>();
   const [cancelling, setCancelling] = useState<{ row: PayRow; paid: Payout }>();
@@ -197,16 +199,10 @@ export function PayPeriodSection(): ReactElement {
         </Table>
       ) : null}
       {closing ? (
-        <FormDialog
-          open
-          title={t('edu.kyLuong.closeTitle', { month })}
-          description={t('edu.kyLuong.closeHint')}
-          submitLabel={t('edu.kyLuong.close')}
+        <CloseDialog
+          thang={month}
           onClose={() => setClosing(false)}
-          onSubmit={async () => {
-            await post(api, '/kyLuong/khoa', { thang: month });
-            reload();
-          }}
+          onSaved={reload}
         />
       ) : null}
       {tiers ? (
@@ -234,6 +230,12 @@ export function PayPeriodSection(): ReactElement {
       ) : null}
     </section>
   );
+}
+
+/** `YYYY-MM` of the month before the day given. */
+function previousMonth(day: string): string {
+  const [year, month] = day.split('-').map(Number) as [number, number];
+  return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
 }
 
 function TiersDialog(props: {
