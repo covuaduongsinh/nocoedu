@@ -62,6 +62,7 @@ export function PayPeriodSection(): ReactElement {
   // The month that is closed and paid is the one that just ended.
   const [month, setMonth] = useState(() => previousMonth(todayVn()));
   const [closing, setClosing] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [paying, setPaying] = useState<PayRow>();
   const [cancelling, setCancelling] = useState<{ row: PayRow; paid: Payout }>();
   const [tiers, setTiers] = useState(false);
@@ -126,6 +127,11 @@ export function PayPeriodSection(): ReactElement {
         {open && canFinalize && !data.daKhoa ? (
           <Button onClick={() => setClosing(true)}>
             {t('edu.kyLuong.close')}
+          </Button>
+        ) : null}
+        {data?.daKhoa && canFinalize && data.daChi.length === 0 ? (
+          <Button variant='outline' onClick={() => setReopening(true)}>
+            {t('edu.kyLuong.reopen')}
           </Button>
         ) : null}
         {data ? (
@@ -205,6 +211,13 @@ export function PayPeriodSection(): ReactElement {
           onSaved={reload}
         />
       ) : null}
+      {reopening ? (
+        <ReopenDialog
+          thang={month}
+          onClose={() => setReopening(false)}
+          onSaved={reload}
+        />
+      ) : null}
       {tiers ? (
         <TiersDialog
           thang={month}
@@ -276,6 +289,40 @@ function TiersDialog(props: {
         value={text}
         required
         onChange={setText}
+      />
+    </FormDialog>
+  );
+}
+
+function ReopenDialog(props: {
+  readonly thang: string;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const [reason, setReason] = useState('');
+  return (
+    <FormDialog
+      open
+      title={t('edu.kyLuong.reopenTitle', { month: props.thang })}
+      description={t('edu.kyLuong.reopenHint')}
+      submitLabel={t('edu.kyLuong.reopen')}
+      onClose={props.onClose}
+      onSubmit={async () => {
+        await post(api, '/kyLuong/moLai', {
+          thang: props.thang,
+          lyDo: reason,
+        });
+        props.onSaved();
+      }}
+    >
+      <TextField
+        id='ky-luong-ly-do-mo'
+        label={t('edu.kyLuong.reopenReason')}
+        value={reason}
+        required
+        onChange={setReason}
       />
     </FormDialog>
   );
