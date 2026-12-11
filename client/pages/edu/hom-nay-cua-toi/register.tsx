@@ -16,6 +16,7 @@ import {
   TRIAL_STATUSES,
   useRoster,
   useTrialStudents,
+  type MarkStatus,
   type Status,
 } from '../diem-danh/roster.js';
 import { balanceBand, formatDayVn } from '../format.js';
@@ -185,7 +186,15 @@ function RegisterForm({
 
   const serverMark = (id: number): Row | undefined =>
     marks.find((row) => Number(row.hocVienId) === id);
-  const markOf = (id: number): { trangThai: Status; daLamBtvn: boolean } => {
+  // A trial child is "trial": "present" would take a lesson off a family that has not paid for any.
+  const presentOf = (id: number): Status =>
+    trialIds.has(id) ? 'hoc_thu' : 'co_mat';
+  // "Present" comes filled in only while nothing of this register is saved. Once it is, a child without a line (one
+  // who joined the class later) stays unmarked: saving again must not take a lesson off him.
+  const prefill = marks.length === 0;
+  const markOf = (
+    id: number,
+  ): { trangThai: MarkStatus; daLamBtvn: boolean } => {
     const changed = changes[id];
     if (changed) return changed;
     const saved = serverMark(id);
@@ -194,11 +203,7 @@ function RegisterForm({
           trangThai: text(saved.trangThai) as Status,
           daLamBtvn: saved.daLamBtvn === true,
         }
-      : {
-          // A trial child defaults to "trial": "present" would take a lesson off a family that has not paid for any.
-          trangThai: trialIds.has(id) ? 'hoc_thu' : 'co_mat',
-          daLamBtvn: false,
-        };
+      : { trangThai: prefill ? presentOf(id) : '', daLamBtvn: false };
   };
   const commentOf = (id: number): string =>
     comments[id] ?? text(serverMark(id)?.nhanXet);
@@ -214,7 +219,10 @@ function RegisterForm({
     setError(undefined);
   };
   const mark = (
-    patches: Record<number, Partial<{ trangThai: Status; daLamBtvn: boolean }>>,
+    patches: Record<
+      number,
+      Partial<{ trangThai: MarkStatus; daLamBtvn: boolean }>
+    >,
   ): void => {
     touched();
     const next = { ...changes };
@@ -225,13 +233,13 @@ function RegisterForm({
     setChanges(next);
     writeDraft(userId, session.id, today, next);
   };
-  const allPresent = (): void =>
+  // Only the children nobody has marked: an absence already chosen is never written over.
+  const markTheRest = (): void =>
     mark(
       Object.fromEntries(
-        students.map((student) => [
-          student.id,
-          { trangThai: trialIds.has(student.id) ? 'hoc_thu' : 'co_mat' },
-        ]),
+        students
+          .filter((student) => !markOf(student.id).trangThai)
+          .map((student) => [student.id, { trangThai: presentOf(student.id) }]),
       ),
     );
   const discardDraft = (): void => {
@@ -262,9 +270,23 @@ function RegisterForm({
 
   const save = async (): Promise<void> => {
     if (state === 'busy') return;
-    setState('busy');
     setError(undefined);
-    const ids = new Set(students.map((student) => student.id));
+    const marked = students.filter((student) => markOf(student.id).trangThai);
+    const ids = new Set(marked.map((student) => student.id));
+    // A remark or a score of an unmarked child would be dropped without a word.
+    const orphan = students.some(
+      (student) =>
+        !ids.has(student.id) &&
+        ((comments[student.id] ?? '').trim() !== '' ||
+          (scores[student.id] ?? '') !== ''),
+    );
+    if (orphan || marked.length === 0) {
+      setError(
+        t(orphan ? 'edu.diemDanh.unmarkedNote' : 'edu.diemDanh.nothingMarked'),
+      );
+      return;
+    }
+    setState('busy');
     const yThuc = Object.entries(scores)
       .filter(([id]) => ids.has(Number(id)))
       .map(([id, raw]) => ({
@@ -273,7 +295,7 @@ function RegisterForm({
       }));
     const json = {
       buoiHocId: session.id,
-      danhSach: students.map((student) => ({
+      danhSach: marked.map((student) => ({
         hocVienId: student.id,
         ...markOf(student.id),
         nhanXet: commentOf(student.id).trim() || null,
@@ -317,9 +339,13 @@ function RegisterForm({
         {t('edu.diemDanh.noStudents')}
       </p>
     );
-  const present = students.filter(
-    (student) => !markOf(student.id).trangThai.startsWith('vang'),
+  const markedCount = students.filter(
+    (student) => markOf(student.id).trangThai,
   ).length;
+  const present = students.filter((student) => {
+    const status = markOf(student.id).trangThai;
+    return status !== '' && !status.startsWith('vang');
+  }).length;
 
   return (
     <section
@@ -343,7 +369,7 @@ function RegisterForm({
           <Button
             variant='outline'
             className='min-h-[44px]'
-            onClick={allPresent}
+            onClick={markTheRest}
           >
             {t('edu.diemDanh.take.allPresent')}
           </Button>
@@ -436,6 +462,12 @@ function RegisterForm({
               {error}
             </p>
           ) : null}
+          <p className='text-xs text-muted-foreground'>
+            {t('edu.diemDanh.markedCount', {
+              marked: markedCount,
+              total: students.length,
+            })}
+          </p>
           <div className='flex items-center justify-between gap-3'>
             <p role='status' className='text-sm text-muted-foreground'>
               {state === 'saved'
@@ -465,7 +497,10 @@ function StudentCard(props: {
   readonly name: string;
   readonly isTrial: boolean;
   readonly balance: number;
-  readonly mark: { readonly trangThai: Status; readonly daLamBtvn: boolean };
+  readonly mark: {
+    readonly trangThai: MarkStatus;
+    readonly daLamBtvn: boolean;
+  };
   readonly comment: string;
   readonly score: string;
   readonly previous?: { readonly ngay: string; readonly nhanXet: string };
@@ -486,6 +521,9 @@ function StudentCard(props: {
     >
       <div className='flex items-start justify-between gap-2'>
         <span className='min-w-0 font-semibold break-words'>{props.name}</span>
+        {props.mark.trangThai ? null : (
+          <StatusBadge tone='warning'>{t('edu.diemDanh.unmarked')}</StatusBadge>
+        )}
         {props.isTrial ? (
           <StatusBadge tone='info'>{t('edu.hocThu.tag')}</StatusBadge>
         ) : band === 'vuot_goi' ? (
@@ -527,7 +565,7 @@ function StudentCard(props: {
         <label className='flex min-h-[44px] items-center gap-2 text-sm'>
           <Switch
             checked={props.mark.daLamBtvn}
-            disabled={props.disabled}
+            disabled={props.disabled || !props.mark.trangThai}
             onCheckedChange={(checked) =>
               props.onMark({ daLamBtvn: checked === true })
             }

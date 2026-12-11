@@ -615,3 +615,8 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 ## The suggested comment (V-16)
 
 `server/edu/nhan-xet-goi-y.ts` writes only what the register shows (attendance, homework ticked). No fact, no sentence; no lesson, empty text. It never writes the awareness score, never copies lesson notes, and is never called AI on screen (QĐ24).
+
+## Unmarked students on the register (V-05)
+
+- "Present" comes filled in only for a lesson of today whose register is still empty. A saved register, or a lesson of an earlier day, shows a student without a line as unmarked (`''`) and never sends them: saving again must not deduct from somebody who joined later.
+- The bulk button marks only the unmarked ones. A browser draft carries a version in its key; bump it when the meaning of a draft changes.

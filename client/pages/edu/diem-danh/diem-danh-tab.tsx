@@ -64,6 +64,7 @@ import {
   TRIAL_STATUSES,
   useRoster,
   useTrialStudents,
+  type MarkStatus,
   type Loading,
   type Status,
 } from './roster.js';
@@ -73,7 +74,7 @@ import { CallOffDialog } from './session-off.js';
 import { ChangeTeacherDialog } from './session-teacher.js';
 
 interface Mark {
-  trangThai: Status;
+  trangThai: MarkStatus;
   daLamBtvn: boolean;
   nhanXet: string;
 }
@@ -186,6 +187,8 @@ export function DiemDanhTab({
 
   const selectedId = Number(params.get('buoi')) || 0;
   const [marks, setMarks] = useState<Record<number, Mark>>({});
+  // The session whose saved marks have been read, and whether it had any.
+  const [read, setRead] = useState<{ id: number; saved: boolean }>();
   const [saved, setSaved] = useState<Record<number, Saved>>({});
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -328,11 +331,13 @@ export function DiemDanhTab({
         }
         setMarks(next);
         setRegistered(new Set(Object.keys(next).map(Number)));
+        setRead({ id: selectedId, saved: response.data.length > 0 });
       })
       .catch(() => {
         if (!live) return;
         setMarks({});
         setRegistered(new Set());
+        setRead(undefined);
       });
     return () => {
       live = false;
@@ -403,15 +408,28 @@ export function DiemDanhTab({
   // A trial child defaults to "trial": "present" would take a lesson off a family that has not paid for any.
   const presentOf = (id: number): Status =>
     trialIds.has(Number(id)) ? 'hoc_thu' : 'co_mat';
+  // "Present" comes filled in only for a lesson of today whose register was read and is still empty. A child without a
+  // line of a saved register, and every child of an earlier day, stays unmarked and is not sent.
+  const prefill =
+    read?.id === selectedId && !read.saved && text(session?.ngay) === todayVn();
   const markOf = (id: number): Mark =>
-    marks[id] ?? { trangThai: presentOf(id), daLamBtvn: false, nhanXet: '' };
+    marks[id] ?? {
+      trangThai: prefill ? presentOf(id) : '',
+      daLamBtvn: false,
+      nhanXet: '',
+    };
+  const markedCount = roster.filter(
+    (student) => markOf(student.id).trangThai,
+  ).length;
 
   const change = (id: number, patch: Partial<Mark>): void =>
     setMarks((current) => ({ ...current, [id]: { ...markOf(id), ...patch } }));
 
-  const markAllPresent = (): void => {
+  // Only the children nobody has marked: an absence already chosen is never written over.
+  const markTheRest = (): void => {
     const next: Record<number, Mark> = {};
     for (const student of roster) {
+      if (markOf(student.id).trangThai) continue;
       next[student.id] = {
         ...markOf(student.id),
         trangThai: presentOf(student.id),
@@ -423,6 +441,7 @@ export function DiemDanhTab({
   const markAllHomework = (): void => {
     const next: Record<number, Mark> = {};
     for (const student of roster) {
+      if (!markOf(student.id).trangThai) continue;
       next[student.id] = { ...markOf(student.id), daLamBtvn: true };
     }
     setMarks((curr) => ({ ...curr, ...next }));
@@ -450,12 +469,24 @@ export function DiemDanhTab({
 
   const save = async (): Promise<void> => {
     if (!session || busy) return;
-    setBusy(true);
     setError(undefined);
+    const sent = roster.filter((student) => markOf(student.id).trangThai);
+    // A remark of an unmarked child would be dropped without a word.
+    const orphan = roster.some((student) => {
+      const mark = markOf(student.id);
+      return !mark.trangThai && mark.nhanXet.trim() !== '';
+    });
+    if (orphan || sent.length === 0) {
+      setError(
+        t(orphan ? 'edu.diemDanh.unmarkedNote' : 'edu.diemDanh.nothingMarked'),
+      );
+      return;
+    }
+    setBusy(true);
     try {
       const response = (await post(api, '/diemDanh/luu', {
         buoiHocId: session.id,
-        danhSach: roster.map((student) => {
+        danhSach: sent.map((student) => {
           const mark = markOf(student.id);
           return {
             hocVienId: student.id,
@@ -468,7 +499,18 @@ export function DiemDanhTab({
       setSaved(
         Object.fromEntries(response.data.danhSach.map((s) => [s.hocVienId, s])),
       );
-      setRegistered(new Set(roster.map((student) => student.id)));
+      setRegistered(
+        (current) =>
+          new Set([...current, ...sent.map((student) => student.id)]),
+      );
+      // What was shown filled in is saved now: it stays on the screen as the saved marks.
+      setMarks((current) => ({
+        ...current,
+        ...Object.fromEntries(
+          sent.map((student) => [student.id, markOf(student.id)]),
+        ),
+      }));
+      setRead({ id: selectedId, saved: true });
       reloadSessions();
     } catch (cause) {
       setError(message(cause));
@@ -479,6 +521,8 @@ export function DiemDanhTab({
 
   const pick = (row: Row): void => {
     setSaved({});
+    setMarks({});
+    setRead(undefined);
     setContentSaved(false);
     setError(undefined);
     setParams({ buoi: String(row.id) });
@@ -978,7 +1022,7 @@ export function DiemDanhTab({
                     <Button
                       size='sm'
                       variant='outline'
-                      onClick={markAllPresent}
+                      onClick={markTheRest}
                       className='h-8 border-emerald-500/40 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/20'
                     >
                       {t('edu.diemDanh.take.allPresent')}
@@ -1120,6 +1164,11 @@ export function DiemDanhTab({
                                         : 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400'
                                 }`}
                               >
+                                {mark.trangThai ? null : (
+                                  <option value='' disabled>
+                                    {t('edu.diemDanh.unmarked')}
+                                  </option>
+                                )}
                                 {(isTrial ? TRIAL_STATUSES : STATUSES).map(
                                   (status) => (
                                     <option key={status} value={status}>
@@ -1134,7 +1183,7 @@ export function DiemDanhTab({
                               <Checkbox
                                 aria-label={t('edu.diemDanh.homework')}
                                 checked={mark.daLamBtvn}
-                                disabled={!canRecord}
+                                disabled={!canRecord || !mark.trangThai}
                                 onCheckedChange={(checked) =>
                                   change(student.id, {
                                     daLamBtvn: checked === true,
@@ -1345,8 +1394,9 @@ export function DiemDanhTab({
                     })}
                   </span>
                   <span className='text-xs text-muted-foreground'>
-                    {t('edu.diemDanh.take.stickyCount', {
-                      count: roster.length,
+                    {t('edu.diemDanh.markedCount', {
+                      marked: markedCount,
+                      total: roster.length,
                     })}
                   </span>
                 </div>
@@ -1354,7 +1404,7 @@ export function DiemDanhTab({
                   <Button
                     size='sm'
                     variant='outline'
-                    onClick={markAllPresent}
+                    onClick={markTheRest}
                     className='text-xs'
                   >
                     {t('edu.diemDanh.take.allPresent')}

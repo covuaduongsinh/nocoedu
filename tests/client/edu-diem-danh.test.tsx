@@ -225,6 +225,7 @@ describe('attendance tab', () => {
     api.mockClear();
     registerTotal = 1;
     registerFails = false;
+    sessionPatch = {};
     permissions = { unrestricted: false, permissions: [] };
   });
 
@@ -281,6 +282,8 @@ describe('attendance tab', () => {
   });
 
   it('saves the register through the business route and warns when few sessions are left', async () => {
+    // Only a lesson of today whose register was never saved comes filled in.
+    sessionPatch = { ngay: todayVn() };
     permissions = {
       unrestricted: false,
       permissions: [
@@ -321,7 +324,34 @@ describe('attendance tab', () => {
     ).toBeInTheDocument();
   });
 
+  it('fills nothing in for the unsaved register of an earlier day, and saves nothing', async () => {
+    sessionPatch = {};
+    permissions = {
+      unrestricted: false,
+      permissions: [
+        {
+          resource: { type: 'composite', id: 'edu.diemDanh' },
+          actions: ['record'],
+        },
+      ],
+    };
+    api.mockClear();
+    await render(<DiemDanhPage />, '/diem-danh?buoi=5', '/diem-danh');
+    const [status] = await screen.findAllByRole('combobox', {
+      name: 'Trạng thái',
+    });
+    expect(status).toHaveValue('');
+    const [save] = screen.getAllByRole('button', { name: 'Lưu điểm danh' });
+    await userEvent.click(save as HTMLElement);
+    expect(await screen.findByText('Chưa chấm em nào.')).toBeInTheDocument();
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'diemDanh/luu' }),
+    );
+  });
+
   it('marks a trial session or a free one, which the server deducts nothing for', async () => {
+    // Only a lesson of today whose register was never saved comes filled in.
+    sessionPatch = { ngay: todayVn() };
     permissions = {
       unrestricted: false,
       permissions: [
@@ -361,6 +391,8 @@ describe('attendance tab', () => {
     );
   });
   it('adds the trial children of the day, marked as trial so nothing is deducted', async () => {
+    // Only a lesson of today whose register was never saved comes filled in.
+    sessionPatch = { ngay: todayVn() };
     permissions = {
       unrestricted: false,
       permissions: [
