@@ -189,7 +189,10 @@ export default [
       studentIds: readonly number[],
     ): Promise<Map<number, number>> => {
       const totals = new Map<number, number>();
-      for (const row of await rowsForStudents(table, [column], studentIds)) {
+      // Book money the administrator voided does not count (V-04).
+      const columns = table === 'eduNopSach' ? [column, 'trangThai'] : [column];
+      for (const row of await rowsForStudents(table, columns, studentIds)) {
+        if (row.trangThai === 'da_huy') continue;
         const id = Number(row.hocVienId);
         totals.set(id, (totals.get(id) ?? 0) + Number(row[column] ?? 0));
       }

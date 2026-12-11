@@ -528,10 +528,12 @@ export async function buildStudentFile(
     // Book money paid is not a permission field: summed for the student the policy returned.
     const paid = await query
       .selectFrom('eduNopSach')
-      .select('soTien')
+      .select(['soTien', 'trangThai'])
       .where('hocVienId', '=', hocVienId)
       .execute();
-    const daNop = paid.reduce((sum, row) => sum + Number(row.soTien || 0), 0);
+    const daNop = paid
+      .filter((row) => row.trangThai !== 'da_huy')
+      .reduce((sum, row) => sum + Number(row.soTien || 0), 0);
     sach = {
       cacLanPhat,
       daPhat,

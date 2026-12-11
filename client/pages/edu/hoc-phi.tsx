@@ -510,13 +510,14 @@ function sellValues(pack: { soBuoi: number; donGia: number }): {
 }
 
 /**
- * Tuition of the package being sold, with the book money of a standard session count on its own line. The book money is
- * not saved with the package: it is recorded on the book page once it has really been received.
+ * Tuition of the package being sold, with the book money of a standard session count on its own line. With instalments
+ * the book money is collected with the first payment; otherwise it is recorded on the book page once received.
  */
 function SellSummary(props: {
   soBuoi: string;
   donGia: string;
   packs: readonly SellPack[];
+  instalments: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const listed = props.packs.find(
@@ -547,7 +548,11 @@ function SellSummary(props: {
           </div>
           {book ? (
             <p className='text-xs text-muted-foreground'>
-              {t('edu.hocPhi.sellBookNote')}
+              {t(
+                props.instalments
+                  ? 'edu.hocPhi.sellBookInPayment'
+                  : 'edu.hocPhi.sellBookNote',
+              )}
             </p>
           ) : null}
         </>
@@ -600,6 +605,15 @@ function Served(props: {
     donGia: string;
     chiaDot?: boolean;
   }>();
+  // A package of the list with book money is paid through instalments unless the person unticks it (V-04), so the
+  // books reach the cash book with the payment.
+  const inInstalments = (value: {
+    soBuoi: string;
+    chiaDot?: boolean;
+  }): boolean =>
+    value.chiaDot ??
+    (sellPacks.find((pack) => pack.soBuoi === Number(value.soBuoi))?.tienSach ??
+      0) > 0;
   const [pay, setPay] = useState<PayState>();
   const [qr, setQr] = useState<Qr | 'unset' | null>(null);
   const reload = (): void => {
@@ -779,7 +793,7 @@ function Served(props: {
               soBuoi: Number(sell.soBuoi),
               donGia: Number(sell.donGia),
               ngayMua: todayVn(),
-              chiaDot: sell.chiaDot === true,
+              chiaDot: inInstalments(sell),
             });
             reload();
           }}
@@ -799,9 +813,7 @@ function Served(props: {
                   type='button'
                   variant={selected ? 'default' : 'outline'}
                   aria-pressed={selected}
-                  onClick={() =>
-                    setSell({ ...values, chiaDot: sell.chiaDot === true })
-                  }
+                  onClick={() => setSell({ ...values, chiaDot: sell.chiaDot })}
                 >
                   {t('edu.hocPhi.sellPreset', { count: pack.soBuoi })}
                 </Button>
@@ -830,13 +842,14 @@ function Served(props: {
             </p>
           ) : null}
           <InstalmentCheckbox
-            checked={sell.chiaDot === true}
+            checked={inInstalments(sell)}
             onChange={(chiaDot) => setSell({ ...sell, chiaDot })}
           />
           <SellSummary
             soBuoi={sell.soBuoi}
             donGia={sell.donGia}
             packs={sellPacks}
+            instalments={inInstalments(sell)}
           />
           {text(row.trangThai) === 'hoc_thu' ? (
             <EnrolTrialNotice studentId={row.id} onDone={reload} />

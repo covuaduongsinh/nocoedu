@@ -145,7 +145,7 @@ test('a handout takes its price and branch from the book and the student, and is
   const paid = await post(managerA.session, '/nopSach/ghi', {
     hocVienId: ids.hocVienA,
     soTien: 50000,
-    ngay: '2026-05-12',
+    hinhThuc: 'tien_mat',
   });
   expect(paid.status).toBe(201);
   expect(
@@ -153,6 +153,7 @@ test('a handout takes its price and branch from the book and the student, and is
       await post(managerA.session, '/nopSach/ghi', {
         hocVienId: ids.hocVienB,
         soTien: 1000,
+        hinhThuc: 'tien_mat',
       })
     ).status,
   ).toBe(404);
@@ -161,6 +162,7 @@ test('a handout takes its price and branch from the book and the student, and is
       await post(hlvA.session, '/nopSach/ghi', {
         hocVienId: ids.hocVienA,
         soTien: 1000,
+        hinhThuc: 'tien_mat',
       })
     ).status,
   ).toBe(403);

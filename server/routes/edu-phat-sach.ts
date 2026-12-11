@@ -1,3 +1,4 @@
+import { describeAudit } from '@nocobase/audit';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -7,20 +8,33 @@ import {
   dataResponse,
   defineApiRoutes,
   describeRoute,
+  executeIdempotentMutation,
 } from '@nocobase/app-server/router';
-import { databaseManagerToken } from '@nocobase/db';
-import { Hono } from 'hono';
+import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { monthLocked } from '../edu/ban-goi.js';
 import { asText } from '../edu/names.js';
-import { todayVn } from '../edu/so-du.js';
+import { assertReceivedDay } from '../edu/ngay-thu.js';
+import { asBoolean, todayVn } from '../edu/so-du.js';
+import {
+  ReceiptRefusal,
+  cancelBookSaleReceipt,
+  ensureCounters,
+  recordBookSaleReceipt,
+} from '../edu/so-quy.js';
+import { nextBookReceiptNumber } from '../edu/thanh-toan.js';
+import { instalmentTotals } from '../edu/thu-dot.js';
 import {
   currentUserId,
   eduError,
   needs,
+  optionalPolicy,
   policiesOf,
   policyOf,
+  requiredPolicy,
   type EduEnv,
 } from './edu-support.js';
 
@@ -30,6 +44,17 @@ import {
  * what the parent was asked to pay even if the catalogue changes later. A handout is never edited or deleted here.
  */
 const Id = z.coerce.number().int().positive();
+
+const declare = (summary: string, operationId: string) =>
+  describeRoute({
+    tags: ['NocoEdu'],
+    summary,
+    operationId,
+    responses: {
+      '200': dataResponse(z.object({}).passthrough()),
+      ...apiErrorResponses,
+    },
+  });
 
 const HandoutInput = z.object({
   hocVienId: Id,
@@ -42,8 +67,19 @@ const HandoutInput = z.object({
 const PaymentInput = z.object({
   hocVienId: Id,
   soTien: z.number().int().min(1).max(1_000_000_000),
+  hinhThuc: z.enum(['tien_mat', 'chuyen_khoan']),
   ngay: z.iso.date().optional(),
+  /** Says this is a book bought besides the package, while the package's book money is still to be collected. */
+  muaThem: z.boolean().default(false),
 });
+
+const VoidInput = z.object({
+  id: Id,
+  lyDo: z.string().trim().min(3).max(500),
+});
+
+/** How many receipts the list shows. */
+const LISTED = 50;
 
 export default [
   defineApiRoutes<AppPluginApplication>((app) => {
@@ -52,7 +88,31 @@ export default [
     const database = app.container.resolve(databaseManagerToken);
     const router = new Hono<EduEnv>();
 
-    for (const path of ['/phatSach/ghi', '/quySach/xem', '/nopSach/ghi']) {
+    /** The student, read inside the caller's scope. */
+    const openStudent = async (c: Context<EduEnv>, hocVienId: number) => {
+      const policy = (await policiesOf(c, 'edu.hocVien', 'view')).eduHocVien;
+      const student = policy
+        ? await database
+            .repository('eduHocVien')
+            .withPolicy(policy)
+            .findOne({ filter: { id: hocVienId } })
+        : null;
+      if (!student)
+        throw eduError(
+          'NOT_FOUND',
+          'EDU_STUDENT_NOT_FOUND',
+          'Student not found.',
+        );
+      return student;
+    };
+
+    for (const path of [
+      '/phatSach/ghi',
+      '/quySach/xem',
+      '/nopSach/ghi',
+      '/nopSach/danhSach',
+      '/nopSach/huy',
+    ]) {
       router.use(
         path,
         auth.required(),
@@ -61,52 +121,228 @@ export default [
       );
     }
 
-    // Book money a parent paid (the other side of the book fund). The caller must hold `edu.phatSach.manage` and see
-    // the student; the branch comes from the student.
+    /** Whether the student of a package paid in instalments still owes its book money. */
+    const owesBookMoney = async (
+      connection: DatabaseConnection,
+      hocVienId: number,
+    ): Promise<boolean> => {
+      const packs = await connection.query
+        .selectFrom('eduGoiHoc')
+        .select(['id', 'chiaDot', 'tienSach'])
+        .where('hocVienId', '=', hocVienId)
+        .where('trangThai', '=', 'hieu_luc')
+        .execute();
+      for (const pack of packs) {
+        if (!asBoolean(pack.chiaDot) || Number(pack.tienSach ?? 0) <= 0)
+          continue;
+        const totals = await instalmentTotals(connection, Number(pack.id));
+        if (totals.bookPaid < Number(pack.tienSach)) return true;
+      }
+      return false;
+    };
+
+    // Book money taken on its own: a book bought besides a package, or the books of an older package (V-04). The money
+    // of a package sold in instalments is collected with the instalment. The caller must hold `edu.phatSach.manage` and
+    // see the student; the branch comes from the student. It is a receipt with its own number and goes into the cash
+    // book the way a tuition payment does.
     router.post(
       '/nopSach/ghi',
-      describeRoute({
-        tags: ['NocoEdu'],
-        summary: 'Record book money a parent paid for a student',
-        operationId: 'recordBookPayment',
-        responses: {
-          '200': dataResponse(z.object({}).passthrough()),
-          ...apiErrorResponses,
-        },
-      }),
+      declare('Take book money for a student', 'recordBookPayment'),
+      describeAudit({ resource: 'eduNopSach', action: 'recordBookPayment' }),
       needs('edu.phatSach', 'manage'),
       apiValidator('json', PaymentInput),
       async (c) => {
         const input = c.req.valid('json');
-        const studentPolicy = (await policiesOf(c, 'edu.hocVien', 'view'))
-          .eduHocVien;
-        const student = studentPolicy
-          ? await database
-              .repository('eduHocVien')
-              .withPolicy(studentPolicy)
-              .findOne({ filter: { id: input.hocVienId } })
-          : null;
-        if (!student) {
-          throw eduError(
-            'NOT_FOUND',
-            'EDU_STUDENT_NOT_FOUND',
-            'Student not found.',
+        const userId = currentUserId(c);
+        const day = input.ngay ?? todayVn();
+        if (input.ngay !== undefined) {
+          const admin = await optionalPolicy(
+            c,
+            'edu.thanhToanHuy',
+            'void',
+            'eduThanhToan',
           );
+          assertReceivedDay(input.ngay, todayVn(), Boolean(admin));
         }
-        const created = await database
+        const student = await openStudent(c, input.hocVienId);
+        await ensureCounters(database.connection().query);
+        const write = async (connection: DatabaseConnection) => {
+          if (
+            !input.muaThem &&
+            (await owesBookMoney(connection, input.hocVienId))
+          )
+            throw eduError(
+              'FAILED_PRECONDITION',
+              'EDU_BOOK_MONEY_IN_PACKAGE',
+              'The book money of the package is collected with its instalment.',
+              'muaThem',
+            );
+          const soPhieu = await nextBookReceiptNumber(connection.query);
+          await connection.query
+            .insertInto('eduNopSach')
+            .values({
+              hocVienId: input.hocVienId,
+              coSoId: Number(student.coSoId),
+              ngay: day,
+              soTien: input.soTien,
+              hinhThuc: input.hinhThuc,
+              soPhieu,
+              nguoiTaoId: userId,
+              createdAt: new Date(),
+            })
+            .execute();
+          const row = await connection.query
+            .selectFrom('eduNopSach')
+            .select('id')
+            .where('soPhieu', '=', soPhieu)
+            .executeTakeFirstOrThrow();
+          const receipt = await recordBookSaleReceipt(
+            connection.query,
+            {
+              id: Number(row.id),
+              coSoId: Number(student.coSoId),
+              soTien: input.soTien,
+              hinhThuc: input.hinhThuc,
+              ngay: day,
+            },
+            userId,
+          );
+          if (receipt === 'month_locked') throw monthLocked();
+          return {
+            id: Number(row.id),
+            soPhieu,
+            chuaVaoQuy: receipt === 'no_fund',
+          };
+        };
+        const key = c.req.header('idempotency-key');
+        if (!key)
+          return c.json({ data: await database.transaction(write) }, 201);
+        const result = await executeIdempotentMutation<
+          Awaited<ReturnType<typeof write>>
+        >({
+          connection: database.connection(),
+          key,
+          principal: userId,
+          operation: 'nopSach/ghi',
+          input,
+          authorize: async () => {
+            await requiredPolicy(c, 'edu.phatSach', 'manage', 'eduPhatSach');
+          },
+          authorizeReplay: async () => {
+            await openStudent(c, input.hocVienId);
+          },
+          execute: write,
+        });
+        c.header('Idempotency-Replayed', String(result.replayed));
+        return c.json({ data: result.data }, 201);
+      },
+    );
+
+    router.post(
+      '/nopSach/danhSach',
+      declare('The latest book receipts', 'listBookPayments'),
+      needs('edu.phatSach', 'view'),
+      async (c) => {
+        const policy = await requiredPolicy(
+          c,
+          'edu.hocVien',
+          'view',
+          'eduHocVien',
+        );
+        const students = new Map(
+          (
+            await database
+              .repository('eduHocVien')
+              .withPolicy(policy)
+              .findMany({ limit: 5000 })
+          ).map((row) => [Number(row.id), asText(row.hoTen)]),
+        );
+        if (students.size === 0) return c.json({ data: { rows: [] } });
+        const rows = await database
           .connection()
-          .query.insertInto('eduNopSach')
-          .values({
-            hocVienId: input.hocVienId,
-            coSoId: Number(student.coSoId),
-            ngay: input.ngay ?? todayVn(),
-            soTien: input.soTien,
-            nguoiTaoId: currentUserId(c),
-            createdAt: new Date(),
-          })
+          .query.selectFrom('eduNopSach')
+          .select([
+            'id',
+            'hocVienId',
+            'soPhieu',
+            'ngay',
+            'soTien',
+            'hinhThuc',
+            'trangThai',
+          ])
+          .where('soPhieu', 'is not', null)
+          .where('hocVienId', 'in', [...students.keys()])
+          .orderBy('id', 'desc')
+          .limit(LISTED)
           .execute();
-        void created;
-        return c.json({ data: { ok: true } }, 201);
+        return c.json({
+          data: {
+            rows: rows.map((row) => ({
+              id: Number(row.id),
+              hoTen: students.get(Number(row.hocVienId)) ?? '',
+              soPhieu: asText(row.soPhieu),
+              ngay: asText(row.ngay),
+              soTien: Number(row.soTien),
+              hinhThuc: asText(row.hinhThuc),
+              daHuy: row.trangThai === 'da_huy',
+            })),
+          },
+        });
+      },
+    );
+
+    // Voiding is the administrator's, like voiding a tuition payment. The row stays, with the reason.
+    router.post(
+      '/nopSach/huy',
+      declare('Void a book receipt, with a reason', 'voidBookPayment'),
+      describeAudit({ resource: 'eduNopSach', action: 'voidBookPayment' }),
+      needs('edu.thanhToanHuy', 'void'),
+      apiValidator('json', VoidInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const userId = currentUserId(c);
+        await ensureCounters(database.connection().query);
+        await database.transaction(async (connection) => {
+          const notOpen = () =>
+            eduError(
+              'FAILED_PRECONDITION',
+              'EDU_BOOK_RECEIPT_NOT_OPEN',
+              'This is not a book receipt that can be voided.',
+            );
+          // Guarded by its state, so a second request finds nothing to void.
+          const updated = await connection.query
+            .updateTable('eduNopSach')
+            .set({
+              trangThai: 'da_huy',
+              lyDoHuy: input.lyDo,
+              huyBoiId: userId,
+              huyLuc: new Date(),
+            })
+            .where('id', '=', input.id)
+            .where('soPhieu', 'is not', null)
+            .where('trangThai', 'is', null)
+            .execute();
+          if (updated.updatedCount !== 1) throw notOpen();
+          try {
+            await cancelBookSaleReceipt(
+              connection.query,
+              input.id,
+              input.lyDo,
+              userId,
+            );
+          } catch (error) {
+            if (error instanceof ReceiptRefusal)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                error.code,
+                error.code === 'EDU_MONTH_LOCKED'
+                  ? 'The month of this receipt is closed.'
+                  : 'Voiding this receipt would leave the fund below zero.',
+              );
+            throw error;
+          }
+        });
+        return c.json({ data: { id: input.id } });
       },
     );
 
@@ -150,10 +386,12 @@ export default [
           (
             await q
               .selectFrom('eduNopSach')
-              .select(['hocVienId', 'soTien'])
+              .select(['hocVienId', 'soTien', 'trangThai'])
               .where('hocVienId', 'in', ids)
               .execute()
-          ).map((row) => ({ hocVienId: row.hocVienId, amount: row.soTien })),
+          )
+            .filter((row) => row.trangThai !== 'da_huy')
+            .map((row) => ({ hocVienId: row.hocVienId, amount: row.soTien })),
         );
         const givenBy = sum(
           (
