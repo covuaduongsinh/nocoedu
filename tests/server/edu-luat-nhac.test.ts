@@ -143,10 +143,13 @@ test('with no row each kind is on, on the day itself, for the people it always t
     'sinh_nhat',
     'phan_anh',
     'diem_danh_quen',
+    'tin_thu_hai',
   ]);
   for (const row of list.rows) {
     // The evening message to coaches starts off (V-08).
-    expect(row.batDat).toBe(row.loai !== 'diem_danh_quen');
+    expect(row.batDat).toBe(
+      row.loai !== 'diem_danh_quen' && row.loai !== 'tin_thu_hai',
+    );
     expect(row.mocNgay).toEqual([0]);
     expect(row.macDinh).toBe(true);
   }

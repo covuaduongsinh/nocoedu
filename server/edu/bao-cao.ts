@@ -21,6 +21,7 @@ import { activeSkills, readCatalog, readGaps } from './kien-thuc-doc.js';
 import { asText } from './names.js';
 import { noClassReport, studentGroupReport } from './nhom-hoc-vien.js';
 import { branchComparisonReport } from './so-co-so.js';
+import { sensitiveReport } from './viec-nhay-cam.js';
 import { isActivePayment } from './thanh-toan.js';
 import { addDays, PRESENT_STATUSES, todayVn } from './so-du.js';
 import { eduError } from '../routes/edu-support.js';
@@ -46,6 +47,7 @@ export const REPORTS = [
   'nhomHocVien',
   'chuaCoLop',
   'soSanhCoSo',
+  'viecNhayCam',
 ] as const;
 
 export type ReportKind = (typeof REPORTS)[number];
@@ -105,6 +107,8 @@ export const REPORT_GATE: Record<ReportKind, string> = {
   chuaCoLop: 'edu.hocVien',
   // The branches side by side (V-20): management figures, each read again through the gate of its own report.
   soSanhCoSo: 'edu.thanhToan',
+  // Sensitive actions (V-20): the administrator only, who alone may also close a pay period (checked inside).
+  viecNhayCam: 'edu.luong',
 };
 
 const PAGE = 100;
@@ -216,6 +220,11 @@ export async function generateEduReport(
 
   const gate = await policiesForAuthz(authz, REPORT_GATE[input.loai], 'view');
   const today = todayVn();
+
+  if (input.loai === 'viecNhayCam') {
+    await policiesForAuthz(authz, 'edu.luong', 'finalize');
+    return sensitiveReport(database);
+  }
 
   if (input.loai === 'soSanhCoSo') {
     if (!gate.eduThanhToan) throw denied();
