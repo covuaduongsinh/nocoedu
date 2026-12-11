@@ -3,6 +3,7 @@ import ConversationSharingProvider from './conversation-sharing.js';
 import EduAgentProvider from './edu-agent.js';
 import EduAuthorizationProvider from './edu-authorization.js';
 import EduBaoLuuJobProvider from './edu-bao-luu-job.js';
+import EduTaoBuoiJobProvider from './edu-tao-buoi-job.js';
 import EduBtvnDonProvider from './edu-btvn-don.js';
 import EduCongPhuHuynhDonProvider from './edu-cong-phu-huynh-don.js';
 import EduNhomMacDinhProvider from './edu-nhom-mac-dinh.js';
@@ -25,6 +26,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   EduAgentProvider,
   EduRemindersProvider,
   EduBaoLuuJobProvider,
+  EduTaoBuoiJobProvider,
   EduBtvnDonProvider,
   EduCongPhuHuynhDonProvider,
 ];
