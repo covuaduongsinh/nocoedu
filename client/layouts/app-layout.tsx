@@ -33,6 +33,7 @@ import { HeaderActions } from './components/header-actions.js';
 import { AppSidebarFooter } from './components/sidebar-footer.js';
 import { SettingsBack } from './components/settings-back.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
+import { useInstallManifest } from './use-install-manifest.js';
 import {
   buildPersonalSettingsNavigation,
   buildSettingsNavigation,
@@ -64,6 +65,8 @@ export function AppLayout({
 }: AppLayoutProps): ReactElement {
   // The browser decides what it renders; this tells the server the same language so its messages match.
   useSyncServerLocale();
+  // NocoEdu (V-22): only the signed-in shell offers to install, so this lives here and not in `index.html`.
+  useInstallManifest();
 
   const { t } = useTranslation();
   const { pathname } = useLocation();
