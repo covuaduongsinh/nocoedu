@@ -6,6 +6,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { Button } from '#components/ui/button';
 
 import type { ParentChildPage } from '../../shared/edu-cong-phu-huynh.js';
+import { AbsenceButton } from './edu/cong-phu-huynh/absence-button.js';
 import { ParentConsents } from './edu/cong-phu-huynh/consent-block.js';
 import { ParentRenewalRequest } from './edu/cong-phu-huynh/renewal-block.js';
 import {
@@ -169,7 +170,13 @@ function Comments({ data }: { readonly data: ParentChildPage }): ReactElement {
   );
 }
 
-function Schedule({ data }: { readonly data: ParentChildPage }): ReactElement {
+function Schedule({
+  data,
+  onSent,
+}: {
+  readonly data: ParentChildPage;
+  readonly onSent: () => void;
+}): ReactElement {
   const { t } = useTranslation();
   return (
     <Block title={t('edu.ph.schedule.title')}>
@@ -191,7 +198,7 @@ function Schedule({ data }: { readonly data: ParentChildPage }): ReactElement {
             return (
               <li
                 key={`${lesson.ngay} ${lesson.gioBatDau}`}
-                className='flex justify-between gap-3 py-2 text-sm'
+                className='flex flex-wrap items-center justify-between gap-3 py-2 text-sm'
               >
                 <span
                   className={`tabular-nums ${off ? 'text-muted-foreground line-through' : ''}`}
@@ -209,6 +216,11 @@ function Schedule({ data }: { readonly data: ParentChildPage }): ReactElement {
                     {t('edu.ph.schedule.makeUp')}
                   </span>
                 ) : null}
+                <AbsenceButton
+                  hocVienId={data.con.id}
+                  lesson={lesson}
+                  onSent={onSent}
+                />
               </li>
             );
           })}
@@ -288,7 +300,10 @@ export default function ParentChildPortalPage(): ReactElement {
               key={`giaHan-${loaded.data.con.id}`}
               hocVienId={loaded.data.con.id}
             />
-            <Schedule data={loaded.data} />
+            <Schedule
+              data={loaded.data}
+              onSent={() => setVersion((value) => value + 1)}
+            />
             <Recent data={loaded.data} />
             <Comments data={loaded.data} />
             {/* Keyed by the child, so nothing ticked for one child is carried to another. */}

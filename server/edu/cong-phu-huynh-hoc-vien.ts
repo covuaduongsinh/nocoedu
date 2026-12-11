@@ -6,6 +6,7 @@ import type {
   ParentWeeklySlot,
 } from '../../shared/edu-cong-phu-huynh.js';
 import { currentTermNo, type Profile } from '../../shared/edu-phieu-bao.js';
+import { withAbsenceNotices } from './bao-nghi-phu-huynh.js';
 import type { FamilyChild } from './gia-dinh.js';
 import { buildStudentFile, type StudentFileTable } from './ho-so.js';
 import { asText } from './names.js';
@@ -107,7 +108,10 @@ async function timetable(
   query: Query,
   lopId: number,
   today: string,
-): Promise<{ lichTuan: ParentWeeklySlot[]; lichSapToi: ParentLesson[] }> {
+): Promise<{
+  lichTuan: ParentWeeklySlot[];
+  lichSapToi: Omit<ParentLesson, 'baoNghi'>[];
+}> {
   const lop = await query
     .selectFrom('eduLop')
     .select(['coSoId', 'trangThai'])
@@ -155,7 +159,7 @@ async function timetable(
     );
 
   const taken = new Set<string>();
-  const lessons: ParentLesson[] = [];
+  const lessons: Omit<ParentLesson, 'baoNghi'>[] = [];
   for (const session of sessions) {
     const ngay = asText(session.ngay);
     const gioBatDau = asText(session.gioBatDau);
@@ -201,6 +205,7 @@ export async function readParentChildPage(
   database: DatabaseManager,
   child: FamilyChild,
   today: string = todayVn(),
+  now: Date = new Date(),
 ): Promise<ParentChildPage | null> {
   const file = await buildStudentFile(
     database,
@@ -233,6 +238,17 @@ export async function readParentChildPage(
     },
     buoiGanDay: await recentSessions(query, file.buoiHoc ?? []),
     nhanXetThang: await publishedComments(query, child.id),
-    lichSapToi,
+    lichSapToi:
+      file.hocVien.lopId === null
+        ? []
+        : await withAbsenceNotices(
+            query,
+            child.id,
+            file.hocVien.lopId,
+            lichSapToi,
+            // A trial lesson has no register to excuse an absence from.
+            file.hocVien.trangThai === 'dang_hoc',
+            now,
+          ),
   };
 }

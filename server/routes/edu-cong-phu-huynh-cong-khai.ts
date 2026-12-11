@@ -20,6 +20,7 @@ import { getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 
 import { CONSENT_PURPOSES } from '../../shared/edu-dong-y.js';
+import { writeParentNotice } from '../edu/bao-nghi-phu-huynh.js';
 import { TOKEN_PATTERN, hashToken, linkState, newToken } from '../edu/btvn.js';
 import {
   DAY_MS,
@@ -69,8 +70,9 @@ import { closedWhenPortalOff } from './edu-cong-phu-huynh.js';
  *   `EDU_PORTAL_LINK_UNAVAILABLE`. No session, an ended one or a made-up cookie answer the same 401.
  * - What a session sees comes from `server/edu/gia-dinh.ts` and nowhere else; what it sees of one child is
  *   `shared/edu-cong-phu-huynh.ts` (D4-03b).
- * - A parent writes two things for a child: their consent (D4-07, `server/edu/dong-y.ts`) and a request to go on
- *   with the next term (D4-05, `server/edu/gia-han.ts`). No money is shown or taken anywhere here.
+ * - A parent writes three things for a child: their consent (D4-07, `server/edu/dong-y.ts`), a request to go on
+ *   with the next term (D4-05, `server/edu/gia-han.ts`) and an absence notice for a coming lesson (V-18,
+ *   `server/edu/bao-nghi-phu-huynh.ts`). No money is shown or taken anywhere here.
  * - Limits per client address, per link, per session and for wrong links, and consent writes also per parent; the
  *   address is only counted in memory, never stored. These requests are left out of the audit log, and nothing logs a
  *   token, a name or a phone number.
@@ -83,7 +85,7 @@ const perSession = createRateLimiter(
   WINDOW_MS,
 );
 const misses = createRateLimiter(envInt('EDU_PH_RATE_MISS', 20), WINDOW_MS);
-/** Answers and withdrawals of consent per session: each one may add a row that is kept for good. */
+/** Writes for a child per session (consents, absence notices): each one may add a row that is kept for good. */
 const consentWrites = createRateLimiter(
   envInt('EDU_PH_RATE_CONSENT', 30),
   WINDOW_MS,
@@ -121,6 +123,11 @@ const ConsentInput = z.strictObject({
   /** The version of the wording the parent read. */
   phienBan: z.string().max(32),
 });
+const AbsenceInput = z.strictObject({
+  hocVienId: z.number().int().positive(),
+  ngay: z.iso.date(),
+  gioBatDau: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u),
+});
 const WithdrawInput = z.strictObject({
   hocVienId: z.number().int().positive(),
   mucDich: z.enum(CONSENT_PURPOSES),
@@ -131,6 +138,7 @@ const PATHS = [
   '/congPhuHuynh/dangXuat',
   '/congPhuHuynh/tongQuan',
   '/congPhuHuynh/hocVien',
+  '/congPhuHuynh/baoNghi',
   '/congPhuHuynh/dongY',
   '/congPhuHuynh/dongY/ghiNhan',
   '/congPhuHuynh/dongY/rutLai',
@@ -298,7 +306,6 @@ export default [
           await write(q, Number(tie.phuHuynhId));
         }),
       );
-      return readFamilyConsents(query(), hocVienId);
     };
 
     for (const path of PATHS) {
@@ -475,7 +482,7 @@ export default [
       async (c) => {
         const session = await signedIn(c);
         const input = c.req.valid('json');
-        const data = await writeForChild(
+        await writeForChild(
           c,
           session,
           input.hocVienId,
@@ -505,7 +512,9 @@ export default [
             });
           },
         );
-        return c.json({ data });
+        return c.json({
+          data: await readFamilyConsents(query(), input.hocVienId),
+        });
       },
     );
 
@@ -520,7 +529,7 @@ export default [
       async (c) => {
         const session = await signedIn(c);
         const input = c.req.valid('json');
-        const data = await writeForChild(
+        await writeForChild(
           c,
           session,
           input.hocVienId,
@@ -533,7 +542,46 @@ export default [
             });
           },
         );
-        return c.json({ data });
+        return c.json({
+          data: await readFamilyConsents(query(), input.hocVienId),
+        });
+      },
+    );
+
+    router.post(
+      '/congPhuHuynh/baoNghi',
+      declare(
+        'The signed-in parent says one child will miss a coming lesson',
+        'reportParentAbsence',
+      ),
+      // The row of the notice is the record.
+      describeAudit(false),
+      apiValidator('json', AbsenceInput),
+      async (c) => {
+        const session = await signedIn(c);
+        const input = c.req.valid('json');
+        const child = await requireChild(query(), session, input.hocVienId);
+        // Only a lesson the parent's own page offers: coming, not called off, not started.
+        const page = await readParentChildPage(database, child);
+        const lesson = page?.lichSapToi.find(
+          (row) => row.ngay === input.ngay && row.gioBatDau === input.gioBatDau,
+        );
+        if (!lesson?.baoNghi)
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'EDU_NO_LESSON',
+            domain: 'edu',
+            message: 'The class has no lesson at this time.',
+          });
+        if (lesson.baoNghi === 'co_the')
+          await writeForChild(c, session, child.id, (q, phuHuynhId) =>
+            writeParentNotice(q, {
+              ...input,
+              phuHuynhId,
+              now: new Date(),
+            }),
+          );
+        return c.json({ data: await readParentChildPage(database, child) });
       },
     );
 
