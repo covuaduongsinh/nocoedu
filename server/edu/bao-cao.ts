@@ -20,6 +20,7 @@ import { renewalReport } from './tai-tuc-bao-cao.js';
 import { activeSkills, readCatalog, readGaps } from './kien-thuc-doc.js';
 import { asText } from './names.js';
 import { noClassReport, studentGroupReport } from './nhom-hoc-vien.js';
+import { branchComparisonReport } from './so-co-so.js';
 import { isActivePayment } from './thanh-toan.js';
 import { addDays, PRESENT_STATUSES, todayVn } from './so-du.js';
 import { eduError } from '../routes/edu-support.js';
@@ -44,6 +45,7 @@ export const REPORTS = [
   'quayLai',
   'nhomHocVien',
   'chuaCoLop',
+  'soSanhCoSo',
 ] as const;
 
 export type ReportKind = (typeof REPORTS)[number];
@@ -101,6 +103,8 @@ export const REPORT_GATE: Record<ReportKind, string> = {
   // The one definition of "studying" (V-20): the groups need the register, the list of students without a class not.
   nhomHocVien: 'edu.diemDanh',
   chuaCoLop: 'edu.hocVien',
+  // The branches side by side (V-20): management figures, each read again through the gate of its own report.
+  soSanhCoSo: 'edu.thanhToan',
 };
 
 const PAGE = 100;
@@ -212,6 +216,11 @@ export async function generateEduReport(
 
   const gate = await policiesForAuthz(authz, REPORT_GATE[input.loai], 'view');
   const today = todayVn();
+
+  if (input.loai === 'soSanhCoSo') {
+    if (!gate.eduThanhToan) throw denied();
+    return branchComparisonReport(database, authz, input);
+  }
 
   if (input.loai === 'kpiGiuChan') {
     if (!gate.eduThanhToan) throw denied();
