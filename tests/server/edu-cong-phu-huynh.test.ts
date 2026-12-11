@@ -1195,7 +1195,7 @@ test('a link opens only with the last four digits, and five wrong answers lock i
   ]);
 
   // No valid number, no link.
-  for (const soDienThoai of ['', '12345', '0911000001 / 0911000002']) {
+  for (const soDienThoai of ['', '12345', '0911000001/091100002']) {
     await q
       .updateTable('eduPhuHuynh')
       .set({ soDienThoai })
