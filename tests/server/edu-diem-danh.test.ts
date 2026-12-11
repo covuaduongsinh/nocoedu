@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 
 import { addDays, todayVn } from '../../server/edu/so-du.js';
 
@@ -525,6 +525,11 @@ test('an accountant sells a package, records payments and gets a transfer code f
   testApp,
   connection,
 }) => {
+  // The accountant may date a payment at most seven days back: the case happens in early November.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-05T03:00:00Z') });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const { keToan, ids } = await setup(testApp, connection);
   await resetStudent(connection, ids.hocVienA, 1);
 

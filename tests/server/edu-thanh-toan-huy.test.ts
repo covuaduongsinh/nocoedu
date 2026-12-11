@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 
 import { nextReceiptNumber } from '../../server/edu/thanh-toan.js';
 import {
@@ -17,6 +17,14 @@ const NEW_FUND = '/soQuy/quy/taoMoi';
 const FUNDS = '/soQuy/quy/danhSach';
 const RECORD = '/soQuy/ghi';
 const START = '2027-01-01';
+
+// The cases date money in January 2027, and a payment may not be dated in the future.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-20T03:00:00Z') });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 type Q = Parameters<typeof seedSchool>[0];
 type Session = Awaited<ReturnType<typeof adminSession>>;

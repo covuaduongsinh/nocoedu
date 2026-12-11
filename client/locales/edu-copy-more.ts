@@ -593,6 +593,31 @@ export const EDU_MORE_ROWS: readonly (readonly [
     '等待在资金账簿补记',
   ],
   [
+    'errors.EDU_RECEIVED_IN_FUTURE',
+    'Ngày nhận tiền không thể ở tương lai.',
+    'The day the money was received cannot be in the future.',
+    '收款日期不能是将来的日期。',
+  ],
+  [
+    'errors.EDU_RECEIVED_TOO_OLD',
+    'Chỉ Quản trị ghi được phiếu lùi quá 7 ngày.',
+    'Only the administrator may date a payment more than 7 days back.',
+    '只有管理员可以将收款日期提前超过 7 天。',
+  ],
+  ['hocPhi.receivedDay', 'Ngày nhận tiền', 'Day received', '收款日期'],
+  [
+    'hocPhi.receivedDayHint',
+    'Lùi tối đa 7 ngày.',
+    'Up to 7 days back.',
+    '最多可提前 7 天。',
+  ],
+  [
+    'hocPhi.sellOwes',
+    'Em đang nợ {{count}} buổi. Số buổi mua sẽ bù vào số nợ trước.',
+    'This student owes {{count}} sessions. The new sessions cover them first.',
+    '该学员欠 {{count}} 课时，新购课时将先抵扣欠课。',
+  ],
+  [
     'errors.EDU_OVERPAYMENT',
     'Số tiền lớn hơn số còn nợ của gói này.',
     'The amount is more than is still due on this package.',

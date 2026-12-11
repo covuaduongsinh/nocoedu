@@ -33,6 +33,7 @@ import {
   sellPackage,
 } from '../edu/ban-goi.js';
 import { priorPaidOf } from '../edu/cong-no.js';
+import { assertReceivedDay } from '../edu/ngay-thu.js';
 import { cleanText } from '../edu/kien-thuc.js';
 import { asText } from '../edu/names.js';
 import { readNeedCollectionWithMarks } from '../edu/can-thu.js';
@@ -174,6 +175,18 @@ export default [
     const authz = app.container.resolve(authorizationToken);
     const database = app.container.resolve(databaseManagerToken);
     const router = new Hono<EduEnv>();
+
+    /** The administrator alone may date a payment further back; the right to void one marks them (V-03). */
+    const checkReceivedDay = async (c: Context<EduEnv>, day?: string) => {
+      if (day === undefined) return;
+      const admin = await optionalPolicy(
+        c,
+        'edu.thanhToanHuy',
+        'void',
+        'eduThanhToan',
+      );
+      assertReceivedDay(day, today(), Boolean(admin));
+    };
 
     /**
      * One payment per `Idempotency-Key` (V-03): sent again, the first answer comes back and nothing is written. A request
@@ -417,6 +430,7 @@ export default [
             'You may not record a payment here.',
           );
         }
+        await checkReceivedDay(c, input.ngay);
         await ensureCounters(database.connection().query);
         const write = async (connection: DatabaseConnection) => {
           const pack = await connection
@@ -544,6 +558,7 @@ export default [
             'You may not record a payment here.',
           );
         }
+        if (!input.xemTruoc) await checkReceivedDay(c, input.ngay);
         await ensureCounters(database.connection().query);
         const write = (connection: DatabaseConnection) =>
           collectInstalment(connection, {

@@ -1,10 +1,11 @@
-import { describe, expect } from 'vitest';
+import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 
 import {
   LEDGER_START,
   effectOn,
   voucherText,
 } from '../../server/edu/so-quy.js';
+import { addDays, todayVn } from '../../server/edu/so-du.js';
 import {
   adminSession,
   jsonHeaders,
@@ -19,6 +20,14 @@ const NEW_FUND = '/soQuy/quy/taoMoi';
 const LEDGER = '/soQuy/danhSach';
 const BACKFILL = '/soQuy/nhapBu';
 const PAY = '/thanhToan/ghiNhan';
+
+// The cases date money in January 2027, and a payment may not be dated in the future.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-02-15T03:00:00Z') });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 type Q = Parameters<typeof seedSchool>[0];
 type Session = Awaited<ReturnType<typeof adminSession>>;
@@ -656,4 +665,43 @@ test('the same key sent twice makes one payment and one receipt', async ({
   expect(
     await connection.query.selectFrom('eduDotThu').select('id').execute(),
   ).toHaveLength(1);
+});
+
+// V-03 part 2: the day the money was received.
+test('the day money was received is today or up to seven days back; the administrator may go further', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, keToan, ids } = await setup(testApp, connection);
+  await openFund(admin, {
+    ten: 'Tiền mặt A',
+    loai: 'tien_mat',
+    coSoId: ids.coSoA,
+  });
+  const pack = await packageOf(connection, ids.hocVienA);
+  const pay = async (session: Session, daysFromToday: number) => {
+    const response = await post(session, PAY, {
+      goiHocId: pack,
+      soTien: 100_000,
+      hinhThuc: 'tien_mat',
+      ngay: addDays(todayVn(), daysFromToday),
+    });
+    const body = await json(response);
+    return response.status === 201 ? 'saved' : String(body.error.reason);
+  };
+  expect(await pay(admin, 1)).toBe('EDU_RECEIVED_IN_FUTURE');
+  expect(await pay(keToan.session, 1)).toBe('EDU_RECEIVED_IN_FUTURE');
+  expect(await pay(keToan.session, -8)).toBe('EDU_RECEIVED_TOO_OLD');
+  expect(await pay(keToan.session, -7)).toBe('saved');
+  expect(await pay(keToan.session, -2)).toBe('saved');
+  expect(await pay(admin, -8)).toBe('saved');
+  // Dated two days back, the receipt of the cash book is dated the same.
+  const days = await connection.query
+    .selectFrom('eduSoQuy')
+    .select('ngay')
+    .orderBy('id')
+    .execute();
+  expect(days.map((row) => String(row.ngay).slice(0, 10))).toContain(
+    addDays(todayVn(), -2),
+  );
 });

@@ -34,6 +34,7 @@ import {
 import { cleanText } from '../edu/kien-thuc.js';
 import { asText } from '../edu/names.js';
 import { ensureCounters } from '../edu/so-quy.js';
+import { assertReceivedDay } from '../edu/ngay-thu.js';
 import { todayVn } from '../edu/so-du.js';
 import {
   GOI_40_FIRST,
@@ -52,6 +53,7 @@ import {
   policyOf,
   requiredPolicy,
   type EduEnv,
+  optionalPolicy,
 } from './edu-support.js';
 
 /**
@@ -559,6 +561,15 @@ export default [
         const userId = currentUserId(c);
         const key = idempotencyKey(c.req.header('idempotency-key'));
         const policy = policyOf(c, 'eduDeNghiThu');
+        if (input.ngay !== undefined) {
+          const admin = await optionalPolicy(
+            c,
+            'edu.thanhToanHuy',
+            'void',
+            'eduThanhToan',
+          );
+          assertReceivedDay(input.ngay, todayVn(), Boolean(admin));
+        }
         await ensureCounters(database.connection().query);
         const result = await executeIdempotentMutation<{
           id: number;

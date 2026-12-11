@@ -58,6 +58,8 @@ export function PayDialog(props: {
   const noFundNotice = useNoFundNotice();
   // Until someone types, the amount is what is still owed, not the price of the package (V-03).
   const [typed, setTyped] = useState(false);
+  // The day the money came in, not the day it is typed.
+  const [day, setDay] = useState(() => todayVn());
   const amount =
     !typed && info.state === 'ready' && info.data.conPhaiThu > 0
       ? String(info.data.conPhaiThu)
@@ -66,7 +68,7 @@ export function PayDialog(props: {
     goiHocId: Number(pay.goiHocId),
     soTien: Number(amount),
     hinhThuc: pay.hinhThuc,
-    ngay: todayVn(),
+    ngay: day,
     noiDungCk: pay.noiDungCk.trim() || undefined,
   };
   return (
@@ -116,6 +118,15 @@ export function PayDialog(props: {
           setPreview(undefined);
           props.onChange({ ...pay, soTien });
         }}
+      />
+      <TextField
+        id='pay-ngay'
+        label={t('edu.hocPhi.receivedDay')}
+        hint={t('edu.hocPhi.receivedDayHint')}
+        type='date'
+        value={day}
+        required
+        onChange={setDay}
       />
       <SelectField
         id='pay-hinh-thuc'
