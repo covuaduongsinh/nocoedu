@@ -173,6 +173,8 @@ export async function seedSchool(
     'eduHocVienPhuHuynh',
     'eduPhuHuynh',
     'eduHocVienChuyenNhom',
+    // Certificates (D4-06) name level-ups and students.
+    'eduChungNhan',
     'eduHocVienLenCap',
     'eduHocVien',
     'eduLopLich',

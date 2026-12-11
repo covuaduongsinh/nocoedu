@@ -1296,6 +1296,23 @@ async function everyTable(
       createdAt: new Date('2027-02-02T01:00:00.000Z'),
     })
     .execute();
+  // A level-up certificate (D4-06).
+  await q
+    .insertInto('eduChungNhan')
+    .values({
+      ma: 'ABCDEFGH23',
+      lenCapId: 1,
+      hocVienId: ids.hocVienA,
+      coSoId: ids.coSoA,
+      tuLevelKey: 'tot',
+      denLevelKey: 'ma',
+      ngayLenCap: '2027-02-01',
+      ngayCap: '2027-02-02',
+      nguoiCapId: hlvId,
+      trangThai: 'hieu_luc',
+      createdAt: new Date('2027-02-02T01:00:00.000Z'),
+    })
+    .execute();
   // A renewal request of a parent (D4-05).
   await q
     .insertInto('eduYeuCauGiaHan')
@@ -1367,7 +1384,7 @@ async function everyTable(
     .execute();
 }
 
-test('a snapshot holds all 61 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 62 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1375,8 +1392,8 @@ test('a snapshot holds all 61 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.27');
-  expect(before.data.tongSoBang).toBe(61);
+  expect(before.data.phienBan).toBe('2.28');
+  expect(before.data.tongSoBang).toBe(62);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,

@@ -150,5 +150,8 @@ jobs:
           tests/server/edu-dong-y-cong.test.ts
           tests/server/edu-gia-han.test.ts
           tests/client/edu-gia-han.test.tsx
+          tests/server/edu-chung-nhan.test.ts
+          tests/server/edu-chung-nhan-tat.test.ts
+          tests/client/edu-chung-nhan.test.tsx
           tests/server/edu-buoi-hom-nay.test.ts
           tests/server/edu-ho-so-dich-vu.test.ts

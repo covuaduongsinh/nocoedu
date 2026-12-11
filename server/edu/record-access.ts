@@ -73,6 +73,7 @@ const SCOPED_COLLECTIONS = [
   'eduChienDich',
   'eduLinkPhuHuynh',
   'eduYeuCauGiaHan',
+  'eduChungNhan',
 ] as const;
 
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -279,6 +280,7 @@ export function registerEduRecordAccess(
       case 'eduDiemDanh':
       case 'eduDongY':
       case 'eduHocVienLenCap':
+      case 'eduChungNhan':
       case 'eduHocVienChuyenNhom':
       case 'eduHocVienKyNang':
       case 'eduKetQuaKiemTra':

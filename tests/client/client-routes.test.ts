@@ -35,6 +35,8 @@ describe('app client routes', () => {
         '/ph',
         // One child in the parent portal (D4-03b): `auth: 'optional'`, `authz: 'skip'`, off by the same flag.
         '/ph/hoc-vien/:id',
+        // The lookup of a certificate (D4-06): `auth: 'optional'`, `authz: 'skip'`, off by flag.
+        '/xac-thuc',
       ]),
     );
   });
@@ -119,6 +121,8 @@ describe('app client routes', () => {
       { name: 'edu-kiemTra', authorizedAs: 'edu.kiemTra' },
       // The chess exercise library (D3-05b).
       { name: 'edu-baiTapCo', authorizedAs: 'edu.baiTapCo' },
+      // The level-up certificates (D4-06) open with the grant of the tests page.
+      { name: 'edu-chungNhan', authorizedAs: 'edu.kiemTra' },
       { name: 'edu-lop', authorizedAs: 'edu.lop' },
       { name: 'edu-coSo', authorizedAs: 'edu.coSo' },
       { name: 'edu-hoSoGv', authorizedAs: 'edu.hoSoGv' },

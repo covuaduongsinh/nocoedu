@@ -83,6 +83,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "postcss": "^8.5.3",
     "prettier": "^3.9.6",
+    "qrcode-generator": "2.0.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-error-boundary": "^6.0.0",

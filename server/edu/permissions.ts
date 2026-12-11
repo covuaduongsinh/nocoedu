@@ -64,6 +64,7 @@ export const COLLECTIONS = {
   boBaiTapMuc: { name: 'eduBoBaiTapMuc', title: 'Bài trong bộ bài tập' },
   linkPhuHuynh: { name: 'eduLinkPhuHuynh', title: 'Link cổng phụ huynh' },
   yeuCauGiaHan: { name: 'eduYeuCauGiaHan', title: 'Yêu cầu gia hạn' },
+  chungNhan: { name: 'eduChungNhan', title: 'Chứng nhận lên cấp' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -463,6 +464,27 @@ export const FIELDS = {
       'nguoiXuLyId',
       'ghiChuXuLy',
       'xuLyLuc',
+      'createdAt',
+    ],
+    write: [],
+  },
+  // A level-up certificate (D4-06): written only by `/chungNhan/*`; no record API writes it. It holds no name.
+  chungNhan: {
+    read: [
+      'id',
+      'ma',
+      'lenCapId',
+      'hocVienId',
+      'coSoId',
+      'tuLevelKey',
+      'denLevelKey',
+      'ngayLenCap',
+      'ngayCap',
+      'nguoiCapId',
+      'trangThai',
+      'thuHoiLuc',
+      'nguoiThuHoiId',
+      'lyDoThuHoi',
       'createdAt',
     ],
     write: [],
@@ -1469,6 +1491,36 @@ export const giaHan = defineCompositeResource('edu.giaHan', (r) =>
     )
     .action('process', (a) =>
       a.title('Xử lý yêu cầu gia hạn').grant('data', yeuCauGiaHanRead),
+    ),
+);
+
+// Level-up certificates (D4-06): `view` reads them and what waits for one (and prints), `manage` issues, `revoke`
+// takes one back. Written by the routes of `edu-chung-nhan.ts` with `needs()`, never through a record API.
+const chungNhanRead = perm('chungNhan', FIELDS.chungNhan);
+const chungNhanLenCapRead = perm('lenCap', FIELDS.lenCap);
+// What a certificate needs of a student: who it is and where they are now.
+const chungNhanHocVienRead = perm('hocVien', {
+  read: ['id', 'ma', 'hoTen', 'lopId', 'coSoId'],
+});
+export const chungNhan = defineCompositeResource('edu.chungNhan', (r) =>
+  r
+    .title('Chứng nhận lên cấp')
+    .action('view', (a) =>
+      a
+        .title('Xem và in chứng nhận')
+        .grant('data', chungNhanRead)
+        .grant('levelUps', chungNhanLenCapRead)
+        .grant('students', chungNhanHocVienRead),
+    )
+    .action('manage', (a) =>
+      a
+        .title('Cấp chứng nhận')
+        .grant('data', chungNhanRead)
+        .grant('levelUps', chungNhanLenCapRead)
+        .grant('students', chungNhanHocVienRead),
+    )
+    .action('revoke', (a) =>
+      a.title('Thu hồi chứng nhận').grant('data', chungNhanRead),
     ),
 );
 

@@ -10,6 +10,7 @@ import {
   ClipboardList,
   GraduationCap,
   Grid3x3,
+  Award,
   Home,
   Hourglass,
   Landmark,
@@ -332,6 +333,19 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       4,
       () => import('./pages/edu/bai-tap-co/index.js'),
     ),
+    {
+      // The level-up certificates (D4-06). It opens with the page grant of the tests page; what it shows and does is
+      // decided by `edu.chungNhan`.
+      auth: 'required' as const,
+      authz: {
+        resource: { type: 'page' as const, id: 'edu.kiemTra' },
+        action: 'access',
+      },
+      componentLoader: () => import('./pages/edu/chung-nhan/index.js'),
+      name: 'edu-chungNhan',
+      navigation: { title: 'edu.nav.chungNhan', icon: Award, order: 5 },
+      path: '/chung-nhan',
+    },
   ]),
   eduGroup('nhomDanhMuc', 40, [
     ...eduPage(
@@ -498,6 +512,15 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     componentLoader: () => import('./pages/ph-hoc-vien.js'),
     name: 'ph-hoc-vien',
     path: '/ph/hoc-vien/:id',
+  },
+  {
+    // The public lookup of a certificate (D4-06), where the QR printed on it leads: no account and no page grant. Closed
+    // unless the server has it open (`EDU_CERT_PUBLIC_PAGE`): while off the page goes where an unknown address goes.
+    auth: 'optional',
+    authz: 'skip',
+    componentLoader: () => import('./pages/xac-thuc.js'),
+    name: 'xac-thuc',
+    path: '/xac-thuc',
   },
 ]);
 

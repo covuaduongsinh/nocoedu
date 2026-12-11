@@ -648,3 +648,11 @@ label:has(> .sr-only:focus-visible),
   --receipt-navy: #2b3990;
   --receipt-green: #f5a623;
 }
+
+/* The printed certificate (D4-06) is paper too: the same fixed palette, and its colours are printed even when the
+   browser would drop backgrounds. */
+[data-certificate] {
+  --cert-navy: #2b3990;
+  --cert-gold: #f5a623;
+  print-color-adjust: exact;
+}
