@@ -451,8 +451,9 @@ test('the home summary lists today sessions and unmarked ones for the coach only
     .values({
       lopId: ids.lopA,
       ngay: VN_TODAY(),
-      gioBatDau: '17:30',
-      gioKetThuc: '19:00',
+      // Ends at the end of the day, so the test reads the same at any hour it runs.
+      gioBatDau: '23:00',
+      gioKetThuc: '23:59',
     })
     .execute();
   // Yesterday's, still not taken: today's does not wait until two hours after it ends.
