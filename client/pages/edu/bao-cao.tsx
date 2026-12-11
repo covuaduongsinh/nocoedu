@@ -289,10 +289,12 @@ export default function BaoCaoPage(): ReactElement {
   });
   const kinds = [
     'siSo',
+    // Studying students in no class (V-20).
+    'chuaCoLop',
     'sapHetBuoi',
     'soDuAm',
     'thieuDongY',
-    ...(canAttendance ? ['chuyenCan', 'nghiDai'] : []),
+    ...(canAttendance ? ['nhomHocVien', 'chuyenCan', 'nghiDai'] : []),
     ...(canRevenue ? ['doanhThu', 'doanhThuGhiNhan', 'hocPhiChuaDay'] : []),
     // Retention by month (D1-03a): the people who see the revenue, and only when they may read attendance.
     ...(canRevenue && canAttendance ? ['kpiGiuChan'] : []),

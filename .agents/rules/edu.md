@@ -676,3 +676,7 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 ## Counting the cash (V-19)
 
 `eduDemQuy` is one count of a cash fund; `server/routes/edu-dem-quy.ts` owns it. A count is a record only: it moves no money and corrects nothing. The book figure is worked out under `lockFund` and told only after the count is saved; a difference without a reason is refused without saying how large it is, so the count form must never show the balance. Counting needs `edu.soQuy` `manage` on that fund. A cash fund not counted for more than 7 days (from its opening day if never counted) shows on the home page. Bank accounts are not counted.
+
+## One definition of "studying" (V-20)
+
+`server/edu/nhom-hoc-vien.ts` owns it: students whose status is `dang_hoc` or `tam_nghi`, each in exactly one of `baoLuu` (paused or an open reservation), `chuaHoc` (no counted session ever), `ngungDen` (last counted session 30 days ago or more, the same line as the retention report) and `hocThat`. A new figure about "how many students are studying" reads these groups rather than inventing another rule. Reports `nhomHocVien` and `chuaCoLop`.
