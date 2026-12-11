@@ -62,12 +62,14 @@ import {
   QUICK_TAGS,
   STATUSES,
   TRIAL_STATUSES,
-  useRoster,
-  useTrialStudents,
+  presentStatus,
+  useSessionRoster,
   type MarkStatus,
   type Loading,
+  type RosterStudent,
   type Status,
 } from './roster.js';
+import { AddMakeUp } from './add-make-up.js';
 import { SessionAssistantsDialog } from './session-assistants.js';
 import { sessionLock, useHolidays } from './session-lock.js';
 import { CallOffDialog } from './session-off.js';
@@ -81,7 +83,7 @@ interface Mark {
 
 interface Saved {
   hocVienId: number;
-  soBuoiConLai: number;
+  soBuoiConLai: number | null;
   canhBao: boolean;
 }
 
@@ -101,6 +103,14 @@ const EMPTY_CONTENT: Content = {
 
 type TimeFilter = 'today' | 'yesterday' | 'this_week' | 'all';
 type StatusFilter = 'all' | 'chua_diem_danh' | 'da_diem_danh' | 'hoan' | 'huy';
+
+interface LocalMarks {
+  readonly id: number;
+  readonly marks: Record<number, Mark>;
+  readonly saved: readonly number[];
+}
+
+const emptyMarks = (id: number): LocalMarks => ({ id, marks: {}, saved: [] });
 
 /** The session with this id, read on its own (the page no longer loads every session to find one). */
 function useSession(
@@ -186,17 +196,13 @@ export function DiemDanhTab({
   });
 
   const selectedId = Number(params.get('buoi')) || 0;
-  const [marks, setMarks] = useState<Record<number, Mark>>({});
-  // The session whose saved marks have been read, and whether it had any.
-  const [read, setRead] = useState<{ id: number; saved: boolean }>();
+  // What was typed on this screen, and who was saved from it, for one session.
+  const [local, setLocal] = useState<LocalMarks>(() => emptyMarks(0));
   const [saved, setSaved] = useState<Record<number, Saved>>({});
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [content, setContent] = useState<Content>(EMPTY_CONTENT);
   const [scores, setScores] = useState<Record<number, string>>({});
-  const [registered, setRegistered] = useState<ReadonlySet<number>>(
-    () => new Set(),
-  );
   const [contentBusy, setContentBusy] = useState(false);
   const [contentSaved, setContentSaved] = useState(false);
   const [generate, setGenerate] = useState<{
@@ -276,25 +282,26 @@ export function DiemDanhTab({
       ? t(`edu.diemDanh.off.status.${kind}`)
       : undefined;
   };
-  const classRoster = useRoster(session ? Number(session.lopId) : 0);
-  const trials = useTrialStudents(session ? Number(session.id) : 0);
-  const rosterState: Loading<Row[]> =
-    classRoster.state !== 'ready'
-      ? classRoster
-      : trials === undefined
-        ? { state: 'loading' }
-        : {
-            state: 'ready',
-            value: [
-              ...classRoster.value,
-              ...trials.filter(
-                (trial) =>
-                  !classRoster.value.some((row) => row.id === trial.id),
-              ),
-            ],
-          };
-  const trialIds = new Set((trials ?? []).map((row) => Number(row.id)));
-  const roster: Row[] = rosterState.state === 'ready' ? rosterState.value : [];
+  const sessionRoster = useSessionRoster(session ? Number(session.id) : 0);
+  const rosterState = sessionRoster.result;
+  const roster: readonly RosterStudent[] =
+    rosterState.state === 'ready' ? rosterState.value.hocVien : [];
+  const serverMarks = new Map<number, Mark>(
+    (rosterState.state === 'ready' ? rosterState.value.diemDanh : []).map(
+      (row) => [
+        Number(row.hocVienId),
+        {
+          trangThai: text(row.trangThai) as Status,
+          daLamBtvn: row.daLamBtvn === true,
+          nhanXet: text(row.nhanXet),
+        },
+      ],
+    ),
+  );
+  const mine = local.id === selectedId ? local : emptyMarks(selectedId);
+  const registered = new Set([...serverMarks.keys(), ...mine.saved]);
+  // The line of a student on hold is shown and left alone.
+  const editable = roster.filter((student) => !student.chiDoc);
   // The class is taught in blocks by group: one header per group that has students, the unsorted ones last. A class
   // whose students are in no group stays one plain list.
   const classGroups = useClassGroups(session ? Number(session.lopId) : 0);
@@ -309,41 +316,6 @@ export function DiemDanhTab({
     picker.reload();
     setSessionVersion((value) => value + 1);
   };
-  // Tải dữ liệu điểm danh đã lưu
-  useEffect(() => {
-    if (!selectedId) return;
-    let live = true;
-    api
-      .request<{ data: Row[] }>({
-        path: '/diemDanh/findMany',
-        method: 'POST',
-        json: { filter: { buoiHocId: selectedId }, limit: 100 },
-      })
-      .then((response) => {
-        if (!live) return;
-        const next: Record<number, Mark> = {};
-        for (const row of response.data) {
-          next[Number(row.hocVienId)] = {
-            trangThai: text(row.trangThai) as Status,
-            daLamBtvn: row.daLamBtvn === true,
-            nhanXet: text(row.nhanXet),
-          };
-        }
-        setMarks(next);
-        setRegistered(new Set(Object.keys(next).map(Number)));
-        setRead({ id: selectedId, saved: response.data.length > 0 });
-      })
-      .catch(() => {
-        if (!live) return;
-        setMarks({});
-        setRegistered(new Set());
-        setRead(undefined);
-      });
-    return () => {
-      live = false;
-    };
-  }, [api, selectedId]);
-
   // Tải nội dung bài dạy
   useEffect(() => {
     if (!selectedId) return;
@@ -387,8 +359,12 @@ export function DiemDanhTab({
       await post(api, '/buoiHoc/noiDung/luu', {
         buoiHocId: session.id,
         noiDung: content,
+        // Only the scores on screen: a saved score that is cleared is sent as empty.
         yThuc: roster
-          .filter((student) => registered.has(student.id))
+          .filter(
+            (student) =>
+              registered.has(student.id) && scores[student.id] !== undefined,
+          )
           .map((student) => {
             const raw = (scores[student.id] ?? '').trim();
             return {
@@ -407,44 +383,75 @@ export function DiemDanhTab({
 
   // A trial child defaults to "trial": "present" would take a lesson off a family that has not paid for any.
   const presentOf = (id: number): Status =>
-    trialIds.has(Number(id)) ? 'hoc_thu' : 'co_mat';
+    presentStatus(roster.find((student) => student.id === id));
   // "Present" comes filled in only for a lesson of today whose register was read and is still empty. A child without a
   // line of a saved register, and every child of an earlier day, stays unmarked and is not sent.
   const prefill =
-    read?.id === selectedId && !read.saved && text(session?.ngay) === todayVn();
+    rosterState.state === 'ready' &&
+    registered.size === 0 &&
+    text(session?.ngay) === todayVn();
   const markOf = (id: number): Mark =>
-    marks[id] ?? {
+    mine.marks[id] ??
+    serverMarks.get(id) ?? {
       trangThai: prefill ? presentOf(id) : '',
       daLamBtvn: false,
       nhanXet: '',
     };
+  const setMarks = (next: Record<number, Mark>): void =>
+    setLocal((current) => {
+      const base = current.id === selectedId ? current : emptyMarks(selectedId);
+      return { ...base, marks: { ...base.marks, ...next } };
+    });
   const markedCount = roster.filter(
     (student) => markOf(student.id).trangThai,
   ).length;
 
   const change = (id: number, patch: Partial<Mark>): void =>
-    setMarks((current) => ({ ...current, [id]: { ...markOf(id), ...patch } }));
+    setMarks({ [id]: { ...markOf(id), ...patch } });
 
   // Only the children nobody has marked: an absence already chosen is never written over.
   const markTheRest = (): void => {
     const next: Record<number, Mark> = {};
-    for (const student of roster) {
+    for (const student of editable) {
       if (markOf(student.id).trangThai) continue;
       next[student.id] = {
         ...markOf(student.id),
         trangThai: presentOf(student.id),
       };
     }
-    setMarks((curr) => ({ ...curr, ...next }));
+    setMarks(next);
+  };
+
+  // Adding a student says they are here: their line comes filled in, and can be changed before saving.
+  const added = (id: number): void => {
+    change(id, { trangThai: 'hoc_bu' });
+    sessionRoster.reload();
+  };
+  const removeMakeUp = async (id: number): Promise<void> => {
+    setError(undefined);
+    try {
+      await post(api, '/buoiHoc/boHocVienBu', {
+        buoiHocId: selectedId,
+        hocVienId: id,
+      });
+      setLocal((current) => {
+        const next = { ...current.marks };
+        delete next[id];
+        return { ...current, marks: next };
+      });
+      sessionRoster.reload();
+    } catch (cause) {
+      setError(message(cause));
+    }
   };
 
   const markAllHomework = (): void => {
     const next: Record<number, Mark> = {};
-    for (const student of roster) {
+    for (const student of editable) {
       if (!markOf(student.id).trangThai) continue;
       next[student.id] = { ...markOf(student.id), daLamBtvn: true };
     }
-    setMarks((curr) => ({ ...curr, ...next }));
+    setMarks(next);
   };
 
   const appendTag = (studentId: number, tag: string): void => {
@@ -470,9 +477,9 @@ export function DiemDanhTab({
   const save = async (): Promise<void> => {
     if (!session || busy) return;
     setError(undefined);
-    const sent = roster.filter((student) => markOf(student.id).trangThai);
+    const sent = editable.filter((student) => markOf(student.id).trangThai);
     // A remark of an unmarked child would be dropped without a word.
-    const orphan = roster.some((student) => {
+    const orphan = editable.some((student) => {
       const mark = markOf(student.id);
       return !mark.trangThai && mark.nhanXet.trim() !== '';
     });
@@ -499,18 +506,19 @@ export function DiemDanhTab({
       setSaved(
         Object.fromEntries(response.data.danhSach.map((s) => [s.hocVienId, s])),
       );
-      setRegistered(
-        (current) =>
-          new Set([...current, ...sent.map((student) => student.id)]),
-      );
       // What was shown filled in is saved now: it stays on the screen as the saved marks.
-      setMarks((current) => ({
-        ...current,
-        ...Object.fromEntries(
-          sent.map((student) => [student.id, markOf(student.id)]),
-        ),
-      }));
-      setRead({ id: selectedId, saved: true });
+      const shown = Object.fromEntries(
+        sent.map((student) => [student.id, markOf(student.id)]),
+      );
+      setLocal((current) => {
+        const base =
+          current.id === selectedId ? current : emptyMarks(selectedId);
+        return {
+          ...base,
+          marks: { ...base.marks, ...shown },
+          saved: [...base.saved, ...sent.map((student) => student.id)],
+        };
+      });
       reloadSessions();
     } catch (cause) {
       setError(message(cause));
@@ -521,8 +529,7 @@ export function DiemDanhTab({
 
   const pick = (row: Row): void => {
     setSaved({});
-    setMarks({});
-    setRead(undefined);
+    setLocal(emptyMarks(0));
     setContentSaved(false);
     setError(undefined);
     setParams({ buoi: String(row.id) });
@@ -1092,10 +1099,12 @@ export function DiemDanhTab({
                       {block.students.map((student) => {
                         const mark = markOf(student.id);
                         const result = saved[student.id];
-                        const isTrial = trialIds.has(Number(student.id));
-                        const num = result
+                        const isTrial = student.hocThu === true;
+                        const locked = !canRecord || student.chiDoc === true;
+                        const balance = result
                           ? result.soBuoiConLai
-                          : Number(student.soBuoiConLai);
+                          : student.soBuoiConLai;
+                        const num = balance ?? 0;
 
                         return (
                           <TableRow
@@ -1117,6 +1126,35 @@ export function DiemDanhTab({
                                       text(student.ma) || `HV-${student.id}`,
                                   })}
                                 </span>
+                                {student.chiDoc ? (
+                                  <Badge
+                                    variant='secondary'
+                                    className='w-fit text-[11px]'
+                                  >
+                                    {t('edu.diemDanh.frozenLine')}
+                                  </Badge>
+                                ) : null}
+                                {student.hocBu ? (
+                                  <Badge
+                                    variant='secondary'
+                                    className='w-fit text-[11px]'
+                                  >
+                                    {t('edu.diemDanh.makeUp.tag')}
+                                  </Badge>
+                                ) : null}
+                                {canRecord &&
+                                student.hocBu &&
+                                !registered.has(student.id) ? (
+                                  <button
+                                    type='button'
+                                    className='w-fit text-[11px] text-muted-foreground underline'
+                                    onClick={() =>
+                                      void removeMakeUp(student.id)
+                                    }
+                                  >
+                                    {t('edu.diemDanh.makeUp.remove')}
+                                  </button>
+                                ) : null}
                                 {isTrial ? (
                                   <Badge
                                     variant='secondary'
@@ -1133,14 +1171,16 @@ export function DiemDanhTab({
                                     })}
                                   </span>
                                 )}
-                                {!isTrial && balanceBand(num) === 'sap_het' && (
-                                  <span className='inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400'>
-                                    ⚠️{' '}
-                                    {t('edu.diemDanh.take.lowWarn', {
-                                      count: num,
-                                    })}
-                                  </span>
-                                )}
+                                {!isTrial &&
+                                  balance !== null &&
+                                  balanceBand(num) === 'sap_het' && (
+                                    <span className='inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400'>
+                                      ⚠️{' '}
+                                      {t('edu.diemDanh.take.lowWarn', {
+                                        count: num,
+                                      })}
+                                    </span>
+                                  )}
                               </div>
                             </TableCell>
 
@@ -1148,7 +1188,7 @@ export function DiemDanhTab({
                               <select
                                 aria-label={t('edu.diemDanh.status')}
                                 value={mark.trangThai}
-                                disabled={!canRecord}
+                                disabled={locked}
                                 onChange={(event) =>
                                   change(student.id, {
                                     trangThai: event.target.value as Status,
@@ -1183,7 +1223,7 @@ export function DiemDanhTab({
                               <Checkbox
                                 aria-label={t('edu.diemDanh.homework')}
                                 checked={mark.daLamBtvn}
-                                disabled={!canRecord || !mark.trangThai}
+                                disabled={locked || !mark.trangThai}
                                 onCheckedChange={(checked) =>
                                   change(student.id, {
                                     daLamBtvn: checked === true,
@@ -1201,7 +1241,7 @@ export function DiemDanhTab({
                                 placeholder={t(
                                   'edu.diemDanh.take.commentPlaceholder',
                                 )}
-                                disabled={!canRecord}
+                                disabled={locked}
                                 onChange={(event) =>
                                   change(student.id, {
                                     nhanXet: event.target.value,
@@ -1209,7 +1249,7 @@ export function DiemDanhTab({
                                 }
                                 className='h-8 text-xs'
                               />
-                              {canRecord ? (
+                              {!locked ? (
                                 <div className='mt-1.5 flex flex-wrap gap-1'>
                                   {QUICK_TAGS.map((n) => {
                                     const tag = t(`edu.diemDanh.take.tag.${n}`);
@@ -1240,9 +1280,7 @@ export function DiemDanhTab({
                                 step={1}
                                 className='mx-auto h-8 w-14 text-center text-sm font-bold'
                                 value={scores[student.id] ?? ''}
-                                disabled={
-                                  !canRecord || !registered.has(student.id)
-                                }
+                                disabled={locked || !registered.has(student.id)}
                                 onChange={(event) =>
                                   setScores((current) => ({
                                     ...current,
@@ -1253,7 +1291,11 @@ export function DiemDanhTab({
                             </TableCell>
 
                             <TableCell className='text-center'>
-                              {num < 0 ? (
+                              {balance === null ? (
+                                <span className='text-xs text-muted-foreground'>
+                                  —
+                                </span>
+                              ) : num < 0 ? (
                                 <span className='inline-block rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-xs font-bold text-rose-700 dark:text-rose-400'>
                                   🔴{' '}
                                   {t('edu.diemDanh.take.balanceOwe', {
@@ -1283,6 +1325,16 @@ export function DiemDanhTab({
                   ))}
                 </TableBody>
               </Table>
+
+              {canRecord && rosterState.state === 'ready' ? (
+                <div className='flex flex-col border-t p-3'>
+                  <AddMakeUp
+                    key={session.id}
+                    buoiHocId={Number(session.id)}
+                    onAdded={added}
+                  />
+                </div>
+              ) : null}
 
               {rosterState.state === 'ready' && roster.length === 0 ? (
                 <p className='p-6 text-center text-sm text-muted-foreground'>

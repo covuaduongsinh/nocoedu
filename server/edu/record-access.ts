@@ -27,6 +27,11 @@ export const MY_CLASSES = 'edu.myClasses';
 export const MY_SESSIONS = 'edu.mySessions';
 /** Days before and after today in which a substitute sees the sessions given to them. */
 export const SUBSTITUTE_WINDOW_DAYS = 1;
+/**
+ * How far back a coach reads and corrects every line of the registers of their own classes, including the lines of
+ * students who have since moved or who came to make up a lesson (V-05).
+ */
+export const OWN_REGISTER_DAYS = 180;
 const SESSION_COLLECTIONS = [
   'eduBuoiHoc',
   'eduDiemDanh',
@@ -146,8 +151,17 @@ async function sessionScope(query: Query, userId: string) {
     .where('ngay', '>=', addDays(today, -SUBSTITUTE_WINDOW_DAYS))
     .where('ngay', '<=', addDays(today, SUBSTITUTE_WINDOW_DAYS))
     .execute();
+  const ownRegisters = own.lopIds.length
+    ? await query
+        .selectFrom('eduBuoiHoc')
+        .select('id')
+        .where('lopId', 'in', own.lopIds)
+        .where('ngay', '>=', addDays(today, -OWN_REGISTER_DAYS))
+        .execute()
+    : [];
   return {
     ...own,
+    ownBuoiHocIds: ids(ownRegisters),
     buoiHocIds: [...new Set([...ids(given), ...ids(assisting, 'buoiHocId')])],
     givenLopIds: [
       ...new Set([...ids(given, 'lopId'), ...ids(assisting, 'lopId')]),
@@ -350,7 +364,12 @@ export function registerEduRecordAccess(
             case 'eduDiemDanh':
               return orOf([
                 { field: 'hocVienId', values: scope.hocVienIds },
-                { field: 'buoiHocId', values: scope.buoiHocIds },
+                {
+                  field: 'buoiHocId',
+                  values: [
+                    ...new Set([...scope.buoiHocIds, ...scope.ownBuoiHocIds]),
+                  ],
+                },
               ]);
             case 'eduHocVien': {
               const lopIds = [

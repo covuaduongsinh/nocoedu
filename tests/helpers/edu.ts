@@ -163,6 +163,7 @@ export async function seedSchool(
     'eduDeNghiThu',
     'eduChoXepLop',
     'eduBaoLuu',
+    'eduDangKyBuoi',
     'eduBuoiHoc',
     'eduDongY',
     // Renewal requests (D4-05) name parents and students.

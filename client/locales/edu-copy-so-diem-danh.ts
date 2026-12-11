@@ -9,6 +9,39 @@ export const EDU_SO_DIEM_DANH_ROWS: readonly (readonly [
   string,
 ])[] = [
   ['diemDanh.tab.take', 'Điểm danh', 'Take attendance', '点名'],
+  [
+    'diemDanh.makeUp.add',
+    'Thêm em học bù',
+    'Add a make-up student',
+    '添加补课学员',
+  ],
+  [
+    'diemDanh.makeUp.search',
+    'Gõ ít nhất 2 chữ của tên em',
+    'Type at least 2 letters of the name',
+    '请输入姓名中的至少 2 个字符',
+  ],
+  ['diemDanh.makeUp.find', 'Tìm', 'Search', '查找'],
+  ['diemDanh.makeUp.close', 'Đóng', 'Close', '关闭'],
+  [
+    'diemDanh.makeUp.none',
+    'Không thấy em nào cùng cơ sở.',
+    'No student of this branch matches.',
+    '本校区没有匹配的学员。',
+  ],
+  ['diemDanh.makeUp.tag', 'Em học bù', 'Make-up student', '补课学员'],
+  [
+    'diemDanh.makeUp.remove',
+    'Bỏ em khỏi buổi này',
+    'Remove from this lesson',
+    '从本节课移除',
+  ],
+  [
+    'diemDanh.frozenLine',
+    'Đang bảo lưu, chỉ xem',
+    'On hold, read only',
+    '保留中，仅查看',
+  ],
   ['diemDanh.tab.register', 'Sổ điểm danh', 'Register', '点名簿'],
   [
     'diemDanh.importCsv',

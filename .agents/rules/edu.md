@@ -620,3 +620,7 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 
 - "Present" comes filled in only for a lesson of today whose register is still empty. A saved register, or a lesson of an earlier day, shows a student without a line as unmarked (`''`) and never sends them: saving again must not deduct from somebody who joined later.
 - The bulk button marks only the unmarked ones. A browser draft carries a version in its key; bump it when the meaning of a draft changes.
+
+- One list for the register: `server/edu/danh-sach-buoi.ts` (`rosterOf`) decides who is on a lesson — the class, the booked trials, everybody who already has a line, and the make-up students booked in `eduDangKyBuoi`. Both screens read it through `/buoiHoc/danhSachDiemDanh`, and `writeRegister` accepts anybody on it even when the caller may not read the profile; their balance is then never returned.
+- `eduDangKyBuoi` is keyed by student, class, day and start time, so a booking can exist before the lesson does. V-09 (absence notices) and later shift changes add their own `loai` to this table.
+- A coach (`edu.mySessions`) reads and corrects every line of the registers of their own classes for `OWN_REGISTER_DAYS`. The line of a student on hold is read only.

@@ -66,6 +66,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduYeuCauGiaHan',
   // Level-up certificates (D4-06): the codes say which child holds what.
   'eduChungNhan',
+  // Children booked into a lesson (V-05): written only through `/buoiHoc/themHocVienBu`, which checks the branch.
+  'eduDangKyBuoi',
 ] as const;
 
 /**
