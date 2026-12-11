@@ -107,3 +107,12 @@ Làm theo mục "D4-07" của kế hoạch hợp nhất. Không thêm bảng hay
 | Đồng ý cũ, phiên bản cũ | Vẫn còn hiệu lực tới khi rút                                                                            | Phụ huynh đã đồng ý với văn bản đó                          |
 
 **Thầy cần làm trước khi bật cổng:** đọc và duyệt từng câu trong `server/edu/dieu-khoan.ts`, nên nhờ người am hiểu pháp luật bảo vệ dữ liệu cá nhân xem lại (kế hoạch gốc dẫn Nghị định 13/2023; Luật Bảo vệ dữ liệu cá nhân có hiệu lực từ 01/01/2026, cần kiểm văn bản nào đang áp dụng). Sửa nghĩa câu chữ sau khi đã có người trả lời thì phải đổi `PHIEN_BAN_DONG_Y`.
+
+## Sửa sau khi rà soát D4-07
+
+| Việc                         | Chọn                                                                                     | Lý do                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Nhân viên ghi "không đồng ý" | Rút mọi dòng "đồng ý" trước đó của con cho mục đó, trong cùng giao dịch                  | Rút dòng "không" sau này không được làm dòng "đồng ý" cũ sống lại |
+| Rút một dòng "không đồng ý"  | Từ chối (`EDU_CONSENT_NOT_A_YES`); muốn đổi thì ghi câu trả lời mới                      | Như trên                                                          |
+| `AUTH_TRUSTED_PROXIES`       | Chỉ nhận `127/8`, `10/8`, `172.16/12`, `192.168/16`, `::1`, `fc00::/7` (thay `/8`, `/7`) | Dải công cộng hoặc `::ffff:0:0/96` là tin cả người lạ             |
+| Giới hạn ghi đồng ý          | Thêm 60 lượt mỗi 10 phút cho một phụ huynh (`EDU_PH_RATE_CONSENT_PARENT`)                | Mở lại link là có phiên mới, giới hạn theo phiên không đủ         |

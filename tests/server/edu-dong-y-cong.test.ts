@@ -132,6 +132,7 @@ async function arrange(
     ids,
     phA,
     phB,
+    token,
     cookie,
     read,
     answer,
@@ -381,6 +382,81 @@ test('answers are limited per session', async ({
   const limited = await withdraw();
   expect(limited.status).toBe(429);
   expect(await reasonOf(limited)).toBe('EDU_PORTAL_RATE_LIMITED');
+});
+
+test('opening the link again gives no new allowance of answers', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { ids, token } = await arrange(testApp, connection, request);
+  const session = async () => {
+    const opened = await send(request, '/congPhuHuynh/moLink', { token });
+    return opened.headers
+      .getSetCookie()
+      .find((value) => value.startsWith('edu_ph_phien_'))!
+      .split(';')[0]!;
+  };
+  const withdraw = (cookie: string) =>
+    send(
+      request,
+      '/congPhuHuynh/dongY/rutLai',
+      { hocVienId: ids.hocVienA, mucDich: 'hoc_tap' },
+      cookie,
+    );
+  // Two sessions use their 30 each: the 60 of the parent.
+  for (const cookie of [await session(), await session()])
+    for (let i = 0; i < 30; i += 1)
+      expect((await withdraw(cookie)).status).toBe(200);
+  const limited = await withdraw(await session());
+  expect(limited.status).toBe(429);
+  expect(await reasonOf(limited)).toBe('EDU_PORTAL_RATE_LIMITED');
+});
+
+test('a "no" recorded by the staff ends the earlier "yes", and cannot be withdrawn to bring it back', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { managerA, ids, phA, answer, rows, inForce } = await arrange(
+    testApp,
+    connection,
+    request,
+  );
+  const record = async (dongY: boolean, mucDich = 'hoc_tap') => {
+    const response = await post(managerA.session, '/dongY/ghiNhan', {
+      hocVienId: ids.hocVienA,
+      phuHuynhId: phA,
+      mucDich,
+      dongY,
+      phienBanDieuKhoan: PHIEN_BAN_DONG_Y,
+      kenh: 'giay',
+    });
+    expect(response.status).toBe(201);
+    return Number((await dataOf(response)).id);
+  };
+  // One "yes" from the portal, one on paper, and one for another purpose that must stay.
+  expect(await stateOf(await answer())).toBe('dong_y');
+  await record(true);
+  await record(true, 'anh_video');
+
+  const no = await record(false);
+  expect(await inForce()).toBe(false);
+  const stored = await rows();
+  expect(
+    stored.map((row: any) => [row.mucDich, row.rutLaiLuc != null]),
+  ).toEqual([
+    ['hoc_tap', true],
+    ['hoc_tap', true],
+    ['anh_video', false],
+    ['hoc_tap', false],
+  ]);
+
+  const refused = await post(managerA.session, '/dongY/rutLai', { id: no });
+  expect(refused.status).toBe(400);
+  expect(await reasonOf(refused)).toBe('EDU_CONSENT_NOT_A_YES');
+  expect(await rows()).toEqual(stored);
+  expect(await inForce()).toBe(false);
 });
 
 test('the staff record a consent against the same version of the terms', async ({

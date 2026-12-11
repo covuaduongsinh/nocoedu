@@ -191,9 +191,34 @@ export async function readFamilyConsents(
 }
 
 /**
- * Withdraws every "yes" in force of the child for this purpose, whoever gave it: either parent may take a consent
- * back. The rows stay; who withdrew is kept in the reason. Returns how many rows were withdrawn.
+ * Withdraws every "yes" in force of the child for this purpose, whoever gave it. The rows stay; `lyDo` says why.
+ * Every way of recording a "no" calls it, so that no older "yes" is left to come back into force later.
+ * Returns how many rows were withdrawn.
  */
+export async function withdrawEveryYes(
+  query: Query,
+  input: {
+    readonly hocVienId: number;
+    readonly mucDich: ConsentPurpose;
+    readonly lyDo: string;
+    readonly now: Date;
+  },
+): Promise<number> {
+  return Number(
+    (
+      await query
+        .updateTable('eduDongY')
+        .set({ rutLaiLuc: input.now, lyDoRut: input.lyDo })
+        .where('hocVienId', '=', input.hocVienId)
+        .where('mucDich', '=', input.mucDich)
+        .where('dongY', '=', true)
+        .where('rutLaiLuc', 'is', null)
+        .execute()
+    ).updatedCount,
+  );
+}
+
+/** A withdrawal made in the portal: either parent may take a consent back, and who did is kept in the reason. */
 export async function withdrawFamilyConsent(
   query: Query,
   input: {
@@ -203,21 +228,12 @@ export async function withdrawFamilyConsent(
     readonly now: Date;
   },
 ): Promise<number> {
-  return Number(
-    (
-      await query
-        .updateTable('eduDongY')
-        .set({
-          rutLaiLuc: input.now,
-          lyDoRut: `Phụ huynh rút lại trên cổng (ph:${input.phuHuynhId})`,
-        })
-        .where('hocVienId', '=', input.hocVienId)
-        .where('mucDich', '=', input.mucDich)
-        .where('dongY', '=', true)
-        .where('rutLaiLuc', 'is', null)
-        .execute()
-    ).updatedCount,
-  );
+  return withdrawEveryYes(query, {
+    hocVienId: input.hocVienId,
+    mucDich: input.mucDich,
+    lyDo: `Phụ huynh rút lại trên cổng (ph:${input.phuHuynhId})`,
+    now: input.now,
+  });
 }
 
 /**

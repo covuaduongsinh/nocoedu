@@ -68,8 +68,9 @@ import { closedWhenPortalOff } from './edu-cong-phu-huynh.js';
  *   `shared/edu-cong-phu-huynh.ts` (D4-03b).
  * - A parent writes two things for a child: their consent (D4-07, `server/edu/dong-y.ts`) and a request to go on
  *   with the next term (D4-05, `server/edu/gia-han.ts`). No money is shown or taken anywhere here.
- * - Limits per client address, per link, per session and for wrong links; the address is only counted in memory, never
- *   stored. These requests are left out of the audit log, and nothing logs a token, a name or a phone number.
+ * - Limits per client address, per link, per session and for wrong links, and consent writes also per parent; the
+ *   address is only counted in memory, never stored. These requests are left out of the audit log, and nothing logs a
+ *   token, a name or a phone number.
  */
 const WINDOW_MS = 10 * 60_000;
 const perClient = createRateLimiter(envInt('EDU_PH_RATE_IP', 300), WINDOW_MS);
@@ -84,6 +85,11 @@ const consentWrites = createRateLimiter(
   envInt('EDU_PH_RATE_CONSENT', 30),
   WINDOW_MS,
 );
+/** The same for one parent: opening the link again gives a new session, not a new allowance. */
+const parentConsentWrites = createRateLimiter(
+  envInt('EDU_PH_RATE_CONSENT_PARENT', 60),
+  WINDOW_MS,
+);
 
 /** Forgets every count (tests). */
 export function resetPortalLimits(): void {
@@ -92,6 +98,7 @@ export function resetPortalLimits(): void {
   perSession.reset();
   misses.reset();
   consentWrites.reset();
+  parentConsentWrites.reset();
 }
 
 // Any short text: a malformed token must answer the same 404 as a wrong one.
@@ -209,6 +216,8 @@ export default [
       write: (q: ReturnType<typeof query>, phuHuynhId: number) => Promise<void>,
     ) => {
       if (!consentWrites.hit(String(session.id))) throw tooMany();
+      if (!parentConsentWrites.hit(session.phuHuynhIds.join(',')))
+        throw tooMany();
       await withPortalLock(concurrency, () =>
         database.transaction(async (connection) => {
           const q = connection.query;
