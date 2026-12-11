@@ -2088,3 +2088,23 @@ describeMigration('202612110190_edu_chi_luong_huy', {
     });
   },
 });
+
+describeMigration('202612110200_edu_ky_luong_bo_qua', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduKyLuong').toHaveField('lyDoBoQua', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduKyLuong').not.toHaveField('lyDoBoQua');
+  },
+});

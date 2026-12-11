@@ -23,6 +23,7 @@ import {
   WORK_START_MONTH,
   workOfMonth,
 } from '../edu/cham-cong.js';
+import { checkBeforeClosing, SKIP_REASON_MIN } from '../edu/kiem-khoa-ky.js';
 import { asText } from '../edu/names.js';
 import {
   balanceOf,
@@ -36,6 +37,7 @@ import {
   ReceiptRefusal,
   SOURCE_PAYOUT,
 } from '../edu/so-quy.js';
+import { todayVn } from '../edu/so-du.js';
 import {
   auditedTargets,
   currentUserId,
@@ -54,8 +56,11 @@ import {
  * - `/kyLuong/xem {thang}` is the pay of a month: the work, the bonus table in force, who was paid (`edu.luong` `view`).
  * - `/kyLuong/bac/dat {tuThang, bac}` sets the bonus table from a month on (`edu.luong` `manage`); it only applies to months
  *   that are not closed, so closing a month never has to be worked out again.
- * - `/kyLuong/khoa {thang}` closes the month (`edu.luong` `finalize`: the administrator alone): the lines of the month are
- *   frozen and the work, the attendance and who taught its sessions can no longer change.
+ * - `/kyLuong/kiemTra {thang}` lists what stands in the way of closing the month (`edu.luong` `view`).
+ * - `/kyLuong/khoa {thang, lyDoBoQua?}` closes the month (`edu.luong` `finalize`: the administrator alone): the lines of
+ *   the month are frozen and the work, the attendance and who taught its sessions can no longer change. The checks of
+ *   `../edu/kiem-khoa-ky.ts` run again inside the transaction; only a missing profile or assistant rate may be skipped,
+ *   with a reason that is kept.
  * - `/kyLuong/chi {thang, userId, quyId, ngay}` pays one coach of a closed month from a fund, as a `luong` payment entry of
  *   the cash book made in the same transaction, with the next voucher number; the fund must hold enough (`edu.soQuy`
  *   `manage` and `edu.luong` `view`: the accountant).
@@ -103,6 +108,11 @@ const PayInput = z.object({
 const CancelPayoutInput = z.object({
   chiLuongId: z.coerce.number().int().positive(),
   lyDo: z.string().trim().min(3).max(500),
+});
+
+const CloseInput = z.object({
+  thang: Month,
+  lyDoBoQua: z.string().trim().max(500).optional(),
 });
 
 const declare = (summary: string, operationId: string) =>
@@ -295,6 +305,23 @@ export default [
     );
 
     router.post(
+      '/kyLuong/kiemTra',
+      declare('What stands in the way of closing a month', 'checkPayPeriod'),
+      needs('edu.luong', 'view'),
+      apiValidator('json', z.object({ thang: Month })),
+      async (c) => {
+        const { thang } = c.req.valid('json');
+        return c.json({
+          data: await checkBeforeClosing(
+            database.connection().query,
+            thang,
+            todayVn(),
+          ),
+        });
+      },
+    );
+
+    router.post(
       '/kyLuong/khoa',
       declare('Close the pay period of a month', 'closePayPeriod'),
       describeAudit({
@@ -303,9 +330,9 @@ export default [
         resolveTargets: auditedTargets,
       }),
       needs('edu.luong', 'finalize'),
-      apiValidator('json', z.object({ thang: Month })),
+      apiValidator('json', CloseInput),
       async (c) => {
-        const { thang } = c.req.valid('json');
+        const { thang, lyDoBoQua } = c.req.valid('json');
         const userId = currentUserId(c);
         const key = idempotencyKey(c.req.header('idempotency-key'));
         const alreadyClosed = () =>
@@ -324,7 +351,7 @@ export default [
           key,
           principal: userId,
           operation: 'kyLuong/khoa',
-          input: { thang },
+          input: { thang, lyDoBoQua: lyDoBoQua ?? null },
           authorize: async () => {
             await requiredPolicy(c, 'edu.luong', 'finalize', 'eduChamCong');
           },
@@ -334,6 +361,39 @@ export default [
           execute: async (transaction) => {
             if (await closedPeriodOf(transaction.query, thang))
               throw alreadyClosed();
+            const check = await checkBeforeClosing(
+              transaction.query,
+              thang,
+              todayVn(),
+            );
+            if (check.chuaHetThang)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_PERIOD_NOT_ENDED',
+                'The month has not ended yet.',
+                'thang',
+              );
+            if (check.chuaDiemDanh.length)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_PERIOD_HAS_UNMARKED',
+                'Some sessions of the month were not taken, postponed or cancelled.',
+              );
+            if (check.thieuHlv.length)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_PERIOD_HAS_NO_COACH',
+                'Some sessions of the month have no coach.',
+              );
+            const skips =
+              check.thieuHoSo.length + check.thieuMucTroGiang.length > 0;
+            if (skips && (lyDoBoQua?.length ?? 0) < SKIP_REASON_MIN)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_PERIOD_SKIP_REASON',
+                `Say why the missing rates are skipped, in at least ${SKIP_REASON_MIN} characters.`,
+                'lyDoBoQua',
+              );
             const lines = await linesToFreeze(transaction.query, thang);
             try {
               await transaction.query
@@ -343,6 +403,7 @@ export default [
                   tongTien: 0,
                   khoaBoiId: userId,
                   khoaLuc: new Date(),
+                  lyDoBoQua: skips ? lyDoBoQua : null,
                 })
                 .execute();
             } catch (error) {

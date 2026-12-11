@@ -1,0 +1,233 @@
+import type { DatabaseManager } from '@nocobase/db';
+
+import { asText } from './names.js';
+import { PRESENT_STATUSES } from './so-du.js';
+
+/**
+ * What must be right before a pay period is closed (V-02): closing freezes the work of the month, so a session that was
+ * never taken, or has nobody to pay, would be lost for good.
+ *
+ * Blocking, whatever the reason given: the month has not ended; a session of the month was neither taken, postponed nor
+ * cancelled (holidays aside); a session was taken and has no coach. May be skipped with a written reason: a coach with
+ * no profile, and an assistant with no rate (a rate of 0 typed in is a rate). Warnings only: a session nobody attended,
+ * and a coach whose rate is 0.
+ */
+type Query = ReturnType<DatabaseManager['connection']>['query'];
+
+/** The least a reason for skipping may be. */
+export const SKIP_REASON_MIN = 10;
+
+/** A session in one of these states needs nothing more. */
+const SETTLED = ['da_diem_danh', 'hoan', 'huy'];
+
+export interface SessionRef {
+  readonly id: number;
+  readonly lop: string;
+  readonly ngay: string;
+  readonly gioBatDau: string;
+}
+
+export interface CoachRef {
+  readonly userId: string;
+  readonly ten: string;
+  readonly soBuoi: number;
+}
+
+export interface CloseCheck {
+  readonly chuaHetThang: boolean;
+  readonly chuaDiemDanh: readonly SessionRef[];
+  readonly thieuHlv: readonly SessionRef[];
+  readonly thieuHoSo: readonly CoachRef[];
+  readonly thieuMucTroGiang: readonly CoachRef[];
+  readonly khongAiDen: readonly SessionRef[];
+  readonly mucBangKhong: readonly CoachRef[];
+}
+
+interface Session extends SessionRef {
+  readonly coSoId: number;
+  readonly hlvId: string | null;
+  readonly trangThai: string;
+}
+
+async function sessionsBetween(
+  q: Query,
+  tuNgay: string,
+  denNgay: string,
+): Promise<readonly Session[]> {
+  const rows = await q
+    .selectFrom('eduBuoiHoc')
+    .select(['id', 'lopId', 'ngay', 'gioBatDau', 'hlvId', 'trangThai'])
+    .where('ngay', '>=', tuNgay)
+    .where('ngay', '<=', denNgay)
+    .orderBy('ngay')
+    .orderBy('gioBatDau')
+    .execute();
+  if (!rows.length) return [];
+  const classes = await q
+    .selectFrom('eduLop')
+    .select(['id', 'ten', 'coSoId'])
+    .where('id', 'in', [...new Set(rows.map((row) => Number(row.lopId)))])
+    .execute();
+  const classOf = new Map(classes.map((row) => [Number(row.id), row]));
+  return rows.map((row) => {
+    const lop = classOf.get(Number(row.lopId));
+    return {
+      id: Number(row.id),
+      lop: asText(lop?.ten),
+      coSoId: Number(lop?.coSoId),
+      ngay: asText(row.ngay).slice(0, 10),
+      gioBatDau: asText(row.gioBatDau),
+      hlvId: row.hlvId == null ? null : asText(row.hlvId),
+      trangThai: asText(row.trangThai),
+    };
+  });
+}
+
+const ref = ({ id, lop, ngay, gioBatDau }: Session): SessionRef => ({
+  id,
+  lop,
+  ngay,
+  gioBatDau,
+});
+
+/** The sessions of the days given that nobody took, postponed or cancelled, holidays aside. */
+export async function forgottenSessions(
+  q: Query,
+  tuNgay: string,
+  denNgay: string,
+): Promise<readonly SessionRef[]> {
+  const open = (await sessionsBetween(q, tuNgay, denNgay)).filter(
+    (row) => !SETTLED.includes(row.trangThai),
+  );
+  if (!open.length) return [];
+  const holidays = await q
+    .selectFrom('eduNgayNghi')
+    .select(['coSoId', 'tuNgay', 'denNgay'])
+    .where('trangThai', '=', 'hieu_luc')
+    .where('tuNgay', '<=', denNgay)
+    .where('denNgay', '>=', tuNgay)
+    .execute();
+  return open
+    .filter(
+      (session) =>
+        !holidays.some(
+          (day) =>
+            asText(day.tuNgay).slice(0, 10) <= session.ngay &&
+            asText(day.denNgay).slice(0, 10) >= session.ngay &&
+            (day.coSoId === null || Number(day.coSoId) === session.coSoId),
+        ),
+    )
+    .map(ref);
+}
+
+/** Everything the screen lists before closing the month, and the server checks again while closing it. */
+export async function checkBeforeClosing(
+  q: Query,
+  thang: string,
+  today: string,
+): Promise<CloseCheck> {
+  const first = `${thang}-01`;
+  const [year, month] = thang.split('-').map(Number) as [number, number];
+  const last = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  const sessions = await sessionsBetween(q, first, last);
+  const taken = sessions.filter((row) => row.trangThai === 'da_diem_danh');
+  const takenIds = new Set(taken.map((row) => row.id));
+  const others = (
+    await q
+      .selectFrom('eduBuoiHocGiaoVien')
+      .select(['buoiHocId', 'userId', 'vaiTro'])
+      .where('ngay', '>=', first)
+      .where('ngay', '<=', last)
+      .execute()
+  ).filter((row) => takenIds.has(Number(row.buoiHocId)));
+  const withMain = new Set(
+    others
+      .filter((row) => row.vaiTro === 'chinh')
+      .map((row) => Number(row.buoiHocId)),
+  );
+
+  // Who taught or assisted, in how many sessions, counted once per session.
+  const taught = new Map<string, Set<number>>();
+  const assisted = new Map<string, Set<number>>();
+  const add = (map: Map<string, Set<number>>, userId: string, id: number) =>
+    map.set(userId, (map.get(userId) ?? new Set<number>()).add(id));
+  for (const row of taken) if (row.hlvId) add(taught, row.hlvId, row.id);
+  for (const row of others)
+    add(
+      row.vaiTro === 'tro_giang' ? assisted : taught,
+      asText(row.userId),
+      Number(row.buoiHocId),
+    );
+  const ids = [...new Set([...taught.keys(), ...assisted.keys()])];
+  const profiles = ids.length
+    ? await q
+        .selectFrom('eduHoSoGv')
+        .select(['userId', 'tenVietTat', 'thuLaoMotBuoi', 'thuLaoTroGiang'])
+        .where('userId', 'in', ids)
+        .execute()
+    : [];
+  const users = ids.length
+    ? await q
+        .selectFrom('user')
+        .select(['id', 'name'])
+        .where('id', 'in', ids)
+        .execute()
+    : [];
+  const profileOf = new Map(profiles.map((p) => [asText(p.userId), p]));
+  const nameOf = new Map(users.map((u) => [asText(u.id), asText(u.name)]));
+  const coach = (userId: string, soBuoi: number): CoachRef => ({
+    userId,
+    ten:
+      asText(profileOf.get(userId)?.tenVietTat) || (nameOf.get(userId) ?? ''),
+    soBuoi,
+  });
+
+  const marks = takenIds.size
+    ? await q
+        .selectFrom('eduDiemDanh')
+        .select(['buoiHocId', 'trangThai'])
+        .where('buoiHocId', 'in', [...takenIds])
+        .execute()
+    : [];
+  const attended = new Set(
+    marks
+      .filter((mark) =>
+        (PRESENT_STATUSES as readonly string[]).includes(
+          asText(mark.trangThai),
+        ),
+      )
+      .map((mark) => Number(mark.buoiHocId)),
+  );
+
+  return {
+    chuaHetThang: today <= last,
+    chuaDiemDanh: await forgottenSessions(q, first, last),
+    thieuHlv: taken
+      .filter((row) => !row.hlvId && !withMain.has(row.id))
+      .map(ref),
+    thieuHoSo: ids
+      .filter((userId) => !profileOf.has(userId))
+      .map((userId) =>
+        coach(
+          userId,
+          new Set([
+            ...(taught.get(userId) ?? []),
+            ...(assisted.get(userId) ?? []),
+          ]).size,
+        ),
+      ),
+    thieuMucTroGiang: [...assisted]
+      .filter(([userId]) => {
+        const profile = profileOf.get(userId);
+        return profile !== undefined && profile.thuLaoTroGiang == null;
+      })
+      .map(([userId, sessionIds]) => coach(userId, sessionIds.size)),
+    khongAiDen: taken.filter((row) => !attended.has(row.id)).map(ref),
+    mucBangKhong: [...taught]
+      .filter(([userId]) => {
+        const profile = profileOf.get(userId);
+        return profile !== undefined && Number(profile.thuLaoMotBuoi) === 0;
+      })
+      .map(([userId, sessionIds]) => coach(userId, sessionIds.size)),
+  };
+}
