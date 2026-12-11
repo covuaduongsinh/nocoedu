@@ -1853,3 +1853,27 @@ describeMigration('202612110070_create_edu_yeu_cau_gia_han', {
     await expectCollection('eduYeuCauGiaHan').not.toExist();
   },
 });
+
+describeMigration('202612110090_create_edu_chung_nhan', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduChungNhan').toHaveIndex(['ma'], {
+      unique: true,
+    });
+    await expectCollection('eduChungNhan').toHaveIndex(['lenCapId'], {
+      unique: true,
+    });
+    await expectCollection('eduChungNhan').toHaveIndex(['hocVienId']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduChungNhan').not.toExist();
+  },
+});

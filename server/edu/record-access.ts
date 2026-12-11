@@ -73,6 +73,7 @@ const SCOPED_COLLECTIONS = [
   'eduChienDich',
   'eduLinkPhuHuynh',
   'eduYeuCauGiaHan',
+  'eduChungNhan',
 ] as const;
 
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -279,6 +280,8 @@ export function registerEduRecordAccess(
       case 'eduDiemDanh':
       case 'eduDongY':
       case 'eduHocVienLenCap':
+      // A certificate follows the student, like the level-up it was issued for (D4-06).
+      case 'eduChungNhan':
       case 'eduHocVienChuyenNhom':
       case 'eduHocVienKyNang':
       case 'eduKetQuaKiemTra':

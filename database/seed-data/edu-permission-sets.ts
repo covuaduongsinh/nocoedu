@@ -50,6 +50,7 @@ import {
   btvn,
   congPhuHuynh,
   giaHan,
+  chungNhan,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -390,6 +391,14 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   .grant(
     giaHan.reference().grant({ view: { data: ALL }, process: { data: ALL } }),
   )
+  // Level-up certificates (D4-06): `202612110091_edu_chung_nhan_grant`.
+  .grant(
+    chungNhan.reference().grant({
+      view: { data: ALL, levelUps: ALL, students: ALL },
+      manage: { data: ALL, levelUps: ALL, students: ALL },
+      revoke: { data: ALL },
+    }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -613,6 +622,21 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       process: { data: MY_BRANCHES },
     }),
   )
+  // Level-up certificates (D4-06): `202612110091_edu_chung_nhan_grant`.
+  .grant(
+    chungNhan.reference().grant({
+      view: {
+        data: MY_BRANCHES,
+        levelUps: MY_BRANCHES,
+        students: MY_BRANCHES,
+      },
+      manage: {
+        data: MY_BRANCHES,
+        levelUps: MY_BRANCHES,
+        students: MY_BRANCHES,
+      },
+    }),
+  )
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -703,6 +727,12 @@ export const eduHlv = definePermissionSet('edu_hlv')
     btvn.reference().grant({
       view: { lop: MY_CLASSES, hocVien: MY_CLASSES },
       manage: { lop: MY_CLASSES, hocVien: MY_CLASSES },
+    }),
+  )
+  // Level-up certificates (D4-06), the coach only sees them: `202612110091_edu_chung_nhan_grant`.
+  .grant(
+    chungNhan.reference().grant({
+      view: { data: MY_CLASSES, levelUps: MY_CLASSES, students: MY_CLASSES },
     }),
   )
   .build();

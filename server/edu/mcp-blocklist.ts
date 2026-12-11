@@ -64,6 +64,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduPhienPhuHuynh',
   // Renewal requests of parents (D4-05): which family asked to go on, answered only through `/giaHan/*`.
   'eduYeuCauGiaHan',
+  // Level-up certificates (D4-06): the codes say which child holds what.
+  'eduChungNhan',
 ] as const;
 
 /**
@@ -81,4 +83,6 @@ export const EDU_MCP_BLOCKED_API_PREFIXES: readonly string[] = [
   '/api/congPhuHuynh',
   // The renewal requests of parents (D4-05), with the names of the children.
   '/api/giaHan',
+  // The certificates (D4-06): the list names the children and gives their codes.
+  '/api/chungNhan',
 ];
