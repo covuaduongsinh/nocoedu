@@ -237,6 +237,19 @@ describe('the rules of the parent portal', () => {
       ['10.0.0.0/7'],
       ['::/1', '8000::/1'],
       ['2000::/3'],
+      // Public addresses and ranges, however narrow, and ranges that only start inside a private block.
+      ['8.8.8.8'],
+      ['203.0.113.0/24'],
+      ['2001:db8::1'],
+      ['10.0.1.7', '100.64.0.0/10'],
+      ['172.0.0.0/8'],
+      ['172.32.0.1'],
+      ['192.168.0.0/15'],
+      ['fc00::/6'],
+      // IPv4 written as IPv6: the first is every IPv4 address.
+      ['::ffff:0:0/96'],
+      ['10.0.1.7', '::ffff:0:0/96'],
+      ['::ffff:10.0.1.7'],
     ])
       expect([
         entries,
@@ -247,8 +260,14 @@ describe('the rules of the parent portal', () => {
       ['172.16.0.0/12'],
       ['10.0.1.7', 'fd00::/8'],
       ['10.0.0.0/8', 'fc00::/7'],
+      ['127.0.0.1', '::1'],
+      ['127.0.0.0/8', '192.168.1.0/24', '172.31.255.254'],
+      ['::1/128', 'fd12:3456::/64'],
     ])
-      expect(portalLacksTrustedProxies(app('production', entries))).toBe(false);
+      expect([
+        entries,
+        portalLacksTrustedProxies(app('production', entries)),
+      ]).toEqual([entries, false]);
     // Development and tests have no proxy in front.
     for (const nodeEnv of [undefined, 'development', 'test'])
       expect(portalLacksTrustedProxies(app(nodeEnv))).toBe(false);

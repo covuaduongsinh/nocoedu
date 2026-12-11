@@ -24,7 +24,7 @@ import { STUDENT_CELL_FIELDS } from '../../shared/edu-table-plus.js';
 import { reusableParent } from '../edu/gop-trung-db.js';
 import { LEVEL_KEYS, levelOrder } from '../edu/levels.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
-import { todayVn } from '../edu/so-du.js';
+import { asBoolean, todayVn } from '../edu/so-du.js';
 import { checkUpdate } from '../edu/sua-ban-ghi.js';
 import { recordStatusChange } from '../edu/trang-thai-hv.js';
 import {
@@ -43,6 +43,7 @@ import {
   withPortalLock,
 } from '../edu/cong-phu-huynh.js';
 import { PHIEN_BAN_DONG_Y } from '../edu/dieu-khoan.js';
+import { withdrawEveryYes } from '../edu/dong-y.js';
 import {
   changeStudentStatus,
   StatusReasonFields,
@@ -806,6 +807,16 @@ export default [
               'You may not record a consent here.',
             );
           }
+          // A "no" ends every "yes" given before it, in the same transaction: otherwise an older "yes" would be in
+          // force again as soon as the "no" stopped counting.
+          if (!input.dongY) {
+            await withdrawEveryYes(connection.query, {
+              hocVienId: input.hocVienId,
+              mucDich: input.mucDich,
+              lyDo: `Nhân viên ghi nhận không đồng ý (dòng ${id})`,
+              now: new Date(),
+            });
+          }
           return { id };
         });
         noteAudit(c, 'eduDongY', result.id);
@@ -841,6 +852,14 @@ export default [
             'FAILED_PRECONDITION',
             'EDU_CONSENT_ALREADY_WITHDRAWN',
             'This consent was already withdrawn.',
+          );
+        }
+        // Only a "yes" is taken back. A "no" is changed by recording a new answer.
+        if (!asBoolean(consent.dongY)) {
+          throw eduError(
+            'FAILED_PRECONDITION',
+            'EDU_CONSENT_NOT_A_YES',
+            'Only a consent can be withdrawn; record a new answer instead.',
           );
         }
         // The record is kept: a withdrawal only sets the time and the reason.

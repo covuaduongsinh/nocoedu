@@ -1,4 +1,4 @@
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 
 import type { ConcurrencyService } from '@nocobase/app-plugin-concurrency/server';
 import type { DatabaseManager } from '@nocobase/db';
@@ -25,23 +25,43 @@ export const portalOn = (): boolean =>
   );
 
 /**
- * The widest range accepted as a proxy: `/8` for IPv4 (the private block `10.0.0.0/8`) and `/7` for IPv6 (the unique
- * local block `fc00::/7`). Anything wider takes in public addresses: `0.0.0.0/1` with `128.0.0.0/1` is every sender.
+ * The only networks a reverse proxy is accepted from: the loopback and private blocks. A public address or range would
+ * trust senders that are not the proxy, so a visitor could write the address they are counted by. IPv4-mapped IPv6
+ * (`::ffff:0:0/96`, which stands for every IPv4 address) is in none of them.
  */
-const MIN_PREFIX = { ipv4: 8, ipv6: 7 } as const;
+const PROXY_BLOCKS = (
+  [
+    ['127.0.0.0', 8, 'ipv4'],
+    ['10.0.0.0', 8, 'ipv4'],
+    ['172.16.0.0', 12, 'ipv4'],
+    ['192.168.0.0', 16, 'ipv4'],
+    ['::1', 128, 'ipv6'],
+    ['fc00::', 7, 'ipv6'],
+  ] as const
+).map(([network, bits, family]) => {
+  const list = new BlockList();
+  list.addSubnet(network, bits, family);
+  return { list, bits, family };
+});
 
-const isAddressOrRange = (entry: unknown): boolean => {
+/** An address, or a CIDR range lying wholly inside one of `PROXY_BLOCKS`. */
+const isPrivateAddressOrRange = (entry: unknown): boolean => {
   if (typeof entry !== 'string') return false;
-  const [address, prefix, ...rest] = entry.trim().split('/');
-  const family = isIP(address ?? '');
-  if (!family || rest.length) return false;
-  if (prefix === undefined) return true;
-  const bits = Number(prefix);
-  // A very wide range trusts senders that are not the proxy, so a visitor could write the address they are counted by.
+  const [address = '', prefix, ...rest] = entry.trim().split('/');
+  const version = isIP(address);
+  if (!version || rest.length) return false;
+  if (prefix !== undefined && !/^\d+$/u.test(prefix)) return false;
+  const family = version === 4 ? 'ipv4' : 'ipv6';
+  const width = version === 4 ? 32 : 128;
+  const bits = prefix === undefined ? width : Number(prefix);
   return (
-    /^\d+$/u.test(prefix) &&
-    bits >= (family === 4 ? MIN_PREFIX.ipv4 : MIN_PREFIX.ipv6) &&
-    bits <= (family === 4 ? 32 : 128)
+    bits <= width &&
+    PROXY_BLOCKS.some(
+      (block) =>
+        block.family === family &&
+        bits >= block.bits &&
+        block.list.check(address, family),
+    )
   );
 };
 
@@ -49,9 +69,9 @@ const isAddressOrRange = (entry: unknown): boolean => {
  * Whether the portal must stay shut because the application cannot tell one visitor from another: in production the
  * requests come through a reverse proxy, and without `auth.advanced.ipAddress.trustedProxies`
  * (`AUTH_TRUSTED_PROXIES`) every family has the proxy's address and shares one rate limit, so one visitor can lock all
- * the others out. There must be at least one entry and **every** entry must be an IP address or a CIDR range no wider
- * than `MIN_PREFIX`: one wide range among good entries already lets a visitor choose the address they are counted by,
- * and a mistyped entry means the proxy it was meant to name is not trusted.
+ * the others out. There must be at least one entry and **every** entry must be a private or loopback address or range:
+ * one public or wider range among good entries already lets a visitor choose the address they are counted by, and a
+ * mistyped entry means the proxy it was meant to name is not trusted.
  */
 export function portalLacksTrustedProxies(app: {
   readonly nodeEnv?: string;
@@ -64,7 +84,7 @@ export function portalLacksTrustedProxies(app: {
   return !(
     Array.isArray(entries) &&
     entries.length > 0 &&
-    entries.every(isAddressOrRange)
+    entries.every(isPrivateAddressOrRange)
   );
 }
 
