@@ -19,6 +19,7 @@ import {
   readAllWithPolicy,
   ReportInput,
 } from '../edu/bao-cao.js';
+import { FORGOTTEN_LIST, isForgotten, oldestFirst } from '../edu/buoi-quen.js';
 import { toCsv } from '../edu/csv.js';
 import { missingData } from '../edu/du-lieu-thieu.js';
 import { asText } from '../edu/names.js';
@@ -232,14 +233,15 @@ export default [
               (h.coSoId === null ||
                 Number(h.coSoId) === branchOf.get(Number(s.lopId))),
           );
+        const now = new Date();
+        const forgotten = pending
+          .filter((s) => isForgotten(s, now) && !closed(s))
+          .sort(oldestFirst);
         return c.json({
           data: {
             homNay: sessions.map(view),
-            chuaDiemDanh: pending
-              .filter((s) => asText(s.ngay) <= today && !closed(s))
-              .sort((a, b) => asText(b.ngay).localeCompare(asText(a.ngay)))
-              .slice(0, 50)
-              .map(view),
+            chuaDiemDanh: forgotten.slice(0, FORGOTTEN_LIST).map(view),
+            tongChuaDiemDanh: forgotten.length,
           },
         });
       },

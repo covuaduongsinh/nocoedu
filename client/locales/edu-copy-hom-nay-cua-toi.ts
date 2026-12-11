@@ -22,6 +22,30 @@ export const EDU_HOM_NAY_CUA_TOI_ROWS: readonly Row[] = [
   ],
   ['homNayCuaToi.assistant', 'Trợ giảng', 'Assistant', '助教'],
   [
+    'homNayCuaToi.forgotten.title',
+    'Buổi quên điểm danh',
+    'Sessions you forgot to mark',
+    '忘记点名的课程',
+  ],
+  [
+    'homNayCuaToi.forgotten.more',
+    'Còn {{count}} buổi nữa. Làm xong các buổi trên, danh sách sẽ hiện tiếp.',
+    '{{count}} more. They show up once the ones above are done.',
+    '还有 {{count}} 节，处理完上面的课程后会继续显示。',
+  ],
+  [
+    'homNayCuaToi.upcoming.title',
+    'Lịch 14 ngày tới ({{count}} buổi)',
+    'Next 14 days ({{count}} sessions)',
+    '未来 14 天（{{count}} 节课）',
+  ],
+  [
+    'homNayCuaToi.upcoming.none',
+    'Không có buổi nào trong 14 ngày tới.',
+    'No session in the next 14 days.',
+    '未来 14 天没有课程。',
+  ],
+  [
     'homNayCuaToi.register',
     'Điểm danh lớp {{name}}',
     'Register of {{name}}',

@@ -42,6 +42,7 @@ interface SessionView {
 interface Summary {
   homNay: SessionView[];
   chuaDiemDanh: SessionView[];
+  tongChuaDiemDanh?: number;
 }
 interface LowBalanceAnswer {
   nguong: number;
@@ -72,6 +73,11 @@ export default function EduHome(): ReactElement {
 
   const unmarkedSessions =
     summary.result.state === 'ready' ? summary.result.data.chuaDiemDanh : [];
+  // The list is cut at 50; the count is of all of them.
+  const unmarkedTotal =
+    summary.result.state === 'ready'
+      ? (summary.result.data.tongChuaDiemDanh ?? unmarkedSessions.length)
+      : 0;
   const lowStudents =
     low.result.state === 'ready' ? low.result.data.hocVien : [];
   const lowTotal = low.result.state === 'ready' ? low.result.data.tong : 0;
@@ -147,7 +153,7 @@ export default function EduHome(): ReactElement {
                         variant='outline'
                         className='border-amber-500/30 bg-amber-500/10 text-amber-600'
                       >
-                        {unmarkedSessions.length} buổi cần xử lý
+                        {t('edu.home.unmarkedCount', { count: unmarkedTotal })}
                       </Badge>
                     </div>
                   </CardHeader>

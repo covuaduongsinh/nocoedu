@@ -39,6 +39,7 @@ let marksFail = false;
 let savedMarks: Record<string, unknown>[] = [];
 let visitors: Record<string, unknown>[] = [];
 let sessions: Record<string, unknown>[] = [];
+let lich: Record<string, unknown> = {};
 let userId = 'hlv-1';
 let pointsOn = false;
 const getSession = vi.fn(async () => ({
@@ -65,7 +66,7 @@ const api = vi.fn(({ method, path }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: record };
   if (path === 'homNay/cuaToi')
-    return { data: { ngay: '2027-01-10', buoi: sessions } };
+    return { data: { ngay: '2027-01-10', buoi: sessions, ...lich } };
   if (path === 'chamCong/cuaToi')
     return {
       data: {
@@ -201,6 +202,33 @@ describe('the day of a coach on a phone', () => {
     sessions = [today()];
     userId = 'hlv-1';
     pointsOn = false;
+    lich = {};
+  });
+
+  it('lists the forgotten sessions with the real total and the days ahead', async () => {
+    const listed = {
+      id: 3,
+      lop: 'Lớp Mẫu 2',
+      ngay: '2027-01-02',
+      gioBatDau: '17:30',
+      gioKetThuc: '19:00',
+      vaiTro: 'chinh',
+      trangThai: 'du_kien',
+    };
+    lich = {
+      quen: { tong: 4, buoi: [listed] },
+      sapToi: [{ ...listed, id: 9, ngay: '2027-01-12', trangThai: 'huy' }],
+    };
+    await render();
+    const forgotten = within(
+      await screen.findByRole('region', { name: 'Buổi quên điểm danh' }),
+    );
+    expect(forgotten.getByText('Buổi quên điểm danh (4)')).toBeTruthy();
+    expect(forgotten.getByText(/Còn 3 buổi nữa/u)).toBeTruthy();
+    expect(
+      forgotten.getByRole('link', { name: 'Điểm danh' }).getAttribute('href'),
+    ).toBe('/diem-danh?buoi=3');
+    expect(screen.getByText('Lịch 14 ngày tới (1 buổi)')).toBeTruthy();
   });
 
   it('offers praise only when the branch has reward points on', async () => {

@@ -175,9 +175,27 @@ test('a holiday session is not listed as waiting to be marked', async ({
   connection,
 }) => {
   const { admin } = await setup(testApp, connection);
+  const q = (connection as any).query;
+  // Moved to yesterday, so both have waited long enough; a holiday of a day gone by is written straight in.
+  await q
+    .updateTable('eduBuoiHoc')
+    .set({ ngay: shift(-1) })
+    .allowAllRows()
+    .execute();
   const waiting = async () =>
     (await data(await post(admin, '/trangChu/tomTat', {}))).chuaDiemDanh.length;
   expect(await waiting()).toBe(2);
-  await post(admin, '/lichNghi/tao', body());
+  await q
+    .insertInto('eduNgayNghi')
+    .values({
+      coSoId: null,
+      tuNgay: shift(-1),
+      denNgay: shift(-1),
+      lyDo: 'Nghỉ mẫu',
+      trangThai: 'hieu_luc',
+      nguoiTaoId: 'seed',
+      taoLuc: new Date().toISOString().slice(0, 24),
+    })
+    .execute();
   expect(await waiting()).toBe(0);
 });

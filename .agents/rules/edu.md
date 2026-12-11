@@ -656,3 +656,7 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 - A talk naming a child is about that child; a talk with a parent naming none is about the whole family. Rows of the system (`INTAKE_ACTOR`) and satisfaction surveys are not talks.
 - `hen_lai` needs `henLai`. A prospect stays `moi` until somebody is reached.
 - Renewal (V-12): `sap_het_buoi` reads `renewalHandled` — a notice (`eduPhieuBao`) counts like a message waiting (7 days); `eduTuongTac.yDinh` (`se_dong` quiet through `henLai`, `can_nhac` until it, `khong_hoc_tiep` with `lyDoNghi` for as long as the student is on package `goiHocId`). The cycle of a student is read by `server/edu/chu-ky-tai-tuc.ts` (not `tai-tuc.ts`, which is the renewal report); an unpaid instalment package is labelled as such.
+
+## Forgotten sessions (V-08)
+
+- `server/edu/buoi-quen.ts` (`isForgotten`) is the one rule for "nobody took this session": 120 minutes after it ended, Vietnam time; holidays are left out by the caller; lists are oldest first and carry the real total. The pay-period check (`forgottenSessions`) is different on purpose: it looks at a whole month that has ended. A test that needs a waiting session uses a day gone by, never today.
