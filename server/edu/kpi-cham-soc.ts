@@ -184,7 +184,7 @@ export function computeCareKpi(input: KpiInput, today: string): KpiRow[] {
       coSoId: cell.coSoId,
       nguoiId: cell.nguoiId,
       soDi: cell.soDi,
-      tiLeKetNoi: percent(cell.ketNoi, cell.soDi),
+      tiLeKetNoi: percent(cell.ketNoi, cell.soDi - cell.daNhan),
       lienHeTong: input.contacts ? cell.tong : null,
       lienHeDungHan: input.contacts ? cell.dungHan : null,
       tiLeSla: input.contacts ? percent(cell.dungHan, cell.tong) : null,

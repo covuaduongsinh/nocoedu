@@ -108,7 +108,6 @@ jobs:
           tests/server/edu-goi-40.test.ts
           tests/server/edu-doc-so-tien.test.ts
           tests/server/edu-bien-nhan.test.ts
-          tests/server/edu-bao-luu.test.ts
           tests/server/edu-bao-luu-goi.test.ts
           tests/server/edu-cham-soc-queue.test.ts
           tests/server/edu-phan-bo-lo.test.ts

@@ -241,7 +241,7 @@ async function setup(
   const phuHuynhId = await idByMa(connection, 'eduPhuHuynh', 'PH-BLG');
   await connection.query
     .insertInto('eduHocVienPhuHuynh')
-    .values({ hocVienId: ids.hocVienA, phuHuynhId })
+    .values({ hocVienId: ids.hocVienA, phuHuynhId, quanHe: 'me' })
     .execute();
   const made = await withKey(admin, '/baoLuu/tao', {
     hocVienId: ids.hocVienA,
@@ -281,10 +281,7 @@ test('a freeze ending in 10 days is a call in the queue until the family is reac
   testApp,
   connection,
 }) => {
-  const { admin, managerA, ids, phuHuynhId } = await setup(
-    testApp,
-    connection,
-  );
+  const { admin, managerA, ids, phuHuynhId } = await setup(testApp, connection);
   const expected = [`bao_luu_sap_het:${ids.hocVienA}`];
   expect(await freezeItems(admin)).toEqual(expected);
   expect(await freezeItems(managerA.session)).toEqual(expected);
@@ -346,7 +343,7 @@ test('three days before the deadline the administrator is reminded of a family n
   connection,
 }) => {
   const { admin, managerA, phuHuynhId } = await setup(testApp, connection);
-  const database = testApp.app.container.resolve(databaseManagerToken);
+  const database = testApp.application.container.resolve(databaseManagerToken);
   const notify = vi.fn(async () => undefined);
   const run = (today: string) =>
     dispatchFreezeUntoldReminders(database, { notify } as never, { today });

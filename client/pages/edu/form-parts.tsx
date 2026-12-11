@@ -44,6 +44,7 @@ export function TextField(props: {
   readonly required?: boolean;
   readonly hint?: string;
   readonly min?: string;
+  readonly max?: string;
 }): ReactElement {
   return (
     <Field
@@ -55,6 +56,7 @@ export function TextField(props: {
         id={props.id}
         type={props.type ?? 'text'}
         min={props.min}
+        max={props.max}
         value={props.value}
         required={props.required ?? false}
         onChange={(event) => props.onChange(event.target.value)}
