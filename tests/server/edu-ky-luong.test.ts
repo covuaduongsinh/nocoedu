@@ -14,6 +14,7 @@ const TIERS = '/kyLuong/bac/dat';
 const CLOSE = '/kyLuong/khoa';
 const PAY = '/kyLuong/chi';
 const UNPAY = '/kyLuong/huyChi';
+const REOPEN = '/kyLuong/moLai';
 const CSV = '/kyLuong/xuatCsv';
 const MANUAL = '/chamCong/chinhTay';
 const NEW_FUND = '/soQuy/quy/taoMoi';
@@ -639,4 +640,92 @@ test('a missing profile or assistant rate is skipped only with a reason, which i
   expect(
     (await q.selectFrom('eduKyLuong').select('lyDoBoQua').execute())[0],
   ).toMatchObject({ lyDoBoQua: 'Cộng tác viên đã trả tiền mặt' });
+});
+
+test('a period is reopened once nobody is paid, and closing it again works the pay out anew (V-02)', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, hlvB, keToan, q, session, fund } = await setup(
+    testApp,
+    connection,
+  );
+  const taught = await session('2027-01-05', hlvA.id, ['co_mat']);
+  expect(
+    (
+      await withKey(admin, MANUAL, {
+        thang: '2027-01',
+        userId: hlvA.id,
+        soBuoi: 1,
+        vaiTro: 'chinh',
+        lyDo: 'quen_cham',
+      })
+    ).status,
+  ).toBe(200);
+  const close = () => withKey(admin, CLOSE, { thang: '2027-01' });
+  const reopen = (who = admin) =>
+    withKey(who, REOPEN, { thang: '2027-01', lyDo: 'Gán nhầm HLV' });
+  const view = async () =>
+    (await json(await post(keToan.session, VIEW, { thang: '2027-01' }))).data;
+  const payOf = (data: any, userId: string) =>
+    data.rows.find((row: any) => row.userId === userId).tong as number;
+  const move = (hlvId: string) =>
+    q
+      .updateTable('eduBuoiHoc')
+      .set({ hlvId })
+      .where('id', '=', taught)
+      .execute();
+
+  const early = await reopen();
+  expect(early.status).toBe(400);
+  expect(await text(early)).toContain('EDU_PAY_PERIOD_NOT_CLOSED');
+  expect((await close()).status).toBe(200);
+  expect(payOf(await view(), hlvA.id)).toBe(300_000);
+
+  // Not while a payment is in force, and only the administrator.
+  const quyId = await fund(1_000_000, 'Quỹ đủ');
+  expect(
+    (
+      await withKey(keToan.session, PAY, {
+        thang: '2027-01',
+        userId: hlvA.id,
+        quyId,
+        ngay: '2027-02-02',
+      })
+    ).status,
+  ).toBe(201);
+  const paid = await reopen();
+  expect(paid.status).toBe(400);
+  expect(await text(paid)).toContain('EDU_PERIOD_HAS_PAYOUTS');
+  const chiLuongId = (await view()).daChi[0].id as number;
+  expect(
+    (await withKey(admin, UNPAY, { chiLuongId, lyDo: 'Gán nhầm HLV' })).status,
+  ).toBe(200);
+  expect((await reopen(keToan.session)).status).toBe(403);
+  expect((await reopen()).status).toBe(200);
+
+  // The frozen lines are gone, the manual row stays, and a correction counts.
+  await move(hlvB.id);
+  const open = await view();
+  expect(open.daKhoa).toBe(false);
+  expect(payOf(open, hlvA.id)).toBe(150_000);
+  expect(payOf(open, hlvB.id)).toBe(200_000);
+  expect((await close()).status).toBe(200);
+  const again = await view();
+  expect(again.daKhoa).toBe(true);
+  expect(payOf(again, hlvA.id)).toBe(150_000);
+  expect(payOf(again, hlvB.id)).toBe(200_000);
+  // Still one row for the month.
+  expect(await q.selectFrom('eduKyLuong').select('id').execute()).toHaveLength(
+    1,
+  );
+  const lines = await q
+    .selectFrom('eduChamCong')
+    .select(['userId', 'nguon'])
+    .orderBy('id')
+    .execute();
+  expect(lines.map((row: any) => [row.userId, row.nguon])).toEqual([
+    [hlvA.id, 'chinh_tay'],
+    [hlvB.id, 'tu_dong'],
+  ]);
 });

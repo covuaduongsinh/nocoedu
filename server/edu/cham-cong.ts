@@ -17,8 +17,8 @@ import { PRESENT_STATUSES } from './so-du.js';
  * The bonus (L5-2) belongs to the teacher of the session only: "from N students present, add X dong for that session",
  * the highest step reached, from the table in force for the month. An assistant and a second main teacher get none.
  *
- * An open month is worked out from the sessions now. A closed month (a row of `eduKyLuong`) is read from the lines
- * frozen into `eduChamCong` when it was closed (`nguon = tu_dong`), so it never moves again.
+ * An open month is worked out from the sessions now. A closed month (a row of `eduKyLuong` that was not reopened) is
+ * read from the lines frozen into `eduChamCong` when it was closed (`nguon = tu_dong`), so it does not move.
  */
 type Query = ReturnType<DatabaseManager['connection']>['query'];
 
@@ -140,7 +140,19 @@ export function bonusFor(steps: readonly BonusStep[], present: number): number {
   return bonus;
 }
 
-/** Whether the month was closed. */
+/**
+ * Takes the lock on the row of a period for the rest of the transaction (a write that changes nothing), so that paying,
+ * reopening and closing again of one month run one after the other. Nothing to lock before the month was first closed.
+ */
+export async function lockPeriod(q: Query, thang: string): Promise<void> {
+  await q
+    .updateTable('eduKyLuong')
+    .set({ thang })
+    .where('thang', '=', thang)
+    .execute();
+}
+
+/** Whether the month is closed: it has a row that was not reopened. */
 export async function closedPeriodOf(
   q: Query,
   thang: string,
@@ -149,6 +161,7 @@ export async function closedPeriodOf(
     .selectFrom('eduKyLuong')
     .select(['id', 'tongTien'])
     .where('thang', '=', thang)
+    .where('moLuc', 'is', null)
     .executeTakeFirst();
   return row
     ? { id: Number(row.id), tongTien: Number(row.tongTien) }

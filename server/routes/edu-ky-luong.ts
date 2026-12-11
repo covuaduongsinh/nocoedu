@@ -19,6 +19,7 @@ import {
   bonusStepsOf,
   closedPeriodOf,
   linesToFreeze,
+  lockPeriod,
   MONTH_PATTERN,
   WORK_START_MONTH,
   workOfMonth,
@@ -61,6 +62,8 @@ import {
  *   the month are frozen and the work, the attendance and who taught its sessions can no longer change. The checks of
  *   `../edu/kiem-khoa-ky.ts` run again inside the transaction; only a missing profile or assistant rate may be skipped,
  *   with a reason that is kept.
+ * - `/kyLuong/moLai {thang, lyDo}` reopens a closed month (`finalize`), only while nobody is paid for it: the frozen
+ *   lines go, the manual rows stay, and closing it again works everything out anew.
  * - `/kyLuong/chi {thang, userId, quyId, ngay}` pays one coach of a closed month from a fund, as a `luong` payment entry of
  *   the cash book made in the same transaction, with the next voucher number; the fund must hold enough (`edu.soQuy`
  *   `manage` and `edu.luong` `view`: the accountant).
@@ -113,6 +116,11 @@ const CancelPayoutInput = z.object({
 const CloseInput = z.object({
   thang: Month,
   lyDoBoQua: z.string().trim().max(500).optional(),
+});
+
+const ReopenInput = z.object({
+  thang: Month,
+  lyDo: z.string().trim().min(3).max(500),
 });
 
 const declare = (summary: string, operationId: string) =>
@@ -265,6 +273,7 @@ export default [
             const last = await transaction.query
               .selectFrom('eduKyLuong')
               .select('thang')
+              .where('moLuc', 'is', null)
               .orderBy('thang', 'desc')
               .limit(1)
               .executeTakeFirst();
@@ -359,6 +368,7 @@ export default [
             await requiredPolicy(c, 'edu.luong', 'finalize', 'eduChamCong');
           },
           execute: async (transaction) => {
+            await lockPeriod(transaction.query, thang);
             if (await closedPeriodOf(transaction.query, thang))
               throw alreadyClosed();
             const check = await checkBeforeClosing(
@@ -395,22 +405,35 @@ export default [
                 'lyDoBoQua',
               );
             const lines = await linesToFreeze(transaction.query, thang);
-            try {
+            const closing = {
+              tongTien: 0,
+              khoaBoiId: userId,
+              khoaLuc: new Date(),
+              lyDoBoQua: skips ? lyDoBoQua : null,
+            };
+            // A reopened month is closed again on its own row, so its cancelled payouts stay with it.
+            const reopened = await transaction.query
+              .selectFrom('eduKyLuong')
+              .select('id')
+              .where('thang', '=', thang)
+              .executeTakeFirst();
+            if (reopened)
               await transaction.query
-                .insertInto('eduKyLuong')
-                .values({
-                  thang,
-                  tongTien: 0,
-                  khoaBoiId: userId,
-                  khoaLuc: new Date(),
-                  lyDoBoQua: skips ? lyDoBoQua : null,
-                })
+                .updateTable('eduKyLuong')
+                .set({ ...closing, moLuc: null })
+                .where('thang', '=', thang)
                 .execute();
-            } catch (error) {
-              if (isDuplicate(error, 'uq_edu_ky_luong_thang'))
-                throw alreadyClosed();
-              throw error;
-            }
+            else
+              try {
+                await transaction.query
+                  .insertInto('eduKyLuong')
+                  .values({ thang, ...closing })
+                  .execute();
+              } catch (error) {
+                if (isDuplicate(error, 'uq_edu_ky_luong_thang'))
+                  throw alreadyClosed();
+                throw error;
+              }
             for (const line of lines)
               await transaction.query
                 .insertInto('eduChamCong')
@@ -449,6 +472,78 @@ export default [
           },
         });
         noteAudit(c, 'eduKyLuong', result.data.id);
+        return c.json({ data: result.data });
+      },
+    );
+
+    router.post(
+      '/kyLuong/moLai',
+      declare('Reopen a closed pay period', 'reopenPayPeriod'),
+      describeAudit({
+        resource: 'eduKyLuong',
+        action: 'reopen',
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.luong', 'finalize'),
+      apiValidator('json', ReopenInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const userId = currentUserId(c);
+        const key = idempotencyKey(c.req.header('idempotency-key'));
+        const result = await executeIdempotentMutation<{ id: number }>({
+          connection: database.connection(),
+          key,
+          principal: userId,
+          operation: 'kyLuong/moLai',
+          input,
+          authorize: async () => {
+            await requiredPolicy(c, 'edu.luong', 'finalize', 'eduChamCong');
+          },
+          authorizeReplay: async () => {
+            await requiredPolicy(c, 'edu.luong', 'finalize', 'eduChamCong');
+          },
+          execute: async (transaction) => {
+            await lockPeriod(transaction.query, input.thang);
+            const period = await closedPeriodOf(transaction.query, input.thang);
+            if (!period)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_PAY_PERIOD_NOT_CLOSED',
+                'This pay period is not closed.',
+                'thang',
+              );
+            const paid = await transaction.query
+              .selectFrom('eduChiLuong')
+              .select('id')
+              .where('kyLuongId', '=', period.id)
+              .where('trangThai', '=', 'hieu_luc')
+              .executeTakeFirst();
+            if (paid)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_PERIOD_HAS_PAYOUTS',
+                'Cancel the payments of this period before reopening it.',
+              );
+            // Only the lines made by closing go: the manual rows were typed in and stay.
+            await transaction.query
+              .deleteFrom('eduChamCong')
+              .where('thang', '=', input.thang)
+              .where('nguon', '=', 'tu_dong')
+              .execute();
+            await transaction.query
+              .updateTable('eduKyLuong')
+              .set({
+                moLuc: new Date(),
+                moBoiId: userId,
+                lyDoMo: input.lyDo,
+              })
+              .where('id', '=', period.id)
+              .execute();
+            return { id: period.id };
+          },
+        });
+        noteAudit(c, 'eduKyLuong', result.data.id);
+        c.header('Idempotency-Replayed', String(result.replayed));
         return c.json({ data: result.data });
       },
     );
@@ -497,6 +592,7 @@ export default [
             await requiredPolicy(c, 'edu.luong', 'view', 'eduChamCong');
           },
           execute: async (transaction) => {
+            await lockPeriod(transaction.query, input.thang);
             const period = await closedPeriodOf(transaction.query, input.thang);
             if (!period)
               throw eduError(
