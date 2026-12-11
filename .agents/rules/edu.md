@@ -605,3 +605,9 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 - 3 days before the deadline with nobody told, the administrators (not the branch manager) get `edu.freeze-untold` at 08:10, counts only.
 - `POST /baoLuu/henQuayLai {id, ngayHenQuayLai|null}` (`edu.baoLuu` `manage`, `Idempotency-Key`); `/baoLuu/danhSach` returns `daBaoNgay` on a running freeze.
 - Tests: `tests/server/edu-bao-luu-goi.test.ts`.
+
+## Sourced cash entries and the cost branch (V-01)
+
+- An `eduSoQuy` entry with a `nguon` (a payment, the payroll) is never cancelled by `/soQuy/huy`: undo it where it came from. `null` or `''` means typed by hand.
+- The backfill (`paymentsWithoutReceipt`) skips voided payments.
+- `coSoChiuChiId` is the branch an expense is for (`null` = the club as a whole); `coSoId` still follows the fund and decides who sees the entry. Do not mix them.

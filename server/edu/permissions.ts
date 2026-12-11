@@ -879,6 +879,7 @@ export const FIELDS = {
       'thang',
       'nguon',
       'nguonId',
+      'coSoChiuChiId',
       'ghiChu',
       'tienTo',
       'soThuTu',

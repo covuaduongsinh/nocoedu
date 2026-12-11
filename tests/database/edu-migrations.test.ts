@@ -1898,3 +1898,23 @@ describeMigration('202612110100_edu_bao_luu_ngay_hen_quay_lai', {
     await expectCollection('eduBaoLuu').toExist();
   },
 });
+
+describeMigration('202612110110_edu_so_quy_co_so_chiu_chi', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduSoQuy').toHaveField('coSoChiuChiId', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduSoQuy').toExist();
+  },
+});

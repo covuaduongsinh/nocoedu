@@ -240,7 +240,14 @@ export default function SoQuyPage(): ReactElement {
           },
         ]}
         rowActions={(row) =>
-          canVoid && row.trangThai === 'da_ghi' ? (
+          canVoid && row.trangThai === 'da_ghi' && row.nguon ? (
+            // Made by a payment or the payroll: it is undone there, not here (V-01).
+            <span className='text-xs text-muted-foreground'>
+              {row.nguon === 'luong'
+                ? t('edu.soQuy.cancel.fromPayroll')
+                : t('edu.soQuy.cancel.fromPayment')}
+            </span>
+          ) : canVoid && row.trangThai === 'da_ghi' ? (
             <RowActions
               label={t('edu.soQuy.cancel.rowActions', {
                 number: text(row.soChungTu),

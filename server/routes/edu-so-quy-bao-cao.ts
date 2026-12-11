@@ -378,6 +378,22 @@ export default [
               'Too many entries for one file: choose one fund.',
             );
         }
+        const branchNames = new Map(
+          (
+            await database
+              .connection()
+              .query.selectFrom('eduCoSo')
+              .select(['id', 'ten'])
+              .execute()
+          ).map((row) => [num(row.id), asText(row.ten)]),
+        );
+        // Only an expense is "for" a branch; with none chosen it is for the club as a whole.
+        const costBranch = (entry: Record<string, unknown>): string =>
+          asText(entry.loai) !== 'chi'
+            ? ''
+            : entry.coSoChiuChiId === null
+              ? 'Chung CLB'
+              : (branchNames.get(num(entry.coSoChiuChiId)) ?? '');
         const rows = entries.map((entry) => [
           asText(entry.soChungTu),
           asText(entry.ngay),
@@ -389,6 +405,7 @@ export default [
           asText(entry.trangThai),
           entry.lyDoHuy === null ? '' : asText(entry.lyDoHuy),
           entry.ghiChu === null ? '' : asText(entry.ghiChu),
+          costBranch(entry),
         ]);
         await database
           .connection()
@@ -414,6 +431,7 @@ export default [
               'trang_thai',
               'ly_do_huy',
               'ghi_chu',
+              'co_so_chiu_chi',
             ],
             rows,
           ),

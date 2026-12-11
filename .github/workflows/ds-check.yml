@@ -109,7 +109,7 @@ jobs:
           tests/server/edu-doc-so-tien.test.ts
           tests/server/edu-bien-nhan.test.ts
           tests/server/edu-bao-luu-goi.test.ts
-          tests/server/edu-cham-soc-queue.test.ts
+          tests/server/edu-so-quy-nguon.test.ts
           tests/server/edu-phan-bo-lo.test.ts
           tests/server/edu-tai-tuc.test.ts
           tests/server/edu-dieu-chinh.test.ts

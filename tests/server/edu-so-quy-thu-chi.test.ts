@@ -351,7 +351,8 @@ test('cancelling a receipt or a transfer that would overdraw its fund is refused
   );
   // Spend the money that was moved to the bank, then cancel the transfer: the bank would go negative.
   expect(
-    (await post(admin, RECORD, { ...expense(bank, 100_000) })).status,
+    (await post(admin, RECORD, expense(bank, 100_000, { coSoChiuChiId: null })))
+      .status,
   ).toBe(201);
   const refusedTransfer = await post(admin, CANCEL, {
     id: moved.data.id,
