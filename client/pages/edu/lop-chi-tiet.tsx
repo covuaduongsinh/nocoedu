@@ -11,6 +11,7 @@ import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 
+import { SyncSchedule } from './dong-bo-buoi.js';
 import { text, usePagedRows, useRequest, useRows, type Row } from './kit.js';
 import { RowsTable } from './list-page.js';
 import { KnowledgePanel } from './kien-thuc/panel.js';
@@ -171,6 +172,7 @@ function ClassFile({
         </TabsContent>
         <TabsContent value='schedule' className='pt-4'>
           <Schedule classId={lop.id} />
+          <SyncSchedule lopId={lop.id} />
         </TabsContent>
         <TabsContent value='students' className='pt-4'>
           <Students classId={lop.id} />

@@ -52,6 +52,29 @@ import { RowManage } from './sua-xoa.js';
 const EMPTY = { ma: '', ten: '', coSoId: '', hlvId: '', levelKey: 'tot' };
 const STATUSES = ['dang_mo', 'da_dong'] as const;
 
+/** Their sessions are created without a coach (V-07): somebody has to name one. */
+function ClassesWithoutCoach(): ReactElement | null {
+  const { can } = useCan({
+    resource: { type: 'composite', id: 'edu.lop' },
+    action: 'manage',
+  });
+  return can ? <ClassesWithoutCoachList /> : null;
+}
+
+function ClassesWithoutCoachList(): ReactElement | null {
+  const { t } = useTranslation();
+  const { result } = useRequest<{ lop: readonly string[] }>(
+    '/lop/chuaCoHlv',
+    {},
+  );
+  const names = result.state === 'ready' ? (result.data?.lop ?? []) : [];
+  return names.length > 0 ? (
+    <p role='status' className='text-sm text-destructive'>
+      {t('edu.dongBo.noCoach', { names: names.join(', ') })}
+    </p>
+  ) : null;
+}
+
 export default function LopPage(): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -320,6 +343,7 @@ export default function LopPage(): ReactElement {
             </div>
           }
         />
+        <ClassesWithoutCoach />
 
         <div className='grid grid-cols-1 gap-4 sm:grid-cols-3'>
           <MetricCard
