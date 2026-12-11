@@ -114,7 +114,8 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
         trangThai: 'du_kien',
       },
     };
-  if (path === 'diemDanh/findMany') return { data: [] };
+  if (path === 'buoiHoc/danhSachDiemDanh')
+    return { data: { hocVien: students, diemDanh: [] } };
   if (path === 'buoiHoc/noiDung/xem')
     return { data: { noiDung: {}, yThuc: [] } };
   if (path === 'diemDanh/giaoVien') return { data: [] };

@@ -3,12 +3,12 @@ import { z } from 'zod';
 
 import { eduError } from '../routes/edu-support.js';
 import { lockSessionRule, saveAttendanceRow } from './balance.js';
-import { trialStudentIds } from './hoc-thu.js';
+import { lessonRef, rosterOf } from './danh-sach-buoi.js';
 import { refreshTaughtKnowledge } from './kien-thuc-doc.js';
 import { MAX_SKILLS_PER_SESSION } from './kien-thuc.js';
 import { asText } from './names.js';
 import { readAllRows } from './read-all.js';
-import { ATTENDANCE_STATUSES, isLowBalance } from './so-du.js';
+import { asBoolean, ATTENDANCE_STATUSES, isLowBalance } from './so-du.js';
 
 /**
  * The three writes of a lesson: the register, the content with the awareness scores, and the skills taught. Each is the
@@ -78,7 +78,8 @@ export interface SavedMark {
   readonly hocVienId: number;
   readonly diemDanhId: number;
   readonly soBuoiDaTru: number;
-  readonly soBuoiConLai: number;
+  /** `null` for a student the caller may mark but not read (a make-up student, one who moved class). */
+  readonly soBuoiConLai: number | null;
   readonly canhBao: boolean;
 }
 
@@ -118,27 +119,65 @@ export async function writeRegister(
   const students = policies.student
     ? connection.repository('eduHocVien').withPolicy(policies.student)
     : null;
-  // A child who comes to try (D2-02a) is never charged for missing the lesson.
-  const trying = new Set(
-    await trialStudentIds(
-      connection.query,
-      Number(session.lopId),
-      asText(session.ngay),
-    ),
-  );
+  // Who is on the list of this lesson (V-05): they may be marked even when the caller may not read their profile.
+  const roster = await rosterOf(connection.query, lessonRef(session));
   const rows: SavedMark[] = [];
 
   for (const entry of input.danhSach) {
-    const student = students
+    const onList = roster.get(entry.hocVienId);
+    const readable = students
       ? await students.findOne({ filter: { id: entry.hocVienId } })
       : null;
+    const student =
+      readable ??
+      (students && onList
+        ? await connection.query
+            .selectFrom('eduHocVien')
+            .select(['id', 'coSoId', 'trangThai'])
+            .where('id', '=', entry.hocVienId)
+            .executeTakeFirst()
+        : null);
     if (!student)
       throw eduError(
         'NOT_FOUND',
         'EDU_STUDENT_NOT_FOUND',
         'Student not found.',
       );
-    if (Number(student.coSoId) !== Number(lop.coSoId)) {
+    const before = onList?.marked
+      ? await connection.query
+          .selectFrom('eduDiemDanh')
+          .select(['id', 'trangThai', 'daLamBtvn', 'nhanXet', 'soBuoiDaTru'])
+          .where('buoiHocId', '=', input.buoiHocId)
+          .where('hocVienId', '=', entry.hocVienId)
+          .executeTakeFirst()
+      : undefined;
+    const unchanged =
+      before !== undefined &&
+      before.trangThai === entry.trangThai &&
+      asBoolean(before.daLamBtvn) === entry.daLamBtvn &&
+      asText(before.nhanXet) === asText(entry.nhanXet);
+    const otherBranch = Number(student.coSoId) !== Number(lop.coSoId);
+    // A student who has since moved to another branch keeps the line as it is: sending it back changes nothing.
+    if (otherBranch && unchanged) {
+      rows.push({
+        hocVienId: entry.hocVienId,
+        diemDanhId: Number(before.id),
+        soBuoiDaTru: Number(before.soBuoiDaTru),
+        soBuoiConLai: null,
+        canhBao: false,
+      });
+      continue;
+    }
+    // The line of a student on hold is read only.
+    if (before && !unchanged && student.trangThai === 'tam_nghi') {
+      throw eduError(
+        'FAILED_PRECONDITION',
+        'EDU_STUDENT_FROZEN',
+        'The student is on hold: this line cannot be changed.',
+        'danhSach',
+      );
+    }
+    if (otherBranch) {
       throw eduError(
         'INVALID_ARGUMENT',
         'EDU_STUDENT_OTHER_BRANCH',
@@ -156,7 +195,8 @@ export async function writeRegister(
         daLamBtvn: entry.daLamBtvn,
         nhanXet: entry.nhanXet,
       },
-      trying.has(entry.hocVienId) && student.trangThai === 'hoc_thu'
+      // A child who comes to try (D2-02a) is never charged for missing the lesson.
+      onList?.trial && student.trangThai === 'hoc_thu'
         ? { excusedDeducts: false, unexcusedDeducts: false }
         : { excusedDeducts, unexcusedDeducts },
       userId,
@@ -165,8 +205,8 @@ export async function writeRegister(
       hocVienId: entry.hocVienId,
       diemDanhId: saved.diemDanhId,
       soBuoiDaTru: saved.soBuoiDaTru,
-      soBuoiConLai: saved.soBuoiConLai,
-      canhBao: isLowBalance(saved.soBuoiConLai),
+      soBuoiConLai: readable ? saved.soBuoiConLai : null,
+      canhBao: readable ? isLowBalance(saved.soBuoiConLai) : false,
     });
   }
   await connection.query

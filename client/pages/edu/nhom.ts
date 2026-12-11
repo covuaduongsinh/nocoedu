@@ -26,11 +26,11 @@ export function useGroupNames(
   return (id) => text(found.get(Number(id))?.ten);
 }
 
-export interface RosterBlock {
+export interface RosterBlock<T extends Row = Row> {
   readonly key: string;
   /** The header of the block; `undefined` when the class is one plain list. */
   readonly title: string | undefined;
-  readonly students: readonly Row[];
+  readonly students: readonly T[];
 }
 
 /**
@@ -38,15 +38,15 @@ export interface RosterBlock {
  * them), then the students in no group, whose header is `noGroupTitle`. When nobody is in a group there is one block
  * without a header, so a class that does not use groups looks as it did.
  */
-export function groupBlocks(
-  roster: readonly Row[],
+export function groupBlocks<T extends Row>(
+  roster: readonly T[],
   groups: readonly Row[],
   noGroupTitle = '',
-): readonly RosterBlock[] {
+): readonly RosterBlock<T>[] {
   const grouped = roster.filter((row) => row.nhomId != null);
   if (grouped.length === 0)
     return [{ key: 'all', title: undefined, students: roster }];
-  const blocks: RosterBlock[] = groups
+  const blocks: RosterBlock<T>[] = groups
     .map((group) => ({
       key: `g${group.id}`,
       title: text(group.ten),

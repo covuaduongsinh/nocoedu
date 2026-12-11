@@ -158,6 +158,8 @@ export const BACKUP_TABLES = [
   'eduBtvnLuotLam',
   // Renewal requests of parents (D4-05): ids of a branch, a student and a parent, no foreign key.
   'eduYeuCauGiaHan',
+  // A student booked into a lesson (V-05): ids of a student and a class, no foreign key.
+  'eduDangKyBuoi',
 ] as const;
 
 /**
@@ -185,7 +187,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.30';
+export const BACKUP_VERSION = '2.31';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -219,6 +221,7 @@ const SUPPORTED_VERSIONS = [
   '2.28',
   '2.29',
   '2.30',
+  '2.31',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;

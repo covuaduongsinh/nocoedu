@@ -338,7 +338,8 @@ const baseApi = ({ method, path }: ApiCall) => {
         trangThai: 'du_kien',
       },
     };
-  if (path === 'diemDanh/findMany') return { data: [] };
+  if (path === 'buoiHoc/danhSachDiemDanh')
+    return { data: { hocVien: [], diemDanh: [] } };
   if (path === 'buoiHoc/noiDung/xem')
     return { data: { noiDung: {}, yThuc: [] } };
   if (path === 'lopNhom/findMany') return { data: [] };

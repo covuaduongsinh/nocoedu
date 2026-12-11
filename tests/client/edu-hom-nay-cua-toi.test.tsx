@@ -37,6 +37,7 @@ const record: AuthorizationSnapshot = {
 let saveFails = false;
 let marksFail = false;
 let savedMarks: Record<string, unknown>[] = [];
+let visitors: Record<string, unknown>[] = [];
 let sessions: Record<string, unknown>[] = [];
 let userId = 'hlv-1';
 const getSession = vi.fn(async () => ({
@@ -79,18 +80,31 @@ const api = vi.fn(({ method, path }: ApiCall) => {
         ],
       },
     };
-  if (path === 'hocVien/findMany')
-    return {
-      data: [
-        { id: 7, hoTen: 'Học viên Mẫu 01', soBuoiConLai: 8 },
-        { id: 8, hoTen: 'Học viên Mẫu 02', soBuoiConLai: 8 },
-      ],
-    };
-  if (path === 'hocThu/theoBuoi') return { data: { hocVien: [] } };
-  if (path === 'diemDanh/findMany')
+  if (path === 'buoiHoc/danhSachDiemDanh')
     return marksFail
       ? new Response(null, { status: 500 })
-      : { data: savedMarks };
+      : {
+          data: {
+            hocVien: [
+              { id: 7, hoTen: 'Học viên Mẫu 01', soBuoiConLai: 8 },
+              { id: 8, hoTen: 'Học viên Mẫu 02', soBuoiConLai: 8 },
+              ...visitors,
+            ],
+            diemDanh: savedMarks,
+          },
+        };
+  if (path === 'buoiHoc/timHocVienBu')
+    return {
+      data: {
+        hocVien: [{ id: 9, hoTen: 'Học viên Mẫu 09', levelKey: 'tot' }],
+      },
+    };
+  if (path === 'buoiHoc/themHocVienBu') {
+    visitors = [
+      { id: 9, hoTen: 'Học viên Mẫu 09', soBuoiConLai: null, hocBu: true },
+    ];
+    return { data: { hocVienId: 9 } };
+  }
   if (path === 'buoiHoc/noiDung/xem')
     return { data: { noiDung: {}, yThuc: [] } };
   // Skill 12 was taught and then hidden.
@@ -179,6 +193,7 @@ describe('the day of a coach on a phone', () => {
     saveFails = false;
     marksFail = false;
     savedMarks = [];
+    visitors = [];
     sessions = [today()];
     userId = 'hlv-1';
   });
@@ -309,7 +324,59 @@ describe('the day of a coach on a phone', () => {
     expect(
       screen.queryByRole('button', { name: 'Lưu buổi' }),
     ).not.toBeInTheDocument();
-    expect(callsTo('diemDanh/findMany')).toHaveLength(0);
+    expect(callsTo('buoiHoc/danhSachDiemDanh')).toHaveLength(0);
+  });
+
+  it('adds a make-up student found by name and saves them as a make-up, keeping what was typed', async () => {
+    await render();
+    const second = await card('Học viên Mẫu 02');
+    await userEvent.click(second.getByRole('button', { name: 'Vắng có phép' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Thêm em học bù' }),
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Gõ ít nhất 2 chữ của tên em' }),
+      'Mẫu 09',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Học viên Mẫu 09/u }),
+    );
+
+    const visitor = await card('Học viên Mẫu 09');
+    expect(visitor.getByText('Em học bù')).toBeInTheDocument();
+    expect(
+      visitor.getByRole('button', { name: 'Học bù', pressed: true }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
+    await waitFor(() => expect(callsTo('buoiHoc/luuTron')).toHaveLength(1));
+    expect(callsTo('buoiHoc/luuTron')[0]?.[0].json).toMatchObject({
+      danhSach: [
+        { hocVienId: 7, trangThai: 'co_mat' },
+        { hocVienId: 8, trangThai: 'vang_co_phep' },
+        { hocVienId: 9, trangThai: 'hoc_bu' },
+      ],
+    });
+  });
+
+  it('shows the line of a student on hold without letting it change, and does not send it', async () => {
+    savedMarks = [{ hocVienId: 9, trangThai: 'co_mat', daLamBtvn: false }];
+    visitors = [
+      { id: 9, hoTen: 'Học viên Mẫu 09', soBuoiConLai: 4, chiDoc: true },
+    ];
+    await render();
+    const held = await card('Học viên Mẫu 09');
+    expect(held.getByText('Đang bảo lưu, chỉ xem')).toBeInTheDocument();
+    expect(held.getByRole('button', { name: 'Vắng có phép' })).toBeDisabled();
+    await userEvent.click(
+      (await card('Học viên Mẫu 01')).getByRole('button', { name: 'Có mặt' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
+    await waitFor(() => expect(callsTo('buoiHoc/luuTron')).toHaveLength(1));
+    const sent = callsTo('buoiHoc/luuTron')[0]?.[0].json as {
+      danhSach: { hocVienId: number }[];
+    };
+    expect(sent.danhSach.map((row) => row.hocVienId)).toEqual([7]);
   });
 
   it('leaves a child without a line of a saved register unmarked, and does not send them', async () => {

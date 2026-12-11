@@ -1918,3 +1918,24 @@ describeMigration('202612110110_edu_so_quy_co_so_chiu_chi', {
     await expectCollection('eduSoQuy').toExist();
   },
 });
+
+describeMigration('202612110120_create_edu_dang_ky_buoi', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduDangKyBuoi').toHaveIndex(
+      ['hocVienId', 'lopId', 'ngay', 'gioBatDau'],
+      { unique: true },
+    );
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduDangKyBuoi').not.toExist();
+  },
+});

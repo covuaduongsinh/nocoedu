@@ -14,15 +14,18 @@ import {
   QUICK_TAGS,
   STATUSES,
   TRIAL_STATUSES,
-  useRoster,
-  useTrialStudents,
+  presentStatus,
+  useSessionRoster,
   type MarkStatus,
+  type RosterStudent,
   type Status,
 } from '../diem-danh/roster.js';
+import { AddMakeUp } from '../diem-danh/add-make-up.js';
 import { balanceBand, formatDayVn } from '../format.js';
 import {
   operationKey,
   text,
+  post,
   useErrorMessage,
   useRequest,
   type Row,
@@ -87,28 +90,19 @@ interface FormProps {
  */
 export function SessionRegister(props: FormProps): ReactElement {
   const { t } = useTranslation();
-  const classRoster = useRoster(props.session.lopId);
-  const trials = useTrialStudents(props.session.id);
-  const marks = useRequest<Row[]>('/diemDanh/findMany', {
-    filter: { buoiHocId: props.session.id },
-    limit: 100,
-  });
+  const roster = useSessionRoster(props.session.id);
   const content = useRequest<Content>('/buoiHoc/noiDung/xem', {
     buoiHocId: props.session.id,
   });
 
-  if (
-    classRoster.state === 'error' ||
-    marks.result.state === 'error' ||
-    content.result.state === 'error'
-  )
+  if (roster.result.state === 'error' || content.result.state === 'error')
     return (
       <div role='alert' className='flex flex-col items-start gap-3'>
         <p className='text-sm text-destructive'>{t('edu.common.loadError')}</p>
         <Button
           variant='outline'
           onClick={() => {
-            marks.reload();
+            roster.reload();
             content.reload();
           }}
         >
@@ -116,31 +110,20 @@ export function SessionRegister(props: FormProps): ReactElement {
         </Button>
       </div>
     );
-  if (
-    classRoster.state !== 'ready' ||
-    trials === undefined ||
-    marks.result.state !== 'ready' ||
-    content.result.state !== 'ready'
-  )
+  if (roster.result.state !== 'ready' || content.result.state !== 'ready')
     return (
       <p role='status' className='text-sm text-muted-foreground'>
         {t('edu.common.loading')}
       </p>
     );
 
-  const students = [
-    ...classRoster.value,
-    ...trials.filter(
-      (trial) => !classRoster.value.some((row) => row.id === trial.id),
-    ),
-  ];
   return (
     <RegisterForm
       {...props}
-      students={students}
-      trialIds={new Set(trials.map((row) => Number(row.id)))}
-      marks={marks.result.data}
+      students={roster.result.value.hocVien}
+      marks={roster.result.value.diemDanh}
       content={content.result.data}
+      onRosterChanged={roster.reload}
     />
   );
 }
@@ -152,14 +135,14 @@ function RegisterForm({
   canRecord,
   onSaved,
   students,
-  trialIds,
   marks,
   content,
+  onRosterChanged,
 }: FormProps & {
-  readonly students: readonly Row[];
-  readonly trialIds: ReadonlySet<number>;
+  readonly students: readonly RosterStudent[];
   readonly marks: readonly Row[];
   readonly content: Content;
+  readonly onRosterChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -188,7 +171,9 @@ function RegisterForm({
     marks.find((row) => Number(row.hocVienId) === id);
   // A trial child is "trial": "present" would take a lesson off a family that has not paid for any.
   const presentOf = (id: number): Status =>
-    trialIds.has(id) ? 'hoc_thu' : 'co_mat';
+    presentStatus(students.find((student) => student.id === id));
+  // The line of a student on hold is shown and left alone.
+  const editable = students.filter((student) => !student.chiDoc);
   // "Present" comes filled in only while nothing of this register is saved. Once it is, a child without a line (one
   // who joined the class later) stays unmarked: saving again must not take a lesson off him.
   const prefill = marks.length === 0;
@@ -237,11 +222,32 @@ function RegisterForm({
   const markTheRest = (): void =>
     mark(
       Object.fromEntries(
-        students
+        editable
           .filter((student) => !markOf(student.id).trangThai)
           .map((student) => [student.id, { trangThai: presentOf(student.id) }]),
       ),
     );
+  // Adding a student says they are here: their line comes filled in, and can be changed before saving.
+  const added = (id: number): void => {
+    mark({ [id]: { trangThai: 'hoc_bu' } });
+    onRosterChanged();
+  };
+  const removeMakeUp = async (id: number): Promise<void> => {
+    setError(undefined);
+    try {
+      await post(api, '/buoiHoc/boHocVienBu', {
+        buoiHocId: session.id,
+        hocVienId: id,
+      });
+      const next = { ...changes };
+      delete next[id];
+      setChanges(next);
+      writeDraft(userId, session.id, today, next);
+      onRosterChanged();
+    } catch (cause) {
+      setError(message(cause));
+    }
+  };
   const discardDraft = (): void => {
     clearDraft(userId, session.id);
     setChanges({});
@@ -271,10 +277,10 @@ function RegisterForm({
   const save = async (): Promise<void> => {
     if (state === 'busy') return;
     setError(undefined);
-    const marked = students.filter((student) => markOf(student.id).trangThai);
+    const marked = editable.filter((student) => markOf(student.id).trangThai);
     const ids = new Set(marked.map((student) => student.id));
     // A remark or a score of an unmarked child would be dropped without a word.
-    const orphan = students.some(
+    const orphan = editable.some(
       (student) =>
         !ids.has(student.id) &&
         ((comments[student.id] ?? '').trim() !== '' ||
@@ -335,9 +341,14 @@ function RegisterForm({
 
   if (students.length === 0)
     return (
-      <p className='text-sm text-muted-foreground'>
-        {t('edu.diemDanh.noStudents')}
-      </p>
+      <div className='flex flex-col gap-3'>
+        <p className='text-sm text-muted-foreground'>
+          {t('edu.diemDanh.noStudents')}
+        </p>
+        {canRecord ? (
+          <AddMakeUp buoiHocId={session.id} onAdded={added} />
+        ) : null}
+      </div>
     );
   const markedCount = students.filter(
     (student) => markOf(student.id).trangThai,
@@ -395,15 +406,22 @@ function RegisterForm({
           <StudentCard
             key={student.id}
             name={text(student.hoTen)}
-            isTrial={trialIds.has(student.id)}
-            balance={balances[student.id] ?? Number(student.soBuoiConLai)}
+            isTrial={student.hocThu === true}
+            isMakeUp={student.hocBu === true}
+            isFrozen={student.chiDoc === true}
+            onRemove={
+              canRecord && student.hocBu && !serverMark(student.id)
+                ? () => void removeMakeUp(student.id)
+                : undefined
+            }
+            balance={balances[student.id] ?? student.soBuoiConLai}
             mark={markOf(student.id)}
             comment={commentOf(student.id)}
             score={scoreOf(student.id)}
             previous={suggestion?.nhanXet.find(
               (row) => row.hocVienId === student.id,
             )}
-            disabled={!canRecord}
+            disabled={!canRecord || student.chiDoc === true}
             onMark={(patch) => mark({ [student.id]: patch })}
             onComment={(value) => {
               touched();
@@ -416,6 +434,8 @@ function RegisterForm({
           />
         ))}
       </ul>
+
+      {canRecord ? <AddMakeUp buoiHocId={session.id} onAdded={added} /> : null}
 
       <details className='rounded-xl border bg-card p-3'>
         <summary className='flex min-h-8 cursor-pointer items-center text-sm font-semibold'>
@@ -496,7 +516,12 @@ function RegisterForm({
 function StudentCard(props: {
   readonly name: string;
   readonly isTrial: boolean;
-  readonly balance: number;
+  readonly isMakeUp: boolean;
+  readonly isFrozen: boolean;
+  /** Only for a make-up student with no saved mark. */
+  readonly onRemove?: () => void;
+  /** `null` when this person may not see it. */
+  readonly balance: number | null;
   readonly mark: {
     readonly trangThai: MarkStatus;
     readonly daLamBtvn: boolean;
@@ -513,7 +538,11 @@ function StudentCard(props: {
 }): ReactElement {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const band = props.isTrial ? 'binh_thuong' : balanceBand(props.balance);
+  const balance = props.balance ?? 0;
+  const band =
+    props.isTrial || props.balance === null
+      ? 'binh_thuong'
+      : balanceBand(balance);
   return (
     <li
       aria-label={props.name}
@@ -524,20 +553,37 @@ function StudentCard(props: {
         {props.mark.trangThai ? null : (
           <StatusBadge tone='warning'>{t('edu.diemDanh.unmarked')}</StatusBadge>
         )}
+        {props.isFrozen ? (
+          <StatusBadge tone='info'>{t('edu.diemDanh.frozenLine')}</StatusBadge>
+        ) : null}
+        {props.isMakeUp ? (
+          <StatusBadge tone='info'>{t('edu.diemDanh.makeUp.tag')}</StatusBadge>
+        ) : null}
         {props.isTrial ? (
           <StatusBadge tone='info'>{t('edu.hocThu.tag')}</StatusBadge>
         ) : band === 'vuot_goi' ? (
           <Badge variant='destructive'>
             {t('edu.diemDanh.take.balanceOwe', {
-              count: Math.abs(props.balance),
+              count: Math.abs(balance),
             })}
           </Badge>
         ) : band === 'sap_het' ? (
           <StatusBadge tone='warning'>
-            {t('edu.diemDanh.take.balanceLeft', { count: props.balance })}
+            {t('edu.diemDanh.take.balanceLeft', { count: balance })}
           </StatusBadge>
         ) : null}
       </div>
+
+      {props.onRemove ? (
+        <Button
+          variant='ghost'
+          size='sm'
+          className='min-h-[44px] self-start'
+          onClick={props.onRemove}
+        >
+          {t('edu.diemDanh.makeUp.remove')}
+        </Button>
+      ) : null}
 
       <div
         role='group'

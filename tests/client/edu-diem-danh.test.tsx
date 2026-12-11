@@ -78,8 +78,21 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
       ],
     };
   if (path === 'hocVien/count') return { data: 1 };
-  if (path === 'hocThu/theoBuoi') return { data: { hocVien: trialStudents } };
-  if (path === 'diemDanh/findMany') return { data: [] };
+  if (path === 'buoiHoc/danhSachDiemDanh')
+    return {
+      data: {
+        hocVien: [
+          {
+            id: 7,
+            ma: 'HS00007',
+            hoTen: 'Học viên Mẫu 01',
+            soBuoiConLai: 3,
+          },
+          ...trialStudents,
+        ],
+        diemDanh: [],
+      },
+    };
   if (path === 'diemDanh/luu')
     return {
       data: {
@@ -237,7 +250,7 @@ describe('attendance tab', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('loads today, one session and one class on the server, never every session or every student', async () => {
+  it('loads today, one session and one register on the server, never every session or every student', async () => {
     await render(<DiemDanhPage />, '/diem-danh?buoi=5', '/diem-danh');
     await screen.findByText('Học viên Mẫu 01');
     // Today's sessions: a filter on the day, in the club's calendar.
@@ -247,11 +260,9 @@ describe('attendance tab', () => {
     expect(today).toBeDefined();
     // The chosen session is read by its id.
     expect(lastJson('buoiHoc/findOne')).toEqual({ filter: { id: 5 } });
-    // The students are the active ones of that class only.
-    const students = lastJson('hocVien/findMany');
-    expect(students).toMatchObject({
-      filter: { lopId: 1, trangThai: 'dang_hoc' },
-    });
+    // The students and the marks are those of that session, listed by the server.
+    expect(lastJson('buoiHoc/danhSachDiemDanh')).toEqual({ buoiHocId: 5 });
+    expect(callsTo('hocVien/findMany')).toHaveLength(0);
     // No request reads sessions without a filter or with the 100-row lookup paging.
     for (const [request] of callsTo('buoiHoc/findMany') as [ApiCall][]) {
       const json = request.json as { filter?: unknown; limit?: number };
@@ -407,9 +418,9 @@ describe('attendance tab', () => {
         id: 8,
         ma: 'HS00008',
         hoTen: 'Bé Học Thử 02',
-        soBuoiConLai: 0,
+        soBuoiConLai: null,
         nhomId: null,
-        trangThai: 'hoc_thu',
+        hocThu: true,
       },
     ];
     await render(<DiemDanhPage />, '/diem-danh?buoi=5', '/diem-danh');

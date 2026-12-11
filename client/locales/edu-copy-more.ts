@@ -569,6 +569,24 @@ export const EDU_MORE_ROWS: readonly (readonly [
     '金额超过该课时包的未付款项。',
   ],
   [
+    'errors.EDU_STUDENT_FROZEN',
+    'Em đang bảo lưu, không sửa được dòng điểm danh này.',
+    'The student is on hold: this line cannot be changed.',
+    '该学员处于保留状态，此点名记录无法修改。',
+  ],
+  [
+    'errors.EDU_ALREADY_MARKED',
+    'Em đã được điểm danh ở buổi này nên không bỏ ra được.',
+    'This student already has a mark on this lesson.',
+    '该学员本节课已点名，无法移除。',
+  ],
+  [
+    'errors.EDU_STUDENT_NOT_STUDYING',
+    'Em này hiện không học, không thêm vào buổi được.',
+    'This student is not studying at the moment.',
+    '该学员目前未在读，无法添加。',
+  ],
+  [
     'errors.EDU_STUDENT_OTHER_BRANCH',
     'Học viên không thuộc cơ sở của lớp này.',
     'The student does not belong to this class’s branch.',
