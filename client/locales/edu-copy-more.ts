@@ -554,6 +554,19 @@ export const EDU_MORE_ROWS: readonly (readonly [
     'Changed saved attendance (rows)',
     '修改已保存考勤（行数）',
   ],
+  ['lop.maxSize', 'Sĩ số tối đa', 'Maximum size', '最大人数'],
+  [
+    'lop.maxSizeHint',
+    'Để trống là không giới hạn.',
+    'Leave empty for no limit.',
+    '留空表示不限。',
+  ],
+  [
+    'lop.full',
+    'Lớp đã đủ chỗ ({{count}}/{{max}}). Vẫn xếp được.',
+    'The class is full ({{count}}/{{max}}). You can still add to it.',
+    '班级已满（{{count}}/{{max}}）。仍可加入。',
+  ],
   [
     'baoCao.k.doanhThu',
     'Doanh thu học phí theo tháng',

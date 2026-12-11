@@ -16,6 +16,8 @@ import {
 } from '#components/ui/table';
 
 import { FormDialog, SelectField, TextField } from './form-parts.js';
+import { ClassFullWarning } from './si-so-canh-bao.js';
+import { useClassSizes } from './si-so.js';
 import { LEVEL_KEYS, post, text, useRequest, useRows } from './kit.js';
 
 interface Waiting {
@@ -220,9 +222,13 @@ function PlaceDialog(props: {
   const { t } = useTranslation();
   const api = useApiClient();
   const classes = useRows('lop').loaded;
+  const sizes = useClassSizes();
   const options = (classes.state === 'ready' ? classes.rows : [])
     .filter((row) => Number(row.coSoId) === props.student.coSoId)
-    .map((row) => ({ value: String(row.id), label: text(row.ten) }));
+    .map((row) => ({
+      value: String(row.id),
+      label: sizes.label(row.id, text(row.ten)),
+    }));
   const [lopId, setLopId] = useState('');
   return (
     <FormDialog
@@ -247,6 +253,7 @@ function PlaceDialog(props: {
         onChange={setLopId}
         options={[{ value: '', label: '' }, ...options]}
       />
+      <ClassFullWarning text={sizes.warning(lopId)} />
     </FormDialog>
   );
 }

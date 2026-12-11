@@ -42,6 +42,8 @@ import {
 import { needsReason } from '../../../shared/edu-ly-do-nghi.js';
 import { hocVienTableSource } from '../../../shared/edu-table-sources.js';
 import { InitialsAvatar, LevelBadge, MetricCard } from './edu-ui-parts.js';
+import { ClassFullWarning } from './si-so-canh-bao.js';
+import { useClassSizes } from './si-so.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import {
   LEVEL_KEYS,
@@ -159,6 +161,7 @@ export default function HocVienPage(): ReactElement {
     }
   }, [searchParams, setSearchParams]);
 
+  const sizes = useClassSizes();
   const classRows = useMemo(
     () => (classes.state === 'ready' ? classes.rows : []),
     [classes],
@@ -877,9 +880,10 @@ export default function HocVienPage(): ReactElement {
               .filter((row) => String(row.coSoId) === student.coSoId)
               .map((row) => ({
                 value: String(row.id),
-                label: String(row.ten),
+                label: sizes.label(row.id, String(row.ten)),
               }))}
           />
+          <ClassFullWarning text={sizes.warning(student.lopId)} />
           <SelectField
             id='hv-level'
             label={t('edu.hocVien.level')}

@@ -9,6 +9,8 @@ import { Checkbox } from '#components/ui/checkbox';
 import { Label } from '#components/ui/label';
 
 import { isOpenLienHe } from '../../../../shared/edu-lien-he-status.js';
+import { ClassFullWarning } from '../si-so-canh-bao.js';
+import { useClassSizes } from '../si-so.js';
 import { useLinkEndedNotice } from '../cong-phu-huynh/link-ended-notice.js';
 import { formatTime } from '../format.js';
 import { FormDialog, SelectField, TextField } from '../form-parts.js';
@@ -34,6 +36,7 @@ function BookDialog({
   const noticeLinkEnded = useLinkEndedNotice();
   const converted = Number(contact.hocVienId) > 0;
   const classes = useRows('lop').loaded;
+  const sizes = useClassSizes();
   const slots = useRows('lopLich').loaded;
   const [tenCon, setTenCon] = useState('');
   const [namSinh, setNamSinh] = useState('');
@@ -48,7 +51,10 @@ function BookDialog({
         Number(row.coSoId) === Number(contact.coSoId) &&
         row.trangThai !== 'da_dong',
     )
-    .map((row) => ({ value: String(row.id), label: text(row.ten) }));
+    .map((row) => ({
+      value: String(row.id),
+      label: sizes.label(row.id, text(row.ten)),
+    }));
   const timeOptions = (slots.state === 'ready' ? slots.rows : [])
     .filter(
       (row) =>
@@ -117,6 +123,7 @@ function BookDialog({
           setGio('');
         }}
       />
+      <ClassFullWarning text={sizes.warning(lopId)} />
       <TextField
         id='ht-ngay'
         label={t('edu.hocThu.date')}

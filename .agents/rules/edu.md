@@ -686,3 +686,7 @@ The report `soSanhCoSo` (`server/edu/so-co-so.ts`) puts the branches of one mont
 The report `viecNhayCam` (`server/edu/viec-nhay-cam.ts`) is for whoever may close a pay period (the administrator): cancellations, reopenings, skipped payroll warnings, cash differences and attendance corrections of the last 30 days, read from the records those actions leave. A new action that cancels or reopens something adds itself there.
 
 The Monday message (`server/edu/tin-thu-hai.ts`, rule `tin_thu_hai`, off by default) carries counts only: never money, never a name.
+
+## Class size (V-21)
+
+`eduLop.siSoToiDa` is empty for no limit. `POST /lop/siSo` counts, per class the caller sees, the studying students of the class plus those taking an extra shift there (V-06), each once; trials and make-up lessons are not counted. A full class is only a warning (`useClassSizes` in `client/pages/edu/si-so.ts`, added to every picker that puts a student in a class); never refuse a placement for it.
