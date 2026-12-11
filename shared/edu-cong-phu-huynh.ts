@@ -3,7 +3,7 @@
  * (`server/edu/cong-phu-huynh-hoc-vien.ts`) and the page `/ph/hoc-vien/:id`.
  *
  * It is the whole list of what the parent portal may show (decision 26: sessions, the timetable and published monthly
- * comments; no money). A field is added here only when the owner has agreed that parents see it. Never: the full name,
+ * comments, and since V-18 whether the child was reported absent; no money). A field is added here only when the owner has agreed that parents see it. Never: the full name,
  * the birth year, a phone number, an amount of money, the name of a member of staff, the lesson plan, the awareness
  * score, a remark on a session or a staff note.
  */
@@ -46,6 +46,8 @@ export interface ParentLesson {
   readonly trangThai: 'du_kien' | 'hoan' | 'huy' | 'nghi_le';
   /** A make-up session. */
   readonly hocBu: boolean;
+  /** Absence notice (V-18): can still be sent, was sent in time or late; null when neither applies. */
+  readonly baoNghi: 'co_the' | 'da_bao' | 'da_bao_muon' | null;
 }
 
 export interface ParentChildPage {

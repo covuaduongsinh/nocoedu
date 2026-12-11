@@ -698,3 +698,5 @@ The Monday message (`server/edu/tin-thu-hai.ts`, rule `tin_thu_hai`, off by defa
 ## Parent link: last four digits (V-18)
 
 A link opens only with the last four digits of its parent's phone number; five wrong answers lock it for 15 minutes and never revoke it. `taoLink` refuses a parent without one valid number. The link keeps a salted hash of that number (`soDienThoaiHash`), and `linkPhone` (`server/edu/cong-phu-huynh.ts`) is checked at opening and at every request, so a changed number ends the link and its sessions whatever wrote it, the Lark import included. Tests open links through `tests/helpers/cong-phu-huynh.ts`.
+
+A parent reports an absence from the portal's coming lessons (`POST /congPhuHuynh/baoNghi`, `server/edu/bao-nghi-phu-huynh.ts`). It writes the same `eduDangKyBuoi` row as the staff screen (V-09), with `nguoiTaoId = 'ph:<parent id>'`; late is still taken until the lesson starts.

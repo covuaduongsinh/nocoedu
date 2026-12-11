@@ -41,6 +41,7 @@ const publicApi = vi.fn(({ path }: ApiCall) => {
   if (path === 'congPhuHuynh/moLink') return openAnswer;
   if (path === 'congPhuHuynh/tongQuan') return overviewAnswer();
   if (path === 'congPhuHuynh/hocVien') return childAnswer();
+  if (path === 'congPhuHuynh/baoNghi') return { data: {} };
   if (path === 'congPhuHuynh/dangXuat') return { data: { ok: true } };
   return new Response(null, { status: 404 });
 });
@@ -222,6 +223,7 @@ const CHILD = {
       gioKetThuc: '19:30',
       trangThai: 'huy',
       hocBu: false,
+      baoNghi: null,
     },
     {
       ngay: '2027-01-19',
@@ -229,6 +231,7 @@ const CHILD = {
       gioKetThuc: '19:30',
       trangThai: 'du_kien',
       hocBu: false,
+      baoNghi: 'co_the',
     },
   ],
 };
@@ -242,6 +245,26 @@ describe('the page of one child in the parent portal', () => {
         con: [{ id: 1, ten: 'Nguyễn M. An', lop: 'Lớp Mẫu A1' }],
         hetHan: '2027-01-10T00:00:00.000Z',
       },
+    });
+  });
+
+  it('reports an absence only after the parent confirms it', async () => {
+    const user = userEvent.setup();
+    await renderPortal('/ph/hoc-vien/1');
+    await user.click(await screen.findByRole('button', { name: 'Báo nghỉ' }));
+    expect(publicCalls('congPhuHuynh/baoNghi')).toHaveLength(0);
+    childAnswer = () => ({
+      data: {
+        ...CHILD,
+        lichSapToi: [{ ...CHILD.lichSapToi[1]!, baoNghi: 'da_bao' }],
+      },
+    });
+    await user.click(screen.getByRole('button', { name: 'Gửi báo nghỉ' }));
+    expect(await screen.findByText('Đã báo nghỉ')).toBeInTheDocument();
+    expect(publicCalls('congPhuHuynh/baoNghi')[0]?.json).toEqual({
+      hocVienId: 1,
+      ngay: '2027-01-19',
+      gioBatDau: '18:00',
     });
   });
 

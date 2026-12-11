@@ -356,6 +356,7 @@ const BLOCKS: readonly [
         gioKetThuc: FAMILY[side].slot[1],
         trangThai: 'du_kien',
         hocBu: false,
+        baoNghi: 'co_the',
       });
       expect(
         page.lichSapToi.every((l) => l.gioBatDau === FAMILY[side].slot[0]),
@@ -412,6 +413,7 @@ test('nothing but the allowed fields leaves the server: no money, phone, staff o
   // The whole list of field names: a new one has to be added here on purpose.
   expect([...keys].sort()).toEqual(
     [
+      'baoNghi',
       'buoiGanDay',
       'choCong',
       'con',
@@ -639,4 +641,60 @@ test('no session, an unlinked child and a malformed request are refused', async 
   const off = await childPage(request, cookieA, a.hocVienId);
   process.env.EDU_PARENT_PORTAL = '1';
   expect((await answerOf(off)).error.reason).toBe('ROUTE_NOT_FOUND');
+});
+
+test('a parent reports a coming absence, and the staff see it as their own', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { q, admin, a, b, cookieA } = await arrange(
+    testApp,
+    connection,
+    request,
+  );
+  const [start] = FAMILY.A.slot;
+  const next = { ngay: addDays(TODAY, 1), gioBatDau: start };
+  const report = (body: Record<string, unknown>) =>
+    send(request, '/congPhuHuynh/baoNghi', body, cookieA);
+
+  // Another family's child, a day without a lesson and a visitor without a session write nothing.
+  expect((await report({ hocVienId: b.hocVienId, ...next })).status).toBe(404);
+  expect(
+    (await report({ hocVienId: a.hocVienId, ...next, ngay: TODAY })).status,
+  ).toBe(400);
+  expect(
+    (
+      await send(request, '/congPhuHuynh/baoNghi', {
+        hocVienId: a.hocVienId,
+        ...next,
+      })
+    ).status,
+  ).toBe(401);
+  expect(await q.selectFrom('eduDangKyBuoi').select('id').execute()).toEqual(
+    [],
+  );
+
+  const sent = await report({ hocVienId: a.hocVienId, ...next });
+  expect(sent.status).toBe(200);
+  const page = ((await sent.json()) as { data: ParentChildPage }).data;
+  const first = page.lichSapToi[0]!;
+  // Tomorrow's lesson may be less than two hours away only just before midnight.
+  expect(['da_bao', 'da_bao_muon']).toContain(first.baoNghi);
+  expect(page.lichSapToi[1]?.baoNghi).toBe('co_the');
+
+  // Sending it again changes nothing: one row, with the time of the first notice.
+  const rows = () => q.selectFrom('eduDangKyBuoi').selectAll().execute();
+  const [written] = await rows();
+  expect((await report({ hocVienId: a.hocVienId, ...next })).status).toBe(200);
+  expect(await rows()).toEqual([written]);
+
+  // The staff screen shows it with the notices the staff write.
+  const staff = await post(admin, '/hocVien/baoNghi/xem', {
+    hocVienId: a.hocVienId,
+  });
+  expect(staff.status).toBe(200);
+  expect(
+    ((await staff.json()) as { data: { baoNghi: unknown[] } }).data.baoNghi,
+  ).toEqual([expect.objectContaining({ lopId: a.lopId, ...next })]);
 });
