@@ -40,6 +40,7 @@ let savedMarks: Record<string, unknown>[] = [];
 let visitors: Record<string, unknown>[] = [];
 let sessions: Record<string, unknown>[] = [];
 let userId = 'hlv-1';
+let pointsOn = false;
 const getSession = vi.fn(async () => ({
   data: {
     user: { id: userId, name: 'HLV Mẫu', email: 'hlv@example.com' },
@@ -93,6 +94,9 @@ const api = vi.fn(({ method, path }: ApiCall) => {
             diemDanh: savedMarks,
           },
         };
+  if (path === 'diemThuong/buoi')
+    return { data: { bat: pointsOn, toiDa: 3, daKhen: { '8': 3 } } };
+  if (path === 'diemThuong/khen') return { data: { daKhen: 2 } };
   if (path === 'buoiHoc/timHocVienBu')
     return {
       data: {
@@ -196,6 +200,27 @@ describe('the day of a coach on a phone', () => {
     visitors = [];
     sessions = [today()];
     userId = 'hlv-1';
+    pointsOn = false;
+  });
+
+  it('offers praise only when the branch has reward points on', async () => {
+    await render();
+    await card('Học viên Mẫu 01');
+    await waitFor(() => expect(callsTo('diemThuong/buoi')).toHaveLength(1));
+    expect(screen.queryByText('Khen trong buổi')).toBeNull();
+  });
+
+  it('sends a praise for the chosen student', async () => {
+    pointsOn = true;
+    const user = userEvent.setup();
+    await render();
+    await user.click(await screen.findByText('Khen trong buổi'));
+    await user.selectOptions(screen.getByLabelText('Học viên'), '7');
+    await user.selectOptions(screen.getByLabelText('Số điểm'), '2');
+    await user.click(screen.getByRole('button', { name: 'Khen' }));
+    await waitFor(() => expect(callsTo('diemThuong/khen')).toHaveLength(1));
+    // Saving the register is a different thing: a praise writes no attendance.
+    expect(callsTo('buoiHoc/luuTron')).toHaveLength(0);
   });
 
   it('opens the only session, saves everything with one button and shows the work of the month without money', async () => {
