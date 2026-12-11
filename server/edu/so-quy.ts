@@ -65,6 +65,11 @@ export const SOURCE_BOOK_SALE = 'nop_sach';
 
 /** The salary of a coach, paid through the payroll. */
 export const SOURCE_PAYROLL = 'luong';
+/**
+ * The salary entry of one payout (V-02): its source id is the `eduChiLuong` row. The older `luong` entries, whose source
+ * id is the pay period, keep their meaning; there could only ever be one per period.
+ */
+export const SOURCE_PAYOUT = 'chi_luong';
 
 export const MAX_AMOUNT = 1_000_000_000;
 export const NOTE_MAX = 255;
@@ -590,6 +595,38 @@ export const cancelBookSaleReceipt = (
   userId: string,
 ): Promise<'cancelled' | 'none'> =>
   cancelEntries(query, [SOURCE_BOOK_SALE], saleId, reason, userId);
+
+/**
+ * Cancels the salary entry of a payout that is being cancelled (V-02), found by its own id so that it works for the old
+ * `luong` entries too. Refused when its month is closed. The money goes back into the fund, so nothing can overdraw.
+ */
+export async function cancelPayoutEntry(
+  query: Query,
+  entryId: number,
+  reason: string,
+  userId: string,
+): Promise<void> {
+  const entry = await query
+    .selectFrom('eduSoQuy')
+    .select('thang')
+    .where('id', '=', entryId)
+    .where('trangThai', '=', 'da_ghi')
+    .executeTakeFirst();
+  if (!entry) return;
+  if (await isMonthLocked(query, String(entry.thang)))
+    throw new ReceiptRefusal('EDU_MONTH_LOCKED');
+  await query
+    .updateTable('eduSoQuy')
+    .set({
+      trangThai: 'da_huy',
+      lyDoHuy: reason,
+      huyBoiId: userId,
+      huyLuc: new Date(),
+    })
+    .where('id', '=', entryId)
+    .where('trangThai', '=', 'da_ghi')
+    .execute();
+}
 
 async function cancelEntries(
   query: Query,

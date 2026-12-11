@@ -25,6 +25,7 @@ import {
   SOURCE_BOOK_SALE,
   SOURCE_PAYMENT,
   SOURCE_PAYMENT_BOOK,
+  SOURCE_PAYOUT,
   SOURCE_PAYROLL,
   balanceOf,
   ensureCounters,
@@ -112,11 +113,11 @@ function generatedEntry(source: string) {
       'EDU_ENTRY_FROM_BOOK_SALE',
       'This receipt comes from book money. Void it on the Books page instead.',
     );
-  if (source === SOURCE_PAYROLL)
+  if (source === SOURCE_PAYROLL || source === SOURCE_PAYOUT)
     return eduError(
       'FAILED_PRECONDITION',
       'EDU_ENTRY_FROM_PAYROLL',
-      'A salary entry cannot be cancelled yet.',
+      'This is a salary entry. Cancel the payment on the pay period instead.',
     );
   return eduError(
     'FAILED_PRECONDITION',

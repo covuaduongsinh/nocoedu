@@ -74,6 +74,38 @@ export const EDU_KY_LUONG_ROWS: readonly Row[] = [
     'Writes a payment entry to the cash book. The fund must hold enough, and a coach is paid once per period.',
     '在现金账簿中记一笔支出。资金须足够，且每位教师每个周期只发放一次。',
   ],
+  ['kyLuong.cancelPay', 'Hủy chi', 'Cancel payment', '取消发放'],
+  [
+    'kyLuong.cancelPayTitle',
+    'Hủy chi lương của {{name}}: {{amount}}',
+    'Cancel the payment to {{name}}: {{amount}}',
+    '取消向 {{name}} 的发放：{{amount}}',
+  ],
+  [
+    'kyLuong.cancelPayHint',
+    'Phiếu chi {{number}} bị hủy và tiền quay lại quỹ. Sau đó chi lại được.',
+    'Entry {{number}} is cancelled and the money goes back to the fund. The coach can then be paid again.',
+    '单据 {{number}} 将作废，款项退回资金账户。之后可重新发放。',
+  ],
+  ['kyLuong.cancelReason', 'Lý do hủy', 'Reason', '取消原因'],
+  [
+    'errors.EDU_ALREADY_PAID',
+    'Giáo viên này đã được chi trong kỳ.',
+    'This coach was already paid for this period.',
+    '该教师本周期已发放。',
+  ],
+  [
+    'errors.EDU_PAYOUT_ALREADY_CANCELLED',
+    'Lần chi này đã hủy rồi.',
+    'This payment is already cancelled.',
+    '该笔发放已取消。',
+  ],
+  [
+    'errors.EDU_ENTRY_FROM_PAYROLL',
+    'Đây là phiếu lương. Hủy lần chi ở Kỳ lương.',
+    'This is a salary entry. Cancel the payment on the pay period.',
+    '这是工资单据，请在薪酬周期中取消该笔发放。',
+  ],
   ['kyLuong.fund', 'Quỹ chi', 'Fund', '支出资金'],
   ['kyLuong.date', 'Ngày chi', 'Payment date', '支付日期'],
 ];

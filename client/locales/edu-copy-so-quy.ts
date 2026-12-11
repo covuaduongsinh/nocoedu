@@ -123,9 +123,9 @@ export const EDU_SO_QUY_ROWS: readonly Row[] = [
   ],
   [
     'soQuy.cancel.fromPayroll',
-    'Phiếu lương: chưa hủy được',
-    'Salary entry: cannot be cancelled yet',
-    '工资单据：暂不能作废',
+    'Muốn hủy: hủy lần chi ở Kỳ lương',
+    'To cancel: cancel the payment on the pay period',
+    '如需作废：请在薪酬周期中取消该笔发放',
   ],
   [
     'soQuy.entry.available',

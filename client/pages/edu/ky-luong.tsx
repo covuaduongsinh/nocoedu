@@ -35,11 +35,14 @@ interface PeriodView {
     readonly tienMotBuoi: number;
   }[];
   readonly daChi: readonly {
+    readonly id: number;
     readonly userId: string;
     readonly soTien: number;
     readonly soChungTu: string;
   }[];
 }
+
+type Payout = PeriodView['daChi'][number];
 
 interface Fund {
   readonly id: number;
@@ -49,7 +52,7 @@ interface Fund {
 
 /**
  * The pay period of a month (L5-2): the bonus by headcount, closing the month (the administrator), paying a coach from a
- * fund (the accountant) and the CSV for the accounting export. Every figure comes from the server; this screen only
+ * fund (the accountant), cancelling a payment (the administrator) and the CSV for the accounting export. Every figure comes from the server; this screen only
  * collects the month, the fund and the date.
  */
 export function PayPeriodSection(): ReactElement {
@@ -58,6 +61,7 @@ export function PayPeriodSection(): ReactElement {
   const [month, setMonth] = useState(() => todayVn().slice(0, 7));
   const [closing, setClosing] = useState(false);
   const [paying, setPaying] = useState<PayRow>();
+  const [cancelling, setCancelling] = useState<{ row: PayRow; paid: Payout }>();
   const [tiers, setTiers] = useState(false);
   const { can: canFinalize } = useCan({
     resource: { type: 'composite', id: 'edu.luong' },
@@ -151,26 +155,40 @@ export function PayPeriodSection(): ReactElement {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.rows.map((row) => (
-              <TableRow key={row.userId}>
-                <TableCell>{row.ten}</TableCell>
-                <TableCell>{formatMoney(row.thuong)}</TableCell>
-                <TableCell>{formatMoney(row.tong)}</TableCell>
-                <TableCell>
-                  {paidBy(row.userId) ? (
-                    paidBy(row.userId)?.soChungTu
-                  ) : data.daKhoa && canPay && row.tong > 0 ? (
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      onClick={() => setPaying(row)}
-                    >
-                      {t('edu.kyLuong.pay')}
-                    </Button>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
+            {data.rows.map((row) => {
+              const paid = paidBy(row.userId);
+              return (
+                <TableRow key={row.userId}>
+                  <TableCell>{row.ten}</TableCell>
+                  <TableCell>{formatMoney(row.thuong)}</TableCell>
+                  <TableCell>{formatMoney(row.tong)}</TableCell>
+                  <TableCell>
+                    {paid ? (
+                      <span className='flex flex-wrap items-center gap-2'>
+                        {paid.soChungTu}
+                        {canFinalize ? (
+                          <Button
+                            size='sm'
+                            variant='ghost'
+                            onClick={() => setCancelling({ row, paid })}
+                          >
+                            {t('edu.kyLuong.cancelPay')}
+                          </Button>
+                        ) : null}
+                      </span>
+                    ) : data.daKhoa && canPay && row.tong > 0 ? (
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        onClick={() => setPaying(row)}
+                      >
+                        {t('edu.kyLuong.pay')}
+                      </Button>
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
             <TableRow>
               <TableCell colSpan={2}>{t('edu.hoSoGv.tongCong')}</TableCell>
               <TableCell colSpan={2}>{formatMoney(data.tong)}</TableCell>
@@ -195,6 +213,14 @@ export function PayPeriodSection(): ReactElement {
         <TiersDialog
           thang={month}
           onClose={() => setTiers(false)}
+          onSaved={reload}
+        />
+      ) : null}
+      {cancelling ? (
+        <CancelPayDialog
+          row={cancelling.row}
+          paid={cancelling.paid}
+          onClose={() => setCancelling(undefined)}
           onSaved={reload}
         />
       ) : null}
@@ -248,6 +274,46 @@ function TiersDialog(props: {
         value={text}
         required
         onChange={setText}
+      />
+    </FormDialog>
+  );
+}
+
+function CancelPayDialog(props: {
+  readonly row: PayRow;
+  readonly paid: Payout;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const [reason, setReason] = useState('');
+  return (
+    <FormDialog
+      open
+      title={t('edu.kyLuong.cancelPayTitle', {
+        name: props.row.ten,
+        amount: formatMoney(props.paid.soTien),
+      })}
+      description={t('edu.kyLuong.cancelPayHint', {
+        number: props.paid.soChungTu,
+      })}
+      submitLabel={t('edu.kyLuong.cancelPay')}
+      onClose={props.onClose}
+      onSubmit={async () => {
+        await post(api, '/kyLuong/huyChi', {
+          chiLuongId: props.paid.id,
+          lyDo: reason,
+        });
+        props.onSaved();
+      }}
+    >
+      <TextField
+        id='ky-luong-ly-do-huy'
+        label={t('edu.kyLuong.cancelReason')}
+        value={reason}
+        required
+        onChange={setReason}
       />
     </FormDialog>
   );
