@@ -32,6 +32,7 @@ const timed = async <T>(label: string, run: () => Promise<T>) => {
   return { value, ms };
 };
 
+/** Loading the rows takes most of the test (it has 3 minutes); the limits in the test judge the answers alone. */
 const insertAll = async (
   q: any,
   table: string,
@@ -324,4 +325,4 @@ test('answers within a few seconds with 2,000 students, 80,000 marks and 200 ski
   );
   expect(whole.ms).toBeLessThan(20_000);
   expect([200, 400]).toContain(whole.value.status);
-});
+}, 180_000);
