@@ -1,0 +1,113 @@
+/**
+ * NocoEdu wording for reward points (V-26). Same shape as the rows in `./edu-copy.ts`: `[key, Tiếng Việt, English, 中文]`.
+ */
+export const EDU_DIEM_THUONG_ROWS: readonly (readonly [
+  string,
+  string,
+  string,
+  string,
+])[] = [
+  ['diemThuong.title', 'Điểm thưởng', 'Reward points', '奖励积分'],
+  [
+    'diemThuong.total',
+    'Đang có {{count}} điểm',
+    '{{count}} points',
+    '现有 {{count}} 分',
+  ],
+  ['diemThuong.empty', 'Chưa có điểm nào.', 'No points yet.', '暂无积分。'],
+  ['diemThuong.kind.co_mat', 'Đi học', 'Attendance', '出勤'],
+  ['diemThuong.kind.bai_tap', 'Làm bài về nhà', 'Homework', '完成作业'],
+  ['diemThuong.kind.khen', 'Được khen', 'Praise', '表扬'],
+  [
+    'diemThuong.kind.su_kien',
+    'Giải, sự kiện',
+    'Tournament or event',
+    '比赛或活动',
+  ],
+  ['diemThuong.reason.tien_bo', 'Tiến bộ', 'Progress', '有进步'],
+  [
+    'diemThuong.reason.tinh_than',
+    'Tinh thần đẹp',
+    'Good sportsmanship',
+    '精神可嘉',
+  ],
+  ['diemThuong.reason.giup_ban', 'Giúp bạn', 'Helped a friend', '帮助同学'],
+  ['diemThuong.reversal', 'Thu lại', 'Taken back', '已撤回'],
+  ['diemThuong.reverse', 'Thu lại điểm', 'Take back', '撤回积分'],
+  [
+    'diemThuong.reverseReason',
+    'Lý do thu lại',
+    'Why take them back',
+    '撤回原因',
+  ],
+  [
+    'diemThuong.eventName',
+    'Tên giải hoặc sự kiện',
+    'Tournament or event',
+    '比赛或活动名称',
+  ],
+  [
+    'diemThuong.eventAdd',
+    'Cộng điểm tham gia',
+    'Add participation points',
+    '添加参与积分',
+  ],
+  [
+    'diemThuong.praiseTitle',
+    'Khen trong buổi',
+    'Praise in this lesson',
+    '课堂表扬',
+  ],
+  ['diemThuong.student', 'Học viên', 'Student', '学员'],
+  ['diemThuong.why', 'Khen vì', 'For', '表扬原因'],
+  ['diemThuong.points', 'Số điểm', 'Points', '分数'],
+  ['diemThuong.praise', 'Khen', 'Praise', '表扬'],
+  [
+    'diemThuong.praised',
+    'Đã khen {{count}}/{{max}} điểm trong buổi này.',
+    '{{count}} of {{max}} points given in this lesson.',
+    '本节课已表扬 {{count}}/{{max}} 分。',
+  ],
+  [
+    'errors.EDU_POINTS_OFF',
+    'Cơ sở này chưa bật điểm thưởng.',
+    'This branch has no reward points yet.',
+    '该分校尚未启用奖励积分。',
+  ],
+  [
+    'errors.EDU_PRAISE_LIMIT',
+    'Mỗi em chỉ được khen tối đa 3 điểm trong một buổi.',
+    'A student gets at most 3 praise points in a lesson.',
+    '每位学员每节课最多表扬 3 分。',
+  ],
+  [
+    'errors.EDU_POINTS_TRIAL',
+    'Em học thử chưa tính điểm thưởng.',
+    'A child on a trial lesson earns no points.',
+    '试听学员不计积分。',
+  ],
+  [
+    'errors.EDU_POINTS_ABSENT',
+    'Em này được ghi vắng trong buổi.',
+    'This student is marked absent.',
+    '该学员本节课记为缺勤。',
+  ],
+  [
+    'errors.EDU_POINTS_LESSON_NOT_YET',
+    'Buổi này chưa diễn ra.',
+    'This lesson has not taken place yet.',
+    '该课程尚未开始。',
+  ],
+  [
+    'errors.EDU_POINTS_NOT_REVERSIBLE',
+    'Không thu lại được dòng này. Điểm đi học và bài tập thì sửa ở điểm danh.',
+    'This row cannot be taken back. Correct the register for attendance and homework points.',
+    '此记录无法撤回。出勤和作业积分请在考勤中更正。',
+  ],
+  [
+    'errors.EDU_POINTS_NOT_FOUND',
+    'Không tìm thấy dòng điểm.',
+    'Points not found.',
+    '未找到积分记录。',
+  ],
+];

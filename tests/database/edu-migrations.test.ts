@@ -1996,6 +1996,48 @@ describeMigration('202612110150_edu_nop_sach_phieu_thu', {
   },
 });
 
+describeMigration('202612110160_create_edu_diem_thuong', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduSoDiem').toHaveField('daoCuaId');
+    await expectCollection('eduMucDiem').toHaveField('diem');
+    await expectCollection('eduCoSo').toHaveField('diemThuongTuNgay');
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduSoDiem').not.toExist();
+    await expectCollection('eduMucDiem').not.toExist();
+    await expectCollection('eduCoSo').not.toHaveField('diemThuongTuNgay');
+  },
+});
+
+describeMigration('202612110170_create_edu_qua_tang', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduQua').toHaveField('soCon');
+    await expectCollection('eduDoiQua').toHaveField('soDiemId');
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduQua').not.toExist();
+    await expectCollection('eduDoiQua').not.toExist();
+  },
+});
+
 describeMigration('202612110180_edu_tu_tao_buoi', {
   sources: [
     {
