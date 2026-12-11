@@ -13,7 +13,9 @@ import {
   type AttendanceStatus,
 } from './so-du.js';
 import { assertPeriodOpen } from './cham-cong.js';
+import { asText } from './names.js';
 import { isHoliday } from './ngay-nghi.js';
+import { toDay } from './phan-bo-doc.js';
 
 /**
  * The only code that changes `eduHocVien.soBuoiConLai`. Every route that moves a balance (attendance, selling a package,
@@ -46,7 +48,9 @@ export type BalanceReason =
   // L4-1: the sessions of a freeze that ran out without the student coming back.
   | 'het_han_bao_luu'
   // L4-2: the sessions a student who stops for good leaves behind (no refund).
-  | 'nghi_han';
+  | 'nghi_han'
+  // L4-1: the sessions attended while a freeze was open, deducted when it is closed.
+  | 'tru_bu_bao_luu';
 
 /** What a manual adjustment adds to its ledger row (D1-01). The reason is kept apart from the readable `ghiChu`. */
 export interface BalanceAdjustment {
@@ -139,7 +143,9 @@ export async function moveBalance(
   // L3-3a: when attendance runs the balance out, the next instalment that is waiting is credited (exactly once: the
   // update above is guarded by the balance, so only one of two requests at once gets here).
   if (
-    (change.reason === 'diem_danh' || change.reason === 'diem_danh_sua') &&
+    (change.reason === 'diem_danh' ||
+      change.reason === 'diem_danh_sua' ||
+      change.reason === 'tru_bu_bao_luu') &&
     change.after <= 0 &&
     change.after < change.before
   )
@@ -197,23 +203,77 @@ export async function creditNextInstalment(
   return true;
 }
 
-/** Whether the student is under a freeze that is still running (L4-1). */
-export async function isFrozen(
+/**
+ * The first day a freeze covers: the later of the day it starts and the day it was written down. A backdated freeze
+ * covers nothing before it existed (those sessions were deducted as usual), and one made for later covers nothing before
+ * it starts.
+ */
+export function freezeFirstDay(freeze: {
+  ngayBatDau: unknown;
+  createdAt: unknown;
+}): string {
+  const start = asText(freeze.ngayBatDau);
+  const made = toDay(freeze.createdAt);
+  return made > start ? made : start;
+}
+
+/** The first day covered by the freeze of the student that is still running (L4-1); `null` when none runs. */
+async function runningFreezeFirstDay(
   connection: Queryable,
   hocVienId: number,
-): Promise<boolean> {
+): Promise<string | null> {
   const row = await connection.query
     .selectFrom('eduBaoLuu')
-    .select('id')
+    .select(['ngayBatDau', 'createdAt'])
     .where('hocVienId', '=', hocVienId)
     .where('trangThai', '=', 'dang_bao_luu')
     .executeTakeFirst();
-  return Boolean(row);
+  return row
+    ? freezeFirstDay({
+        ngayBatDau: row.ngayBatDau,
+        createdAt: row.createdAt,
+      })
+    : null;
+}
+
+/**
+ * For an attendance row of a session a running freeze covers (a row that cannot be found counts as covered): what the
+ * row says it deducts now, and what the ledger really took for it. `null` when the session is from before the freeze.
+ */
+async function coveredByFreeze(
+  connection: Queryable,
+  hocVienId: number,
+  diemDanhId: number,
+  firstDay: string,
+): Promise<{ recorded: number; taken: number } | null> {
+  const row = await connection.query
+    .selectFrom('eduDiemDanh')
+    .innerJoin('eduBuoiHoc', 'eduBuoiHoc.id', 'eduDiemDanh.buoiHocId')
+    .select([
+      'eduBuoiHoc.ngay as ngay',
+      'eduDiemDanh.soBuoiDaTru as soBuoiDaTru',
+    ])
+    .where('eduDiemDanh.id', '=', diemDanhId)
+    .executeTakeFirst();
+  if (row && asText(row.ngay).slice(0, 10) < firstDay) return null;
+  const moves = await connection.query
+    .selectFrom('eduSoDuNhatKy')
+    .select('thayDoi')
+    .where('hocVienId', '=', hocVienId)
+    .where('diemDanhId', '=', diemDanhId)
+    .execute();
+  return {
+    recorded: Number(row?.soBuoiDaTru ?? 0),
+    taken: moves.reduce((sum, move) => sum - Number(move.thayDoi), 0),
+  };
 }
 
 /**
  * Moves the balance by `-difference` sessions (a positive difference deducts) for one attendance row, writing the
  * ledger row. Nothing happens when the difference is 0. Returns the balance afterwards.
+ *
+ * L4-1: for a session a running freeze covers, nothing is deducted now (it is deducted when the freeze is closed,
+ * `settleFrozenSessions`), and only what was really taken is ever given back.
  */
 export async function applyDeductionDifference(
   connection: Queryable,
@@ -224,17 +284,35 @@ export async function applyDeductionDifference(
     userId: string;
   },
 ): Promise<number> {
-  const before = await balanceOf(connection, change.hocVienId);
-  if (change.difference === 0) return before;
-  // L4-1: nothing is deducted while the sessions of the student are frozen (a give-back of an earlier deduction still is).
-  if (change.difference > 0 && (await isFrozen(connection, change.hocVienId)))
-    return before;
-  const after = before - change.difference;
+  if (change.difference === 0) return balanceOf(connection, change.hocVienId);
+  // Locked before the freeze is looked at, as closing a freeze does: a session saved while the freeze is being closed is
+  // either seen by the closing or deducted here.
+  const before = await lockBalance(connection, change.hocVienId);
+  let difference = change.difference;
+  const firstDay = await runningFreezeFirstDay(connection, change.hocVienId);
+  const covered =
+    firstDay === null
+      ? null
+      : await coveredByFreeze(
+          connection,
+          change.hocVienId,
+          change.diemDanhId,
+          firstDay,
+        );
+  if (covered) {
+    if (difference > 0) return before;
+    difference = -Math.min(
+      -difference,
+      Math.max(0, covered.taken - covered.recorded),
+    );
+    if (difference === 0) return before;
+  }
+  const after = before - difference;
   await moveBalance(connection, {
     hocVienId: change.hocVienId,
     before,
     after,
-    reason: change.difference > 0 ? 'diem_danh' : 'diem_danh_sua',
+    reason: difference > 0 ? 'diem_danh' : 'diem_danh_sua',
     diemDanhId: change.diemDanhId,
     userId: change.userId,
   });

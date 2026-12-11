@@ -339,7 +339,49 @@ function CreateDialog(props: {
   );
 }
 
-/** Closes an overdue freeze of a student who has come back: no sessions are lost, the status stays as it is. */
+interface ClosingPreview {
+  readonly soBuoiTruBu: number;
+  readonly soBuoiConLai: number;
+  readonly soBuoiSauKhiTru: number;
+}
+
+/** What closing the freeze deducts, from the server: the confirmation waits until it is on screen. */
+function useClosingPreview(freezeId: number): {
+  readonly ready: boolean;
+  readonly block: ReactElement | null;
+} {
+  const { t } = useTranslation();
+  const { result } = useRequest<ClosingPreview>('/baoLuu/xemTruocDong', {
+    id: freezeId,
+  });
+  if (result.state === 'loading') return { ready: false, block: null };
+  if (result.state !== 'ready')
+    return {
+      ready: false,
+      block: (
+        <p role='alert' className='text-sm text-destructive'>
+          {t('edu.errors.generic')}
+        </p>
+      ),
+    };
+  const preview = result.data;
+  return {
+    ready: true,
+    block: (
+      <p className='rounded-md border p-3 text-sm'>
+        {preview.soBuoiTruBu > 0
+          ? t('edu.baoLuu.truBu', {
+              count: preview.soBuoiTruBu,
+              left: preview.soBuoiConLai,
+              after: preview.soBuoiSauKhiTru,
+            })
+          : t('edu.baoLuu.khongTruBu')}
+      </p>
+    ),
+  };
+}
+
+/** Closes an overdue freeze of a student who has come back: nothing is lost to the deadline, the status stays. */
 function CloseDialog(props: {
   readonly freeze: Freeze;
   readonly onClose: () => void;
@@ -347,9 +389,11 @@ function CloseDialog(props: {
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
+  const closing = useClosingPreview(props.freeze.id);
   return (
     <FormDialog
       open
+      submitDisabled={!closing.ready}
       title={t('edu.baoLuu.closeTitle', { id: props.freeze.hocVienId })}
       description={t('edu.baoLuu.closeHint')}
       submitLabel={t('edu.baoLuu.close')}
@@ -359,7 +403,7 @@ function CloseDialog(props: {
         props.onSaved();
       }}
     >
-      {null}
+      {closing.block}
     </FormDialog>
   );
 }
@@ -373,6 +417,7 @@ function ResumeDialog(props: {
   const api = useApiClient();
   const [newClass, setNewClass] = useState('');
   const classes = useRows('lop').loaded;
+  const closing = useClosingPreview(props.freeze.id);
   // The open classes of the branch the freeze belongs to, other than the one the student is already in.
   const options = (classes.state === 'ready' ? classes.rows : []).filter(
     (row) =>
@@ -383,6 +428,7 @@ function ResumeDialog(props: {
   return (
     <FormDialog
       open
+      submitDisabled={!closing.ready}
       title={t('edu.baoLuu.resumeTitle', { id: props.freeze.hocVienId })}
       description={t('edu.baoLuu.resumeHint')}
       submitLabel={t('edu.baoLuu.resume')}
@@ -406,6 +452,7 @@ function ResumeDialog(props: {
           label: text(row.ten),
         }))}
       />
+      {closing.block}
     </FormDialog>
   );
 }
@@ -415,6 +462,7 @@ interface StopPreview {
   readonly soBuoiConLai: number;
   readonly soBuoiCho: number;
   readonly soBuoiMat: number;
+  readonly soBuoiTruBu?: number;
   readonly conNo: number;
   readonly coTheBaoLuu: boolean;
 }
@@ -458,6 +506,9 @@ function StopDialog(props: {
     >
       {preview ? (
         <div className='flex flex-col gap-1 rounded-md border p-3 text-sm'>
+          {preview.soBuoiTruBu ? (
+            <p>{t('edu.nghiHan.truBu', { count: preview.soBuoiTruBu })}</p>
+          ) : null}
           <p>
             {t('edu.nghiHan.lost', {
               count: preview.soBuoiMat,

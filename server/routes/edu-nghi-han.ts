@@ -21,6 +21,7 @@ import {
   FREEZE_ACTIVE,
   expireFreeze,
   outstandingDebt,
+  previewClosing,
   previewFreeze,
   startFreeze,
   writeOffSessions,
@@ -49,8 +50,8 @@ import {
  *   whether a freeze can still be made.
  * - `/nghiHan/xacNhan` (`edu.baoLuu` `manage`, `Idempotency-Key`) needs a reason from the list of D2-06 and a choice:
  *   `bao_luu` writes the same freeze `/baoLuu/tao` does; `khong_hoan` takes the sessions away once (ledger reason
- *   `nghi_han`; a freeze that was running expires at the same time) and sets the student to `da_nghi` through the status
- *   history. To come back the student goes through the waiting list (L4-3).
+ *   `nghi_han`; a freeze that was running expires at the same time, after the sessions attended while it was open are
+ *   deducted, `soBuoiTruBu`) and sets the student to `da_nghi` through the status history. To come back the student goes through the waiting list (L4-3).
  */
 const Id = z.coerce.number().int().positive();
 const Day = z.iso.date();
@@ -136,13 +137,23 @@ export default [
             .where('trangThai', '=', FREEZE_ACTIVE)
             .executeTakeFirst(),
         ]);
-        const sessions = Math.max(0, balance) + waiting;
+        // A running freeze deducts what was attended while it was open before the rest is lost.
+        const closing = running
+          ? await previewClosing(connection, {
+              id: Number(running.id),
+              hocVienId: input.hocVienId,
+            })
+          : undefined;
+        const sessions = closing
+          ? Math.max(0, closing.soBuoiSauKhiTru) + closing.soBuoiChoSauKhiTru
+          : Math.max(0, balance) + waiting;
         return c.json({
           data: {
             trangThai: asText(student.trangThai),
             soBuoiConLai: balance,
             soBuoiCho: waiting,
             soBuoiMat: sessions,
+            soBuoiTruBu: closing?.soBuoiTruBu ?? 0,
             conNo: debt,
             dangBaoLuu: Boolean(running),
             coTheBaoLuu:
@@ -189,6 +200,7 @@ export default [
           hocVienId: number;
           lua: string;
           soBuoiMat: number;
+          soBuoiTruBu: number;
           baoLuuId: number | null;
         }>({
           connection: database.connection(),
@@ -256,6 +268,7 @@ export default [
                 hocVienId: input.hocVienId,
                 lua: input.lua,
                 soBuoiMat: 0,
+                soBuoiTruBu: 0,
                 baoLuuId: freeze.id,
               };
             }
@@ -268,6 +281,7 @@ export default [
               .where('trangThai', '=', FREEZE_ACTIVE)
               .executeTakeFirst();
             let soBuoiMat: number;
+            let soBuoiTruBu = 0;
             if (running) {
               const done = await expireFreeze(
                 transaction,
@@ -275,6 +289,7 @@ export default [
                 userId,
               );
               soBuoiMat = done?.soBuoiMat ?? 0;
+              soBuoiTruBu = done?.soBuoiTruBu ?? 0;
             } else {
               soBuoiMat = await writeOffSessions(
                 transaction,
@@ -308,6 +323,7 @@ export default [
               hocVienId: input.hocVienId,
               lua: input.lua,
               soBuoiMat,
+              soBuoiTruBu,
               baoLuuId: null,
             };
           },

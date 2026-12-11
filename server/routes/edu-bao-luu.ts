@@ -23,7 +23,9 @@ import {
   FREEZE_STATUSES,
   expireOverdueFreeze,
   hasComeBack,
+  previewClosing,
   previewFreeze,
+  settleFrozenSessions,
   startFreeze,
 } from '../edu/bao-luu.js';
 import { lockBalance } from '../edu/balance.js';
@@ -49,10 +51,13 @@ import {
  *   instalments still waiting), the 6 months counted from the latest payment, what earlier freezes already used, and the
  *   debt that stays.
  * - `/baoLuu/tao` makes it (`edu.baoLuu` `manage`): the same figures, refused when they do not fit, and the student is
- *   set to `tam_nghi` through the status history. While it runs `applyDeductionDifference` deducts nothing.
+ *   set to `tam_nghi` through the status history. While it runs `applyDeductionDifference` deducts nothing for the
+ *   sessions it covers.
  * - `/baoLuu/hocLai` brings the student back, to the old class or another one of the same branch, before the deadline.
  *   After the deadline it only closes the freeze of a student who has already come back: nothing is lost and the status
- *   and class stay as they are.
+ *   and class stay as they are. Either way the sessions attended while the freeze was open are deducted then
+ *   (`soBuoiTruBu`).
+ * - `/baoLuu/xemTruocDong` says how many that is, before the confirmation, and writes nothing.
  * - `/baoLuu/xuLyHetHan` processes the freezes past their deadline: the sessions are lost once (no refund).
  * - `/baoLuu/danhSach` lists them, through the branch scope of the caller.
  * Every write needs an `Idempotency-Key`.
@@ -82,6 +87,8 @@ const ReturnInput = z.object({
   id: Id,
   lopMoiId: Id.optional(),
 });
+
+const CloseInput = z.object({ id: Id });
 
 const declare = (summary: string, operationId: string) =>
   describeRoute({
@@ -289,14 +296,39 @@ export default [
             coTheDong:
               quaHan &&
               (await hasComeBack(database.connection(), {
+                id: Number(row.id),
                 hocVienId: Number(row.hocVienId),
-                ngayBatDau: asText(row.ngayBatDau),
               })),
           });
         }
         return c.json({
           data: { tong: Number(total) || 0, rows: listed },
         });
+      },
+    );
+
+    router.post(
+      '/baoLuu/xemTruocDong',
+      declare('Preview closing a freeze', 'previewFreezeClosing'),
+      needs('edu.baoLuu', 'manage'),
+      apiValidator('json', CloseInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const freeze = await database
+          .repository('eduBaoLuu')
+          .withPolicy(policyOf(c, 'eduBaoLuu'))
+          .findOne({ filter: { id: input.id } });
+        if (!freeze) throw notFound();
+        if (asText(freeze.trangThai) !== FREEZE_ACTIVE)
+          throw refused(
+            'EDU_FREEZE_NOT_ACTIVE',
+            'Only a running freeze can be resumed.',
+          );
+        const preview = await previewClosing(database.connection(), {
+          id: input.id,
+          hocVienId: Number(freeze.hocVienId),
+        });
+        return c.json({ data: preview });
       },
     );
 
@@ -318,6 +350,7 @@ export default [
         const result = await executeIdempotentMutation<{
           id: number;
           trangThai: string;
+          soBuoiTruBu: number;
         }>({
           connection: database.connection(),
           key,
@@ -346,13 +379,12 @@ export default [
                 'EDU_FREEZE_NOT_ACTIVE',
                 'Only a running freeze can be resumed.',
               );
+            const hocVienId = Number(freeze.hocVienId);
+            const closing = { id: input.id, hocVienId };
+            // The student is locked first, so a register saved at the same moment is deducted once: here or there.
+            await lockBalance(transaction, hocVienId);
             if (asText(freeze.hanCuoi) < today) {
-              const hocVienId = Number(freeze.hocVienId);
-              await lockBalance(transaction, hocVienId);
-              const back = await hasComeBack(transaction, {
-                hocVienId,
-                ngayBatDau: asText(freeze.ngayBatDau),
-              });
+              const back = await hasComeBack(transaction, closing);
               if (!back)
                 throw refused(
                   'EDU_FREEZE_EXPIRED',
@@ -373,7 +405,15 @@ export default [
                   'EDU_FREEZE_NOT_ACTIVE',
                   'Only a running freeze can be resumed.',
                 );
-              return { id: input.id, trangThai: FREEZE_RETURNED };
+              return {
+                id: input.id,
+                trangThai: FREEZE_RETURNED,
+                soBuoiTruBu: await settleFrozenSessions(
+                  transaction,
+                  closing,
+                  userId,
+                ),
+              };
             }
             const coSoId = Number(freeze.coSoId);
             if (input.lopMoiId !== undefined) {
@@ -411,7 +451,11 @@ export default [
                 'EDU_FREEZE_NOT_ACTIVE',
                 'Only a running freeze can be resumed.',
               );
-            const hocVienId = Number(freeze.hocVienId);
+            const soBuoiTruBu = await settleFrozenSessions(
+              transaction,
+              closing,
+              userId,
+            );
             const student = await transaction.query
               .selectFrom('eduHocVien')
               .select('trangThai')
@@ -436,7 +480,7 @@ export default [
               nguon: 'giao_dien',
               nguoiThucHienId: userId,
             });
-            return { id: input.id, trangThai: FREEZE_RETURNED };
+            return { id: input.id, trangThai: FREEZE_RETURNED, soBuoiTruBu };
           },
         });
         noteAudit(c, 'eduBaoLuu', result.data.id);
