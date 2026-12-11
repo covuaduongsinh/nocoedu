@@ -445,6 +445,33 @@ export const EDU_MORE_ROWS: readonly (readonly [
     '缺课超过 2 周的学员',
   ],
   [
+    'baoCao.k.nhomHocVien',
+    'Học viên đang học theo nhóm',
+    'Current students by group',
+    '在读学员分组',
+  ],
+  [
+    'baoCao.k.chuaCoLop',
+    'Đang học mà chưa có lớp',
+    'Studying without a class',
+    '在读但未分班',
+  ],
+  ['baoCao.col.tongHocVien', 'Tổng học viên', 'All students', '学员总数'],
+  [
+    'baoCao.col.hocThat',
+    'Học thật (có đến trong 30 ngày)',
+    'Attending (within 30 days)',
+    '实际在读（30 天内到课）',
+  ],
+  ['baoCao.col.ngungDen', 'Ngừng đến', 'Stopped coming', '已停止到课'],
+  ['baoCao.col.chuaHoc', 'Chưa học buổi nào', 'Never attended', '从未上课'],
+  [
+    'baoCao.col.baoLuu',
+    'Bảo lưu / tạm nghỉ',
+    'On hold or paused',
+    '保留学籍/暂停',
+  ],
+  [
     'baoCao.k.doanhThu',
     'Doanh thu học phí theo tháng',
     'Tuition revenue by month',

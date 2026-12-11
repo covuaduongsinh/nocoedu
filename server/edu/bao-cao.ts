@@ -19,6 +19,7 @@ import { churnReport, winBackReport } from './roi-bo-bao-cao.js';
 import { renewalReport } from './tai-tuc-bao-cao.js';
 import { activeSkills, readCatalog, readGaps } from './kien-thuc-doc.js';
 import { asText } from './names.js';
+import { noClassReport, studentGroupReport } from './nhom-hoc-vien.js';
 import { isActivePayment } from './thanh-toan.js';
 import { addDays, PRESENT_STATUSES, todayVn } from './so-du.js';
 import { eduError } from '../routes/edu-support.js';
@@ -41,6 +42,8 @@ export const REPORTS = [
   'pheuTuyenSinh',
   'roiBo',
   'quayLai',
+  'nhomHocVien',
+  'chuaCoLop',
 ] as const;
 
 export type ReportKind = (typeof REPORTS)[number];
@@ -95,6 +98,9 @@ export const REPORT_GATE: Record<ReportKind, string> = {
   // Leaving and coming back (D2-06): who reads the status history, never a coach.
   roiBo: 'edu.trangThaiHv',
   quayLai: 'edu.trangThaiHv',
+  // The one definition of "studying" (V-20): the groups need the register, the list of students without a class not.
+  nhomHocVien: 'edu.diemDanh',
+  chuaCoLop: 'edu.hocVien',
 };
 
 const PAGE = 100;
@@ -327,6 +333,10 @@ export async function generateEduReport(
   );
 
   switch (input.loai) {
+    case 'nhomHocVien':
+      return studentGroupReport(database, students, branches, today);
+    case 'chuaCoLop':
+      return noClassReport(database, students, branches, today);
     case 'siSo': {
       const count = new Map<string, number>();
       for (const s of students) {
