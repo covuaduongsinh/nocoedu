@@ -38,6 +38,7 @@ import {
   addDays,
   todayVn,
 } from '../edu/so-du.js';
+import { readAttendance } from '../edu/vang-lien-tiep-doc.js';
 import { needs, optionalPolicy, policyOf, type EduEnv } from './edu-support.js';
 
 /**
@@ -246,6 +247,17 @@ export default [
       }
       const cycles = await readRenewalCycles(connection, collecting);
 
+      const attendance = await readAttendance(
+        q,
+        studentRows
+          .filter((row) => asText(row.trangThai) === 'dang_hoc')
+          .map((row) => ({
+            id: num(row.id),
+            lopId: row.lopId == null ? null : num(row.lopId),
+          })),
+        today,
+      );
+
       const reviews: { hocVienId: number; thang: string }[] = [];
       if (reviewPolicy) {
         for (const part of chunksOf(studying, 400)) {
@@ -319,6 +331,7 @@ export default [
         talks,
         parentsOf,
         absences,
+        attendance,
         firstDay,
         leftDay,
         told,
