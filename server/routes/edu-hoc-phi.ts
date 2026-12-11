@@ -59,8 +59,8 @@ import {
   todayVn,
   vietQrConfig,
   vietQrUrl,
-  weekdayOf,
 } from '../edu/so-du.js';
+import { missingSessions } from '../edu/tao-buoi.js';
 import {
   auditedTargets,
   currentUserId,
@@ -279,57 +279,40 @@ export default [
                 .findOne({ filter: { id: input.lopId } })
             : null;
           if (!lop) throw notFound('EDU_CLASS_NOT_FOUND', 'Class not found.');
-          const slots = await connection.query
-            .selectFrom('eduLopLich')
-            .select(['thu', 'gioBatDau', 'gioKetThuc'])
-            .where('lopId', '=', input.lopId)
-            .execute();
-          const existing = await connection.query
-            .selectFrom('eduBuoiHoc')
-            .select(['ngay', 'gioBatDau'])
-            .where('lopId', '=', input.lopId)
-            .where('ngay', '>=', input.tuNgay)
-            .where('ngay', '<=', input.denNgay)
-            .execute();
-          const taken = new Set(
-            existing.map(
-              (row) => `${asText(row.ngay)}|${asText(row.gioBatDau)}`,
-            ),
+          const planned = await missingSessions(
+            connection.query,
+            input.lopId,
+            dates,
           );
           const sessions = connection
             .repository('eduBuoiHoc')
             .withPolicy(sessionPolicy);
           let created = 0;
-          for (const date of dates) {
-            const weekday = weekdayOf(date);
-            for (const slot of slots) {
-              if (Number(slot.thu) !== weekday) continue;
-              const start = asText(slot.gioBatDau);
-              if (taken.has(`${date}|${start}`)) continue;
-              const row = await sessions.createOne({
-                values: {
-                  lopId: input.lopId,
-                  ngay: date,
-                  gioBatDau: start,
-                  gioKetThuc: asText(slot.gioKetThuc),
-                  hlvId: lop.hlvId ?? null,
-                  loai: 'thuong',
-                  trangThai: 'du_kien',
-                },
-              });
-              if (
-                !(await sessions.findOne({
-                  filter: { id: Number(row.record.id) },
-                }))
-              ) {
-                throw eduError(
-                  'PERMISSION_DENIED',
-                  'EDU_OUT_OF_SCOPE',
-                  'You may not create sessions here.',
-                );
-              }
-              created += 1;
+          for (const { lopLichId, ...lesson } of planned) {
+            const row = await sessions.createOne({
+              values: {
+                lopId: input.lopId,
+                ...lesson,
+                hlvId: lop.hlvId ?? null,
+                loai: 'thuong',
+                trangThai: 'du_kien',
+              },
+            });
+            const id = Number(row.record.id);
+            if (!(await sessions.findOne({ filter: { id } }))) {
+              throw eduError(
+                'PERMISSION_DENIED',
+                'EDU_OUT_OF_SCOPE',
+                'You may not create sessions here.',
+              );
             }
+            // Where it came from is not a field anybody edits.
+            await connection.query
+              .updateTable('eduBuoiHoc')
+              .set({ nguonTao: 'tay', lopLichId })
+              .where('id', '=', id)
+              .execute();
+            created += 1;
           }
           return { created };
         });
