@@ -22,7 +22,10 @@ import { missingData } from '../edu/du-lieu-thieu.js';
 import { waitingForties } from '../edu/goi-40-cho.js';
 import { covers, extraLessons } from '../edu/ca-them.js';
 import { asText } from '../edu/names.js';
-import { paymentsWithoutReceipt } from '../edu/so-quy.js';
+import {
+  bookSalesWithoutReceipt,
+  paymentsWithoutReceipt,
+} from '../edu/so-quy.js';
 import {
   ABSENT_STATUSES,
   LOW_BALANCE_THRESHOLD,
@@ -396,14 +399,10 @@ export default [
         }
 
         // Payments taken that are not in the cash book yet (V-03), for whoever may write them into it.
+        const ledgerBranches = branches.map((branch) => branch.id);
         const phieuChoVaoQuy = ledgerPolicy
-          ? (
-              await paymentsWithoutReceipt(
-                q,
-                branches.map((branch) => branch.id),
-                1000,
-              )
-            ).length
+          ? (await paymentsWithoutReceipt(q, ledgerBranches, 1000)).length +
+            (await bookSalesWithoutReceipt(q, ledgerBranches, 1000)).length
           : null;
 
         return c.json({

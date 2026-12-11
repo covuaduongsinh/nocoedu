@@ -28,6 +28,8 @@ import {
   useRowsByIds,
 } from './kit.js';
 import { ListPage } from './list-page.js';
+import { useNoFundNotice } from './no-fund-notice.js';
+import { BookReceipts } from './phat-sach-phieu.js';
 
 interface Form {
   hocVienId: string;
@@ -119,7 +121,10 @@ export default function PhatSachPage(): ReactElement {
     hocVienId: string;
     soTien: string;
     ngay: string;
+    hinhThuc: string;
+    muaThem: boolean;
   }>();
+  const noFundNotice = useNoFundNotice();
   const [fundVersion, setFundVersion] = useState(0);
   const studentChoices = useRows('hocVien');
   const bookChoices = useRows('sach');
@@ -156,7 +161,13 @@ export default function PhatSachPage(): ReactElement {
                 <Button
                   variant='outline'
                   onClick={() =>
-                    setPaying({ hocVienId: '', soTien: '', ngay: todayVn() })
+                    setPaying({
+                      hocVienId: '',
+                      soTien: '',
+                      ngay: todayVn(),
+                      hinhThuc: 'chuyen_khoan',
+                      muaThem: false,
+                    })
                   }
                 >
                   {t('edu.quySach.pay')}
@@ -204,17 +215,25 @@ export default function PhatSachPage(): ReactElement {
         ]}
       />
       <QuySach version={total + fundVersion} />
+      <BookReceipts
+        version={fundVersion}
+        onChanged={() => setFundVersion((value) => value + 1)}
+      />
       {paying ? (
         <FormDialog
           open
           title={t('edu.quySach.pay')}
           onClose={() => setPaying(undefined)}
           onSubmit={async () => {
-            await post(api, '/nopSach/ghi', {
-              hocVienId: Number(paying.hocVienId),
-              soTien: Number(paying.soTien.replace(/\D/gu, '')),
-              ngay: paying.ngay,
-            });
+            noFundNotice(
+              await post(api, '/nopSach/ghi', {
+                hocVienId: Number(paying.hocVienId),
+                soTien: Number(paying.soTien.replace(/\D/gu, '')),
+                ngay: paying.ngay,
+                hinhThuc: paying.hinhThuc,
+                muaThem: paying.muaThem,
+              }),
+            );
             setFundVersion((value) => value + 1);
           }}
         >
@@ -242,12 +261,35 @@ export default function PhatSachPage(): ReactElement {
           />
           <TextField
             id='nop-sach-ngay'
-            label={t('edu.phatSach.ngay')}
+            label={t('edu.hocPhi.receivedDay')}
+            hint={t('edu.hocPhi.receivedDayHint')}
             type='date'
             value={paying.ngay}
             required
             onChange={(ngay) => setPaying({ ...paying, ngay })}
           />
+          <SelectField
+            id='nop-sach-hinh-thuc'
+            label={t('edu.hocPhi.method')}
+            value={paying.hinhThuc}
+            required
+            onChange={(hinhThuc) => setPaying({ ...paying, hinhThuc })}
+            options={[
+              { value: 'chuyen_khoan', label: t('edu.hocPhi.transfer') },
+              { value: 'tien_mat', label: t('edu.hocPhi.cash') },
+            ]}
+          />
+          <label className='flex items-start gap-2 text-sm'>
+            <input
+              type='checkbox'
+              className='mt-1'
+              checked={paying.muaThem}
+              onChange={(event) =>
+                setPaying({ ...paying, muaThem: event.target.checked })
+              }
+            />
+            <span>{t('edu.nopSach.extra')}</span>
+          </label>
         </FormDialog>
       ) : null}
       {form ? (

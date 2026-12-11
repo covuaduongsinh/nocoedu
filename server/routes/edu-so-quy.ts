@@ -26,6 +26,8 @@ import {
   ensureCounters,
   fundOf,
   paymentsWithoutReceipt,
+  bookSalesWithoutReceipt,
+  recordBookSaleReceipt,
   recordPaymentReceipt,
 } from '../edu/so-quy.js';
 import { asText } from '../edu/names.js';
@@ -363,12 +365,22 @@ export default [
           coSoIds,
           input.gioiHan,
         );
+        const books = await bookSalesWithoutReceipt(
+          query,
+          coSoIds,
+          input.gioiHan - missing.length,
+        );
+        const count = missing.length + books.length;
+        const amount = [...missing, ...books].reduce(
+          (sum, p) => sum + p.soTien,
+          0,
+        );
         if (input.chiXem)
           return c.json({
             data: {
               chiXem: true,
-              thanhToan: missing.length,
-              tongTien: missing.reduce((sum, p) => sum + p.soTien, 0),
+              thanhToan: count,
+              tongTien: amount,
               taoMoi: 0,
               chuaCoQuy: 0,
             },
@@ -386,13 +398,22 @@ export default [
             if (result === 'created') created += 1;
             else if (result !== 'exists') noFund += 1;
           }
+          for (const sale of books) {
+            const result = await recordBookSaleReceipt(
+              connection.query,
+              sale,
+              userId,
+            );
+            if (result === 'created') created += 1;
+            else if (result !== 'exists') noFund += 1;
+          }
           return { created, noFund };
         });
         return c.json({
           data: {
             chiXem: false,
-            thanhToan: missing.length,
-            tongTien: missing.reduce((sum, p) => sum + p.soTien, 0),
+            thanhToan: count,
+            tongTien: amount,
             taoMoi: outcome.created,
             chuaCoQuy: outcome.noFund,
           },

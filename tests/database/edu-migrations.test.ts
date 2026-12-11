@@ -1975,3 +1975,23 @@ describeMigration('202612110140_create_edu_ca_them', {
     await expectCollection('eduCaThem').not.toExist();
   },
 });
+
+describeMigration('202612110150_edu_nop_sach_phieu_thu', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduNopSach').toHaveField('soPhieu');
+    await expectCollection('eduNopSach').toHaveField('trangThai');
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduNopSach').not.toHaveField('soPhieu');
+    await expectCollection('eduNopSach').not.toHaveField('trangThai');
+  },
+});

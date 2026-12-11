@@ -1,6 +1,10 @@
 import type { DatabaseManager } from '@nocobase/db';
 
-import { RECEIPT_PREFIX, isActivePayment } from './thanh-toan.js';
+import {
+  BOOK_RECEIPT_PREFIX,
+  RECEIPT_PREFIX,
+  isActivePayment,
+} from './thanh-toan.js';
 
 /**
  * The cash book (L2-1 of `docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md`). Money is whole dong.
@@ -55,6 +59,9 @@ export const CATEGORIES: Readonly<Record<EntryKind, readonly string[]>> = {
 export const SOURCE_PAYMENT = 'thanh_toan';
 /** The book-money part of a payment: its own receipt, so the cash book shows "Tiền sách" apart from tuition. */
 export const SOURCE_PAYMENT_BOOK = 'thanh_toan_sach';
+
+/** Book money taken on its own (V-04), not as part of a package. */
+export const SOURCE_BOOK_SALE = 'nop_sach';
 
 /** The salary of a coach, paid through the payroll. */
 export const SOURCE_PAYROLL = 'luong';
@@ -201,7 +208,11 @@ export const MANUAL_CATEGORIES: Readonly<Record<EntryKind, readonly string[]>> =
  * row is only a lower bound, so creating it twice at once is harmless and a lost race is ignored.
  */
 export async function ensureCounters(query: Query): Promise<void> {
-  for (const khoa of [...Object.values(VOUCHER_PREFIX), RECEIPT_PREFIX]) {
+  for (const khoa of [
+    ...Object.values(VOUCHER_PREFIX),
+    RECEIPT_PREFIX,
+    BOOK_RECEIPT_PREFIX,
+  ]) {
     const existing = await query
       .selectFrom('eduBoDem')
       .select('id')
@@ -430,6 +441,76 @@ export async function recordPaymentReceipt(
   return 'created';
 }
 
+/** Makes the receipt of book money taken on its own, once; the same three ways as `recordPaymentReceipt`. */
+export async function recordBookSaleReceipt(
+  query: Query,
+  sale: PaymentRef,
+  userId: string | null,
+): Promise<ReceiptOutcome> {
+  if (!isLedgerDate(sale.ngay)) return 'before_ledger';
+  if (await isMonthLocked(query, monthOf(sale.ngay))) return 'month_locked';
+  const existing = await query
+    .selectFrom('eduSoQuy')
+    .select('id')
+    .where('nguon', '=', SOURCE_BOOK_SALE)
+    .where('nguonId', '=', sale.id)
+    .executeTakeFirst();
+  if (existing) return 'exists';
+  const fund = await fundForPayment(query, sale);
+  if (!fund) return 'no_fund';
+  await insertEntry(query, {
+    quyId: fund.id,
+    coSoId: sale.coSoId,
+    loai: 'thu',
+    danhMuc: 'sach',
+    soTien: sale.soTien,
+    ngay: sale.ngay,
+    nguon: SOURCE_BOOK_SALE,
+    nguonId: sale.id,
+    nguoiTaoId: userId,
+  });
+  return 'created';
+}
+
+/**
+ * Book receipts with no entry in the cash book yet. Only the rows that have a number: the older ones, and those written
+ * by an instalment or imported, never get one.
+ */
+export async function bookSalesWithoutReceipt(
+  query: Query,
+  coSoIds: readonly number[] | null,
+  limit: number,
+): Promise<PaymentRef[]> {
+  if (coSoIds && !coSoIds.length) return [];
+  let select = query
+    .selectFrom('eduNopSach')
+    .select(['id', 'coSoId', 'soTien', 'hinhThuc', 'ngay', 'trangThai'])
+    .where('soPhieu', 'like', `${BOOK_RECEIPT_PREFIX}-%`)
+    .where('ngay', '>=', LEDGER_START);
+  if (coSoIds) select = select.where('coSoId', 'in', [...coSoIds]);
+  const sales = await select.orderBy('id').execute();
+  if (!sales.length) return [];
+  const done = new Set(
+    (
+      await query
+        .selectFrom('eduSoQuy')
+        .select('nguonId')
+        .where('nguon', '=', SOURCE_BOOK_SALE)
+        .execute()
+    ).map((row) => num(row.nguonId)),
+  );
+  return sales
+    .filter((row) => text(row.trangThai) !== 'da_huy' && !done.has(num(row.id)))
+    .slice(0, limit)
+    .map((row) => ({
+      id: num(row.id),
+      coSoId: num(row.coSoId),
+      soTien: num(row.soTien),
+      hinhThuc: text(row.hinhThuc),
+      ngay: text(row.ngay),
+    }));
+}
+
 /**
  * Payments (from `LEDGER_START` on) that have no receipt yet, oldest first, optionally of some branches only. A voided
  * payment never gets one.
@@ -487,17 +568,41 @@ export class ReceiptRefusal extends Error {
  * happens when the payment has no receipt. Refused when the receipt's month is closed, or when the fund no longer holds
  * the money (cancelling would leave it below zero): the same two rules as cancelling an entry by hand.
  */
-export async function cancelPaymentReceipt(
+export const cancelPaymentReceipt = (
   query: Query,
   paymentId: number,
+  reason: string,
+  userId: string,
+): Promise<'cancelled' | 'none'> =>
+  cancelEntries(
+    query,
+    [SOURCE_PAYMENT, SOURCE_PAYMENT_BOOK],
+    paymentId,
+    reason,
+    userId,
+  );
+
+/** The same for book money taken on its own, when it is voided (V-04). */
+export const cancelBookSaleReceipt = (
+  query: Query,
+  saleId: number,
+  reason: string,
+  userId: string,
+): Promise<'cancelled' | 'none'> =>
+  cancelEntries(query, [SOURCE_BOOK_SALE], saleId, reason, userId);
+
+async function cancelEntries(
+  query: Query,
+  sources: readonly string[],
+  sourceId: number,
   reason: string,
   userId: string,
 ): Promise<'cancelled' | 'none'> {
   const entries = await query
     .selectFrom('eduSoQuy')
     .select(['id', 'quyId', 'thang', 'soTien'])
-    .where('nguon', 'in', [SOURCE_PAYMENT, SOURCE_PAYMENT_BOOK])
-    .where('nguonId', '=', paymentId)
+    .where('nguon', 'in', [...sources])
+    .where('nguonId', '=', sourceId)
     .where('trangThai', '=', 'da_ghi')
     .execute();
   if (!entries.length) return 'none';

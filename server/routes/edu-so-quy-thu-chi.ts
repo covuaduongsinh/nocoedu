@@ -22,6 +22,7 @@ import {
   MAX_AMOUNT,
   NOTE_MAX,
   REASON_MAX,
+  SOURCE_BOOK_SALE,
   SOURCE_PAYMENT,
   SOURCE_PAYMENT_BOOK,
   SOURCE_PAYROLL,
@@ -104,6 +105,12 @@ function generatedEntry(source: string) {
       'FAILED_PRECONDITION',
       'EDU_ENTRY_FROM_PAYMENT',
       'This receipt comes from a payment. Void the payment in Tuition instead.',
+    );
+  if (source === SOURCE_BOOK_SALE)
+    return eduError(
+      'FAILED_PRECONDITION',
+      'EDU_ENTRY_FROM_BOOK_SALE',
+      'This receipt comes from book money. Void it on the Books page instead.',
     );
   if (source === SOURCE_PAYROLL)
     return eduError(
