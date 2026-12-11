@@ -147,6 +147,8 @@ test(
     const s = await setup(testApp, connection);
     const options = await ok(s.hlvA.session, READ, { hocVienId: s.first });
     expect(options.buoi).toContainEqual({
+      lopId: s.ids.lopA,
+      lop: expect.any(String),
       ngay: s.tomorrow,
       gioBatDau: '17:30',
     });

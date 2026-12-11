@@ -22,16 +22,19 @@ export interface ExtraLesson {
 }
 
 /**
- * The extra lessons that have not ended before `from`, of some classes or of one student. A row whose timetable slot is
- * gone says nothing.
+ * The extra lessons that have not ended before `from`, of some classes or of some students. A row whose timetable slot
+ * is gone says nothing.
  */
 export async function extraLessons(
   query: Query,
   where:
-    { readonly lopIds: readonly number[] } | { readonly hocVienId: number },
+    | { readonly lopIds: readonly number[] }
+    | { readonly hocVienIds: readonly number[] }
+    | { readonly hocVienId: number },
   from: string,
 ): Promise<ExtraLesson[]> {
   if ('lopIds' in where && where.lopIds.length === 0) return [];
+  if ('hocVienIds' in where && where.hocVienIds.length === 0) return [];
   const base = query
     .selectFrom('eduCaThem as extra')
     .innerJoin('eduLopLich as slot', 'slot.id', 'extra.lopLichId')
@@ -48,7 +51,9 @@ export async function extraLessons(
   const rows = await (
     'lopIds' in where
       ? base.where('extra.lopId', 'in', [...where.lopIds])
-      : base.where('extra.hocVienId', '=', where.hocVienId)
+      : 'hocVienIds' in where
+        ? base.where('extra.hocVienId', 'in', [...where.hocVienIds])
+        : base.where('extra.hocVienId', '=', where.hocVienId)
   ).execute();
   return rows
     .map((row) => ({

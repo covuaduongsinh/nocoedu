@@ -13,6 +13,8 @@ import { formatDayVn } from '../format.js';
 import { post, useErrorMessage, useRequest } from '../kit.js';
 
 interface Lesson {
+  readonly lopId: number;
+  readonly lop: string;
   readonly ngay: string;
   readonly gioBatDau: string;
 }
@@ -55,11 +57,14 @@ function Notices({ studentId }: { readonly studentId: number }): ReactElement {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const title = t('edu.baoNghi.title');
+  // The class matters because a student may have lessons in more than one.
   const name = (row: Lesson): string =>
-    t('edu.baoNghi.lessonName', {
+    `${t('edu.baoNghi.lessonName', {
       date: formatDayVn(row.ngay),
       time: row.gioBatDau,
-    });
+    })} · ${row.lop}`;
+  const key = (row: Lesson): string =>
+    `${row.lopId} ${row.ngay} ${row.gioBatDau}`;
 
   const send = async (path: string, body: unknown): Promise<boolean> => {
     setBusy(true);
@@ -76,9 +81,10 @@ function Notices({ studentId }: { readonly studentId: number }): ReactElement {
     }
   };
   const write = async (): Promise<void> => {
-    const [ngay, gioBatDau] = lesson.split(' ');
+    const [lopId, ngay, gioBatDau] = lesson.split(' ');
     const done = await send('/hocVien/baoNghi/ghi', {
       hocVienId: studentId,
+      lopId: Number(lopId),
       ngay,
       gioBatDau,
       // The box shows the club's clock (Vietnam).
@@ -110,7 +116,7 @@ function Notices({ studentId }: { readonly studentId: number }): ReactElement {
               value={lesson}
               onChange={setLesson}
               options={result.data.buoi.map((row) => ({
-                value: `${row.ngay} ${row.gioBatDau}`,
+                value: key(row),
                 label: name(row),
               }))}
             />
