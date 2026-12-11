@@ -17,7 +17,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { extraStudentsOfLesson } from '../edu/ca-them.js';
-import { anyOf, anyOfNode } from '../edu/filters.js';
+import { AHEAD_DAYS, isForgotten, oldestFirst } from '../edu/buoi-quen.js';
+import { anyOf, anyOfNode, anyOfText } from '../edu/filters.js';
 import {
   assertEachStudentOnce,
   AwarenessList,
@@ -30,8 +31,8 @@ import {
 } from '../edu/luu-buoi.js';
 import { asText } from '../edu/names.js';
 import { isHoliday } from '../edu/ngay-nghi.js';
-import { readAllRows } from '../edu/read-all.js';
-import { todayVn } from '../edu/so-du.js';
+import { readAllRows, type Row } from '../edu/read-all.js';
+import { addDays, todayVn } from '../edu/so-du.js';
 import { checkTaughtChoice } from './edu-kien-thuc-chung.js';
 import {
   currentUserId,
@@ -47,7 +48,8 @@ import {
  * "Hôm nay của tôi", the phone screen of a coach (L7).
  *
  * - `POST /homNay/cuaToi` lists the sessions of today that the signed-in person teaches (as the teacher of the session,
- *   as an assistant, or as the coach of the class when the session names no teacher), inside their own scope.
+ *   as an assistant, or as the coach of the class when the session names no teacher), inside their own scope. It also
+ *   lists, the same way, the sessions they forgot to take and those of the next 14 days (V-08).
  * - `POST /buoiHoc/soanGhi {buoiHocId}` suggests what to type: the plan written in the previous session of the class and
  *   the latest remark about each student. It writes nothing and reads only sessions and marks the caller may read.
  * - `POST /buoiHoc/luuTron` saves the register, the content, the awareness scores and the skills of a session in one
@@ -63,6 +65,9 @@ const SaveAllInput = z.object({
   yThuc: AwarenessList.optional(),
   kyNang: z.array(TaughtChoice).max(20).optional(),
 });
+
+/** How many of the oldest forgotten sessions the phone screen lists; the total is always the real one. */
+const MY_FORGOTTEN = 20;
 
 /** How many earlier sessions of a class the draft looks through for the latest remark of each student. */
 const DRAFT_SESSIONS = 20;
@@ -83,6 +88,73 @@ const sessionNotFound = () =>
 
 const timeKey = (row: { ngay?: unknown; gioBatDau?: unknown }): string =>
   `${asText(row.ngay).slice(0, 10)} ${asText(row.gioBatDau)}`;
+
+type Query = DatabaseConnection['query'];
+
+/**
+ * Of the sessions the caller already sees, those they teach: as the teacher of the session, as an assistant, or as the
+ * coach of the class when the session names no teacher. Oldest first.
+ */
+async function ownSessions(q: Query, userId: string, rows: readonly Row[]) {
+  if (rows.length === 0) return [];
+  const assisting = new Map(
+    (
+      await q
+        .selectFrom('eduBuoiHocGiaoVien')
+        .select(['buoiHocId', 'vaiTro'])
+        .where('userId', '=', userId)
+        .execute()
+    ).map((row) => [Number(row.buoiHocId), asText(row.vaiTro)]),
+  );
+  const classes = new Map(
+    (
+      await q
+        .selectFrom('eduLop')
+        .select(['id', 'ten', 'coSoId', 'hlvId'])
+        .where('id', 'in', [...new Set(rows.map((row) => Number(row.lopId)))])
+        .execute()
+    ).map((row) => [Number(row.id), row]),
+  );
+  const mine = rows.flatMap((row) => {
+    const lop = classes.get(Number(row.lopId));
+    const teacher = asText(row.hlvId);
+    const vaiTro =
+      assisting.get(Number(row.id)) ??
+      (teacher === userId || (teacher === '' && asText(lop?.hlvId) === userId)
+        ? 'chinh'
+        : undefined);
+    return lop && vaiTro ? [{ row, lop, vaiTro }] : [];
+  });
+  const result = [];
+  for (const item of mine.sort((a, b) => oldestFirst(a.row, b.row)))
+    result.push({
+      ...item,
+      holiday: await isHoliday(
+        q,
+        asText(item.row.ngay).slice(0, 10),
+        Number(item.lop.coSoId),
+      ),
+    });
+  return result;
+}
+
+const listed = ({
+  row,
+  lop,
+  vaiTro,
+  holiday,
+}: Awaited<ReturnType<typeof ownSessions>>[number]) => {
+  const calledOff = row.trangThai === 'hoan' || row.trangThai === 'huy';
+  return {
+    id: Number(row.id),
+    lop: asText(lop.ten),
+    ngay: asText(row.ngay).slice(0, 10),
+    gioBatDau: asText(row.gioBatDau),
+    gioKetThuc: asText(row.gioKetThuc),
+    vaiTro,
+    trangThai: holiday && !calledOff ? 'nghi_le' : asText(row.trangThai),
+  };
+};
 
 export default [
   defineApiRoutes<AppPluginApplication>((app) => {
@@ -223,7 +295,40 @@ export default [
             chonKyNang: Boolean(ownClass),
           });
         }
-        return c.json({ data: { ngay, buoi } });
+        const now = new Date();
+        const ahead = Array.from({ length: AHEAD_DAYS }, (_, index) =>
+          addDays(ngay, index + 1),
+        );
+        const [waiting, coming] = await Promise.all([
+          readAllRows(database, 'eduBuoiHoc', sessionPolicy, {
+            trangThai: 'du_kien',
+          }),
+          readAllRows(
+            database,
+            'eduBuoiHoc',
+            sessionPolicy,
+            buildFilter((f) => anyOfText(f, 'ngay', ahead)),
+          ),
+        ]);
+        const forgotten = (
+          await ownSessions(
+            q,
+            userId,
+            waiting.filter((row) => isForgotten(row, now)),
+          )
+        ).filter((item) => !item.holiday);
+        const upcoming = await ownSessions(q, userId, coming);
+        return c.json({
+          data: {
+            ngay,
+            buoi,
+            quen: {
+              tong: forgotten.length,
+              buoi: forgotten.slice(0, MY_FORGOTTEN).map(listed),
+            },
+            sapToi: upcoming.map(listed),
+          },
+        });
       },
     );
 

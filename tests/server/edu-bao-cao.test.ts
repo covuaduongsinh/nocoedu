@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 
+import { addDays } from '../../server/edu/so-du.js';
 import {
   adminSession,
   post,
@@ -450,6 +451,17 @@ test('the home summary lists today sessions and unmarked ones for the coach only
     .values({
       lopId: ids.lopA,
       ngay: VN_TODAY(),
+      // Ends at the end of the day, so the test reads the same at any hour it runs.
+      gioBatDau: '23:00',
+      gioKetThuc: '23:59',
+    })
+    .execute();
+  // Yesterday's, still not taken: today's does not wait until two hours after it ends.
+  await connection.query
+    .insertInto('eduBuoiHoc')
+    .values({
+      lopId: ids.lopA,
+      ngay: addDays(VN_TODAY(), -1),
       gioBatDau: '17:30',
       gioKetThuc: '19:00',
     })

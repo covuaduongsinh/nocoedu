@@ -35,9 +35,15 @@ export const EDU_MORE_ROWS: readonly (readonly [
   ],
   [
     'home.unmarkedHint',
-    'Các buổi đã đến hạn nhưng chưa điểm danh.',
-    'Sessions that are due but not marked.',
-    '已到期但尚未点名的课程。',
+    'Các buổi đã kết thúc hơn 2 giờ mà chưa điểm danh, cũ nhất ở trên.',
+    'Sessions that ended over 2 hours ago and are not marked, oldest first.',
+    '下课超过 2 小时仍未点名的课程，最早的排在最前。',
+  ],
+  [
+    'home.unmarkedCount',
+    '{{count}} buổi cần xử lý',
+    '{{count}} sessions to handle',
+    '{{count}} 节课待处理',
   ],
   [
     'home.unmarkedEmpty',

@@ -11,11 +11,17 @@ import { Button, buttonVariants } from '#components/ui/button';
 
 import { formatDayVn, formatTime } from '../format.js';
 import { todayVn, useRequest } from '../kit.js';
+import { Forgotten, Upcoming, type ListedSession } from './lich.js';
 import { SessionRegister, type TodaySession } from './register.js';
 
 interface Day {
   readonly ngay: string;
   readonly buoi: readonly TodaySession[];
+  readonly quen?: {
+    readonly tong: number;
+    readonly buoi: readonly ListedSession[];
+  };
+  readonly sapToi?: readonly ListedSession[];
 }
 
 interface MyWork {
@@ -78,7 +84,8 @@ function MonthWork({ month }: { readonly month: string }): ReactElement | null {
 
 /**
  * "Hôm nay của tôi" (L7): the phone screen of a coach. The sessions they teach today, the register of the chosen one
- * with a single "save" for everything, and their sessions of the month.
+ * with a single "save" for everything, the sessions they forgot to take and those of the next 14 days (V-08), and
+ * their sessions of the month.
  */
 export default function HomNayCuaToiPage(): ReactElement {
   const { t } = useTranslation();
@@ -202,6 +209,16 @@ export default function HomNayCuaToiPage(): ReactElement {
             setWorkVersion((value) => value + 1);
           }}
         />
+      ) : null}
+
+      {result.state === 'ready' ? (
+        <>
+          <Forgotten
+            total={result.data.quen?.tong ?? 0}
+            sessions={result.data.quen?.buoi ?? []}
+          />
+          <Upcoming sessions={result.data.sapToi ?? []} />
+        </>
       ) : null}
 
       <MonthWork key={workVersion} month={today.slice(0, 7)} />
