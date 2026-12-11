@@ -92,6 +92,10 @@ describe('care log', () => {
     expect(await screen.findByText('Hẹn gọi lại cuối tuần.')).toBeTruthy();
     await userEvent.click(screen.getByTestId('kenh-zalo'));
     await userEvent.click(screen.getByTestId('ket-qua-tu_choi'));
+    await userEvent.selectOptions(
+      screen.getByLabelText(/Lý do không chốt/u),
+      'hoc_phi',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Ghi nhận' }));
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
@@ -101,6 +105,7 @@ describe('care log', () => {
             lienHeId: 7,
             kenh: 'zalo',
             ketQua: 'tu_choi',
+            lyDoKhongChot: 'hoc_phi',
             loai: 'cham_soc',
           }),
         }),

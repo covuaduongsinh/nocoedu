@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { LY_DO_KHONG_CHOT } from '../../shared/edu-hoc-thu.js';
 import {
   TUONG_TAC_CHIEU,
   TUONG_TAC_KENH,
@@ -33,6 +34,8 @@ export const TuongTacGhiInput = z.object({
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .nullish(),
   henLai: DayText.nullish(),
+  /** Only for a prospect who refused. */
+  lyDoKhongChot: z.enum(LY_DO_KHONG_CHOT).nullish(),
 });
 export type TuongTacGhi = z.infer<typeof TuongTacGhiInput>;
 
@@ -48,6 +51,11 @@ export function checkTuongTac(
 ): RuleFailure | null {
   if (!input.lienHeId && !input.phuHuynhId)
     return { reason: 'EDU_INTERACTION_NO_SUBJECT', field: 'lienHeId' };
+  if (input.lienHeId && input.ketQua === 'tu_choi' && !input.lyDoKhongChot)
+    return {
+      reason: 'EDU_INTERACTION_LOST_REASON_REQUIRED',
+      field: 'lyDoKhongChot',
+    };
   if (input.diemHaiLong != null && input.loai !== 'khao_sat')
     return { reason: 'EDU_INTERACTION_SCORE_NOT_SURVEY', field: 'diemHaiLong' };
   if (input.ketQua === 'hen_lai' && !input.henLai)

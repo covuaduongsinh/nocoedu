@@ -257,3 +257,33 @@ test('a parent is logged through the branch of their student, and the log goes w
     await connection.query.selectFrom('eduLienHe').select('id').execute(),
   ).toHaveLength(0);
 });
+
+test('a prospect who refuses is closed with the reason, which must be given (V-10)', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  const contact = await newContact(admin, ids.coSoA);
+  const refusal = { lienHeId: contact, ...base, ketQua: 'tu_choi' };
+
+  const without = await post(admin, '/tuongTac/ghi', refusal);
+  expect(without.status).toBe(400);
+  expect(JSON.stringify(await without.json())).toContain(
+    'EDU_INTERACTION_LOST_REASON_REQUIRED',
+  );
+  expect(
+    (
+      await post(admin, '/tuongTac/ghi', {
+        ...refusal,
+        lyDoKhongChot: 'hoc_phi',
+      })
+    ).status,
+  ).toBe(201);
+  expect(
+    await connection.query
+      .selectFrom('eduLienHe')
+      .select(['trangThai', 'lyDoKhongChot'])
+      .where('id', '=', contact)
+      .executeTakeFirstOrThrow(),
+  ).toMatchObject({ trangThai: 'khong_chot', lyDoKhongChot: 'hoc_phi' });
+});

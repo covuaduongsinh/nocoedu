@@ -23,6 +23,7 @@ import {
   nextContactStatus,
   TuongTacGhiInput,
 } from '../edu/tuong-tac.js';
+import { isOpenLienHe } from '../../shared/edu-lien-he-status.js';
 import {
   auditedTargets,
   currentUserId,
@@ -256,6 +257,12 @@ export default [
             );
             if (next) patch.trangThai = next;
             if (input.henLai) patch.ngayNhac = input.henLai;
+            // A refusal closes a prospect that is still open, with the reason (V-10).
+            if (input.ketQua === 'tu_choi' && isOpenLienHe(status)) {
+              patch.trangThai = 'khong_chot';
+              patch.lyDoKhongChot = input.lyDoKhongChot;
+              patch.ngayNhac = null;
+            }
             if (Object.keys(patch).length > 0) {
               await connection.query
                 .updateTable('eduLienHe')
