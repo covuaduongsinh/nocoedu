@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 
+import { LY_DO_KHONG_CHOT } from '../../../shared/edu-hoc-thu.js';
 import {
   LIEN_HE_STATUSES,
   isOpenLienHe,
@@ -41,13 +42,16 @@ import {
   text,
   todayVn,
   updateOne,
+  useErrorMessage,
   useListState,
   usePagedRows,
   useRows,
+  type Row,
 } from './kit.js';
 import { ListPage } from './list-page.js';
 import { CareLogButton } from './tuong-tac/cham-soc.js';
 import { useLienHeCounts } from './tuyen-sinh-counts.js';
+import { SamePhoneNotice } from './tuyen-sinh-trung-so.js';
 
 const STATUSES = LIEN_HE_STATUSES;
 
@@ -57,7 +61,6 @@ interface Form {
   soDienThoai: string;
   coSoId: string;
   kenh: string;
-  trangThai: string;
   ngayNhac: string;
   ghiChu: string;
 }
@@ -128,6 +131,10 @@ export default function TuyenSinhPage(): ReactElement {
   const [removing, setRemoving] = useState<number>();
   const [purging, setPurging] = useState(false);
   const [crmOpen, setCrmOpen] = useState(false);
+  const [putOff, setPutOff] = useState<{ row: Row; ngayNhac: string }>();
+  const [lost, setLost] = useState<{ row: Row; lyDo: string }>();
+  const [moveError, setMoveError] = useState<string>();
+  const errorMessage = useErrorMessage();
   const today = todayVn();
 
   const blank = (): Form => ({
@@ -135,7 +142,6 @@ export default function TuyenSinhPage(): ReactElement {
     soDienThoai: '',
     coSoId: branchRows.length === 1 ? String(branchRows[0]?.id) : '',
     kenh: '',
-    trangThai: 'moi',
     ngayNhac: '',
     ghiChu: '',
   });
@@ -152,14 +158,31 @@ export default function TuyenSinhPage(): ReactElement {
 
   const updateLeadStatus = async (
     id: number,
-    newStatus: string,
+    trangThai: string,
   ): Promise<void> => {
+    setMoveError(undefined);
     try {
-      await updateOne(api, 'lienHe', id, { trangThai: newStatus });
+      await post(api, '/lienHe/doiTrangThai', { id, trangThai });
       reload();
-    } catch {
-      // ignore
+    } catch (cause) {
+      setMoveError(errorMessage(cause));
     }
+  };
+
+  const enrol = (row: Row): void => {
+    // A contact with a trial child is enrolled from that child's file: making another one would copy the child.
+    if (row.hocVienId != null && row.trangThai !== 'da_chot') {
+      void navigate(`/hoc-vien/${text(row.hocVienId)}`);
+      return;
+    }
+    const params = new URLSearchParams({
+      action: 'create',
+      lienHeId: String(row.id),
+      coSoId: text(row.coSoId),
+      parentName: text(row.hoTen),
+      parentPhone: text(row.soDienThoai),
+    });
+    void navigate(`/hoc-vien?${params.toString()}`);
   };
 
   const COLUMN_TONES: Record<
@@ -373,15 +396,7 @@ export default function TuyenSinhPage(): ReactElement {
                     size='sm'
                     variant='outline'
                     className='h-7 text-xs text-primary'
-                    onClick={() => {
-                      const params = new URLSearchParams({
-                        action: 'create',
-                        coSoId: text(row.coSoId),
-                        parentName: text(row.hoTen),
-                        parentPhone: text(row.soDienThoai),
-                      });
-                      void navigate(`/hoc-vien?${params.toString()}`);
-                    }}
+                    onClick={() => enrol(row)}
                   >
                     {t('edu.tuyenSinh.ghiDanh')}
                   </Button>
@@ -396,7 +411,6 @@ export default function TuyenSinhPage(): ReactElement {
                         soDienThoai: text(row.soDienThoai),
                         coSoId: text(row.coSoId),
                         kenh: text(row.kenh),
-                        trangThai: text(row.trangThai) || 'moi',
                         ngayNhac: text(row.ngayNhac),
                         ghiChu: text(row.ghiChu),
                       })
@@ -421,6 +435,11 @@ export default function TuyenSinhPage(): ReactElement {
       {/* Kanban Board View Rendered When viewMode === 'kanban' */}
       {viewMode === 'kanban' && loaded.state === 'ready' && (
         <div className='mt-6 overflow-x-auto pb-4'>
+          {moveError ? (
+            <p role='alert' className='mb-3 text-sm text-destructive'>
+              {moveError}
+            </p>
+          ) : null}
           <div className='grid min-w-[1100px] grid-cols-5 gap-4'>
             {kanbanColumns.map((col) => (
               <div
@@ -528,6 +547,16 @@ export default function TuyenSinhPage(): ReactElement {
                               ) : null}
                             </div>
 
+                            {col.id === 'khong_chot' ? (
+                              <p className='text-xs text-muted-foreground'>
+                                {text(row.lyDoKhongChot)
+                                  ? t(
+                                      `edu.hocThu.lyDo.${text(row.lyDoKhongChot)}`,
+                                    )
+                                  : t('edu.tuyenSinh.lostUnknown')}
+                              </p>
+                            ) : null}
+
                             {/* Note preview if any */}
                             {row.ghiChu ? (
                               <p className='line-clamp-2 text-xs text-muted-foreground'>
@@ -549,22 +578,39 @@ export default function TuyenSinhPage(): ReactElement {
                                   size='sm'
                                   variant='ghost'
                                   className='h-6 px-1.5 text-[11px] text-primary'
-                                  onClick={() => {
-                                    const params = new URLSearchParams({
-                                      action: 'create',
-                                      coSoId: text(row.coSoId),
-                                      parentName: text(row.hoTen),
-                                      parentPhone: text(row.soDienThoai),
-                                    });
-                                    void navigate(
-                                      `/hoc-vien?${params.toString()}`,
-                                    );
-                                  }}
+                                  onClick={() => enrol(row)}
                                 >
                                   {t('edu.tuyenSinh.board.enroll')}
                                 </Button>
 
-                                <div className='flex items-center gap-1'>
+                                <div className='flex flex-wrap items-center justify-end gap-1'>
+                                  {isOpenLienHe(col.id) ? (
+                                    <>
+                                      <Button
+                                        size='sm'
+                                        variant='ghost'
+                                        className='h-6 px-1.5 text-[11px] text-muted-foreground'
+                                        onClick={() =>
+                                          setPutOff({
+                                            row,
+                                            ngayNhac: '',
+                                          })
+                                        }
+                                      >
+                                        {t('edu.tuyenSinh.move.later')}
+                                      </Button>
+                                      <Button
+                                        size='sm'
+                                        variant='ghost'
+                                        className='h-6 px-1.5 text-[11px] text-muted-foreground'
+                                        onClick={() =>
+                                          setLost({ row, lyDo: '' })
+                                        }
+                                      >
+                                        {t('edu.tuyenSinh.move.lost')}
+                                      </Button>
+                                    </>
+                                  ) : null}
                                   {col.id === 'moi' ? (
                                     <Button
                                       size='sm'
@@ -581,34 +627,16 @@ export default function TuyenSinhPage(): ReactElement {
                                     </Button>
                                   ) : col.id === 'dang_cham_soc' ||
                                     col.id === 'hen_hoc_thu' ? (
-                                    <>
-                                      <Button
-                                        size='sm'
-                                        variant='outline'
-                                        className='h-6 px-2 text-[11px] text-emerald-600'
-                                        onClick={() =>
-                                          void updateLeadStatus(
-                                            row.id,
-                                            'da_chot',
-                                          )
-                                        }
-                                      >
-                                        {t('edu.tuyenSinh.move.close')}
-                                      </Button>
-                                      <Button
-                                        size='sm'
-                                        variant='ghost'
-                                        className='h-6 px-1.5 text-[11px] text-muted-foreground'
-                                        onClick={() =>
-                                          void updateLeadStatus(
-                                            row.id,
-                                            'khong_chot',
-                                          )
-                                        }
-                                      >
-                                        {t('edu.tuyenSinh.move.later')}
-                                      </Button>
-                                    </>
+                                    <Button
+                                      size='sm'
+                                      variant='outline'
+                                      className='h-6 px-2 text-[11px] text-emerald-600'
+                                      onClick={() =>
+                                        void updateLeadStatus(row.id, 'da_chot')
+                                      }
+                                    >
+                                      {t('edu.tuyenSinh.move.close')}
+                                    </Button>
                                   ) : (
                                     <Button
                                       size='sm'
@@ -650,14 +678,13 @@ export default function TuyenSinhPage(): ReactElement {
               soDienThoai: form.soDienThoai.trim(),
               coSoId: form.coSoId ? Number(form.coSoId) : null,
               kenh: form.kenh.trim() || null,
-              trangThai: form.trangThai,
               ngayNhac: form.ngayNhac.trim() || null,
               ghiChu: form.ghiChu.trim() || null,
             };
             if (form.id) {
               await updateOne(api, 'lienHe', form.id, payload);
             } else {
-              await createOne(api, 'lienHe', payload);
+              await createOne(api, 'lienHe', { ...payload, trangThai: 'moi' });
             }
             reload();
           }}
@@ -677,6 +704,7 @@ export default function TuyenSinhPage(): ReactElement {
             required
             onChange={(soDienThoai) => setForm({ ...form, soDienThoai })}
           />
+          <SamePhoneNotice phone={form.soDienThoai} exceptId={form.id} />
           <SelectField
             id='ts-co-so'
             label={t('edu.tuyenSinh.coSo')}
@@ -694,16 +722,6 @@ export default function TuyenSinhPage(): ReactElement {
             value={form.kenh}
             onChange={(kenh) => setForm({ ...form, kenh })}
           />
-          <SelectField
-            id='ts-trang-thai'
-            label={t('edu.tuyenSinh.trangThai')}
-            value={form.trangThai}
-            onChange={(trangThai) => setForm({ ...form, trangThai })}
-            options={STATUSES.map((status) => ({
-              value: status,
-              label: t(`edu.status.${status}`),
-            }))}
-          />
           <TextField
             id='ts-ngay-nhac'
             label={t('edu.tuyenSinh.ngayNhac')}
@@ -716,6 +734,60 @@ export default function TuyenSinhPage(): ReactElement {
             label={t('edu.tuyenSinh.ghiChu')}
             value={form.ghiChu}
             onChange={(ghiChu) => setForm({ ...form, ghiChu })}
+          />
+        </FormDialog>
+      ) : null}
+
+      {putOff ? (
+        <FormDialog
+          open
+          title={t('edu.tuyenSinh.laterTitle', {
+            name: text(putOff.row.hoTen),
+          })}
+          description={t('edu.tuyenSinh.laterHint')}
+          onClose={() => setPutOff(undefined)}
+          onSubmit={async () => {
+            await updateOne(api, 'lienHe', putOff.row.id, {
+              ngayNhac: putOff.ngayNhac,
+            });
+            reload();
+          }}
+        >
+          <TextField
+            id='ts-de-sau'
+            label={t('edu.tuyenSinh.ngayNhac')}
+            type='date'
+            value={putOff.ngayNhac}
+            required
+            onChange={(ngayNhac) => setPutOff({ ...putOff, ngayNhac })}
+          />
+        </FormDialog>
+      ) : null}
+
+      {lost ? (
+        <FormDialog
+          open
+          title={t('edu.tuyenSinh.lostTitle', { name: text(lost.row.hoTen) })}
+          onClose={() => setLost(undefined)}
+          onSubmit={async () => {
+            await post(api, '/lienHe/doiTrangThai', {
+              id: lost.row.id,
+              trangThai: 'khong_chot',
+              lyDoKhongChot: lost.lyDo,
+            });
+            reload();
+          }}
+        >
+          <SelectField
+            id='ts-ly-do'
+            label={t('edu.tuyenSinh.lostReason')}
+            value={lost.lyDo}
+            required
+            onChange={(lyDo) => setLost({ ...lost, lyDo })}
+            options={LY_DO_KHONG_CHOT.map((code) => ({
+              value: code,
+              label: t(`edu.hocThu.lyDo.${code}`),
+            }))}
           />
         </FormDialog>
       ) : null}

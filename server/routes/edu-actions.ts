@@ -35,6 +35,7 @@ import {
   needs,
   policiesOf,
   policyOf,
+  requiredPolicy,
   type EduEnv,
 } from './edu-support.js';
 import {
@@ -66,6 +67,8 @@ const HocVienInput = z.object({
   coSoId: Id,
   trangThai: z.enum(HOC_VIEN_STATUSES).default('dang_hoc'),
   ghiChuHlv: z.string().trim().max(2000).nullish(),
+  /** The admissions contact this child comes from: it is closed as enrolled in the same transaction (V-15). */
+  lienHeId: Id.nullish(),
 });
 
 const PhuHuynhInput = z.object({
@@ -173,7 +176,38 @@ export default [
       async (c) => {
         const input = c.req.valid('json');
         const policy = policyOf(c, 'eduHocVien');
+        const contactPolicy =
+          input.lienHeId == null
+            ? undefined
+            : await requiredPolicy(c, 'edu.tuyenSinh', 'manage', 'eduLienHe');
         const created = await database.transaction(async (connection) => {
+          const contact =
+            input.lienHeId != null && contactPolicy
+              ? await connection
+                  .repository('eduLienHe')
+                  .withPolicy(contactPolicy)
+                  .findOne({ filter: { id: input.lienHeId } })
+              : undefined;
+          if (input.lienHeId != null && !contact) {
+            throw eduError(
+              'NOT_FOUND',
+              'EDU_CONTACT_NOT_FOUND',
+              'Contact not found.',
+            );
+          }
+          // A contact that already has a child (a trial lesson) is enrolled from that child's file, never copied.
+          if (
+            contact &&
+            contact.hocVienId != null &&
+            asText(contact.trangThai) !== 'da_chot'
+          ) {
+            throw eduError(
+              'FAILED_PRECONDITION',
+              'EDU_CONTACT_HAS_STUDENT',
+              'This contact already has a student. Enrol that student instead.',
+              'lienHeId',
+            );
+          }
           if (input.lopId != null) {
             const lop = await connection.query
               .selectFrom('eduLop')
@@ -232,6 +266,26 @@ export default [
             nguon: 'giao_dien',
             nguoiThucHienId: currentUserId(c),
           });
+          // A contact already enrolled keeps its first child: this one is a sibling.
+          if (contact && asText(contact.trangThai) !== 'da_chot') {
+            const contactId = Number(contact.id);
+            await connection.query
+              .updateTable('eduLienHe')
+              .set({
+                trangThai: 'da_chot',
+                lyDoKhongChot: null,
+                ngayNhac: null,
+                hocVienId: id,
+              })
+              .where('id', '=', contactId)
+              .execute();
+            await connection.query
+              .updateTable('eduLienHe')
+              .set({ chuyenDoiLuc: new Date() })
+              .where('id', '=', contactId)
+              .where('chuyenDoiLuc', 'is', null)
+              .execute();
+          }
           return { id, ma };
         });
         noteAudit(c, 'eduHocVien', created.id);

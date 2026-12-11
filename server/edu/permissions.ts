@@ -938,6 +938,8 @@ export const FIELDS = {
       // The student made from it when a trial lesson was booked (D2-02a): the link to the file.
       'hocVienId',
       'chuyenDoiLuc',
+      // Why it was closed without enrolling (V-15). Written by `/lienHe/doiTrangThai`, the care log and the trials.
+      'lyDoKhongChot',
     ],
     write: [
       'hoTen',

@@ -14,13 +14,16 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { asText } from '../edu/names.js';
+import { LY_DO_KHONG_CHOT } from '../../shared/edu-hoc-thu.js';
+import { LIEN_HE_STATUSES } from '../../shared/edu-lien-he-status.js';
+import { asText, normalizePhone } from '../edu/names.js';
 import { addDays, todayVn } from '../edu/so-du.js';
 import {
   auditedTargets,
   eduError,
   needs,
   noteAudit,
+  optionalPolicy,
   policyOf,
   type EduEnv,
 } from './edu-support.js';
@@ -42,7 +45,12 @@ export default [
     const database = app.container.resolve(databaseManagerToken);
     const router = new Hono<EduEnv>();
 
-    for (const path of ['/lienHe/donQuaHan', '/lienHe/xoa']) {
+    for (const path of [
+      '/lienHe/donQuaHan',
+      '/lienHe/xoa',
+      '/lienHe/doiTrangThai',
+      '/lienHe/trungSo',
+    ]) {
       router.use(
         path,
         auth.required(),
@@ -50,6 +58,129 @@ export default [
         bodyLimit({ maxSize: 1024 }),
       );
     }
+    // The one way the status of a contact changes by hand (V-15): closing it without enrolling says why.
+    router.post(
+      '/lienHe/doiTrangThai',
+      describeRoute({
+        tags: ['NocoEdu'],
+        summary: 'Change the status of an admissions contact',
+        operationId: 'changeContactStatus',
+        responses: {
+          '200': dataResponse(z.object({}).passthrough()),
+          ...apiErrorResponses,
+        },
+      }),
+      describeAudit({
+        resource: 'eduLienHe',
+        action: 'changeContactStatus',
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.tuyenSinh', 'manage'),
+      apiValidator(
+        'json',
+        z.object({
+          id: z.coerce.number().int().positive(),
+          trangThai: z.enum(LIEN_HE_STATUSES),
+          lyDoKhongChot: z.enum(LY_DO_KHONG_CHOT).nullish(),
+        }),
+      ),
+      async (c) => {
+        const input = c.req.valid('json');
+        const lost = input.trangThai === 'khong_chot';
+        if (lost && !input.lyDoKhongChot) {
+          throw eduError(
+            'INVALID_ARGUMENT',
+            'EDU_CONTACT_LOST_REASON_REQUIRED',
+            'Say why the family did not enrol.',
+            'lyDoKhongChot',
+          );
+        }
+        await database.transaction(async (connection) => {
+          const contacts = connection
+            .repository('eduLienHe')
+            .withPolicy(policyOf(c, 'eduLienHe'));
+          if (!(await contacts.findOne({ filter: { id: input.id } }))) {
+            throw eduError(
+              'NOT_FOUND',
+              'EDU_CONTACT_NOT_FOUND',
+              'Contact not found.',
+            );
+          }
+          await connection.query
+            .updateTable('eduLienHe')
+            .set({
+              trangThai: input.trangThai,
+              lyDoKhongChot: lost ? input.lyDoKhongChot : null,
+              // A closed contact has nothing left to be reminded of.
+              ...(lost || input.trangThai === 'da_chot'
+                ? { ngayNhac: null }
+                : {}),
+            })
+            .where('id', '=', input.id)
+            .execute();
+        });
+        noteAudit(c, 'eduLienHe', input.id, 'trangThai');
+        return c.json({ data: { id: input.id } });
+      },
+    );
+    // Who already has this number, among what the caller may see: a warning for the form, it refuses nothing.
+    router.post(
+      '/lienHe/trungSo',
+      describeRoute({
+        tags: ['NocoEdu'],
+        summary:
+          'Find the contacts and parents that already have a phone number',
+        operationId: 'findContactsByPhone',
+        responses: {
+          '200': dataResponse(z.object({}).passthrough()),
+          ...apiErrorResponses,
+        },
+      }),
+      needs('edu.tuyenSinh', 'manage'),
+      apiValidator('json', z.object({ soDienThoai: z.string().max(20) })),
+      async (c) => {
+        const phone = normalizePhone(c.req.valid('json').soDienThoai);
+        if (phone.length < 8)
+          return c.json({ data: { lienHe: [], phuHuynh: [] } });
+        const same = (row: Record<string, unknown>): boolean =>
+          normalizePhone(asText(row.soDienThoai)) === phone;
+        const contacts = await database
+          .repository('eduLienHe')
+          .withPolicy(policyOf(c, 'eduLienHe'))
+          .findMany({ sort: (s) => s.field('id').desc(), limit: 5000 });
+        const parentPolicy = await optionalPolicy(
+          c,
+          'edu.phuHuynh',
+          'view',
+          'eduPhuHuynh',
+        );
+        const parents = parentPolicy
+          ? await database
+              .repository('eduPhuHuynh')
+              .withPolicy(parentPolicy)
+              .findMany({ sort: (s) => s.field('id').desc(), limit: 5000 })
+          : [];
+        return c.json({
+          data: {
+            lienHe: contacts
+              .filter(same)
+              .slice(0, 5)
+              .map((row) => ({
+                id: Number(row.id),
+                hoTen: asText(row.hoTen),
+                trangThai: asText(row.trangThai),
+              })),
+            phuHuynh: parents
+              .filter(same)
+              .slice(0, 5)
+              .map((row) => ({
+                id: Number(row.id),
+                hoTen: asText(row.hoTen),
+              })),
+          },
+        });
+      },
+    );
     router.post(
       '/lienHe/xoa',
       describeRoute({

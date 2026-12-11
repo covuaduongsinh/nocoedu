@@ -105,9 +105,9 @@ test('admissions belong to a branch: its manager works there, nobody else sees t
       data: { id: number }[];
     }
   ).data[0];
-  const edit = await post(managerA.session, '/lienHe/updateOne', {
-    filter: { id: mine?.id },
-    values: { trangThai: 'da_chot' },
+  const edit = await post(managerA.session, '/lienHe/doiTrangThai', {
+    id: mine?.id,
+    trangThai: 'da_chot',
   });
   expect(edit.status).toBe(200);
   const del = await post(managerA.session, '/lienHe/xoa', {
@@ -131,4 +131,168 @@ test('admissions belong to a branch: its manager works there, nobody else sees t
     ((await purged.json()) as { data: { daXoa: number } }).data.daXoa,
   ).toBe(1);
   expect(await count(admin)).toBe(2);
+});
+
+test('a contact is closed with a reason, put off with a day, and closed by enrolling the child', async ({
+  testApp,
+  connection,
+}) => {
+  const admin = await adminSession(testApp);
+  const hlv = await userWithRole(testApp, admin, 'ts2-hlv', 'edu_hlv');
+  const managerA = await userWithRole(
+    testApp,
+    admin,
+    'ts2-ql-a',
+    'edu_quan_ly_co_so',
+  );
+  const ids = await seedSchool(connection, {
+    hlvA: hlv.id,
+    hlvB: hlv.id,
+    managerA: managerA.id,
+  });
+  const make = async (coSoId: number, soDienThoai: string): Promise<number> => {
+    const response = await post(admin, '/lienHe/createOne', {
+      values: {
+        hoTen: 'Phụ huynh Mẫu',
+        soDienThoai,
+        coSoId,
+        trangThai: 'moi',
+        ngayTao: '2026-05-01',
+      },
+    });
+    expect([200, 201]).toContain(response.status);
+    const row = await connection.query
+      .selectFrom('eduLienHe')
+      .select('id')
+      .where('soDienThoai', '=', soDienThoai)
+      .executeTakeFirstOrThrow();
+    return Number(row.id);
+  };
+  const read = (id: number) =>
+    connection.query
+      .selectFrom('eduLienHe')
+      .select(['trangThai', 'lyDoKhongChot', 'ngayNhac', 'hocVienId'])
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+  const move = (session: typeof admin, body: object) =>
+    post(session, '/lienHe/doiTrangThai', body);
+
+  const lost = await make(ids.coSoA, '0900000011');
+  // The generic update no longer changes the status, and no contact is born closed without a reason.
+  const direct = await post(managerA.session, '/lienHe/updateOne', {
+    filter: { id: lost },
+    values: { trangThai: 'khong_chot' },
+  });
+  expect(direct.status).toBe(400);
+  expect(
+    (
+      await post(admin, '/lienHe/createOne', {
+        values: {
+          hoTen: 'Phụ huynh Mẫu',
+          soDienThoai: '0900000099',
+          coSoId: ids.coSoA,
+          trangThai: 'khong_chot',
+          ngayTao: '2026-05-01',
+        },
+      })
+    ).status,
+  ).toBe(400);
+  // Closing needs a reason.
+  const bare = await move(managerA.session, {
+    id: lost,
+    trangThai: 'khong_chot',
+  });
+  expect(bare.status).toBe(400);
+  expect(JSON.stringify(await bare.json())).toContain(
+    'EDU_CONTACT_LOST_REASON_REQUIRED',
+  );
+  expect((await read(lost)).trangThai).toBe('moi');
+  // Putting off keeps it open with a day.
+  const later = await post(managerA.session, '/lienHe/updateOne', {
+    filter: { id: lost },
+    values: { ngayNhac: '2027-01-20' },
+  });
+  expect(later.status).toBe(200);
+  expect(await read(lost)).toMatchObject({
+    trangThai: 'moi',
+    ngayNhac: '2027-01-20',
+  });
+  expect(
+    (
+      await move(managerA.session, {
+        id: lost,
+        trangThai: 'khong_chot',
+        lyDoKhongChot: 'hoc_phi',
+      })
+    ).status,
+  ).toBe(200);
+  expect(await read(lost)).toMatchObject({
+    trangThai: 'khong_chot',
+    lyDoKhongChot: 'hoc_phi',
+    ngayNhac: null,
+  });
+  // Reopening forgets the reason.
+  expect(
+    (
+      await move(managerA.session, {
+        id: lost,
+        trangThai: 'dang_cham_soc',
+      })
+    ).status,
+  ).toBe(200);
+  expect(await read(lost)).toMatchObject({
+    trangThai: 'dang_cham_soc',
+    lyDoKhongChot: null,
+  });
+  // Another branch's contact is out of reach, and a coach may not ask.
+  const other = await make(ids.coSoB, '0900000012');
+  expect(
+    (await move(managerA.session, { id: other, trangThai: 'dang_cham_soc' }))
+      .status,
+  ).toBe(404);
+  expect(
+    (await move(hlv.session, { id: lost, trangThai: 'dang_cham_soc' })).status,
+  ).toBe(403);
+
+  // Enrolling from the board closes the contact with the new child.
+  const enrol = (session: typeof admin, lienHeId: number, coSoId: number) =>
+    post(session, '/hocVien/taoMoi', {
+      hoTen: 'Con Mẫu',
+      namSinh: 2018,
+      coSoId,
+      lienHeId,
+    });
+  const refused = await enrol(managerA.session, other, ids.coSoA);
+  expect(refused.status).toBe(404);
+  const before = await connection.query
+    .selectFrom('eduHocVien')
+    .select('id')
+    .execute();
+  const done = await enrol(managerA.session, lost, ids.coSoA);
+  expect(done.status).toBe(201);
+  const student = ((await done.json()) as { data: { id: number } }).data.id;
+  expect(await read(lost)).toMatchObject({
+    trangThai: 'da_chot',
+    ngayNhac: null,
+    hocVienId: student,
+  });
+  // The refused attempt made no child.
+  expect(
+    (await connection.query.selectFrom('eduHocVien').select('id').execute())
+      .length,
+  ).toBe(before.length + 1);
+
+  // The same number again is pointed out, however it is typed.
+  const twice = await post(managerA.session, '/lienHe/trungSo', {
+    soDienThoai: '090 000 0011',
+  });
+  expect(twice.status).toBe(200);
+  expect(
+    ((await twice.json()) as { data: { lienHe: { id: number }[] } }).data
+      .lienHe,
+  ).toEqual([expect.objectContaining({ id: lost })]);
+  expect(
+    (await post(hlv.session, '/lienHe/trungSo', { soDienThoai: '0900000011' }))
+      .status,
+  ).toBe(403);
 });
