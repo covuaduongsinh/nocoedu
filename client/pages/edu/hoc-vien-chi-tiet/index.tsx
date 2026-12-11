@@ -25,6 +25,7 @@ import { NoteButton, RowManage } from '../sua-xoa.js';
 import { useUrlState } from '../url-state.js';
 import { AbsenceNotices } from './bao-nghi.js';
 import { Sessions } from './buoi-hoc.js';
+import { ExtraLessons } from './ca-them.js';
 import { ConsentHistory } from './dong-y-lich-su.js';
 import { Tuition } from './hoc-phi.js';
 import { PrintSheet } from './in-phieu.js';
@@ -335,6 +336,7 @@ function StudentFile({
         </TabsContent>
         {visible['buoi-hoc'] ? (
           <TabsContent value='buoi-hoc' className='flex flex-col gap-6 pt-4'>
+            <ExtraLessons studentId={student.id} />
             <AbsenceNotices studentId={student.id} />
             <Section request={profileRequest} profile={profile}>
               {(loaded) =>

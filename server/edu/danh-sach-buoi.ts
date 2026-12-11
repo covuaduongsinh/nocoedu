@@ -1,6 +1,7 @@
 import type { DatabaseManager } from '@nocobase/db';
 
 import { isNoticeOnTime } from '../../shared/edu-bao-nghi.js';
+import { extraStudentsOfLesson } from './ca-them.js';
 import { trialStudentIds } from './hoc-thu.js';
 import { asText } from './names.js';
 
@@ -8,6 +9,7 @@ import { asText } from './names.js';
  * Who is on the register of one lesson (V-05). One list for both screens and for the save:
  *
  * - the students of the class who are studying;
+ * - the students of another class for whom this is a fixed weekly lesson (V-06, `ca-them.ts`);
  * - the children who booked a trial that day;
  * - everybody who already has a line, even after moving class or leaving, so an old register stays whole;
  * - the students of the same branch booked into this lesson (`eduDangKyBuoi`, `hoc_bu`).
@@ -31,6 +33,8 @@ export interface LessonRef {
 
 export interface RosterEntry {
   readonly member: boolean;
+  /** Comes every week besides their own class. */
+  readonly extra: boolean;
   readonly trial: boolean;
   readonly marked: boolean;
   /** Booked into this lesson from another class. */
@@ -68,6 +72,7 @@ export async function rosterOf(
     roster.set(id, {
       ...(roster.get(id) ?? {
         member: false,
+        extra: false,
         trial: false,
         marked: false,
         booked: false,
@@ -77,6 +82,8 @@ export async function rosterOf(
     });
   };
   for (const row of members) add(Number(row.id), { member: true });
+  for (const id of await extraStudentsOfLesson(query, lesson))
+    add(id, { extra: true });
   for (const id of trials) add(id, { trial: true });
   for (const row of marked) add(Number(row.hocVienId), { marked: true });
   for (const row of bookings)

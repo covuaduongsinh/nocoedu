@@ -4,6 +4,7 @@ import type { DatabaseManager } from '@nocobase/db';
 
 import { buildFilter } from '@nocobase/repository-input';
 
+import { extraLessons } from './ca-them.js';
 import { anyOf, anyOfNode } from './filters.js';
 import { addDays, todayVn } from './so-du.js';
 
@@ -32,6 +33,8 @@ export const SUBSTITUTE_WINDOW_DAYS = 1;
  * students who have since moved or who came to make up a lesson (V-05).
  */
 export const OWN_REGISTER_DAYS = 180;
+/** How long before the first day and after the last one a coach reads the record of an extra student. */
+const EXTRA_MARGIN_DAYS = 7;
 const SESSION_COLLECTIONS = [
   'eduBuoiHoc',
   'eduDiemDanh',
@@ -87,6 +90,8 @@ interface Scope {
   readonly coSoIds: readonly number[];
   readonly lopIds: readonly number[];
   readonly hocVienIds: readonly number[];
+  /** Students of other classes who come to a class of the coach every week (V-06). */
+  readonly extraIds?: readonly number[];
 }
 
 const ids = (rows: readonly { id?: unknown }[], key = 'id'): number[] =>
@@ -126,10 +131,18 @@ async function classScope(query: Query, userId: string): Promise<Scope> {
     .select('id')
     .where('lopId', 'in', lopIds)
     .execute();
+  // A week's margin on both sides: a coach prepares the first lesson and corrects the last one.
+  const today = todayVn();
+  const extraIds = (
+    await extraLessons(query, { lopIds }, addDays(today, -EXTRA_MARGIN_DAYS))
+  )
+    .filter((row) => row.tuNgay <= addDays(today, EXTRA_MARGIN_DAYS))
+    .map((row) => row.hocVienId);
   return {
     coSoIds: [...new Set(ids(lops, 'coSoId'))],
     lopIds,
-    hocVienIds: ids(students),
+    hocVienIds: [...new Set([...ids(students), ...extraIds])],
+    extraIds: [...new Set(extraIds)],
   };
 }
 
@@ -263,13 +276,17 @@ export function registerEduRecordAccess(
             ? anyOf('lopId', scope.lopIds)
             : false;
       case 'eduHocVien':
-        return mode === 'branches'
-          ? scope.coSoIds.length
-            ? anyOf('coSoId', scope.coSoIds)
-            : false
-          : scope.lopIds.length
-            ? anyOf('lopId', scope.lopIds)
-            : false;
+        if (mode === 'branches')
+          return scope.coSoIds.length ? anyOf('coSoId', scope.coSoIds) : false;
+        if (!scope.lopIds.length) return false;
+        return scope.extraIds?.length
+          ? buildFilter((f) =>
+              f.or([
+                anyOfNode(f, 'lopId', scope.lopIds),
+                anyOfNode(f, 'id', scope.extraIds ?? []),
+              ]),
+            )
+          : anyOf('lopId', scope.lopIds);
       case 'eduPhuHuynh': {
         const parents = await parentIds(query, scope.hocVienIds);
         return parents.length ? anyOf('id', parents) : false;
@@ -375,7 +392,10 @@ export function registerEduRecordAccess(
               const lopIds = [
                 ...new Set([...scope.lopIds, ...scope.givenLopIds]),
               ];
-              return lopIds.length ? anyOf('lopId', lopIds) : false;
+              return orOf([
+                { field: 'lopId', values: lopIds },
+                { field: 'id', values: scope.extraIds ?? [] },
+              ]);
             }
             default:
               return false;
