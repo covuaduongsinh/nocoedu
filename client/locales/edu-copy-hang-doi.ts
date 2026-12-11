@@ -38,6 +38,12 @@ export const EDU_HANG_DOI_ROWS: readonly Row[] = [
     '今天没有待办的跟进事项。',
   ],
   [
+    'hangDoi.called',
+    'Đã gọi {{calls}} lần',
+    'Called {{calls}} times, no answer',
+    '已拨打 {{calls}} 次未接',
+  ],
+  [
     'hangDoi.late',
     'Trễ {{hours}} giờ',
     '{{hours}} h late',

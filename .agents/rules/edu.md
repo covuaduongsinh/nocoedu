@@ -633,3 +633,9 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 
 - Reward points (V-26, `server/edu/diem-thuong.ts`, `eduSoDiem`): rows are only added, a mistake is a second row with `daoCuaId`; the total is their sum. Attendance and homework points are written by `saveAttendanceRow`, so every way of saving a register keeps them in step; they are corrected in the register only. A branch is off until `eduCoSo.diemThuongTuNgay` holds a day (administrator, today or later); turning it on needs the owner's agreement. Points never touch a balance or the cash book. Gifts (`eduQua`, `eduDoiQua`, `server/routes/edu-qua-tang.ts`) are taken off the shelf and the points taken in one transaction; cancelling gives both back.
 - Night sessions (V-07, `server/edu/tao-buoi.ts`): the button and the night job share `missingSessions`, which never recreates a slot that has a session in any status. A branch is off until `eduCoSo.tuTaoBuoiTuNgay` holds a day; nothing is created before 2027-01-01. Turn it on only after the last Lark import is confirmed. A changed timetable or coach reaches the sessions already created only through `/lop/dongBoBuoi` (`server/edu/dong-bo-buoi.ts`), which touches only empty sessions with `nguonTao = 'may'`; a table that hangs data on a session belongs in its `isEmpty`.
+
+## What a talk does to the care work (`server/edu/cham-soc-quy-tac.ts`, V-10)
+
+- One table, `CARE_RULES`, says for each result of a logged talk whether it closes the work or hides it for some days; the care queue and the freeze calls read it, and a new signal must too. Do not write another "was it called?" check.
+- A talk naming a child is about that child; a talk with a parent naming none is about the whole family. Rows of the system (`INTAKE_ACTOR`) and satisfaction surveys are not talks.
+- `hen_lai` needs `henLai`. A prospect stays `moi` until somebody is reached.

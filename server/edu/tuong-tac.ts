@@ -50,15 +50,24 @@ export function checkTuongTac(
     return { reason: 'EDU_INTERACTION_NO_SUBJECT', field: 'lienHeId' };
   if (input.diemHaiLong != null && input.loai !== 'khao_sat')
     return { reason: 'EDU_INTERACTION_SCORE_NOT_SURVEY', field: 'diemHaiLong' };
+  if (input.ketQua === 'hen_lai' && !input.henLai)
+    return { reason: 'EDU_INTERACTION_CALLBACK_REQUIRED', field: 'henLai' };
   if (input.henLai && input.henLai < (input.ngay ?? today))
     return { reason: 'EDU_INTERACTION_CALLBACK_IN_PAST', field: 'henLai' };
   return null;
 }
 
-/** An outgoing talk with a new prospect moves it to "being cared for"; nothing else changes a status. */
+/**
+ * An outgoing talk that reached a new prospect moves it to "being cared for"; a call nobody answered or a message still
+ * waiting leaves it new (V-10). Nothing else changes a status.
+ */
 export function nextContactStatus(
   current: string,
   chieu: string,
+  ketQua: string,
 ): string | null {
-  return current === 'moi' && chieu === 'di' ? 'dang_cham_soc' : null;
+  const reached = ketQua !== 'khong_nghe' && ketQua !== 'da_nhan';
+  return current === 'moi' && chieu === 'di' && reached
+    ? 'dang_cham_soc'
+    : null;
 }

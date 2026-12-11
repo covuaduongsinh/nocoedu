@@ -1,5 +1,6 @@
 import type { DatabaseManager } from '@nocobase/db';
 
+import { CARE_RULES, putsOff, talksSince } from './cham-soc-quy-tac.js';
 import { asText } from './names.js';
 import { chunksOf } from './read-all.js';
 import { addDays } from './so-du.js';
@@ -12,15 +13,19 @@ import { addDays } from './so-du.js';
  * - The family is "told" only by a talk that reached them: `lien_lac_duoc` or `tu_choi`. A message sent (`da_nhan`)
  *   counts only after somebody answered and a staff member wrote that down. A satisfaction survey is not about this.
  * - Without that, the latest talk only puts the call off: nobody answered → until tomorrow; a message sent → 3 days;
- *   "call me later" → until that day, but never past the day before the deadline.
+ *   "call me later" → until that day, but never past the day before the deadline. The numbers are the `freeze` row of
+ *   the care rules (`cham-soc-quy-tac.ts`).
  */
 export const FREEZE_CALL_DAYS = 14;
 export const FREEZE_RECALL_DAYS = 7;
 /** This close to the deadline with nobody told, the administrator is reminded. */
 export const FREEZE_ESCALATE_DAYS = 3;
-export const SENT_SNOOZE_DAYS = 3;
 /** The results that mean the family heard it. */
-export const REACHED_RESULTS: readonly string[] = ['lien_lac_duoc', 'tu_choi'];
+export const REACHED_RESULTS: readonly string[] = Object.entries(
+  CARE_RULES.freeze,
+)
+  .filter(([, effect]) => effect === 'close')
+  .map(([result]) => result);
 
 export interface FreezeTalk {
   readonly id: number;
@@ -28,21 +33,16 @@ export interface FreezeTalk {
   readonly ketQua: string;
   readonly loai: string;
   readonly henLai: string | null;
+  readonly nguoiGhiId?: string;
 }
-
-const about = (talks: readonly FreezeTalk[], since: string): FreezeTalk[] =>
-  talks.filter((t) => t.loai !== 'khao_sat' && t.ngay >= since);
 
 const reachedSince = (
   talks: readonly FreezeTalk[],
   since: string,
-): string | null => {
-  let day: string | null = null;
-  for (const t of about(talks, since))
-    if (REACHED_RESULTS.includes(t.ketQua) && (day === null || t.ngay > day))
-      day = t.ngay;
-  return day;
-};
+): string | null =>
+  talksSince(talks, since)
+    .filter((t) => REACHED_RESULTS.includes(t.ketQua))
+    .at(-1)?.ngay ?? null;
 
 /** Whether the latest talk since `since` puts the call off beyond `today`. */
 function putOff(
@@ -51,23 +51,8 @@ function putOff(
   today: string,
   lastDay: string | null,
 ): boolean {
-  let latest: FreezeTalk | undefined;
-  for (const t of about(talks, since))
-    if (
-      !latest ||
-      t.ngay > latest.ngay ||
-      (t.ngay === latest.ngay && t.id > latest.id)
-    )
-      latest = t;
-  if (!latest) return false;
-  if (latest.ketQua === 'da_nhan')
-    return today < addDays(latest.ngay, SENT_SNOOZE_DAYS);
-  if (latest.ketQua === 'hen_lai' && latest.henLai) {
-    const until =
-      lastDay !== null && latest.henLai > lastDay ? lastDay : latest.henLai;
-    return today < until;
-  }
-  return latest.ngay >= today;
+  const latest = talksSince(talks, since).at(-1);
+  return latest ? putsOff('freeze', latest, today, lastDay) : false;
 }
 
 /** The day the family was last told that this freeze ends, or `null` when nobody has. */
@@ -123,6 +108,7 @@ export async function readFreezeTalks(
     'ketQua',
     'loai',
     'henLai',
+    'nguoiGhiId',
   ] as const;
   const toTalk = (row: Record<string, unknown>): FreezeTalk => ({
     id: Number(row.id),
@@ -130,6 +116,7 @@ export async function readFreezeTalks(
     ketQua: asText(row.ketQua),
     loai: asText(row.loai),
     henLai: asText(row.henLai) || null,
+    nguoiGhiId: asText(row.nguoiGhiId),
   });
   const add = (student: number, talk: FreezeTalk): void => {
     const list = out.get(student);

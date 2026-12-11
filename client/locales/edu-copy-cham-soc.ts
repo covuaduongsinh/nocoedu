@@ -113,6 +113,12 @@ export const EDU_CHAM_SOC_ROWS: readonly (readonly [
     '该家长暂无学员，无法记录跟进。',
   ],
   [
+    'errors.EDU_INTERACTION_CALLBACK_REQUIRED',
+    'Chọn ngày hẹn gọi lại.',
+    'Choose the day to call back.',
+    '请选择回访日期。',
+  ],
+  [
     'errors.EDU_INTERACTION_CALLBACK_IN_PAST',
     'Ngày hẹn gọi lại không được trước ngày liên hệ.',
     'The call-back day cannot be before the day of the talk.',

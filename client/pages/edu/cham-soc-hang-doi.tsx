@@ -32,6 +32,8 @@ interface QueueItem {
   readonly ma?: string;
   readonly soDienThoai: string | null;
   readonly phuHuynhId?: number | null;
+  /** Calls nobody answered since the item began. */
+  readonly soLanGoi?: number;
 }
 
 interface Today {
@@ -52,7 +54,7 @@ const digits = (phone: string): string => phone.replace(/\D/gu, '');
 function subjectOf(item: QueueItem): CareSubject | undefined {
   if (item.loai === 'lienHe') return { lienHeId: item.id };
   if (item.loai === 'hocVien' && item.phuHuynhId)
-    return { phuHuynhId: item.phuHuynhId };
+    return { phuHuynhId: item.phuHuynhId, hocVienId: item.id };
   return undefined;
 }
 
@@ -95,6 +97,11 @@ export default function ChamSocHangDoiPage(): ReactElement {
               >
                 {t(`edu.hangDoi.signal.${item.tinHieu}`)}
               </StatusBadge>
+              {item.soLanGoi ? (
+                <StatusBadge size='sm' tone='info'>
+                  {t('edu.hangDoi.called', { calls: item.soLanGoi })}
+                </StatusBadge>
+              ) : null}
               {item.quaHanGio > 0 ? (
                 <StatusBadge size='sm' tone='warning'>
                   {t('edu.hangDoi.late', { hours: item.quaHanGio })}

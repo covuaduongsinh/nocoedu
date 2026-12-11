@@ -6,6 +6,11 @@ import {
   type FreezeTalk,
 } from './bao-luu-goi.js';
 import { needsCollection } from './can-thu.js';
+import {
+  isHandled,
+  missedCalls,
+  RENEWAL_LOOK_BACK_DAYS,
+} from './cham-soc-quy-tac.js';
 import { addDays } from './so-du.js';
 
 /**
@@ -17,10 +22,10 @@ import { addDays } from './so-du.js';
  * - `lead_moi`: a new prospect nobody has called (SLA 24 hours from the end of the day it came in);
  * - `lead_den_hen`: an open prospect whose call-back day has come;
  * - `goi_sau_nhan_xet`: 14 days after the end of the month of a monthly comment, a call to the family (SLA 72 hours);
- * - `sap_het_buoi`: a studying student who needs to pay for the next term, unless a notice was sent, the family was
- *   talked to in the last 7 days, or sessions already paid for are still waiting to be credited ("chờ cộng", U1);
+ * - `sap_het_buoi`: a studying student who needs to pay for the next term, unless a notice was sent, a talk is still
+ *   hiding it, or sessions already paid for are still waiting to be credited ("chờ cộng", U1);
  * - `vang_nhieu`: absent often (the same threshold as the "often absent" box of the home page);
- * - `win_back`: left in the last 60 days and nobody has called since;
+ * - `win_back`: left in the last 60 days and the family has not been reached since;
  * - `hv_moi`: in the first 14 days of a new student.
  * - `phan_anh_qua_han` (D2-07): a complaint still open past its deadline; it stays until the complaint is resolved,
  *   whatever else is said to the family.
@@ -30,8 +35,8 @@ import { addDays } from './so-du.js';
  *   that nobody has processed, and a student who did not come back on the day the family said. Their own rules are in
  *   `bao-luu-goi.ts`; an overdue freeze stays until it is closed, whatever was said.
  *
- * An item goes away when someone has called the family (`chieu = di`) on or after the signal day, and it sleeps while the
- * latest talk gave a call-back day in the future ("để sau").
+ * Whether a talk closes an item or only hides it for a while is one table, `cham-soc-quy-tac.ts` (V-10). A talk that
+ * names a child is about that child; a talk with a parent that names none is about the whole family.
  */
 
 export const CARE_SIGNALS = [
@@ -60,7 +65,6 @@ export const REVIEW_SLA_HOURS = 72;
 export const REVIEW_CALL_WINDOW_DAYS = 30;
 export const NEW_STUDENT_DAYS = 14;
 export const WIN_BACK_DAYS = 60;
-export const RECENT_TALK_DAYS = 7;
 /** A trial with no outcome is dropped after this long: the family has made up its mind by then. */
 export const TRIAL_CALL_WINDOW_DAYS = 30;
 
@@ -111,6 +115,7 @@ export interface QueueTalk {
   readonly id?: number;
   readonly ketQua?: string;
   readonly loai?: string;
+  readonly nguoiGhiId?: string;
 }
 
 /** A running freeze of a student in `students`. */
@@ -173,6 +178,8 @@ export interface CareItem {
   readonly hanChot: string | null;
   readonly quaHanGio: number;
   readonly diem: number;
+  /** Calls since the signal began that found nobody; left out when there were none. */
+  readonly soLanGoi?: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -223,21 +230,12 @@ class Talks {
   student(id: number, parents: readonly number[]): readonly QueueTalk[] {
     return [
       ...(this.byStudent.get(id) ?? []),
-      ...parents.flatMap((p) => this.byParent.get(p) ?? []),
+      // A talk with a parent that names a child is about that child only.
+      ...parents
+        .flatMap((p) => this.byParent.get(p) ?? [])
+        .filter((t) => t.hocVienId === null),
     ];
   }
-}
-
-/** Called since the signal began, or put off to a later day: the item is not due. */
-function isHandled(
-  talks: readonly QueueTalk[],
-  signalDay: string,
-  today: string,
-): boolean {
-  if (talks.some((t) => t.chieu === 'di' && t.ngay >= signalDay)) return true;
-  let latest: QueueTalk | undefined;
-  for (const t of talks) if (!latest || t.ngay >= latest.ngay) latest = t;
-  return Boolean(latest?.henLai && latest.henLai > today);
 }
 
 export function computeCareQueue(
@@ -256,6 +254,7 @@ export function computeCareQueue(
     coSoId: number,
     ngay: string,
     due: number | null,
+    soLanGoi = 0,
   ): void => {
     const overdue =
       due === null
@@ -273,7 +272,21 @@ export function computeCareQueue(
       quaHanGio: due === null ? 0 : overdue,
       diem:
         Math.round((SIGNAL_WEIGHT[tinHieu] + OVERDUE_BONUS * bonus) * 10) / 10,
+      ...(soLanGoi > 0 ? { soLanGoi } : {}),
     });
+  };
+  /** Adds an item of the general rules unless a talk has closed it or put it off. */
+  const addUnlessHandled = (
+    list: readonly QueueTalk[],
+    tinHieu: CareSignal,
+    loai: 'lienHe' | 'hocVien',
+    id: number,
+    coSoId: number,
+    ngay: string,
+    due: number | null,
+  ): void => {
+    if (!isHandled('general', list, ngay, today))
+      add(tinHieu, loai, id, coSoId, ngay, due, missedCalls(list, ngay));
   };
 
   const open = LIEN_HE_OPEN_STATUSES as readonly string[];
@@ -281,10 +294,18 @@ export function computeCareQueue(
     if (!open.includes(c.trangThai)) continue;
     const list = talks.contact(c.id);
     if (c.ngayNhac && c.ngayNhac <= today) {
-      if (!isHandled(list, c.ngayNhac, today))
-        add('lead_den_hen', 'lienHe', c.id, c.coSoId, c.ngayNhac, null);
-    } else if (c.trangThai === 'moi' && !isHandled(list, c.ngayTao, today)) {
-      add(
+      addUnlessHandled(
+        list,
+        'lead_den_hen',
+        'lienHe',
+        c.id,
+        c.coSoId,
+        c.ngayNhac,
+        null,
+      );
+    } else if (c.trangThai === 'moi') {
+      addUnlessHandled(
+        list,
         'lead_moi',
         'lienHe',
         c.id,
@@ -335,16 +356,15 @@ export function computeCareQueue(
       add('bao_luu_qua_han', 'hocVien', s.id, s.coSoId, freeze.hanCuoi, end);
       continue;
     }
-    // A talk with a parent that names another child is about that child.
     const about: FreezeTalk[] = talks
       .student(s.id, input.parentsOf.get(s.id) ?? [])
-      .filter((t) => t.hocVienId === null || t.hocVienId === s.id)
       .map((t) => ({
         id: t.id ?? 0,
         ngay: t.ngay,
         ketQua: t.ketQua ?? '',
         loai: t.loai ?? '',
         henLai: t.henLai,
+        nguoiGhiId: t.nguoiGhiId,
       }));
     if (freezeCallDue(freeze.hanCuoi, about, today))
       add('bao_luu_sap_het', 'hocVien', s.id, s.coSoId, freeze.hanCuoi, end);
@@ -372,10 +392,10 @@ export function computeCareQueue(
         trial &&
         !trial.ketQua &&
         trial.ngay < today &&
-        trial.ngay >= addDays(today, -TRIAL_CALL_WINDOW_DAYS) &&
-        !isHandled(list, trial.ngay, today)
+        trial.ngay >= addDays(today, -TRIAL_CALL_WINDOW_DAYS)
       )
-        add(
+        addUnlessHandled(
+          list,
           'hoc_thu_chua_ket_qua',
           'hocVien',
           s.id,
@@ -391,23 +411,41 @@ export function computeCareQueue(
         !input.told.has(s.id) &&
         !input.waiting?.has(s.id)
       ) {
-        const since = addDays(today, -RECENT_TALK_DAYS);
-        const recent = list.some((t) => t.ngay >= since);
-        if (!recent)
-          add('sap_het_buoi', 'hocVien', s.id, s.coSoId, today, null);
+        const since = addDays(today, -RENEWAL_LOOK_BACK_DAYS);
+        if (!isHandled('renewal', list, since, today))
+          add(
+            'sap_het_buoi',
+            'hocVien',
+            s.id,
+            s.coSoId,
+            today,
+            null,
+            missedCalls(list, addDays(today, -7)),
+          );
       }
       if ((input.absences.get(s.id) ?? 0) >= OFTEN_ABSENT_COUNT) {
         const since = addDays(today, -(OFTEN_ABSENT_DAYS - 1));
-        if (!isHandled(list, since, today))
-          add('vang_nhieu', 'hocVien', s.id, s.coSoId, since, null);
+        addUnlessHandled(
+          list,
+          'vang_nhieu',
+          'hocVien',
+          s.id,
+          s.coSoId,
+          since,
+          null,
+        );
       }
       const first = input.firstDay.get(s.id);
-      if (
-        first &&
-        first >= addDays(today, -(NEW_STUDENT_DAYS - 1)) &&
-        !isHandled(list, first, today)
-      )
-        add('hv_moi', 'hocVien', s.id, s.coSoId, first, null);
+      if (first && first >= addDays(today, -(NEW_STUDENT_DAYS - 1)))
+        addUnlessHandled(
+          list,
+          'hv_moi',
+          'hocVien',
+          s.id,
+          s.coSoId,
+          first,
+          null,
+        );
       for (const month of reviewsOf.get(s.id) ?? []) {
         const signalDay = addDays(
           lastDayOfMonth(month),
@@ -418,26 +456,30 @@ export function computeCareQueue(
           signalDay < addDays(today, -REVIEW_CALL_WINDOW_DAYS)
         )
           continue;
-        if (!isHandled(list, signalDay, today))
-          add(
-            'goi_sau_nhan_xet',
-            'hocVien',
-            s.id,
-            s.coSoId,
-            signalDay,
-            dayStart(signalDay) + REVIEW_SLA_HOURS * HOUR_MS,
-          );
+        addUnlessHandled(
+          list,
+          'goi_sau_nhan_xet',
+          'hocVien',
+          s.id,
+          s.coSoId,
+          signalDay,
+          dayStart(signalDay) + REVIEW_SLA_HOURS * HOUR_MS,
+        );
       }
     }
 
     if (s.trangThai === 'da_nghi') {
       const left = input.leftDay.get(s.id);
-      if (
-        left &&
-        left >= addDays(today, -WIN_BACK_DAYS) &&
-        !isHandled(list, left, today)
-      )
-        add('win_back', 'hocVien', s.id, s.coSoId, left, null);
+      if (left && left >= addDays(today, -WIN_BACK_DAYS))
+        addUnlessHandled(
+          list,
+          'win_back',
+          'hocVien',
+          s.id,
+          s.coSoId,
+          left,
+          null,
+        );
     }
   }
 
