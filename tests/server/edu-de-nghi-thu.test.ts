@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 
 import { todayVn } from '../../server/edu/so-du.js';
 import { addDays } from '../../server/edu/thu-dot.js';
@@ -371,6 +371,11 @@ test('confirming a demand into a closed month writes nothing and leaves it open'
   testApp,
   connection,
 }) => {
+  // The day the money is dated may not be in the future.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-20T03:00:00Z') });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const { admin, ids } = await setup(testApp, connection);
   const demand = (
     await json(

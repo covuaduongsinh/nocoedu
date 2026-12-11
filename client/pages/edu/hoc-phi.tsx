@@ -824,6 +824,11 @@ function Served(props: {
             required
             onChange={(donGia) => setSell({ ...sell, donGia })}
           />
+          {Number(row.soBuoiConLai) < 0 ? (
+            <p role='status' className='text-sm text-destructive'>
+              {t('edu.hocPhi.sellOwes', { count: -Number(row.soBuoiConLai) })}
+            </p>
+          ) : null}
           <InstalmentCheckbox
             checked={sell.chiaDot === true}
             onChange={(chiaDot) => setSell({ ...sell, chiaDot })}
