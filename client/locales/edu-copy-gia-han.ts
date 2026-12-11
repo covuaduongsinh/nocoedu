@@ -19,6 +19,12 @@ export const EDU_GIA_HAN_ROWS: readonly Row[] = [
     '孩子的课时还充足，暂时无需续费。',
   ],
   [
+    'errors.EDU_RENEWAL_RECENTLY_ANSWERED',
+    'Trung tâm vừa trả lời đề nghị gia hạn của con. Nếu cần trao đổi thêm, hãy liên hệ trung tâm.',
+    'The centre answered your request recently. Please contact the centre if you need anything more.',
+    '中心最近已答复您的续费申请。如需进一步沟通，请联系中心。',
+  ],
+  [
     'errors.EDU_RENEWAL_NOT_FOUND',
     'Không tìm thấy đề nghị gia hạn này.',
     'This renewal request was not found.',

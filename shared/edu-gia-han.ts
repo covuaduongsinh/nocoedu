@@ -14,4 +14,6 @@ export interface ParentRenewal {
   readonly denHan: boolean;
   /** The day (`YYYY-MM-DD`) the open request was sent, or null when there is none. */
   readonly dangCho: string | null;
+  /** The day the centre last answered, while a new request is still refused because of it; else null. */
+  readonly daTraLoi: string | null;
 }

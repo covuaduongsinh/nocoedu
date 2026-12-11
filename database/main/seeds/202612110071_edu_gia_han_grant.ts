@@ -3,7 +3,7 @@ import { defineSeed } from '@nocobase/db';
 /**
  * Gives the NocoEdu permission sets the renewal requests of parents (D4-05 of
  * `docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md`): the business resource `edu.giaHan` over `data`
- * (the table `eduYeuCauGiaHan`, scoped by the branch of the row). `view` reads the queue, `process` answers a request.
+ * (the table `eduYeuCauGiaHan`, scoped by the current branch of the student). `view` reads the queue, `process` answers a request.
  * The administrator and the accountant over every branch, the branch manager over their own (`edu.myBranches`). The
  * coach and the API-document set get nothing. No page grant: the queue is a tab of the tuition page.
  *

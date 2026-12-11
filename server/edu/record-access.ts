@@ -201,7 +201,6 @@ export function registerEduRecordAccess(
       case 'eduBaoLuu':
       case 'eduChoXepLop':
       case 'eduPhanAnh':
-      case 'eduYeuCauGiaHan':
       case 'eduTuongTac':
       case 'eduLienHe':
         // Admissions and the care log belong to a branch (a column of the row itself, so a row made in this request is
@@ -260,6 +259,12 @@ export function registerEduRecordAccess(
         const parents = await parentIds(query, scope.hocVienIds);
         return parents.length ? anyOf('id', parents) : false;
       }
+      case 'eduYeuCauGiaHan':
+        // A renewal request follows the student: the manager of the branch the child is at now answers it. The row's
+        // `coSoId` only records where the child was when the parent asked.
+        return mode === 'branches' && scope.hocVienIds.length
+          ? anyOf('hocVienId', scope.hocVienIds)
+          : false;
       case 'eduLinkPhuHuynh': {
         // The portal link of a parent (D4-01a): only a branch manager scope, over the parents of their branches.
         if (mode !== 'branches') return false;

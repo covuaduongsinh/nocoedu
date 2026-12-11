@@ -4,7 +4,7 @@ import { defineMigration, type MigrationDefinition } from '@nocobase/db';
  * Renewal requests of parents (D4-05 of `docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md`).
  *
  * `eduYeuCauGiaHan` is one "we want to go on" of a parent for one child: the branch of the child when it was sent
- * (`coSoId`, a column of the row so the data scope filters on it), the student, the parent, where it stands
+ * (`coSoId`, where the child was when the parent asked; the data scope follows the student's current branch), the student, the parent, where it stands
  * (`trangThai`: `moi`, `da_duyet`, `tu_choi`) and who answered it. It holds no money and creates nothing: the package
  * and the payment are made on the tuition screens.
  *

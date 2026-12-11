@@ -9,7 +9,10 @@ import {
   type DatabaseManager,
 } from '@nocobase/db';
 
-import type { ParentRenewal } from '../../shared/edu-gia-han.js';
+import {
+  RENEWAL_ANSWERS,
+  type ParentRenewal,
+} from '../../shared/edu-gia-han.js';
 import { needsCollection } from './can-thu.js';
 import { asText, shortName } from './names.js';
 import { recipientsForBranch } from './reminders.js';
@@ -25,6 +28,9 @@ export const RENEWAL_KIND = 'edu.renewal-request';
 
 /** The value of `khoaMo` while the request of a child is open; the column is unique. */
 export const openRenewalKey = (hocVienId: number): string => `hv:${hocVienId}`;
+
+/** After an answer, either one, the same child cannot be asked for again for this many days. */
+export const RENEWAL_QUIET_DAYS = 14;
 
 const refusal = (
   status: 'ALREADY_EXISTS' | 'FAILED_PRECONDITION',
@@ -53,16 +59,39 @@ const studentOf = (query: Query, hocVienId: number) =>
     .where('id', '=', hocVienId)
     .executeTakeFirst();
 
+/** When the last request of a child was answered, while that answer still holds back a new one; else null. */
+async function recentAnswer(
+  query: Query,
+  hocVienId: number,
+  now: Date,
+): Promise<Date | null> {
+  const last = await query
+    .selectFrom('eduYeuCauGiaHan')
+    .select('xuLyLuc')
+    .where('hocVienId', '=', hocVienId)
+    .where('trangThai', 'in', [...RENEWAL_ANSWERS])
+    .orderBy('xuLyLuc', 'desc')
+    .executeTakeFirst();
+  if (!last?.xuLyLuc) return null;
+  const at = new Date(last.xuLyLuc as string);
+  return now.getTime() - at.getTime() < RENEWAL_QUIET_DAYS * 86_400_000
+    ? at
+    : null;
+}
+
 /** What the portal shows about one child. The caller has checked the child with `requireChild`. */
 export async function readParentRenewal(
   query: Query,
   hocVienId: number,
+  now: Date = new Date(),
 ): Promise<ParentRenewal> {
   const student = await studentOf(query, hocVienId);
   const open = await openRequest(query, hocVienId);
+  const answered = open ? null : await recentAnswer(query, hocVienId, now);
   return {
     denHan: student !== undefined && needsCollection(student),
     dangCho: open ? todayVn(new Date(open.createdAt as string)) : null,
+    daTraLoi: answered ? todayVn(answered) : null,
   };
 }
 
@@ -75,7 +104,8 @@ export interface NewRenewal {
 }
 
 /**
- * Writes the request of one child: refused while one is open (409) and when the child is not due (400). Call it under
+ * Writes the request of one child: refused while one is open (409), for `RENEWAL_QUIET_DAYS` after the last answer
+ * (400) and when the child is not due (400). Call it under
  * the portal lock and inside a transaction, so the check and the write are one step; the unique `khoaMo` holds even
  * across processes.
  */
@@ -88,6 +118,12 @@ export async function createRenewalRequest(
   },
 ): Promise<NewRenewal> {
   if (await openRequest(query, input.hocVienId)) throw alreadyOpen();
+  if (await recentAnswer(query, input.hocVienId, input.now))
+    throw refusal(
+      'FAILED_PRECONDITION',
+      'EDU_RENEWAL_RECENTLY_ANSWERED',
+      'The centre answered a request for this student recently.',
+    );
   const student = await studentOf(query, input.hocVienId);
   if (!student || !needsCollection(student))
     throw refusal(

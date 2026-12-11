@@ -50,8 +50,12 @@ const render = (element: React.ReactElement) =>
 describe('the renewal request in the parent portal', () => {
   beforeEach(() => {
     api.mockClear();
-    stateAnswer = () => ({ data: { denHan: true, dangCho: null } });
-    sendAnswer = () => ({ data: { denHan: true, dangCho: '2027-04-02' } });
+    stateAnswer = () => ({
+      data: { denHan: true, dangCho: null, daTraLoi: null },
+    });
+    sendAnswer = () => ({
+      data: { denHan: true, dangCho: '2027-04-02', daTraLoi: null },
+    });
   });
 
   it('sends the request of this child once and says it was sent, with no money anywhere', async () => {
@@ -69,8 +73,14 @@ describe('the renewal request in the parent portal', () => {
     expect(document.body.textContent).not.toMatch(/₫|đồng|VND|học phí/iu);
   });
 
-  it('shows nothing when the child is not due', async () => {
-    stateAnswer = () => ({ data: { denHan: false, dangCho: null } });
+  it.each([
+    ['the child is not due', { denHan: false, dangCho: null, daTraLoi: null }],
+    [
+      'the centre answered recently',
+      { denHan: true, dangCho: null, daTraLoi: '2027-04-02' },
+    ],
+  ])('shows nothing when %s', async (_, data) => {
+    stateAnswer = () => ({ data });
     render(<ParentRenewalRequest hocVienId={1} />);
     await waitFor(() => {
       expect(calls('congPhuHuynh/giaHan/xem')).toHaveLength(1);

@@ -78,10 +78,10 @@ Làm theo mục "D4-05" của kế hoạch hợp nhất. Không có tiền trong
 | Khi nào được đề nghị | Đúng quy tắc của tab "Cần thu" (`needsCollection`): đang học và còn từ 2 buổi trở xuống          | Không đặt ngưỡng mới                          |
 | Chống trùng          | Một yêu cầu mở cho mỗi con (không phải mỗi phụ huynh); kiểm và ghi trong khoá, thêm cột duy nhất | Bố và mẹ bấm cùng lúc cũng chỉ có một         |
 | Kết quả xử lý        | "Đã nhận gia hạn" hoặc "Không gia hạn"; chỉ ghi nhận                                             | Gói và thanh toán vẫn tạo ở quầy thu ngân     |
-| Cơ sở của yêu cầu    | Cơ sở của học viên lúc gửi                                                                       | Đổi cơ sở sau đó thì yêu cầu vẫn ở hàng cũ    |
+| Cơ sở của yêu cầu    | Phạm vi theo cơ sở hiện tại của học viên (`coSoId` chỉ ghi cơ sở lúc gửi)                        | Con chuyển cơ sở thì quản lý nơi mới trả lời  |
 | Màn hình nhân viên   | Tab "Yêu cầu gia hạn" trong trang Học phí, chỉ hiện khi cổng đang mở                             | Cờ tắt thì không có gì thay đổi trên màn hình |
 | Thông báo            | Chỉ trong ứng dụng (không web push); mã học viên và tên viết tắt                                 | Tên trẻ không hiện trên màn hình khoá         |
-| Phụ huynh gửi lại    | Được gửi lại sau khi yêu cầu trước đã xử lý, nếu con vẫn đến hạn                                 | Trường hợp "không gia hạn" rồi đổi ý          |
+| Phụ huynh gửi lại    | Sau khi được trả lời (đồng ý hay không) phải chờ 14 ngày; trong lúc đó cổng ẩn nút               | Tránh gửi lại ngay vì con vẫn đến hạn         |
 
 ## Việc còn lại
 
@@ -107,6 +107,8 @@ Làm theo mục "D4-07" của kế hoạch hợp nhất. Không thêm bảng hay
 | Đồng ý cũ, phiên bản cũ | Vẫn còn hiệu lực tới khi rút                                                                            | Phụ huynh đã đồng ý với văn bản đó                          |
 
 **Thầy cần làm trước khi bật cổng:** đọc và duyệt từng câu trong `server/edu/dieu-khoan.ts`, nên nhờ người am hiểu pháp luật bảo vệ dữ liệu cá nhân xem lại (kế hoạch gốc dẫn Nghị định 13/2023; Luật Bảo vệ dữ liệu cá nhân có hiệu lực từ 01/01/2026, cần kiểm văn bản nào đang áp dụng). Sửa nghĩa câu chữ sau khi đã có người trả lời thì phải đổi `PHIEN_BAN_DONG_Y`.
+
+**Đã duyệt:** ngày 2026-12-11 chủ dự án duyệt câu chữ đồng ý `dong-y-2026-12`. Việc duyệt này không bật cổng phụ huynh.
 
 ## Sửa sau khi rà soát D4-07
 

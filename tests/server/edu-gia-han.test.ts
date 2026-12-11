@@ -177,13 +177,17 @@ test('a parent of a child who is due asks once; a second request is refused', as
   const before = await read();
   expect(before.status).toBe(200);
   expect(before.headers.get('cache-control')).toBe('no-store');
-  // Two facts and nothing else: no money, no balance, no name.
-  expect(await dataOf(before)).toEqual({ denHan: true, dangCho: null });
+  // Three facts and nothing else: no money, no balance, no name.
+  expect(await dataOf(before)).toEqual({
+    denHan: true,
+    dangCho: null,
+    daTraLoi: null,
+  });
 
   const first = await ask();
   expect(first.status).toBe(200);
   const answer = await dataOf(first);
-  expect(Object.keys(answer).sort()).toEqual(['dangCho', 'denHan']);
+  expect(Object.keys(answer).sort()).toEqual(['daTraLoi', 'dangCho', 'denHan']);
   expect(answer.dangCho).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
 
   const again = await ask();
@@ -282,11 +286,13 @@ test('each branch answers its own queue, and an answer sells nothing and moves n
     ids,
     phB,
     signIn,
+    read,
     ask,
     rows,
   } = await arrange(testApp, connection, request);
   expect((await ask()).status).toBe(200);
-  expect((await ask(ids.hocVienB, await signIn(phB))).status).toBe(200);
+  const cookieB = await signIn(phB);
+  expect((await ask(ids.hocVienB, cookieB)).status).toBe(200);
   const [forA, forB] = await rows();
 
   const queue = async (session: typeof admin, input: object = {}) => {
@@ -376,9 +382,67 @@ test('each branch answers its own queue, and an answer sells nothing and moves n
   });
   expect(await queue(admin)).toEqual([]);
   expect(await queue(admin, { trangThai: 'da_xu_ly' })).toHaveLength(2);
-  // Once answered, the parent may ask again.
+  // After either answer the parent cannot ask again at once, and the portal says why the button is gone.
+  for (const [hocVienId, as] of [
+    [ids.hocVienA, undefined],
+    [ids.hocVienB, cookieB],
+  ] as const) {
+    const state = await dataOf(await read(hocVienId, as));
+    expect(state).toMatchObject({ denHan: true, dangCho: null });
+    expect(state.daTraLoi).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+    const refused = await ask(hocVienId, as);
+    expect(refused.status).toBe(400);
+    expect(await reasonOf(refused)).toBe('EDU_RENEWAL_RECENTLY_ANSWERED');
+  }
+  expect(await rows()).toHaveLength(2);
+
+  const answeredDaysAgo = (days: number) =>
+    q
+      .updateTable('eduYeuCauGiaHan')
+      .set({ xuLyLuc: new Date(Date.now() - days * 86_400_000) })
+      .where('id', '=', forA.id)
+      .execute();
+  await answeredDaysAgo(13);
+  expect((await ask()).status).toBe(400);
+  await answeredDaysAgo(15);
+  expect((await dataOf(await read())).daTraLoi).toBeNull();
   expect((await ask()).status).toBe(200);
   expect(await rows()).toHaveLength(3);
+});
+
+test('a request follows the child who moves to another branch', async ({
+  testApp,
+  connection,
+  request,
+}) => {
+  const { q, managerA, managerB, ids, ask, rows } = await arrange(
+    testApp,
+    connection,
+    request,
+  );
+  expect((await ask()).status).toBe(200);
+  const [made] = await rows();
+  await q
+    .updateTable('eduHocVien')
+    .set({ coSoId: ids.coSoB })
+    .where('id', '=', ids.hocVienA)
+    .execute();
+
+  const idsSeenBy = async (session: typeof managerA.session) =>
+    (
+      (await dataOf(await post(session, '/giaHan/danhSach', {}))).yeuCau as {
+        id: number;
+      }[]
+    ).map((row) => row.id);
+  expect(await idsSeenBy(managerA.session)).toEqual([]);
+  expect(await idsSeenBy(managerB.session)).toEqual([made.id]);
+  const answer = { id: made.id, ketQua: 'da_duyet' };
+  expect((await post(managerA.session, '/giaHan/xuLy', answer)).status).toBe(
+    404,
+  );
+  expect((await post(managerB.session, '/giaHan/xuLy', answer)).status).toBe(
+    200,
+  );
 });
 
 test('the staff of the branch are told with the student code and the short name only', async ({
