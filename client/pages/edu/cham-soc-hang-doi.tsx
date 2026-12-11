@@ -28,6 +28,8 @@ interface QueueItem {
   readonly phuHuynhId?: number | null;
   /** Calls nobody answered since the item began. */
   readonly soLanGoi?: number;
+  readonly dotChuaThu?: boolean;
+  readonly yeuCauGiaHan?: boolean;
 }
 
 interface Today {
@@ -41,6 +43,10 @@ interface Counts {
   readonly quaHan: number;
   readonly slaTuan: { readonly tong: number; readonly dungHan: number };
 }
+
+/** The words of an item: a package with an instalment left to pay is not asked to renew (V-12). */
+const wording = (item: QueueItem): string =>
+  item.dotChuaThu ? 'dot_2' : item.tinHieu;
 
 const digits = (phone: string): string => phone.replace(/\D/gu, '');
 
@@ -113,11 +119,16 @@ export default function ChamSocHangDoiPage(): ReactElement {
                     size='sm'
                     tone={work.quaHanGio > 0 ? 'warning' : 'info'}
                   >
-                    {t(`edu.hangDoi.signal.${work.tinHieu}`)}
+                    {t(`edu.hangDoi.signal.${wording(work)}`)}
                   </StatusBadge>
                   {work.soLanGoi ? (
                     <StatusBadge size='sm' tone='info'>
                       {t('edu.hangDoi.called', { calls: work.soLanGoi })}
+                    </StatusBadge>
+                  ) : null}
+                  {work.yeuCauGiaHan ? (
+                    <StatusBadge size='sm' tone='warning'>
+                      {t('edu.hangDoi.askedToRenew')}
                     </StatusBadge>
                   ) : null}
                   {work.quaHanGio > 0 ? (
@@ -127,7 +138,7 @@ export default function ChamSocHangDoiPage(): ReactElement {
                   ) : null}
                 </div>
                 <p className='text-sm text-muted-foreground'>
-                  {t(`edu.hangDoi.why.${work.tinHieu}`, {
+                  {t(`edu.hangDoi.why.${wording(work)}`, {
                     day: formatDay(work.ngay),
                   })}
                 </p>
@@ -135,7 +146,7 @@ export default function ChamSocHangDoiPage(): ReactElement {
             ))}
           </ul>
           <p className='text-sm italic text-muted-foreground'>
-            {t(`edu.hangDoi.script.${item.tinHieu}`)}
+            {t(`edu.hangDoi.script.${wording(item)}`)}
           </p>
           <div className='flex flex-wrap items-center gap-2'>
             {item.soDienThoai ? (
@@ -162,6 +173,9 @@ export default function ChamSocHangDoiPage(): ReactElement {
                 subject={subject}
                 name={item.ten}
                 hasSiblingWork={hasSiblingWork}
+                renewal={items.some(
+                  (work) => work.tinHieu === 'sap_het_buoi' && !work.dotChuaThu,
+                )}
               />
             ) : null}
             {items.some((work) => work.tinHieu.startsWith('bao_luu')) ? (

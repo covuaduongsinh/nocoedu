@@ -103,9 +103,33 @@ export const EDU_HANG_DOI_ROWS: readonly Row[] = [
   ],
   [
     'hangDoi.why.sap_het_buoi',
-    'Còn ít buổi hoặc nợ buổi, chưa có phiếu báo hay liên hệ gần đây.',
-    'Few sessions left or owed, no notice or recent talk.',
-    '剩余课时很少或已欠课，近期无通知或联系。',
+    'Còn ít buổi hoặc nợ buổi và chưa đóng.',
+    'Few sessions left or owed, and not paid yet.',
+    '剩余课时很少或已欠课，尚未缴费。',
+  ],
+  [
+    'hangDoi.signal.dot_2',
+    'Đến hạn đợt 2',
+    'Next instalment due',
+    '分期款到期',
+  ],
+  [
+    'hangDoi.why.dot_2',
+    'Sắp hết số buổi đã đóng, gói còn đợt chưa thu.',
+    'The paid sessions are running out and the package is not fully paid.',
+    '已缴课时即将用完，套餐尚未付清。',
+  ],
+  [
+    'hangDoi.script.dot_2',
+    'Chào anh/chị, bé sắp học hết số buổi của đợt đã đóng. Em xin nhắc đợt học phí tiếp theo của gói ạ.',
+    'Hello, your child is close to finishing the sessions paid so far. This is a reminder of the next instalment of the package.',
+    '您好，孩子已缴费的课时快上完了。提醒您缴纳套餐的下一期款项。',
+  ],
+  [
+    'hangDoi.askedToRenew',
+    'Phụ huynh đã gửi yêu cầu gia hạn',
+    'The parent asked to renew',
+    '家长已提交续费申请',
   ],
   [
     'hangDoi.why.vang_nhieu',

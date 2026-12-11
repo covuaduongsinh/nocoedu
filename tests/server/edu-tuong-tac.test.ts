@@ -7,6 +7,7 @@ import {
   test,
   userWithRole,
 } from '../helpers/edu.js';
+import { readRenewalCycles } from '../../server/edu/chu-ky-tai-tuc.js';
 
 // The care log (D2-01). Every name and phone is made up.
 
@@ -286,4 +287,81 @@ test('a prospect who refuses is closed with the reason, which must be given (V-1
       .where('id', '=', contact)
       .executeTakeFirstOrThrow(),
   ).toMatchObject({ trangThai: 'khong_chot', lyDoKhongChot: 'hoc_phi' });
+});
+
+test('what a family says about going on is kept with the package it was about (V-12)', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  const q = (connection as any).query;
+  await q
+    .insertInto('eduGoiHoc')
+    .values({
+      hocVienId: ids.hocVienA,
+      soBuoi: 40,
+      donGia: 150_000,
+      thanhTien: 6_000_000,
+      ngayMua: '2026-10-01',
+      trangThai: 'hieu_luc',
+      nguoiTaoId: 'x',
+      chiaDot: true,
+    })
+    .execute();
+  const goi = await q
+    .selectFrom('eduGoiHoc')
+    .select('id')
+    .where('hocVienId', '=', ids.hocVienA)
+    .orderBy('id', 'desc')
+    .executeTakeFirstOrThrow();
+  const cycle = async () =>
+    (await readRenewalCycles(connection as any, [ids.hocVienA])).get(
+      ids.hocVienA,
+    );
+  expect(await cycle()).toMatchObject({
+    goiHocId: Number(goi.id),
+    dotChuaThu: true,
+  });
+
+  await post(admin, '/phuHuynh/taoMoi', {
+    hocVienId: ids.hocVienA,
+    hoTen: 'Phụ huynh Mẫu B',
+    soDienThoai: '0900000003',
+    quanHe: 'me',
+  });
+  const parent = await q
+    .selectFrom('eduPhuHuynh')
+    .select('id')
+    .where('hoTen', '=', 'Phụ huynh Mẫu B')
+    .executeTakeFirstOrThrow();
+  const body = {
+    ...base,
+    phuHuynhId: Number(parent.id),
+    hocVienId: ids.hocVienA,
+  };
+  const noReason = await post(admin, '/tuongTac/ghi', {
+    ...body,
+    yDinh: 'khong_hoc_tiep',
+  });
+  expect(noReason.status).toBe(400);
+  expect(
+    (
+      await post(admin, '/tuongTac/ghi', {
+        ...body,
+        yDinh: 'khong_hoc_tiep',
+        lyDoNghi: 'lich_hoc',
+      })
+    ).status,
+  ).toBe(201);
+  expect(
+    await q
+      .selectFrom('eduTuongTac')
+      .select(['yDinh', 'lyDoNghi', 'goiHocId'])
+      .orderBy('id', 'desc')
+      .executeTakeFirstOrThrow(),
+  ).toMatchObject({
+    yDinh: 'khong_hoc_tiep',
+    lyDoNghi: 'lich_hoc',
+    goiHocId: Number(goi.id),
+  });
 });

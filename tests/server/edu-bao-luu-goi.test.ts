@@ -118,7 +118,7 @@ describe('the freezes in the care queue', () => {
     absences: new Map(),
     firstDay: new Map(),
     leftDay: new Map(),
-    told: new Set(),
+    told: new Map(),
     reviews: [],
     ...over,
   });

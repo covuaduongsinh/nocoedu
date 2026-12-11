@@ -2128,3 +2128,27 @@ describeMigration('202612110210_edu_ky_luong_mo_lai', {
     await expectCollection('eduKyLuong').not.toHaveField('moLuc');
   },
 });
+
+describeMigration('202612110220_edu_tuong_tac_tai_tuc', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduTuongTac').toHaveField('yDinh', {
+      nullable: true,
+    });
+    await expectCollection('eduTuongTac').toHaveField('goiHocId', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduTuongTac').not.toHaveField('yDinh');
+    await expectCollection('eduTuongTac').not.toHaveField('goiHocId');
+  },
+});

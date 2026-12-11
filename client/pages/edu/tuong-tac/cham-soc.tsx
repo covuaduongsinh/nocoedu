@@ -21,7 +21,9 @@ import {
   TUONG_TAC_KET_QUA,
   TUONG_TAC_LOAI,
   TUONG_TAC_NOI_DUNG_MAX,
+  Y_DINH_TAI_TUC,
 } from '../../../../shared/edu-tuong-tac.js';
+import { LY_DO_NGHI } from '../../../../shared/edu-ly-do-nghi.js';
 import { LY_DO_KHONG_CHOT } from '../../../../shared/edu-hoc-thu.js';
 import { SelectField, TextField } from '../form-parts.js';
 import { post, text, todayVn, useErrorMessage, useRequest } from '../kit.js';
@@ -174,11 +176,14 @@ export function CareTimeline({
 export function QuickLog({
   subject,
   hasSiblingWork,
+  renewal,
   onRecorded,
 }: {
   readonly subject: CareSubject;
   /** A brother or sister has care work too: the talk may be recorded for the whole family. */
   readonly hasSiblingWork?: boolean;
+  /** The student is running out: ask what the family says about going on (V-12). */
+  readonly renewal?: boolean;
   readonly onRecorded: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -193,6 +198,10 @@ export function QuickLog({
   const [henLai, setHenLai] = useState('');
   const [family, setFamily] = useState(false);
   const [lyDo, setLyDo] = useState('');
+  const [yDinh, setYDinh] = useState('');
+  const [lyDoNghi, setLyDoNghi] = useState('');
+  const needsDay =
+    ketQua === 'hen_lai' || yDinh === 'se_dong' || yDinh === 'can_nhac';
   const refusedByProspect = 'lienHeId' in subject && ketQua === 'tu_choi';
   const [coSoId, setCoSoId] = useState('');
   const [needBranch, setNeedBranch] = useState<
@@ -207,10 +216,12 @@ export function QuickLog({
     setError(undefined);
     try {
       await post(api, '/tuongTac/ghi', {
-        // For the whole family the log names no child.
-        ...(family && 'phuHuynhId' in subject
+        // For the whole family the log names no child. An intention is about one child, so it always names them.
+        ...(family && !yDinh && 'phuHuynhId' in subject
           ? { phuHuynhId: subject.phuHuynhId }
           : subject),
+        ...(yDinh ? { yDinh } : {}),
+        ...(yDinh === 'khong_hoc_tiep' && lyDoNghi ? { lyDoNghi } : {}),
         ...(refusedByProspect && lyDo ? { lyDoKhongChot: lyDo } : {}),
         kenh,
         ketQua,
@@ -224,6 +235,8 @@ export function QuickLog({
       setHenLai('');
       setDiem('');
       setFamily(false);
+      setYDinh('');
+      setLyDoNghi('');
       onRecorded();
     } catch (cause) {
       const reason = (cause as { reason?: string }).reason;
@@ -277,6 +290,33 @@ export function QuickLog({
           }))}
         />
       ) : null}
+      {renewal ? (
+        <SelectField
+          id='cs-y-dinh'
+          label={t('edu.chamSoc.yDinh')}
+          value={yDinh}
+          allowEmpty
+          onChange={setYDinh}
+          options={Y_DINH_TAI_TUC.map((value) => ({
+            value,
+            label: t(`edu.chamSoc.yDinhOption.${value}`),
+          }))}
+        />
+      ) : null}
+      {yDinh === 'khong_hoc_tiep' ? (
+        <SelectField
+          id='cs-ly-do-nghi'
+          label={t('edu.chamSoc.lyDoNghi')}
+          value={lyDoNghi}
+          required
+          allowEmpty
+          onChange={setLyDoNghi}
+          options={LY_DO_NGHI.map((value) => ({
+            value,
+            label: t(`edu.lyDoNghi.${value}`),
+          }))}
+        />
+      ) : null}
       <SelectField
         id='cs-loai'
         label={t('edu.chamSoc.field.loai')}
@@ -324,10 +364,12 @@ export function QuickLog({
       </div>
       <TextField
         id='cs-hen-lai'
-        label={t('edu.chamSoc.henLai')}
+        label={t(
+          yDinh === 'se_dong' ? 'edu.chamSoc.ngayHua' : 'edu.chamSoc.henLai',
+        )}
         type='date'
         min={todayVn()}
-        required={ketQua === 'hen_lai'}
+        required={needsDay}
         value={henLai}
         onChange={setHenLai}
         {...('lienHeId' in subject
@@ -395,10 +437,12 @@ export function CareLogButton({
   subject,
   name,
   hasSiblingWork,
+  renewal,
 }: {
   readonly subject: CareSubject;
   readonly name: string;
   readonly hasSiblingWork?: boolean;
+  readonly renewal?: boolean;
 }): ReactElement | null {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -442,6 +486,7 @@ export function CareLogButton({
               <QuickLog
                 subject={subject}
                 hasSiblingWork={hasSiblingWork ?? false}
+                renewal={renewal ?? false}
                 onRecorded={() => setVersion((value) => value + 1)}
               />
             ) : null}
