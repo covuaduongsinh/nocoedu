@@ -1,9 +1,11 @@
-import { useApiClient } from '@nocobase/app-client';
+import { copyText, useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
+import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 
+import { groupCallOffMessage } from '../../../../shared/edu-mau-tin.js';
 import { Field, FormDialog, SelectField, TextField } from '../form-parts.js';
 import { post, todayVn } from '../kit.js';
 
@@ -14,6 +16,13 @@ export function CallOffDialog(props: {
   readonly sessionId: number;
   readonly title: string;
   readonly students: number;
+  /** What the notice for the branch group names (V-14). */
+  readonly lesson: {
+    readonly lop: string;
+    readonly ngay: string;
+    readonly gioBatDau: string;
+    readonly gioKetThuc: string;
+  };
   readonly onClose: () => void;
   readonly onDone: () => void;
 }): ReactElement {
@@ -26,6 +35,20 @@ export function CallOffDialog(props: {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const other = t('edu.diemDanh.off.reason.other');
+  const [copied, setCopied] = useState(false);
+  const copyNotice = async (): Promise<void> => {
+    setCopied(
+      await copyText(
+        groupCallOffMessage({
+          ...props.lesson,
+          loai: kind,
+          ...(kind === 'hoan' && day && from
+            ? { buoiBu: { ngay: day, gioBatDau: from } }
+            : {}),
+        }),
+      ),
+    );
+  };
 
   const submit = async (): Promise<void> => {
     const extra = note.trim();
@@ -111,6 +134,15 @@ export function CallOffDialog(props: {
       <p className='text-xs text-muted-foreground'>
         {t('edu.diemDanh.off.effect', { count: props.students })}
       </p>
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        className='self-start'
+        onClick={() => void copyNotice()}
+      >
+        {copied ? t('edu.mauTin.copied') : t('edu.mauTin.group')}
+      </Button>
     </FormDialog>
   );
 }

@@ -315,6 +315,10 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 
 - One rule reads attendance by day, `server/edu/vang-lien-tiep.ts` (reader `vang-lien-tiep-doc.ts`): present wins a day, only real rows count, an absence from the Lark data (`externalId` `lark:%`) is shown grey and counts as neither. The care queue gives one card per student about absences (`lau_khong_den`, then `vang_lien_tiep`, then `vang_nhieu`), each dated from what happened last. The 5 dots of the student file and the register come from `/diemDanh/ganDay`, which uses only the marks the caller may read. The risk score does not use it.
 
+## Ready-made Zalo messages (V-14)
+
+- The words are in `shared/edu-mau-tin.ts` (Vietnamese): a sentence without its fact is dropped, a progress summary needs two facts, no amount of money, no attitude score, no weak skill. A group notice (a postponed or cancelled lesson) names the class, day and time and no child, and logs nothing. Facts come from `POST /mauTin/duLieu` (`edu.chamSoc.record` + the student policy). Copying writes nothing; "Đã gửi" writes one `da_nhan` talk, which hides the work by the V-10 table.
+
 ## Admissions states and the board (D2-00)
 
 - By hand the status of a contact changes through `POST /lienHe/doiTrangThai` only (V-15); `lienHe/updateOne` refuses `trangThai`, and no contact is created `khong_chot`. Closing as `khong_chot` needs a reason code (`LY_DO_KHONG_CHOT`, column `lyDoKhongChot`); older rows without one show as unknown. Putting a contact off is a new `ngayNhac`, not a status. `/hocVien/taoMoi` with `lienHeId` closes the contact as `da_chot` in the same transaction (a contact with a trial child is enrolled from that child's file instead). `/lienHe/trungSo` only warns about a phone already listed.

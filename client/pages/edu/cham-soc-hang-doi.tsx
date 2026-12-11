@@ -9,6 +9,8 @@ import { StatusBadge } from '#components/status-badge';
 import { buttonVariants } from '#components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
 
+import type { MauTin } from '../../../shared/edu-mau-tin.js';
+import { ZaloMessageButton } from './mau-tin/nut-soan-tin.js';
 import { CareLogButton, type CareSubject } from './tuong-tac/cham-soc.js';
 import { formatDay } from './format.js';
 import { useRequest } from './kit.js';
@@ -47,6 +49,17 @@ interface Counts {
 /** The words of an item: a package with an instalment left to pay is not asked to renew (V-12). */
 const wording = (item: QueueItem): string =>
   item.dotChuaThu ? 'dot_2' : item.tinHieu;
+
+/** The ready-made messages that fit a piece of work (V-14). */
+const TEMPLATES: Readonly<Record<string, readonly MauTin[]>> = {
+  sap_het_buoi: ['tien_bo', 'hoc_phi'],
+  vang_nhieu: ['vang'],
+  vang_lien_tiep: ['vang'],
+  lau_khong_den: ['vang'],
+  hoc_thu_ngay_mai: ['hoc_thu_mai'],
+  hoc_thu_chua_ket_qua: ['sau_hoc_thu'],
+  bao_luu_sap_het: ['bao_luu'],
+};
 
 const digits = (phone: string): string => phone.replace(/\D/gu, '');
 
@@ -167,6 +180,19 @@ export default function ChamSocHangDoiPage(): ReactElement {
                   {t('edu.hangDoi.zalo')}
                 </a>
               </>
+            ) : null}
+            {item.loai === 'hocVien' && item.phuHuynhId ? (
+              <ZaloMessageButton
+                hocVienId={item.id}
+                phuHuynhId={item.phuHuynhId}
+                name={item.ten}
+                templates={[
+                  ...new Set(
+                    items.flatMap((work) => TEMPLATES[work.tinHieu] ?? []),
+                  ),
+                ]}
+                onSent={today.reload}
+              />
             ) : null}
             {subject ? (
               <CareLogButton

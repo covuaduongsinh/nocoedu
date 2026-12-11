@@ -136,6 +136,8 @@ jobs:
           tests/server/edu-tuyen-sinh.test.ts
           tests/server/edu-cham-soc-khach.test.ts
           tests/server/edu-vang-lien-tiep.test.ts
+          tests/server/edu-mau-tin.test.ts
+          tests/server/edu-mau-tin-du-lieu.test.ts
           tests/server/edu-tiep-nhan.test.ts
           tests/server/edu-de-nghi-thu.test.ts
           tests/server/edu-ky-luong.test.ts
