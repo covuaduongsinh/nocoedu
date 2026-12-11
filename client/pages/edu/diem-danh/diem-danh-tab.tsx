@@ -1020,6 +1020,12 @@ export function DiemDanhTab({
                 date: text(session.ngay),
               })}
               students={roster.length}
+              lesson={{
+                lop: className(session.lopId),
+                ngay: text(session.ngay),
+                gioBatDau: text(session.gioBatDau),
+                gioKetThuc: text(session.gioKetThuc),
+              }}
               onClose={() => setCallingOff(false)}
               onDone={reloadSessions}
             />

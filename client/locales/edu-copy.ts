@@ -54,6 +54,7 @@ import { EDU_BTVN_ROWS } from './edu-copy-btvn.js';
 import { EDU_NHAC_VIEC_ROWS } from './edu-copy-nhac-viec.js';
 
 import { EDU_HANG_DOI_ROWS } from './edu-copy-hang-doi.js';
+import { EDU_MAU_TIN_ROWS } from './edu-copy-mau-tin.js';
 import { EDU_GIA_DINH_ROWS } from './edu-copy-gia-dinh.js';
 import { EDU_KY_LUONG_ROWS } from './edu-copy-ky-luong.js';
 import { EDU_HUY_GOI_ROWS } from './edu-copy-huy-goi.js';
@@ -466,6 +467,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_NHAC_VIEC_ROWS,
 
     ...EDU_HANG_DOI_ROWS,
+    ...EDU_MAU_TIN_ROWS,
     ...EDU_GIA_DINH_ROWS,
     ...EDU_KY_LUONG_ROWS,
     ...EDU_HUY_GOI_ROWS,

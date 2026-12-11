@@ -1,10 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
+import { MAU_TIN } from '../../../../shared/edu-mau-tin.js';
 import { PortalLinkButton } from '../cong-phu-huynh/link-button.js';
 import { usePortal } from '../cong-phu-huynh/use-portal.js';
 import { text, usePagedRows, useRowsByIds } from '../kit.js';
 import { RowsTable } from '../list-page.js';
+import { ZaloMessageButton } from '../mau-tin/nut-soan-tin.js';
 import { UnlinkButton } from '../sua-xoa.js';
 
 /** The parents linked to the student, with the unlink action for a person who may manage links. */
@@ -61,6 +63,12 @@ export function Parents({
       ]}
       rowActions={(row) => (
         <>
+          <ZaloMessageButton
+            hocVienId={studentId}
+            phuHuynhId={Number(row.phuHuynhId)}
+            name={text(parents.get(Number(row.phuHuynhId))?.hoTen)}
+            templates={MAU_TIN}
+          />
           {portal.on ? (
             <PortalLinkButton
               phuHuynhId={Number(row.phuHuynhId)}
