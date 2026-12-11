@@ -30,7 +30,12 @@ import {
   totalOf,
   type Counts,
 } from '../edu/so-diem-danh.js';
-import { ATTENDANCE_STATUSES } from '../edu/so-du.js';
+import { ATTENDANCE_STATUSES, addDays, todayVn } from '../edu/so-du.js';
+import { readMarks } from '../edu/vang-lien-tiep-doc.js';
+import {
+  ATTENDANCE_LOOK_BACK_DAYS,
+  recentDays,
+} from '../edu/vang-lien-tiep.js';
 import {
   eduError,
   needs,
@@ -122,6 +127,7 @@ export default [
 
     for (const path of [
       '/diemDanh/traCuu',
+      '/diemDanh/ganDay',
       '/diemDanh/giaoVien',
       '/diemDanh/nhatKy',
     ]) {
@@ -218,6 +224,48 @@ export default [
       }
       return names;
     }
+
+    // The last days of class of some students (V-11), by the same rule as the care queue. Only the marks the caller
+    // may read in the register are used.
+    router.post(
+      '/diemDanh/ganDay',
+      declare('The last lessons of some students', 'recentAttendance'),
+      needs('edu.diemDanh', 'view'),
+      apiValidator(
+        'json',
+        z.object({ hocVienIds: z.array(Id).min(1).max(100) }),
+      ),
+      async (c) => {
+        const { hocVienIds } = c.req.valid('json');
+        const attendance = reader('eduDiemDanh', policyOf(c, 'eduDiemDanh'));
+        const today = todayVn();
+        const marks = await readMarks(
+          database.connection().query,
+          hocVienIds,
+          addDays(today, -ATTENDANCE_LOOK_BACK_DAYS),
+          today,
+        );
+        const ids = [...marks.values()].flat().map((mark) => mark.id);
+        const visible = new Set<number>();
+        for (const part of chunksOf(ids, 400)) {
+          const rows = await readAll(
+            attendance,
+            buildFilter((f) => anyOfNode(f, 'id', part)),
+            part.length + PAGE,
+          );
+          for (const row of rows) visible.add(num(row.id));
+        }
+        return c.json({
+          data: [...marks].map(([hocVienId, list]) => ({
+            hocVienId,
+            buoi: recentDays(
+              list.filter((mark) => visible.has(mark.id)),
+              5,
+            ),
+          })),
+        });
+      },
+    );
 
     router.post(
       '/diemDanh/traCuu',

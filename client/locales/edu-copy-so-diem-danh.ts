@@ -752,4 +752,13 @@ export const EDU_SO_DIEM_DANH_ROWS: readonly (readonly [
     'This period has too many sessions. Pick a branch or a class, or shorten the period.',
     '该时间段课次过多，请选择分校、班级或缩短时间段。',
   ],
+  ['diemDanh.gan.title', '5 buổi gần nhất', 'Last 5 lessons', '最近 5 次课'],
+  ['diemDanh.gan.co_mat', 'Có mặt', 'Present', '出席'],
+  ['diemDanh.gan.vang', 'Vắng', 'Absent', '缺席'],
+  [
+    'diemDanh.gan.khong_ro',
+    'Vắng (dữ liệu Lark cũ)',
+    'Absent (old Lark data)',
+    '缺席（旧 Lark 数据）',
+  ],
 ];

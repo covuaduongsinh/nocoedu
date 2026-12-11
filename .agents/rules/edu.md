@@ -311,6 +311,10 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 - Client: "Trợ giảng" on the session of the attendance page (`diem-danh/session-assistants.tsx`, shown like "Đổi giáo viên"); on `/ho-so-gv` the month pay table shows the assisted sessions and their pay, and `edu.hoSoGv` `manage` sets the rate there.
 - Tests: `tests/server/edu-giang-day.test.ts` (SQLite and Postgres), `tests/client/edu-tro-giang.test.tsx`.
 
+## Absences (V-11)
+
+- One rule reads attendance by day, `server/edu/vang-lien-tiep.ts` (reader `vang-lien-tiep-doc.ts`): present wins a day, only real rows count, an absence from the Lark data (`externalId` `lark:%`) is shown grey and counts as neither. The care queue gives one card per student about absences (`lau_khong_den`, then `vang_lien_tiep`, then `vang_nhieu`), each dated from what happened last. The 5 dots of the student file and the register come from `/diemDanh/ganDay`, which uses only the marks the caller may read. The risk score does not use it.
+
 ## Admissions states and the board (D2-00)
 
 - By hand the status of a contact changes through `POST /lienHe/doiTrangThai` only (V-15); `lienHe/updateOne` refuses `trangThai`, and no contact is created `khong_chot`. Closing as `khong_chot` needs a reason code (`LY_DO_KHONG_CHOT`, column `lyDoKhongChot`); older rows without one show as unknown. Putting a contact off is a new `ngayNhac`, not a status. `/hocVien/taoMoi` with `lienHeId` closes the contact as `da_chot` in the same transaction (a contact with a trial child is enrolled from that child's file instead). `/lienHe/trungSo` only warns about a phone already listed.
