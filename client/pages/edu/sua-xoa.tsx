@@ -14,6 +14,7 @@ import {
   NO_REASON,
   type StatusReason,
 } from './trang-thai/doi-trang-thai.js';
+import { SyncPreview } from './dong-bo-buoi.js';
 import { ReasonFields } from './trang-thai/ly-do.js';
 import {
   deleteOne,
@@ -22,6 +23,7 @@ import {
   normalizePhone,
   post,
   text,
+  todayVn,
   updateOne,
   useRequest,
   useRows,
@@ -257,6 +259,16 @@ function EditLop({ row, onChanged, onClose }: DialogProps): ReactElement {
     trangThai: text(row.trangThai),
   }));
   const coachRows = coaches.state === 'ready' ? coaches.data : [];
+  const { can: canSync } = useCan({
+    resource: { type: 'composite', id: 'edu.lop' },
+    action: 'manage',
+  });
+  const [syncFrom, setSyncFrom] = useState(() => todayVn());
+  // A new coach also takes the lessons already created from the day chosen (V-07).
+  const coachChange =
+    canSync && form.hlvId !== text(row.hlvId)
+      ? { cu: text(row.hlvId) || null, moi: form.hlvId || null }
+      : undefined;
   return (
     <FormDialog
       open
@@ -270,6 +282,13 @@ function EditLop({ row, onChanged, onClose }: DialogProps): ReactElement {
           levelOrder: LEVEL_ORDER[form.levelKey] ?? 1,
           trangThai: form.trangThai,
         });
+        if (coachChange && syncFrom)
+          await post(api, '/lop/dongBoBuoi', {
+            lopId: row.id,
+            tuNgay: syncFrom,
+            hlv: coachChange,
+            apDung: true,
+          });
         onChanged();
       }}
     >
@@ -301,6 +320,21 @@ function EditLop({ row, onChanged, onClose }: DialogProps): ReactElement {
           label: coach.name,
         }))}
       />
+      {coachChange ? (
+        <>
+          <TextField
+            id='sua-lop-hlv-tu'
+            type='date'
+            label={t('edu.dongBo.from')}
+            value={syncFrom}
+            required
+            onChange={setSyncFrom}
+          />
+          {syncFrom ? (
+            <SyncPreview lopId={row.id} tuNgay={syncFrom} hlv={coachChange} />
+          ) : null}
+        </>
+      ) : null}
       {statusField(
         'lop',
         form.trangThai,

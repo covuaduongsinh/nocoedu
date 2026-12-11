@@ -1,7 +1,7 @@
 import { databaseManagerToken } from '@nocobase/db';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
-import { weekdayOf } from '../../server/edu/so-du.js';
+import { todayVn, weekdayOf } from '../../server/edu/so-du.js';
 import { createUpcomingSessions } from '../../server/edu/tao-buoi.js';
 import {
   adminSession,
@@ -142,5 +142,153 @@ test(
       ['2027-01-11', 'du_kien'],
     ]);
     expect(await s.sessionsOf(s.ids.lopB)).toEqual([]);
+  },
+);
+
+const sync = async (
+  s: Awaited<ReturnType<typeof setup>>,
+  body: Record<string, unknown>,
+) => {
+  const response = await post(s.admin, '/lop/dongBoBuoi', {
+    lopId: s.ids.lopA,
+    tuNgay: todayVn(),
+    ...body,
+  });
+  expect(response.status).toBe(200);
+  return ((await response.json()) as any).data;
+};
+
+test(
+  'a new time moves the empty lessons and leaves what people wrote alone',
+  { timeout: 180_000 },
+  async ({ testApp, connection }) => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2027-01-02T03:00:00Z'),
+    });
+    const s = await setup(testApp, connection);
+    await s.turnOn(s.ids.coSoA, '2027-01-02');
+    await createUpcomingSessions(s.database, '2027-01-02');
+    // Somebody was booked into the second Monday before the timetable changed.
+    await s.q
+      .insertInto('eduDangKyBuoi')
+      .values({
+        hocVienId: s.ids.hocVienB,
+        lopId: s.ids.lopA,
+        ngay: '2027-01-11',
+        gioBatDau: '17:30',
+        loai: 'hoc_bu',
+        nguoiTaoId: 'u1',
+        createdAt: new Date().toISOString(),
+      })
+      .execute();
+    await s.q
+      .updateTable('eduLopLich')
+      .set({ gioBatDau: '18:00', gioKetThuc: '19:30' })
+      .where('lopId', '=', s.ids.lopA)
+      .execute();
+
+    const preview = await sync(s, { apDung: false });
+    expect(preview).toMatchObject({ sua: 1, bo: 0 });
+    expect(preview.vuong).toMatchObject([
+      { ngay: '2027-01-11', lyDo: 'da_co_du_lieu' },
+    ]);
+    const times = async () =>
+      (
+        await s.q
+          .selectFrom('eduBuoiHoc')
+          .select(['ngay', 'gioBatDau'])
+          .where('lopId', '=', s.ids.lopA)
+          .where('ngay', '>=', '2027-01-02')
+          .orderBy('ngay', 'asc')
+          .execute()
+      ).map((row: any) => `${row.ngay} ${row.gioBatDau}`);
+    // A preview writes nothing.
+    expect(await times()).toEqual(['2027-01-04 17:30', '2027-01-11 17:30']);
+    await sync(s, { apDung: true });
+    expect(await times()).toEqual(['2027-01-04 18:00', '2027-01-11 17:30']);
+    // The next night adds no second lesson on either day.
+    await createUpcomingSessions(s.database, '2027-01-02');
+    expect(await times()).toEqual(['2027-01-04 18:00', '2027-01-11 17:30']);
+  },
+);
+
+test(
+  'a cancelled lesson gets no twin at the new time, and a new coach leaves substitutes alone',
+  { timeout: 180_000 },
+  async ({ testApp, connection }) => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2027-01-02T03:00:00Z'),
+    });
+    const s = await setup(testApp, connection);
+    await s.turnOn(s.ids.coSoA, '2027-01-02');
+    await createUpcomingSessions(s.database, '2027-01-02');
+    await s.q
+      .updateTable('eduBuoiHoc')
+      .set({ trangThai: 'huy' })
+      .where('lopId', '=', s.ids.lopA)
+      .where('ngay', '=', '2027-01-04')
+      .execute();
+    await s.q
+      .updateTable('eduBuoiHoc')
+      .set({ hlvId: 'substitute' })
+      .where('lopId', '=', s.ids.lopA)
+      .where('ngay', '=', '2027-01-11')
+      .execute();
+    await s.q
+      .updateTable('eduLopLich')
+      .set({ gioBatDau: '18:00' })
+      .where('lopId', '=', s.ids.lopA)
+      .execute();
+    await s.q
+      .updateTable('eduLop')
+      .set({ hlvId: 'new-coach' })
+      .where('id', '=', s.ids.lopA)
+      .execute();
+    const result = await sync(s, {
+      apDung: true,
+      hlv: { cu: s.hlvA.id, moi: 'new-coach' },
+    });
+    expect(result.vuong).toMatchObject([{ ngay: '2027-01-04', lyDo: 'nghi' }]);
+    await createUpcomingSessions(s.database, '2027-01-03');
+    const rows = await s.sessionsOf(s.ids.lopA);
+    expect(
+      rows
+        .filter((row: any) => row.ngay >= '2027-01-02')
+        .map((row: any) => [row.ngay, row.trangThai, row.hlvId]),
+    ).toEqual([
+      ['2027-01-04', 'huy', s.hlvA.id],
+      // The substitute keeps the lesson; its time still follows the timetable.
+      ['2027-01-11', 'du_kien', 'substitute'],
+    ]);
+  },
+);
+
+test(
+  'the classes with no main coach are listed for those who run the classes',
+  { timeout: 180_000 },
+  async ({ testApp, connection }) => {
+    const s = await setup(testApp, connection);
+    await s.q
+      .updateTable('eduLop')
+      .set({ hlvId: null })
+      .where('id', '=', s.ids.lopB)
+      .execute();
+    const response = await post(s.admin, '/lop/chuaCoHlv', {});
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as any).data.lop).toHaveLength(1);
+    expect((await post(s.hlvA.session, '/lop/chuaCoHlv', {})).status).toBe(403);
+    // A coach cannot hand lessons to somebody else, and nobody can name a coach the class does not have.
+    const body = {
+      lopId: s.ids.lopA,
+      tuNgay: todayVn(),
+      hlv: { cu: s.hlvA.id, moi: 'somebody' },
+      apDung: true,
+    };
+    expect((await post(s.hlvA.session, '/lop/dongBoBuoi', body)).status).toBe(
+      403,
+    );
+    expect((await post(s.admin, '/lop/dongBoBuoi', body)).status).toBe(400);
   },
 );

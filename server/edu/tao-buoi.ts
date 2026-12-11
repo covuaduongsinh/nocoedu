@@ -22,7 +22,8 @@ export interface PlannedSession {
 
 /**
  * The lessons of the timetable on `dates` (in order) that have no session yet. A session counts whatever its status:
- * one postponed or cancelled is never created again.
+ * one postponed or cancelled is never created again, and neither is a second one on the day for the same slot when the
+ * time of the slot has changed since (V-07, part 2).
  */
 export async function missingSessions(
   query: DatabaseConnection['query'],
@@ -40,7 +41,7 @@ export async function missingSessions(
     .execute();
   const existing = await query
     .selectFrom('eduBuoiHoc')
-    .select(['ngay', 'gioBatDau'])
+    .select(['ngay', 'gioBatDau', 'lopLichId'])
     .where('lopId', '=', lopId)
     .where('ngay', '>=', first)
     .where('ngay', '<=', last)
@@ -48,13 +49,21 @@ export async function missingSessions(
   const taken = new Set(
     existing.map((row) => `${asText(row.ngay)}|${asText(row.gioBatDau)}`),
   );
+  const slotDone = new Set(
+    existing.flatMap((row) =>
+      row.lopLichId == null
+        ? []
+        : [`${asText(row.ngay)}|${Number(row.lopLichId)}`],
+    ),
+  );
   const planned: PlannedSession[] = [];
   for (const ngay of dates) {
     for (const slot of slots) {
       if (Number(slot.thu) !== weekdayOf(ngay)) continue;
       const gioBatDau = asText(slot.gioBatDau);
       const key = `${ngay}|${gioBatDau}`;
-      if (taken.has(key)) continue;
+      if (taken.has(key) || slotDone.has(`${ngay}|${Number(slot.id)}`))
+        continue;
       taken.add(key);
       planned.push({
         ngay,
@@ -65,6 +74,37 @@ export async function missingSessions(
     }
   }
   return planned;
+}
+
+/** The days the night job fills for a branch that switched it on from `from`. */
+export function upcomingDays(today: string, from: unknown): string[] {
+  if (!isCalendarDay(from)) return [];
+  return Array.from({ length: DAYS_AHEAD }, (_, day) =>
+    addDays(today, day),
+  ).filter((day) => day >= from && day >= AUTOMATIC_FROM);
+}
+
+/** Creates the missing lessons of one class on `dates`, inside the caller's transaction. */
+export async function createMissing(
+  query: DatabaseConnection['query'],
+  lop: { readonly id: number; readonly hlvId: unknown },
+  dates: readonly string[],
+): Promise<number> {
+  const planned = await missingSessions(query, lop.id, dates);
+  for (const session of planned) {
+    await query
+      .insertInto('eduBuoiHoc')
+      .values({
+        lopId: lop.id,
+        ...session,
+        hlvId: lop.hlvId ?? null,
+        loai: 'thuong',
+        trangThai: 'du_kien',
+        nguonTao: 'may',
+      })
+      .execute();
+  }
+  return planned.length;
 }
 
 /**
@@ -90,32 +130,15 @@ export async function createUpcomingSessions(
   let created = 0;
   const failed: number[] = [];
   for (const lop of classes) {
-    const from = lop.tuNgay;
-    if (!isCalendarDay(from)) continue;
-    const dates = Array.from({ length: DAYS_AHEAD }, (_, day) =>
-      addDays(today, day),
-    ).filter((day) => day >= from && day >= AUTOMATIC_FROM);
-    const lopId = Number(lop.id);
+    const dates = upcomingDays(today, lop.tuNgay);
+    if (dates.length === 0) continue;
+    const id = Number(lop.id);
     try {
-      created += await database.transaction(async (connection) => {
-        const planned = await missingSessions(connection.query, lopId, dates);
-        for (const session of planned) {
-          await connection.query
-            .insertInto('eduBuoiHoc')
-            .values({
-              lopId,
-              ...session,
-              hlvId: lop.hlvId ?? null,
-              loai: 'thuong',
-              trangThai: 'du_kien',
-              nguonTao: 'may',
-            })
-            .execute();
-        }
-        return planned.length;
-      });
+      created += await database.transaction((connection) =>
+        createMissing(connection.query, { id, hlvId: lop.hlvId }, dates),
+      );
     } catch {
-      failed.push(lopId);
+      failed.push(id);
     }
   }
   return { created, failed };
