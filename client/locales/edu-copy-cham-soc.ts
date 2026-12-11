@@ -73,6 +73,13 @@ export const EDU_CHAM_SOC_ROWS: readonly (readonly [
   ['chamSoc.ketQua.hen_lai', 'Hẹn gọi lại', 'Call back later', '约定回访'],
   ['chamSoc.ketQua.tu_choi', 'Từ chối', 'Declined', '拒绝'],
   ['chamSoc.field.loai', 'Nội dung', 'Purpose', '内容'],
+  [
+    'chamSoc.wholeFamily',
+    'Xử lý luôn việc của anh chị em trong nhà',
+    'Also counts for the brothers and sisters',
+    '同时处理兄弟姐妹的事项',
+  ],
+  ['chamSoc.lostReason', 'Lý do không chốt', 'Why not', '未报名原因'],
   ['chamSoc.loai.cham_soc', 'Hỏi thăm, chăm sóc', 'Check-in', '关怀'],
   ['chamSoc.loai.nhac_phi', 'Nhắc học phí', 'Tuition reminder', '学费提醒'],
   [
@@ -111,6 +118,12 @@ export const EDU_CHAM_SOC_ROWS: readonly (readonly [
     'Phụ huynh này chưa có học viên nên chưa ghi chăm sóc được.',
     'This parent has no student yet, so a talk cannot be recorded.',
     '该家长暂无学员，无法记录跟进。',
+  ],
+  [
+    'errors.EDU_INTERACTION_LOST_REASON_REQUIRED',
+    'Chọn lý do không chốt.',
+    'Choose why they did not sign up.',
+    '请选择未报名原因。',
   ],
   [
     'errors.EDU_INTERACTION_CALLBACK_REQUIRED',

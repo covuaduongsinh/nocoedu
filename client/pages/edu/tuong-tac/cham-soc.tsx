@@ -6,6 +6,7 @@ import { useState, type ReactElement } from 'react';
 
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,7 @@ import {
   TUONG_TAC_LOAI,
   TUONG_TAC_NOI_DUNG_MAX,
 } from '../../../../shared/edu-tuong-tac.js';
+import { LY_DO_KHONG_CHOT } from '../../../../shared/edu-hoc-thu.js';
 import { SelectField, TextField } from '../form-parts.js';
 import { post, text, todayVn, useErrorMessage, useRequest } from '../kit.js';
 
@@ -171,9 +173,12 @@ export function CareTimeline({
  */
 export function QuickLog({
   subject,
+  hasSiblingWork,
   onRecorded,
 }: {
   readonly subject: CareSubject;
+  /** A brother or sister has care work too: the talk may be recorded for the whole family. */
+  readonly hasSiblingWork?: boolean;
   readonly onRecorded: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -186,6 +191,9 @@ export function QuickLog({
   const [diem, setDiem] = useState('');
   const [noiDung, setNoiDung] = useState('');
   const [henLai, setHenLai] = useState('');
+  const [family, setFamily] = useState(false);
+  const [lyDo, setLyDo] = useState('');
+  const refusedByProspect = 'lienHeId' in subject && ketQua === 'tu_choi';
   const [coSoId, setCoSoId] = useState('');
   const [needBranch, setNeedBranch] = useState<
     readonly { value: string; label: string }[] | null
@@ -199,7 +207,11 @@ export function QuickLog({
     setError(undefined);
     try {
       await post(api, '/tuongTac/ghi', {
-        ...subject,
+        // For the whole family the log names no child.
+        ...(family && 'phuHuynhId' in subject
+          ? { phuHuynhId: subject.phuHuynhId }
+          : subject),
+        ...(refusedByProspect && lyDo ? { lyDoKhongChot: lyDo } : {}),
         kenh,
         ketQua,
         loai,
@@ -211,6 +223,7 @@ export function QuickLog({
       setNoiDung('');
       setHenLai('');
       setDiem('');
+      setFamily(false);
       onRecorded();
     } catch (cause) {
       const reason = (cause as { reason?: string }).reason;
@@ -250,6 +263,20 @@ export function QuickLog({
           label: t(`edu.chamSoc.ketQua.${value}`),
         }))}
       />
+      {refusedByProspect ? (
+        <SelectField
+          id='cs-ly-do-khong-chot'
+          label={t('edu.chamSoc.lostReason')}
+          value={lyDo}
+          required
+          allowEmpty
+          onChange={setLyDo}
+          options={LY_DO_KHONG_CHOT.map((value) => ({
+            value,
+            label: t(`edu.hocThu.lyDo.${value}`),
+          }))}
+        />
+      ) : null}
       <SelectField
         id='cs-loai'
         label={t('edu.chamSoc.field.loai')}
@@ -307,6 +334,16 @@ export function QuickLog({
           ? { hint: t('edu.chamSoc.henLaiHint') }
           : {})}
       />
+      {hasSiblingWork ? (
+        <label htmlFor='cs-ca-nha' className='flex items-center gap-2 text-sm'>
+          <Checkbox
+            id='cs-ca-nha'
+            checked={family}
+            onCheckedChange={(checked) => setFamily(checked === true)}
+          />
+          {t('edu.chamSoc.wholeFamily')}
+        </label>
+      ) : null}
       {error ? (
         <p role='alert' className='text-sm text-destructive'>
           {error}
@@ -357,9 +394,11 @@ async function readBranches(
 export function CareLogButton({
   subject,
   name,
+  hasSiblingWork,
 }: {
   readonly subject: CareSubject;
   readonly name: string;
+  readonly hasSiblingWork?: boolean;
 }): ReactElement | null {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -402,6 +441,7 @@ export function CareLogButton({
             {canRecord ? (
               <QuickLog
                 subject={subject}
+                hasSiblingWork={hasSiblingWork ?? false}
                 onRecorded={() => setVersion((value) => value + 1)}
               />
             ) : null}

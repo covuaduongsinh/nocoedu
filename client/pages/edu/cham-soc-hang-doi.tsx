@@ -7,13 +7,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
 import { buttonVariants } from '#components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '#components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
 
 import { CareLogButton, type CareSubject } from './tuong-tac/cham-soc.js';
 import { formatDay } from './format.js';
@@ -71,51 +65,75 @@ export default function ChamSocHangDoiPage(): ReactElement {
   const sla =
     counts.result.state === 'ready' ? counts.result.data.slaTuan : undefined;
 
+  // One card for each person, with all their work on it, in the order of the most urgent piece (V-10).
+  const people = new Map<string, QueueItem[]>();
+  for (const item of data?.muc ?? []) {
+    const key = `${item.loai}:${item.id}`;
+    const list = people.get(key);
+    if (list) list.push(item);
+    else people.set(key, [item]);
+  }
+  const cards = [...people.values()];
+  const isOverdueFreeze = (items: readonly QueueItem[]) =>
+    items.some((item) => item.tinHieu === 'bao_luu_qua_han');
   // Freezes past their deadline are a list of their own, above the rest: those families are called first (V-13).
-  const overdue =
-    data?.muc.filter((item) => item.tinHieu === 'bao_luu_qua_han') ?? [];
-  const rest =
-    data?.muc.filter((item) => item.tinHieu !== 'bao_luu_qua_han') ?? [];
-  const card = (item: QueueItem): ReactElement => {
+  const overdue = cards.filter(isOverdueFreeze);
+  const rest = cards.filter((items) => !isOverdueFreeze(items));
+  const card = (items: QueueItem[]): ReactElement => {
+    const item = items[0];
     const subject = subjectOf(item);
+    const hasSiblingWork = cards.some((other) => {
+      const first = other[0];
+      return (
+        first.loai === 'hocVien' &&
+        first.id !== item.id &&
+        Boolean(item.phuHuynhId) &&
+        first.phuHuynhId === item.phuHuynhId
+      );
+    });
+    const complaint = item.loai === 'phanAnh';
     return (
-      <Card key={item.khoa} className='shadow-xs'>
+      <Card key={`${item.loai}:${item.id}`} className='shadow-xs'>
         <CardHeader className='pb-2'>
-          <div className='flex flex-wrap items-center justify-between gap-2'>
-            <CardTitle className='text-base'>
-              {item.ten || item.ma}
-              {item.ma && item.loai === 'hocVien' ? (
-                <span className='ml-2 font-mono text-xs text-muted-foreground'>
-                  {item.ma}
-                </span>
-              ) : null}
-            </CardTitle>
-            <div className='flex items-center gap-2'>
-              <StatusBadge
-                size='sm'
-                tone={item.quaHanGio > 0 ? 'warning' : 'info'}
-              >
-                {t(`edu.hangDoi.signal.${item.tinHieu}`)}
-              </StatusBadge>
-              {item.soLanGoi ? (
-                <StatusBadge size='sm' tone='info'>
-                  {t('edu.hangDoi.called', { calls: item.soLanGoi })}
-                </StatusBadge>
-              ) : null}
-              {item.quaHanGio > 0 ? (
-                <StatusBadge size='sm' tone='warning'>
-                  {t('edu.hangDoi.late', { hours: item.quaHanGio })}
-                </StatusBadge>
-              ) : null}
-            </div>
-          </div>
-          <CardDescription>
-            {t(`edu.hangDoi.why.${item.tinHieu}`, {
-              day: formatDay(item.ngay),
-            })}
-          </CardDescription>
+          <CardTitle className='text-base'>
+            {item.ten || item.ma}
+            {item.ma && item.loai === 'hocVien' ? (
+              <span className='ml-2 font-mono text-xs text-muted-foreground'>
+                {item.ma}
+              </span>
+            ) : null}
+          </CardTitle>
         </CardHeader>
         <CardContent className='flex flex-col gap-3'>
+          <ul className='flex flex-col gap-2'>
+            {items.map((work) => (
+              <li key={work.khoa} className='flex flex-col gap-1'>
+                <div className='flex flex-wrap items-center gap-2'>
+                  <StatusBadge
+                    size='sm'
+                    tone={work.quaHanGio > 0 ? 'warning' : 'info'}
+                  >
+                    {t(`edu.hangDoi.signal.${work.tinHieu}`)}
+                  </StatusBadge>
+                  {work.soLanGoi ? (
+                    <StatusBadge size='sm' tone='info'>
+                      {t('edu.hangDoi.called', { calls: work.soLanGoi })}
+                    </StatusBadge>
+                  ) : null}
+                  {work.quaHanGio > 0 ? (
+                    <StatusBadge size='sm' tone='warning'>
+                      {t('edu.hangDoi.late', { hours: work.quaHanGio })}
+                    </StatusBadge>
+                  ) : null}
+                </div>
+                <p className='text-sm text-muted-foreground'>
+                  {t(`edu.hangDoi.why.${work.tinHieu}`, {
+                    day: formatDay(work.ngay),
+                  })}
+                </p>
+              </li>
+            ))}
+          </ul>
           <p className='text-sm italic text-muted-foreground'>
             {t(`edu.hangDoi.script.${item.tinHieu}`)}
           </p>
@@ -140,9 +158,13 @@ export default function ChamSocHangDoiPage(): ReactElement {
               </>
             ) : null}
             {subject ? (
-              <CareLogButton subject={subject} name={item.ten} />
+              <CareLogButton
+                subject={subject}
+                name={item.ten}
+                hasSiblingWork={hasSiblingWork}
+              />
             ) : null}
-            {item.tinHieu.startsWith('bao_luu') ? (
+            {items.some((work) => work.tinHieu.startsWith('bao_luu')) ? (
               <Link
                 to='/hoc-phi?tab=bao-luu'
                 className={buttonVariants({ size: 'sm', variant: 'outline' })}
@@ -150,7 +172,7 @@ export default function ChamSocHangDoiPage(): ReactElement {
                 {t('edu.hangDoi.openFreeze')}
               </Link>
             ) : null}
-            {item.loai === 'phanAnh' ? (
+            {complaint ? (
               <Link
                 to='/phan-anh'
                 className={buttonVariants({ size: 'sm', variant: 'outline' })}
