@@ -23,6 +23,7 @@ import { text, useErrorMessage, useRequest, type Row } from '../kit.js';
 import { OpenComplaintLabel } from '../phan-anh-nhan.js';
 import { NoteButton, RowManage } from '../sua-xoa.js';
 import { useUrlState } from '../url-state.js';
+import { AbsenceNotices } from './bao-nghi.js';
 import { Sessions } from './buoi-hoc.js';
 import { ConsentHistory } from './dong-y-lich-su.js';
 import { Tuition } from './hoc-phi.js';
@@ -333,7 +334,8 @@ function StudentFile({
           </div>
         </TabsContent>
         {visible['buoi-hoc'] ? (
-          <TabsContent value='buoi-hoc' className='pt-4'>
+          <TabsContent value='buoi-hoc' className='flex flex-col gap-6 pt-4'>
+            <AbsenceNotices studentId={student.id} />
             <Section request={profileRequest} profile={profile}>
               {(loaded) =>
                 loaded.buoiHoc ? (

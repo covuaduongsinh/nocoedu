@@ -15,6 +15,7 @@ import {
   STATUSES,
   TRIAL_STATUSES,
   presentStatus,
+  suggestedStatus,
   useSessionRoster,
   type MarkStatus,
   type RosterStudent,
@@ -188,7 +189,16 @@ function RegisterForm({
           trangThai: text(saved.trangThai) as Status,
           daLamBtvn: saved.daLamBtvn === true,
         }
-      : { trangThai: prefill ? presentOf(id) : '', daLamBtvn: false };
+      : {
+          // Only while nothing of the register is saved.
+          trangThai: prefill
+            ? suggestedStatus(
+                students.find((student) => student.id === id),
+                true,
+              )
+            : '',
+          daLamBtvn: false,
+        };
   };
   const commentOf = (id: number): string =>
     comments[id] ?? text(serverMark(id)?.nhanXet);
@@ -223,8 +233,17 @@ function RegisterForm({
     mark(
       Object.fromEntries(
         editable
-          .filter((student) => !markOf(student.id).trangThai)
-          .map((student) => [student.id, { trangThai: presentOf(student.id) }]),
+          .filter(
+            (student) =>
+              !markOf(student.id).trangThai && student.baoNghi !== 'muon',
+          )
+          .map((student) => [
+            student.id,
+            {
+              trangThai:
+                suggestedStatus(student, false) || presentOf(student.id),
+            },
+          ]),
       ),
     );
   // Adding a student says they are here: their line comes filled in, and can be changed before saving.
@@ -286,6 +305,14 @@ function RegisterForm({
         ((comments[student.id] ?? '').trim() !== '' ||
           (scores[student.id] ?? '') !== ''),
     );
+    // A late notice decides nothing: the coach says what happened.
+    const late = editable.some(
+      (student) => student.baoNghi === 'muon' && !ids.has(student.id),
+    );
+    if (late) {
+      setError(t('edu.diemDanh.lateNeedsMark'));
+      return;
+    }
     if (orphan || marked.length === 0) {
       setError(
         t(orphan ? 'edu.diemDanh.unmarkedNote' : 'edu.diemDanh.nothingMarked'),
@@ -409,6 +436,7 @@ function RegisterForm({
             isTrial={student.hocThu === true}
             isMakeUp={student.hocBu === true}
             isFrozen={student.chiDoc === true}
+            notice={student.baoNghi}
             onRemove={
               canRecord && student.hocBu && !serverMark(student.id)
                 ? () => void removeMakeUp(student.id)
@@ -518,6 +546,7 @@ function StudentCard(props: {
   readonly isTrial: boolean;
   readonly isMakeUp: boolean;
   readonly isFrozen: boolean;
+  readonly notice?: 'dung_han' | 'muon' | null;
   /** Only for a make-up student with no saved mark. */
   readonly onRemove?: () => void;
   /** `null` when this person may not see it. */
@@ -553,6 +582,11 @@ function StudentCard(props: {
         {props.mark.trangThai ? null : (
           <StatusBadge tone='warning'>{t('edu.diemDanh.unmarked')}</StatusBadge>
         )}
+        {props.notice ? (
+          <StatusBadge tone={props.notice === 'muon' ? 'warning' : 'info'}>
+            {t(`edu.diemDanh.notice.${props.notice}`)}
+          </StatusBadge>
+        ) : null}
         {props.isFrozen ? (
           <StatusBadge tone='info'>{t('edu.diemDanh.frozenLine')}</StatusBadge>
         ) : null}

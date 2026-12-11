@@ -121,6 +121,18 @@ export async function writeRegister(
     : null;
   // Who is on the list of this lesson (V-05): they may be marked even when the caller may not read their profile.
   const roster = await rosterOf(connection.query, lessonRef(session));
+  // A late absence notice decides nothing by itself (V-09): the coach says what happened before the register saves.
+  const sent = new Set(input.danhSach.map((entry) => entry.hocVienId));
+  for (const [id, entry] of roster) {
+    if (entry.notice === 'muon' && !entry.marked && !sent.has(id)) {
+      throw eduError(
+        'FAILED_PRECONDITION',
+        'EDU_LATE_NOTICE_UNMARKED',
+        'Mark every student whose absence was reported late.',
+        'danhSach',
+      );
+    }
+  }
   const rows: SavedMark[] = [];
 
   for (const entry of input.danhSach) {

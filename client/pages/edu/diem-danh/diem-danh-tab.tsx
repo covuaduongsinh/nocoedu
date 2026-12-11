@@ -63,6 +63,7 @@ import {
   STATUSES,
   TRIAL_STATUSES,
   presentStatus,
+  suggestedStatus,
   useSessionRoster,
   type MarkStatus,
   type Loading,
@@ -386,14 +387,18 @@ export function DiemDanhTab({
     presentStatus(roster.find((student) => student.id === id));
   // "Present" comes filled in only for a lesson of today whose register was read and is still empty. A child without a
   // line of a saved register, and every child of an earlier day, stays unmarked and is not sent.
-  const prefill =
-    rosterState.state === 'ready' &&
-    registered.size === 0 &&
-    text(session?.ngay) === todayVn();
+  // A notice of absence fills its line on a register of any day, as long as nothing of it is saved.
+  const untouched = rosterState.state === 'ready' && registered.size === 0;
+  const isToday = text(session?.ngay) === todayVn();
   const markOf = (id: number): Mark =>
     mine.marks[id] ??
     serverMarks.get(id) ?? {
-      trangThai: prefill ? presentOf(id) : '',
+      trangThai: untouched
+        ? suggestedStatus(
+            roster.find((student) => student.id === id),
+            isToday,
+          )
+        : '',
       daLamBtvn: false,
       nhanXet: '',
     };
@@ -413,10 +418,10 @@ export function DiemDanhTab({
   const markTheRest = (): void => {
     const next: Record<number, Mark> = {};
     for (const student of editable) {
-      if (markOf(student.id).trangThai) continue;
+      if (markOf(student.id).trangThai || student.baoNghi === 'muon') continue;
       next[student.id] = {
         ...markOf(student.id),
-        trangThai: presentOf(student.id),
+        trangThai: suggestedStatus(student, false) || presentOf(student.id),
       };
     }
     setMarks(next);
@@ -483,6 +488,16 @@ export function DiemDanhTab({
       const mark = markOf(student.id);
       return !mark.trangThai && mark.nhanXet.trim() !== '';
     });
+    // A late notice decides nothing: the coach says what happened.
+    if (
+      editable.some(
+        (student) =>
+          student.baoNghi === 'muon' && !markOf(student.id).trangThai,
+      )
+    ) {
+      setError(t('edu.diemDanh.lateNeedsMark'));
+      return;
+    }
     if (orphan || sent.length === 0) {
       setError(
         t(orphan ? 'edu.diemDanh.unmarkedNote' : 'edu.diemDanh.nothingMarked'),
@@ -1126,6 +1141,16 @@ export function DiemDanhTab({
                                       text(student.ma) || `HV-${student.id}`,
                                   })}
                                 </span>
+                                {student.baoNghi ? (
+                                  <Badge
+                                    variant='secondary'
+                                    className='w-fit text-[11px]'
+                                  >
+                                    {t(
+                                      `edu.diemDanh.notice.${student.baoNghi}`,
+                                    )}
+                                  </Badge>
+                                ) : null}
                                 {student.chiDoc ? (
                                   <Badge
                                     variant='secondary'

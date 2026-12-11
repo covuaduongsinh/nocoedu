@@ -40,6 +40,8 @@ export interface RosterStudent extends Row {
   readonly hocBu?: boolean;
   /** On hold with a saved line: shown, never changed. */
   readonly chiDoc?: boolean;
+  /** The family said the child will not come (V-09). */
+  readonly baoNghi?: 'dung_han' | 'muon' | null;
 }
 
 export interface SessionRoster {
@@ -95,3 +97,16 @@ export function useSessionRoster(buoiHocId: number): {
 /** What "present" means for this student: a trial child and a make-up student have their own status. */
 export const presentStatus = (student: RosterStudent | undefined): Status =>
   student?.hocThu ? 'hoc_thu' : student?.hocBu ? 'hoc_bu' : 'co_mat';
+
+/**
+ * What an unmarked line comes filled in with. A notice in time is leave. A late one decides nothing: the line stays
+ * unmarked until the coach chooses. Otherwise "present", and only for a lesson of today.
+ */
+export function suggestedStatus(
+  student: RosterStudent | undefined,
+  isToday: boolean,
+): MarkStatus {
+  if (student?.baoNghi === 'muon') return '';
+  if (student?.baoNghi === 'dung_han') return 'vang_co_phep';
+  return isToday ? presentStatus(student) : '';
+}
