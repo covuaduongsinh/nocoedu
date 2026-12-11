@@ -23,7 +23,7 @@ import { saveCsvStream } from './download.js';
 import { text, useRequest, useRows } from './kit.js';
 
 interface Report {
-  columns: { key: string }[];
+  columns: { key: string; label?: string }[];
   rows: Record<string, string | number | null>[];
 }
 
@@ -35,6 +35,13 @@ interface Report {
 /** A report row has no id: its cells together identify it (each report lists a branch, class or student once). */
 const rowKey = (row: Record<string, string | number | null>): string =>
   Object.values(row).join('|');
+
+const monthBefore = (month: string): string => {
+  const [year = 0, number = 1] = month.split('-').map(Number);
+  return number === 1
+    ? `${year - 1}-12`
+    : `${year}-${String(number - 1).padStart(2, '0')}`;
+};
 
 interface Bar {
   readonly label: string;
@@ -297,7 +304,7 @@ export default function BaoCaoPage(): ReactElement {
     ...(canAttendance ? ['nhomHocVien', 'chuyenCan', 'nghiDai'] : []),
     ...(canRevenue ? ['doanhThu', 'doanhThuGhiNhan', 'hocPhiChuaDay'] : []),
     // Retention by month (D1-03a): the people who see the revenue, and only when they may read attendance.
-    ...(canRevenue && canAttendance ? ['kpiGiuChan'] : []),
+    ...(canRevenue && canAttendance ? ['soSanhCoSo', 'kpiGiuChan'] : []),
     // Renewal by month (D1-03b): needs the packages and the balance ledger, which a coach does not hold.
     ...(canPackages && canLedger ? ['taiTuc'] : []),
     // The care KPIs (D2-13): who reads the care log.
@@ -361,12 +368,20 @@ export default function BaoCaoPage(): ReactElement {
     kind === 'taiTuc' ||
     kind === 'pheuTuyenSinh' ||
     kind === 'roiBo';
+  // The branches side by side take one month; the month before it comes with it.
+  const oneMonth = kind === 'soSanhCoSo';
   // The unearned tuition is a snapshot: one day, no range.
   const asOfDay = kind === 'hocPhiChuaDay';
   const hasFilters = Boolean(
     coSoId ||
     lopId ||
-    (byMonth ? tuThang || denThang : asOfDay ? denNgay : tuNgay || denNgay),
+    (oneMonth
+      ? denThang
+      : byMonth
+        ? tuThang || denThang
+        : asOfDay
+          ? denNgay
+          : tuNgay || denNgay),
   );
 
   // `duLieuThieu` is not a `/baoCao/xem` report: the data-gaps panel makes its own request.
@@ -375,17 +390,19 @@ export default function BaoCaoPage(): ReactElement {
     ...(coSoId ? { coSoId: Number(coSoId) } : {}),
     ...(lopId ? { lopId: Number(lopId) } : {}),
     ...(kind === 'doanhThuGhiNhan' ? { nhom } : {}),
-    ...(byMonth
-      ? {
-          ...(tuThang ? { tuThang } : {}),
-          ...(denThang ? { denThang } : {}),
-        }
-      : asOfDay
-        ? { ...(denNgay ? { denNgay } : {}) }
-        : {
-            ...(tuNgay ? { tuNgay } : {}),
-            ...(denNgay ? { denNgay } : {}),
-          }),
+    ...(oneMonth
+      ? { ...(denThang ? { denThang } : {}) }
+      : byMonth
+        ? {
+            ...(tuThang ? { tuThang } : {}),
+            ...(denThang ? { denThang } : {}),
+          }
+        : asOfDay
+          ? { ...(denNgay ? { denNgay } : {}) }
+          : {
+              ...(tuNgay ? { tuNgay } : {}),
+              ...(denNgay ? { denNgay } : {}),
+            }),
   };
 
   const { result, reload } = useRequest<Report>('/baoCao/xem', requestParams);
@@ -431,6 +448,23 @@ export default function BaoCaoPage(): ReactElement {
     row: Record<string, string | number | null>,
   ) => {
     const valText = text(value);
+    // A figure of the comparison opens the report it comes from, on the same two months.
+    if (kind === 'soSanhCoSo' && key === 'chiSo') {
+      return (
+        <button
+          type='button'
+          className='text-left text-primary hover:underline'
+          onClick={() => {
+            const month = text(row.thang);
+            handleKindChange(text(row.nguon));
+            setTuThang(monthBefore(month));
+            setDenThang(month);
+          }}
+        >
+          {t(`edu.baoCao.soSanh.${text(row.ma)}`)}
+        </button>
+      );
+    }
     if (key === 'lop' && valText) {
       const id = classIdByName.get(valText);
       if (id) {
@@ -496,6 +530,7 @@ export default function BaoCaoPage(): ReactElement {
 
         {availableClasses.length > 0 &&
         !byMonth &&
+        !oneMonth &&
         !asOfDay &&
         kind !== 'doanhThu' &&
         kind !== 'duLieuThieu' ? (
@@ -516,7 +551,17 @@ export default function BaoCaoPage(): ReactElement {
           </div>
         ) : null}
 
-        {byMonth ? (
+        {oneMonth ? (
+          <div className='w-36'>
+            <TextField
+              id='bc-thang'
+              type='month'
+              label={t('edu.baoCao.month')}
+              value={denThang}
+              onChange={setDenThang}
+            />
+          </div>
+        ) : byMonth ? (
           <>
             <div className='w-36'>
               <TextField
@@ -634,7 +679,10 @@ export default function BaoCaoPage(): ReactElement {
                 <TableRow>
                   {result.data.columns.map((column) => (
                     <TableHead key={column.key}>
-                      {t(`edu.baoCao.col.${column.key}`)}
+                      {kind === 'soSanhCoSo' &&
+                      (column.key === 'kyNay' || column.key === 'kyTruoc')
+                        ? column.label
+                        : t(`edu.baoCao.col.${column.key}`)}
                     </TableHead>
                   ))}
                   {kind === 'soDuAm' && canAdjust ? (
