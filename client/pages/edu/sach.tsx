@@ -17,6 +17,7 @@ import {
   usePagedRows,
 } from './kit.js';
 import { ListPage } from './list-page.js';
+import { BookStock } from './ton-sach.js';
 
 interface Form {
   id?: number;
@@ -53,6 +54,14 @@ export default function SachPage(): ReactElement {
   });
   const { can: canManage } = useCan({
     resource: { type: 'composite', id: 'edu.sach' },
+    action: 'manage',
+  });
+  const { can: canStock } = useCan({
+    resource: { type: 'composite', id: 'edu.phatSach' },
+    action: 'view',
+  });
+  const { can: canRecordStock } = useCan({
+    resource: { type: 'composite', id: 'edu.phatSach' },
     action: 'manage',
   });
   const [form, setForm] = useState<Form>();
@@ -135,6 +144,7 @@ export default function SachPage(): ReactElement {
           },
         ]}
       />
+      {canStock ? <BookStock canRecord={canRecordStock} /> : null}
       {form ? (
         <FormDialog
           open

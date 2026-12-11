@@ -30,6 +30,7 @@ import {
 import { ListPage } from './list-page.js';
 import { useNoFundNotice } from './no-fund-notice.js';
 import { BookReceipts } from './phat-sach-phieu.js';
+import { CancelHandoutDialog, StockNotice } from './ton-sach.js';
 
 interface Form {
   hocVienId: string;
@@ -107,6 +108,11 @@ export default function PhatSachPage(): ReactElement {
     resource: { type: 'composite', id: 'edu.phatSach' },
     action: 'manage',
   });
+  const { can: canCancel } = useCan({
+    resource: { type: 'composite', id: 'edu.thanhToanHuy' },
+    action: 'void',
+  });
+  const [cancelling, setCancelling] = useState<number>();
   const rows = loaded.state === 'ready' ? loaded.rows : [];
   const students = useRowsByIds(
     'hocVien',
@@ -211,9 +217,40 @@ export default function PhatSachPage(): ReactElement {
             label: t('edu.phatSach.tienSach'),
             render: (row) => money(row.tienSach),
           },
-          { key: 'ghiChu', label: t('edu.phatSach.ghiChu') },
+          {
+            key: 'ghiChu',
+            label: t('edu.phatSach.ghiChu'),
+            render: (row) =>
+              row.trangThai === 'da_huy'
+                ? t('edu.tonSach.cancelled', { reason: text(row.lyDoHuy) })
+                : text(row.ghiChu),
+          },
         ]}
+        rowActions={
+          canCancel
+            ? (row) =>
+                row.trangThai === 'da_huy' ? null : (
+                  <Button
+                    size='sm'
+                    variant='ghost'
+                    onClick={() => setCancelling(row.id)}
+                  >
+                    {t('edu.tonSach.cancel')}
+                  </Button>
+                )
+            : undefined
+        }
       />
+      {cancelling ? (
+        <CancelHandoutDialog
+          id={cancelling}
+          onClose={() => setCancelling(undefined)}
+          onSaved={() => {
+            reload();
+            setFundVersion((value) => value + 1);
+          }}
+        />
+      ) : null}
       <QuySach version={total + fundVersion} />
       <BookReceipts
         version={fundVersion}
@@ -338,6 +375,17 @@ export default function PhatSachPage(): ReactElement {
                 label: `${text(row.kyHieu)} · ${text(row.ten)} (${money(row.giaBan)})`,
               }))}
           />
+          {form.hocVienId && form.sachId ? (
+            <StockNotice
+              sachId={Number(form.sachId)}
+              coSoId={Number(
+                (studentChoices.loaded.state === 'ready'
+                  ? studentChoices.loaded.rows
+                  : []
+                ).find((row) => String(row.id) === form.hocVienId)?.coSoId,
+              )}
+            />
+          ) : null}
           <TextField
             id='phat-sach-ngay'
             label={t('edu.phatSach.ngay')}

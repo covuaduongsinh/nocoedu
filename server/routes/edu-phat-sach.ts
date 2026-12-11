@@ -397,10 +397,13 @@ export default [
           (
             await q
               .selectFrom('eduPhatSach')
-              .select(['hocVienId', 'tienSach'])
+              .select(['hocVienId', 'tienSach', 'trangThai'])
               .where('hocVienId', 'in', ids)
               .execute()
-          ).map((row) => ({ hocVienId: row.hocVienId, amount: row.tienSach })),
+          )
+            // A cancelled handout takes nothing from the fund (V-23).
+            .filter((row) => row.trangThai !== 'da_huy')
+            .map((row) => ({ hocVienId: row.hocVienId, amount: row.tienSach })),
         );
         const rows = students
           .filter((s) => paidBy.has(Number(s.id)) || givenBy.has(Number(s.id)))

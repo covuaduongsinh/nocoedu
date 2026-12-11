@@ -359,6 +359,8 @@ export const FIELDS = {
       'ghiChu',
       'nguoiTaoId',
       'createdAt',
+      'trangThai',
+      'lyDoHuy',
     ],
     write: [
       'hocVienId',

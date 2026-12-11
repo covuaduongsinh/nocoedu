@@ -690,3 +690,7 @@ The Monday message (`server/edu/tin-thu-hai.ts`, rule `tin_thu_hai`, off by defa
 ## Class size (V-21)
 
 `eduLop.siSoToiDa` is empty for no limit. `POST /lop/siSo` counts, per class the caller sees, the studying students of the class plus those taking an extra shift there (V-06), each once; trials and make-up lessons are not counted. A full class is only a warning (`useClassSizes` in `client/pages/edu/si-so.ts`, added to every picker that puts a student in a class); never refuse a placement for it.
+
+## Book stock (V-23)
+
+`eduTonSach` holds only what a person writes: books coming in, counts and moves between branches (two rows). Books going out are the handouts; no total is stored (`server/edu/ton-sach.ts`). A book never written down for a branch has no figure there. An empty shelf only warns, never refuses a handout. A handout recorded by mistake is cancelled by the administrator (`/phatSach/huy`); anything that sums `eduPhatSach` must skip `trangThai = 'da_huy'`. The Lark import (`server/edu/lark/sach.ts`) does not touch these columns.
