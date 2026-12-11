@@ -104,6 +104,8 @@ export function FormDialog(props: {
   readonly onSubmit: () => Promise<void>;
   /** The text of the submit button; "Save" by default. */
   readonly submitLabel?: string;
+  /** Holds the submit button back, e.g. until the figures to confirm are on screen. */
+  readonly submitDisabled?: boolean;
   readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
@@ -111,7 +113,7 @@ export function FormDialog(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const submit = async (): Promise<void> => {
-    if (busy) return;
+    if (busy || props.submitDisabled) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -152,7 +154,7 @@ export function FormDialog(props: {
             <Button type='button' variant='outline' onClick={props.onClose}>
               {t('edu.common.cancel')}
             </Button>
-            <Button type='submit' disabled={busy}>
+            <Button type='submit' disabled={busy || props.submitDisabled}>
               {busy
                 ? t('edu.common.saving')
                 : (props.submitLabel ?? t('edu.common.save'))}

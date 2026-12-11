@@ -6,6 +6,7 @@ import {
   FREEZE_JOB_USER,
   addMonths,
   expireOverdueFreezes,
+  settleFrozenSessions,
 } from '../../server/edu/bao-luu.js';
 import { addDays, todayVn } from '../../server/edu/so-du.js';
 import {
@@ -23,6 +24,9 @@ const LIST = '/baoLuu/danhSach';
 const RESUME = '/baoLuu/hocLai';
 const EXPIRE = '/baoLuu/xuLyHetHan';
 const TODAY = '/trangChu/homNay';
+const CLOSING = '/baoLuu/xemTruocDong';
+const REGISTER = '/diemDanh/luu';
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
 
 type Q = Parameters<typeof seedSchool>[0];
 type Session = Awaited<ReturnType<typeof adminSession>>;
@@ -696,6 +700,13 @@ test('a freeze left behind by a direct status write can be closed with nothing l
     .executeTakeFirstOrThrow();
   const freezeId = Number(id);
 
+  // It was written down the day it started, so the package bought below came after it.
+  await connection.query
+    .updateTable('eduBaoLuu')
+    .set({ createdAt: daysAgo(40) })
+    .where('id', '=', freezeId)
+    .execute();
+
   // The Lark update made the student `dang_hoc`: staff cannot pause him again while the freeze is open.
   await status('dang_hoc');
   const again = await post(admin, '/hocVien/doiTrangThai', {
@@ -760,4 +771,387 @@ test('a freeze left behind by a direct status write can be closed with nothing l
       })
     ).status,
   ).toBe(200);
+});
+
+type Ids = Awaited<ReturnType<typeof setup>>['ids'];
+
+/** A lesson of class A `days` days ago, where an absence with leave deducts and one without does not. */
+async function lesson(connection: Q, ids: Ids, days: number): Promise<number> {
+  const ngay = addDays(todayVn(), -days);
+  await connection.query
+    .insertInto('eduBuoiHoc')
+    .values({
+      lopId: ids.lopA,
+      ngay,
+      gioBatDau: '17:30',
+      gioKetThuc: '19:00',
+      truVangCoPhep: true,
+      truVangKhongPhep: false,
+    })
+    .execute();
+  const row = await connection.query
+    .selectFrom('eduBuoiHoc')
+    .select('id')
+    .where('lopId', '=', ids.lopA)
+    .where('ngay', '=', ngay)
+    .executeTakeFirstOrThrow();
+  return Number(row.id);
+}
+
+async function mark(
+  who: Session,
+  ids: Ids,
+  buoiHocId: number,
+  trangThai = 'co_mat',
+): Promise<void> {
+  const response = await post(who, REGISTER, {
+    buoiHocId,
+    danhSach: [{ hocVienId: ids.hocVienA, trangThai }],
+  });
+  expect(response.status).toBe(200);
+}
+
+/** A freeze of student A written straight to the table, so it can have started (and been made) in the past. */
+async function pastFreeze(
+  connection: Q,
+  ids: Ids,
+  {
+    start,
+    made = start,
+    deadline,
+    status,
+  }: { start: number; made?: number; deadline: number; status: string },
+): Promise<number> {
+  await connection.query
+    .insertInto('eduBaoLuu')
+    .values({
+      hocVienId: ids.hocVienA,
+      coSoId: ids.coSoA,
+      ngayBatDau: addDays(todayVn(), -start),
+      hanCuoi: addDays(todayVn(), deadline),
+      soBuoiDongBang: 10,
+      soBuoiCho: 0,
+      trangThai: 'dang_bao_luu',
+      lyDo: 'suc_khoe',
+      nguoiTaoId: 'u1',
+      createdAt: daysAgo(made),
+    })
+    .execute();
+  // As the Lark update leaves the student: the status written straight to the table.
+  await connection.query
+    .updateTable('eduHocVien')
+    .set({ trangThai: status })
+    .where('id', '=', ids.hocVienA)
+    .execute();
+  const row = await connection.query
+    .selectFrom('eduBaoLuu')
+    .select('id')
+    .where('hocVienId', '=', ids.hocVienA)
+    .executeTakeFirstOrThrow();
+  return Number(row.id);
+}
+
+async function balanceOfA(connection: Q, ids: Ids): Promise<number> {
+  const row = await connection.query
+    .selectFrom('eduHocVien')
+    .select('soBuoiConLai')
+    .where('id', '=', ids.hocVienA)
+    .executeTakeFirstOrThrow();
+  return Number(row.soBuoiConLai);
+}
+
+async function ledgerOfA(connection: Q, ids: Ids) {
+  const rows = await connection.query
+    .selectFrom('eduSoDuNhatKy')
+    .select(['thayDoi', 'lyDo'])
+    .where('hocVienId', '=', ids.hocVienA)
+    .orderBy('id')
+    .execute();
+  return rows.map((row: any) => [row.lyDo, Number(row.thayDoi)]);
+}
+
+/** "Sessions studied", as the reconciliation page adds it up. */
+async function studied(connection: Q, ids: Ids): Promise<number> {
+  const rows = await connection.query
+    .selectFrom('eduDiemDanh')
+    .select('soBuoiDaTru')
+    .where('hocVienId', '=', ids.hocVienA)
+    .execute();
+  return rows.reduce(
+    (sum: number, row: any) => sum + Number(row.soBuoiDaTru),
+    0,
+  );
+}
+
+test('sessions attended during a freeze are deducted once when it is closed, and are ordinary rows afterwards', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, ids } = await setup(testApp, connection);
+  const earlier = await lesson(connection, ids, 30);
+  await mark(admin, ids, earlier);
+  expect(await balanceOfA(connection, ids)).toBe(9);
+
+  const freezeId = await pastFreeze(connection, ids, {
+    start: 20,
+    deadline: 10,
+    status: 'dang_hoc',
+  });
+  const first = await lesson(connection, ids, 10);
+  const second = await lesson(connection, ids, 5);
+  const absence = await lesson(connection, ids, 4);
+  await mark(admin, ids, first);
+  await mark(admin, ids, second);
+  await mark(admin, ids, absence, 'vang_co_phep');
+  expect(await balanceOfA(connection, ids)).toBe(9);
+
+  // While it runs: a row the freeze covers gives nothing back (nothing was taken); an earlier one still does.
+  await mark(admin, ids, first, 'vang_khong_phep');
+  expect(await balanceOfA(connection, ids)).toBe(9);
+  await mark(admin, ids, first);
+  expect(await balanceOfA(connection, ids)).toBe(9);
+  await mark(admin, ids, earlier, 'vang_khong_phep');
+  expect(await balanceOfA(connection, ids)).toBe(10);
+  await mark(admin, ids, earlier);
+  expect(await balanceOfA(connection, ids)).toBe(9);
+
+  expect((await post(hlvA.session, CLOSING, { id: freezeId })).status).toBe(
+    403,
+  );
+  expect(
+    (await json(await post(admin, CLOSING, { id: freezeId }))).data,
+  ).toEqual({
+    soBuoiTruBu: 2,
+    soBuoiConLai: 9,
+    soBuoiSauKhiTru: 7,
+    soBuoiChoSauKhiTru: 0,
+  });
+  expect(await balanceOfA(connection, ids)).toBe(9);
+
+  const key = `${Date.now()}.${crypto.randomUUID()}`;
+  const closed = await withKey(admin, RESUME, { id: freezeId }, key);
+  expect(closed.status).toBe(200);
+  const done = (await json(closed)).data;
+  expect(done).toEqual({
+    id: freezeId,
+    trangThai: 'da_hoc_lai',
+    soBuoiTruBu: 2,
+  });
+  expect(await balanceOfA(connection, ids)).toBe(7);
+  // Twice: the same key answers the same, a new one finds nothing to close. Neither deducts again.
+  expect(
+    (await json(await withKey(admin, RESUME, { id: freezeId }, key))).data,
+  ).toEqual(done);
+  const again = await withKey(admin, RESUME, { id: freezeId });
+  expect(again.status).toBe(400);
+  expect(await text(again)).toContain('EDU_FREEZE_NOT_ACTIVE');
+  expect((await post(admin, CLOSING, { id: freezeId })).status).toBe(400);
+  expect(await balanceOfA(connection, ids)).toBe(7);
+  expect(await ledgerOfA(connection, ids)).toEqual([
+    ['diem_danh', -1],
+    ['diem_danh_sua', 1],
+    ['diem_danh', -1],
+    ['tru_bu_bao_luu', -1],
+    ['tru_bu_bao_luu', -1],
+  ]);
+  // The reconciliation agrees with the balance: the absence the freeze covered cost nothing.
+  expect(await studied(connection, ids)).toBe(3);
+
+  // Afterwards a correction gives back exactly one, and nothing for the absence.
+  await mark(admin, ids, first, 'vang_khong_phep');
+  expect(await balanceOfA(connection, ids)).toBe(8);
+  await mark(admin, ids, absence, 'vang_khong_phep');
+  expect(await balanceOfA(connection, ids)).toBe(8);
+  expect(await studied(connection, ids)).toBe(2);
+});
+
+test('an overdue freeze closed twice at once deducts once, crediting the instalment that falls due', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  await connection.query
+    .updateTable('eduHocVien')
+    .set({ soBuoiConLai: 1 })
+    .where('id', '=', ids.hocVienA)
+    .execute();
+  const goiHocId = await payment(connection, ids, 100);
+  await connection.query
+    .insertInto('eduDotThu')
+    .values({
+      goiHocId,
+      thuTu: 1,
+      soBuoi: 5,
+      hocPhi: 750_000,
+      tienSach: 0,
+      trangThai: 'cho_cong',
+      createdAt: new Date(),
+    })
+    .execute();
+  // The Lark update left the student paused, but he has attended since: the job does not touch the freeze.
+  const freezeId = await pastFreeze(connection, ids, {
+    start: 40,
+    deadline: -1,
+    status: 'tam_nghi',
+  });
+  await mark(admin, ids, await lesson(connection, ids, 10));
+  await mark(admin, ids, await lesson(connection, ids, 8));
+  expect(await balanceOfA(connection, ids)).toBe(1);
+  const database = testApp.application.container.resolve(databaseManagerToken);
+  expect(await expireOverdueFreezes(database, todayVn())).toMatchObject({
+    soBaoLuu: 0,
+    boQua: [freezeId],
+  });
+  expect(
+    (await json(await post(admin, CLOSING, { id: freezeId }))).data,
+  ).toEqual({
+    soBuoiTruBu: 2,
+    soBuoiConLai: 1,
+    soBuoiSauKhiTru: 4,
+    soBuoiChoSauKhiTru: 0,
+  });
+
+  const results = await Promise.all([
+    withKey(admin, RESUME, { id: freezeId }),
+    withKey(admin, RESUME, { id: freezeId }),
+  ]);
+  expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+  expect(await balanceOfA(connection, ids)).toBe(4);
+  expect(await ledgerOfA(connection, ids)).toEqual([
+    ['tru_bu_bao_luu', -1],
+    ['cong_dot', 5],
+    ['tru_bu_bao_luu', -1],
+  ]);
+});
+
+test('a backdated freeze covers nothing from before it was made', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  await mark(admin, ids, await lesson(connection, ids, 10));
+  // Made 5 days ago, said to have started 40 days ago.
+  await pastFreeze(connection, ids, {
+    start: 40,
+    made: 5,
+    deadline: -1,
+    status: 'tam_nghi',
+  });
+  // A register of before it was made, saved late: deducted as usual.
+  await mark(admin, ids, await lesson(connection, ids, 8));
+  expect(await balanceOfA(connection, ids)).toBe(8);
+  // Neither lesson says the student came back, so the freeze expires.
+  const database = testApp.application.container.resolve(databaseManagerToken);
+  expect(await expireOverdueFreezes(database, todayVn())).toMatchObject({
+    soBaoLuu: 1,
+    soBuoiMat: 8,
+    boQua: [],
+  });
+  expect(await ledgerOfA(connection, ids)).toEqual([
+    ['diem_danh', -1],
+    ['diem_danh', -1],
+    ['het_han_bao_luu', -8],
+  ]);
+});
+
+test('stopping for good during a freeze deducts what was attended before the rest is lost, and says so first', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  await pastFreeze(connection, ids, {
+    start: 20,
+    deadline: 10,
+    status: 'dang_hoc',
+  });
+  for (const days of [9, 6, 3])
+    await mark(admin, ids, await lesson(connection, ids, days));
+  const preview = await json(
+    await post(admin, '/nghiHan/xemTruoc', { hocVienId: ids.hocVienA }),
+  );
+  expect(preview.data).toMatchObject({ soBuoiTruBu: 3, soBuoiMat: 7 });
+  const stopped = await withKey(admin, '/nghiHan/xacNhan', {
+    hocVienId: ids.hocVienA,
+    lua: 'khong_hoan',
+    lyDo: 'suc_khoe',
+  });
+  expect(stopped.status).toBe(201);
+  expect((await json(stopped)).data).toMatchObject({
+    soBuoiTruBu: 3,
+    soBuoiMat: 7,
+  });
+  expect(await balanceOfA(connection, ids)).toBe(0);
+  expect(await ledgerOfA(connection, ids)).toEqual([
+    ['tru_bu_bao_luu', -1],
+    ['tru_bu_bao_luu', -1],
+    ['tru_bu_bao_luu', -1],
+    ['het_han_bao_luu', -7],
+  ]);
+});
+
+/** The connection, with `change` run just before the first write to an attendance row: a correction saved meanwhile. */
+function changedMeanwhile(connection: Q, change: () => Promise<unknown>) {
+  let pending = true;
+  const delayed = (builder: any): any =>
+    new Proxy(builder, {
+      get(target, property) {
+        if (property === 'execute')
+          return async () => {
+            if (pending) {
+              pending = false;
+              await change();
+            }
+            return target.execute();
+          };
+        const value = target[property];
+        return typeof value === 'function'
+          ? (...args: unknown[]) => delayed(value.apply(target, args))
+          : value;
+      },
+    });
+  const query: any = connection.query;
+  return {
+    query: {
+      selectFrom: (table: string) => query.selectFrom(table),
+      insertInto: (table: string) => query.insertInto(table),
+      updateTable: (table: string) =>
+        table === 'eduDiemDanh'
+          ? delayed(query.updateTable(table))
+          : query.updateTable(table),
+    },
+  };
+}
+
+test('a correction saved while a freeze is being closed fails the closing instead of losing or inventing a charge', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  const freezeId = await pastFreeze(connection, ids, {
+    start: 20,
+    deadline: 10,
+    status: 'dang_hoc',
+  });
+  const session = await lesson(connection, ids, 5);
+  // An absence that counts one session and a presence count the same, so correcting one into the other moves nothing.
+  for (const [from, to] of [
+    ['vang_co_phep', 'co_mat'],
+    ['co_mat', 'vang_co_phep'],
+  ] as const) {
+    await mark(admin, ids, session, from);
+    const row = connection.query
+      .updateTable('eduDiemDanh')
+      .set({ trangThai: to })
+      .where('hocVienId', '=', ids.hocVienA);
+    await expect(
+      settleFrozenSessions(
+        changedMeanwhile(connection, () => row.execute()) as never,
+        { id: freezeId, hocVienId: ids.hocVienA },
+        'u1',
+      ),
+    ).rejects.toMatchObject({ reason: 'EDU_BALANCE_CONFLICT' });
+    expect(await balanceOfA(connection, ids)).toBe(10);
+    expect(await studied(connection, ids)).toBe(1);
+    expect(await ledgerOfA(connection, ids)).toEqual([]);
+  }
 });
