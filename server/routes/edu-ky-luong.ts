@@ -26,12 +26,15 @@ import {
 import { asText } from '../edu/names.js';
 import {
   balanceOf,
+  cancelPayoutEntry,
   ensureCounters,
   insertEntry,
   isMonthLocked,
   LEDGER_START,
   lockFund,
   monthOf,
+  ReceiptRefusal,
+  SOURCE_PAYOUT,
 } from '../edu/so-quy.js';
 import {
   auditedTargets,
@@ -56,6 +59,8 @@ import {
  * - `/kyLuong/chi {thang, userId, quyId, ngay}` pays one coach of a closed month from a fund, as a `luong` payment entry of
  *   the cash book made in the same transaction, with the next voucher number; the fund must hold enough (`edu.soQuy`
  *   `manage` and `edu.luong` `view`: the accountant).
+ * - `/kyLuong/huyChi {chiLuongId, lyDo}` cancels a payout and its cash-book entry (`edu.luong` `finalize`: the
+ *   administrator alone), refused when the month of the entry is closed. The coach can then be paid again.
  * - `/kyLuong/xuatCsv {thang}` is the month as a CSV text for the accounting export (`edu.luong` `view`).
  * All the writes need an `Idempotency-Key`.
  */
@@ -93,6 +98,11 @@ const PayInput = z.object({
   userId: z.string().min(1).max(64),
   quyId: z.coerce.number().int().positive(),
   ngay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+});
+
+const CancelPayoutInput = z.object({
+  chiLuongId: z.coerce.number().int().positive(),
+  lyDo: z.string().trim().min(3).max(500),
 });
 
 const declare = (summary: string, operationId: string) =>
@@ -143,7 +153,7 @@ export default [
       return header;
     };
 
-    /** Who was paid for a month, with the voucher of the payment. */
+    /** Who was paid for a month, with the voucher of the payment. Cancelled payouts do not count. */
     const payoutsOf = async (thang: string) => {
       const q = database.connection().query;
       const period = await closedPeriodOf(q, thang);
@@ -152,6 +162,7 @@ export default [
         .selectFrom('eduChiLuong')
         .select(['id', 'userId', 'soTien', 'soQuyId', 'ngay'])
         .where('kyLuongId', '=', period.id)
+        .where('trangThai', '=', 'hieu_luc')
         .orderBy('id')
         .execute();
       const entries = rows.length
@@ -169,6 +180,7 @@ export default [
         entries.map((entry) => [Number(entry.id), asText(entry.soChungTu)]),
       );
       return rows.map((row) => ({
+        id: Number(row.id),
         userId: asText(row.userId),
         soTien: Number(row.soTien),
         ngay: asText(row.ngay),
@@ -467,14 +479,15 @@ export default [
                 'The month is closed.',
                 'ngay',
               );
-            // One payout per coach per period, read under the fund lock so two requests do not both pass.
-            const paid = await transaction.query
+            // One payout in force per coach per period. Two requests that both pass here ask for the same `lanChi`,
+            // and the unique key lets only one of them in.
+            const earlier = await transaction.query
               .selectFrom('eduChiLuong')
-              .select('id')
+              .select(['lanChi', 'trangThai'])
               .where('kyLuongId', '=', period.id)
               .where('userId', '=', input.userId)
-              .executeTakeFirst();
-            if (paid)
+              .execute();
+            if (earlier.some((row) => asText(row.trangThai) === 'hieu_luc'))
               throw eduError(
                 'FAILED_PRECONDITION',
                 'EDU_ALREADY_PAID',
@@ -507,6 +520,9 @@ export default [
                 'The fund does not hold that much.',
                 'quyId',
               );
+            const lanChi =
+              Math.max(0, ...earlier.map((row) => Number(row.lanChi))) + 1;
+            // The entry comes first because the payout points to it, and it gets its source once the payout has an id.
             const entry = await insertEntry(transaction.query, {
               quyId: fund.id,
               coSoId: fund.coSoId,
@@ -514,8 +530,6 @@ export default [
               danhMuc: 'luong',
               soTien: row.tong,
               ngay: input.ngay,
-              nguon: 'luong',
-              nguonId: period.id,
               ghiChu: `Lương ${input.thang} - ${row.ten}`.slice(0, 255),
               nguoiTaoId: userId,
             });
@@ -531,10 +545,11 @@ export default [
                   ngay: input.ngay,
                   nguoiChiId: userId,
                   createdAt: new Date(),
+                  lanChi,
                 })
                 .execute();
             } catch (error) {
-              if (isDuplicate(error, 'uq_edu_chi_luong_ky_user'))
+              if (isDuplicate(error, 'uq_edu_chi_luong_ky_user_lan'))
                 throw eduError(
                   'FAILED_PRECONDITION',
                   'EDU_ALREADY_PAID',
@@ -542,6 +557,16 @@ export default [
                 );
               throw error;
             }
+            const payout = await transaction.query
+              .selectFrom('eduChiLuong')
+              .select('id')
+              .where('soQuyId', '=', entry.id)
+              .executeTakeFirstOrThrow();
+            await transaction.query
+              .updateTable('eduSoQuy')
+              .set({ nguon: SOURCE_PAYOUT, nguonId: Number(payout.id) })
+              .where('id', '=', entry.id)
+              .execute();
             return {
               id: entry.id,
               soChungTu: entry.soChungTu,
@@ -553,6 +578,91 @@ export default [
         noteAudit(c, 'eduSoQuy', result.data.id);
         c.header('Idempotency-Replayed', String(result.replayed));
         return c.json({ data: result.data }, result.replayed ? 200 : 201);
+      },
+    );
+
+    router.post(
+      '/kyLuong/huyChi',
+      declare('Cancel the payout of a coach', 'cancelCoachPayout'),
+      describeAudit({
+        resource: 'eduChiLuong',
+        action: 'cancel',
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.luong', 'finalize'),
+      apiValidator('json', CancelPayoutInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const userId = currentUserId(c);
+        const key = idempotencyKey(c.req.header('idempotency-key'));
+        const result = await executeIdempotentMutation<{ id: number }>({
+          connection: database.connection(),
+          key,
+          principal: userId,
+          operation: 'kyLuong/huyChi',
+          input,
+          authorize: async () => {
+            await requiredPolicy(c, 'edu.luong', 'finalize', 'eduChamCong');
+          },
+          authorizeReplay: async () => {
+            await requiredPolicy(c, 'edu.luong', 'finalize', 'eduChamCong');
+          },
+          execute: async (transaction) => {
+            const find = () =>
+              transaction.query
+                .selectFrom('eduChiLuong')
+                .select(['quyId', 'soQuyId', 'trangThai'])
+                .where('id', '=', input.chiLuongId)
+                .executeTakeFirst();
+            const seen = await find();
+            if (!seen)
+              throw eduError(
+                'NOT_FOUND',
+                'EDU_PAYOUT_NOT_FOUND',
+                'Payment not found.',
+                'chiLuongId',
+              );
+            // The fund lock first, then read again: two cancellations of one payout run one after the other.
+            await lockFund(transaction.query, Number(seen.quyId));
+            const payout = await find();
+            if (asText(payout?.trangThai) !== 'hieu_luc')
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_PAYOUT_ALREADY_CANCELLED',
+                'The payment is already cancelled.',
+              );
+            try {
+              await cancelPayoutEntry(
+                transaction.query,
+                Number(seen.soQuyId),
+                input.lyDo,
+                userId,
+              );
+            } catch (error) {
+              if (error instanceof ReceiptRefusal)
+                throw eduError(
+                  'FAILED_PRECONDITION',
+                  'EDU_MONTH_LOCKED',
+                  'The month is closed.',
+                );
+              throw error;
+            }
+            await transaction.query
+              .updateTable('eduChiLuong')
+              .set({
+                trangThai: 'da_huy',
+                lyDoHuy: input.lyDo,
+                huyBoiId: userId,
+                huyLuc: new Date(),
+              })
+              .where('id', '=', input.chiLuongId)
+              .execute();
+            return { id: input.chiLuongId };
+          },
+        });
+        noteAudit(c, 'eduChiLuong', result.data.id);
+        c.header('Idempotency-Replayed', String(result.replayed));
+        return c.json({ data: result.data });
       },
     );
 

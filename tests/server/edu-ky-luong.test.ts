@@ -13,6 +13,7 @@ const VIEW = '/kyLuong/xem';
 const TIERS = '/kyLuong/bac/dat';
 const CLOSE = '/kyLuong/khoa';
 const PAY = '/kyLuong/chi';
+const UNPAY = '/kyLuong/huyChi';
 const CSV = '/kyLuong/xuatCsv';
 const MANUAL = '/chamCong/chinhTay';
 const NEW_FUND = '/soQuy/quy/taoMoi';
@@ -352,7 +353,7 @@ test('paying a coach takes the money from a fund that holds enough, once per per
     danhMuc: 'luong',
     soTien: 170_000,
     trangThai: 'da_ghi',
-    nguon: 'luong',
+    nguon: 'chi_luong',
   });
   expect(await q.selectFrom('eduChiLuong').select('id').execute()).toHaveLength(
     1,
@@ -373,4 +374,157 @@ test('paying a coach takes the money from a fund that holds enough, once per per
   expect((await post(managerA.session, CSV, { thang: '2027-01' })).status).toBe(
     403,
   );
+});
+
+test('two coaches of one period are paid with two vouchers (V-02)', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, hlvB, keToan, q, session, fund } = await setup(
+    testApp,
+    connection,
+  );
+  await session('2027-01-05', hlvA.id, ['co_mat']);
+  await session('2027-01-06', hlvB.id, ['co_mat']);
+  expect((await withKey(admin, CLOSE, { thang: '2027-01' })).status).toBe(200);
+  const quyId = await fund(1_000_000, 'Quỹ đủ');
+
+  for (const person of [hlvA, hlvB]) {
+    const paid = await withKey(keToan.session, PAY, {
+      thang: '2027-01',
+      userId: person.id,
+      quyId,
+      ngay: '2027-02-02',
+    });
+    expect(paid.status).toBe(201);
+  }
+
+  const entries = await q
+    .selectFrom('eduSoQuy')
+    .select(['soTien', 'nguon', 'nguonId'])
+    .where('quyId', '=', quyId)
+    .orderBy('id')
+    .execute();
+  const payouts = await q
+    .selectFrom('eduChiLuong')
+    .select('id')
+    .orderBy('id')
+    .execute();
+  expect(
+    entries.map((entry: any) => [entry.nguon, Number(entry.nguonId)]),
+  ).toEqual(payouts.map((payout: any) => ['chi_luong', Number(payout.id)]));
+  expect(entries.map((entry: any) => Number(entry.soTien))).toEqual([
+    150_000, 200_000,
+  ]);
+});
+
+test('the administrator cancels a payment and the coach is paid again, twice in a row (V-02)', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, keToan, q, session, fund } = await setup(
+    testApp,
+    connection,
+  );
+  await session('2027-01-05', hlvA.id, ['co_mat']);
+  expect((await withKey(admin, CLOSE, { thang: '2027-01' })).status).toBe(200);
+  const quyId = await fund(1_000_000, 'Quỹ đủ');
+  const pay = () =>
+    withKey(keToan.session, PAY, {
+      thang: '2027-01',
+      userId: hlvA.id,
+      quyId,
+      ngay: '2027-02-02',
+    });
+  const view = async () =>
+    (await json(await post(keToan.session, VIEW, { thang: '2027-01' }))).data;
+
+  for (let round = 1; round <= 2; round += 1) {
+    const paid = await pay();
+    expect(paid.status).toBe(201);
+    expect((await json(paid)).data.soDuSau).toBe(850_000);
+    const chiLuongId = (await view()).daChi[0].id as number;
+    const body = { chiLuongId, lyDo: 'Chi nhầm quỹ' };
+
+    // The accountant pays but does not cancel, and a reason is required.
+    expect((await withKey(keToan.session, UNPAY, body)).status).toBe(403);
+    expect((await withKey(admin, UNPAY, { chiLuongId, lyDo: '' })).status).toBe(
+      400,
+    );
+
+    const key = `${Date.now()}.${crypto.randomUUID()}`;
+    expect((await withKey(admin, UNPAY, body, key)).status).toBe(200);
+    expect((await withKey(admin, UNPAY, body, key)).status).toBe(200);
+    const again = await withKey(admin, UNPAY, body);
+    expect(again.status).toBe(400);
+    expect(await text(again)).toContain('EDU_PAYOUT_ALREADY_CANCELLED');
+    expect((await view()).daChi).toEqual([]);
+  }
+  expect((await pay()).status).toBe(201);
+
+  const payouts = await q
+    .selectFrom('eduChiLuong')
+    .select(['lanChi', 'trangThai', 'lyDoHuy'])
+    .orderBy('id')
+    .execute();
+  expect(
+    payouts.map((row: any) => [Number(row.lanChi), row.trangThai]),
+  ).toEqual([
+    [1, 'da_huy'],
+    [2, 'da_huy'],
+    [3, 'hieu_luc'],
+  ]);
+  expect(payouts[0].lyDoHuy).toBe('Chi nhầm quỹ');
+  const entries = await q
+    .selectFrom('eduSoQuy')
+    .select('trangThai')
+    .where('quyId', '=', quyId)
+    .orderBy('id')
+    .execute();
+  expect(entries.map((row: any) => row.trangThai)).toEqual([
+    'da_huy',
+    'da_huy',
+    'da_ghi',
+  ]);
+});
+
+test('a payment of a closed cash-book month stays, and two payments sent at once pay once (V-02)', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, keToan, q, session, fund } = await setup(
+    testApp,
+    connection,
+  );
+  await session('2027-01-05', hlvA.id, ['co_mat']);
+  expect((await withKey(admin, CLOSE, { thang: '2027-01' })).status).toBe(200);
+  const first = await fund(1_000_000, 'Quỹ một');
+  const second = await fund(1_000_000, 'Quỹ hai');
+  const answers = await Promise.all(
+    [first, second].map((quyId) =>
+      withKey(keToan.session, PAY, {
+        thang: '2027-01',
+        userId: hlvA.id,
+        quyId,
+        ngay: '2027-02-02',
+      }),
+    ),
+  );
+  expect(answers.filter((answer) => answer.status === 201)).toHaveLength(1);
+  const payouts = await q.selectFrom('eduChiLuong').select('id').execute();
+  expect(payouts).toHaveLength(1);
+
+  await q
+    .insertInto('eduKhoaThang')
+    .values({ thang: '2027-02', khoaBoiId: 'x', khoaLuc: new Date() })
+    .execute();
+  const refused = await withKey(admin, UNPAY, {
+    chiLuongId: Number(payouts[0].id),
+    lyDo: 'Chi nhầm quỹ',
+  });
+  expect(refused.status).toBe(400);
+  expect(await text(refused)).toContain('EDU_MONTH_LOCKED');
+  expect(
+    (await q.selectFrom('eduChiLuong').select('trangThai').execute())[0],
+  ).toMatchObject({ trangThai: 'hieu_luc' });
 });
