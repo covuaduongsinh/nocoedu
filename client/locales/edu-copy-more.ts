@@ -587,6 +587,18 @@ export const EDU_MORE_ROWS: readonly (readonly [
     '家长通知时间不能晚于现在。',
   ],
   [
+    'errors.EDU_EXTRA_LESSON_EXISTS',
+    'Em đã học ca này rồi.',
+    'The student already comes to this lesson.',
+    '该学员已在此时段上课。',
+  ],
+  [
+    'errors.EDU_DATE_IN_PAST',
+    'Ngày phải từ hôm nay trở đi.',
+    'The date must be today or later.',
+    '日期须为今天或之后。',
+  ],
+  [
     'errors.EDU_STUDENT_FROZEN',
     'Em đang bảo lưu, không sửa được dòng điểm danh này.',
     'The student is on hold: this line cannot be changed.',

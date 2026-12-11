@@ -113,6 +113,7 @@ jobs:
           tests/server/edu-nhan-xet-goi-y.test.ts
           tests/server/edu-danh-sach-buoi.test.ts
           tests/server/edu-bao-nghi.test.ts
+          tests/server/edu-ca-them.test.ts
           tests/server/edu-phan-bo-lo.test.ts
           tests/server/edu-tai-tuc.test.ts
           tests/server/edu-dieu-chinh.test.ts

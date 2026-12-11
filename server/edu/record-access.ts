@@ -4,6 +4,8 @@ import type { DatabaseManager } from '@nocobase/db';
 
 import { buildFilter } from '@nocobase/repository-input';
 
+import { extraLessons } from './ca-them.js';
+import { BOOKING_ACTIVE, BOOKING_MAKEUP } from './danh-sach-buoi.js';
 import { anyOf, anyOfNode } from './filters.js';
 import { addDays, todayVn } from './so-du.js';
 
@@ -32,6 +34,8 @@ export const SUBSTITUTE_WINDOW_DAYS = 1;
  * students who have since moved or who came to make up a lesson (V-05).
  */
 export const OWN_REGISTER_DAYS = 180;
+/** How long before the first day and after the last one a coach reads the record of an extra student. */
+const EXTRA_MARGIN_DAYS = 7;
 const SESSION_COLLECTIONS = [
   'eduBuoiHoc',
   'eduDiemDanh',
@@ -87,6 +91,8 @@ interface Scope {
   readonly coSoIds: readonly number[];
   readonly lopIds: readonly number[];
   readonly hocVienIds: readonly number[];
+  /** Students of other classes who come to a class of the coach every week (V-06). */
+  readonly extraIds?: readonly number[];
 }
 
 const ids = (rows: readonly { id?: unknown }[], key = 'id'): number[] =>
@@ -126,11 +132,70 @@ async function classScope(query: Query, userId: string): Promise<Scope> {
     .select('id')
     .where('lopId', 'in', lopIds)
     .execute();
+  // A week's margin on both sides: a coach prepares the first lesson and corrects the last one.
+  const today = todayVn();
+  const extraIds = (
+    await extraLessons(query, { lopIds }, addDays(today, -EXTRA_MARGIN_DAYS))
+  )
+    .filter((row) => row.tuNgay <= addDays(today, EXTRA_MARGIN_DAYS))
+    .map((row) => row.hocVienId);
   return {
     coSoIds: [...new Set(ids(lops, 'coSoId'))],
     lopIds,
-    hocVienIds: ids(students),
+    hocVienIds: [...new Set([...ids(students), ...extraIds])],
+    extraIds: [...new Set(extraIds)],
   };
+}
+
+/**
+ * The lessons of the coach's own classes where somebody who is not their student has, or may get, a line: a student
+ * who moved, a make-up student, a trial child. Only these are added to the attendance scope: listing every lesson of
+ * every class would make each read of the register slow.
+ */
+async function registersWithVisitors(
+  query: Query,
+  own: Scope,
+  since: string,
+): Promise<number[]> {
+  if (!own.lopIds.length) return [];
+  const lopIds = [...own.lopIds];
+  const marked = query
+    .selectFrom('eduDiemDanh as mark')
+    .innerJoin('eduBuoiHoc as lesson', 'lesson.id', 'mark.buoiHocId')
+    .select('lesson.id as id')
+    .where('lesson.lopId', 'in', lopIds)
+    .where('lesson.ngay', '>=', since);
+  const moved = await (
+    own.hocVienIds.length
+      ? marked.where('mark.hocVienId', 'not in', [...own.hocVienIds])
+      : marked
+  ).execute();
+  const makeUps = await query
+    .selectFrom('eduDangKyBuoi as booking')
+    .innerJoin('eduBuoiHoc as lesson', (join) =>
+      join
+        .onRef('lesson.lopId', '=', 'booking.lopId')
+        .onRef('lesson.ngay', '=', 'booking.ngay')
+        .onRef('lesson.gioBatDau', '=', 'booking.gioBatDau'),
+    )
+    .select('lesson.id as id')
+    .where('booking.lopId', 'in', lopIds)
+    .where('booking.ngay', '>=', since)
+    .where('booking.loai', '=', BOOKING_MAKEUP)
+    .where('booking.trangThai', '=', BOOKING_ACTIVE)
+    .execute();
+  const trials = await query
+    .selectFrom('eduHocThu as trial')
+    .innerJoin('eduBuoiHoc as lesson', (join) =>
+      join
+        .onRef('lesson.lopId', '=', 'trial.lopId')
+        .onRef('lesson.ngay', '=', 'trial.ngay'),
+    )
+    .select('lesson.id as id')
+    .where('trial.lopId', 'in', lopIds)
+    .where('trial.ngay', '>=', since)
+    .execute();
+  return [...new Set(ids([...moved, ...makeUps, ...trials]))];
 }
 
 async function sessionScope(query: Query, userId: string) {
@@ -151,17 +216,14 @@ async function sessionScope(query: Query, userId: string) {
     .where('ngay', '>=', addDays(today, -SUBSTITUTE_WINDOW_DAYS))
     .where('ngay', '<=', addDays(today, SUBSTITUTE_WINDOW_DAYS))
     .execute();
-  const ownRegisters = own.lopIds.length
-    ? await query
-        .selectFrom('eduBuoiHoc')
-        .select('id')
-        .where('lopId', 'in', own.lopIds)
-        .where('ngay', '>=', addDays(today, -OWN_REGISTER_DAYS))
-        .execute()
-    : [];
+  const visitorRegisters = await registersWithVisitors(
+    query,
+    own,
+    addDays(today, -OWN_REGISTER_DAYS),
+  );
   return {
     ...own,
-    ownBuoiHocIds: ids(ownRegisters),
+    visitorRegisters,
     buoiHocIds: [...new Set([...ids(given), ...ids(assisting, 'buoiHocId')])],
     givenLopIds: [
       ...new Set([...ids(given, 'lopId'), ...ids(assisting, 'lopId')]),
@@ -263,13 +325,17 @@ export function registerEduRecordAccess(
             ? anyOf('lopId', scope.lopIds)
             : false;
       case 'eduHocVien':
-        return mode === 'branches'
-          ? scope.coSoIds.length
-            ? anyOf('coSoId', scope.coSoIds)
-            : false
-          : scope.lopIds.length
-            ? anyOf('lopId', scope.lopIds)
-            : false;
+        if (mode === 'branches')
+          return scope.coSoIds.length ? anyOf('coSoId', scope.coSoIds) : false;
+        if (!scope.lopIds.length) return false;
+        return scope.extraIds?.length
+          ? buildFilter((f) =>
+              f.or([
+                anyOfNode(f, 'lopId', scope.lopIds),
+                anyOfNode(f, 'id', scope.extraIds ?? []),
+              ]),
+            )
+          : anyOf('lopId', scope.lopIds);
       case 'eduPhuHuynh': {
         const parents = await parentIds(query, scope.hocVienIds);
         return parents.length ? anyOf('id', parents) : false;
@@ -367,7 +433,10 @@ export function registerEduRecordAccess(
                 {
                   field: 'buoiHocId',
                   values: [
-                    ...new Set([...scope.buoiHocIds, ...scope.ownBuoiHocIds]),
+                    ...new Set([
+                      ...scope.buoiHocIds,
+                      ...scope.visitorRegisters,
+                    ]),
                   ],
                 },
               ]);
@@ -375,7 +444,10 @@ export function registerEduRecordAccess(
               const lopIds = [
                 ...new Set([...scope.lopIds, ...scope.givenLopIds]),
               ];
-              return lopIds.length ? anyOf('lopId', lopIds) : false;
+              return orOf([
+                { field: 'lopId', values: lopIds },
+                { field: 'id', values: scope.extraIds ?? [] },
+              ]);
             }
             default:
               return false;
