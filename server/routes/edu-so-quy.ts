@@ -321,6 +321,8 @@ export default [
               thang: asText(row.thang),
               nguon: row.nguon === null ? null : asText(row.nguon),
               nguonId: row.nguonId === null ? null : num(row.nguonId),
+              coSoChiuChiId:
+                row.coSoChiuChiId === null ? null : num(row.coSoChiuChiId),
               ghiChu: row.ghiChu === null ? null : asText(row.ghiChu),
               soChungTu: asText(row.soChungTu),
               trangThai: asText(row.trangThai),

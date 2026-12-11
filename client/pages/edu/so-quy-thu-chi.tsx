@@ -4,7 +4,7 @@ import { useState, type ReactElement } from 'react';
 
 import { formatMoney } from './format.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
-import { post, todayVn } from './kit.js';
+import { post, text, todayVn, useRows } from './kit.js';
 
 /** The first day of the ledger (`server/edu/so-quy.ts`). */
 const LEDGER_START = '2027-01-01';
@@ -28,7 +28,11 @@ export interface FundChoice {
   readonly id: number;
   readonly ten: string;
   readonly soDu: number;
+  readonly coSoId: number | null;
 }
+
+/** The choice "the club as a whole" of an expense out of a shared fund. */
+const WHOLE_CLUB = 'chung';
 
 /** Records an expense, a receipt that is not tuition, or a transfer between two funds. */
 export function EntryDialog(props: {
@@ -46,9 +50,14 @@ export function EntryDialog(props: {
     soTien: '',
     ngay: todayVn() < LEDGER_START ? LEDGER_START : todayVn(),
     ghiChu: '',
+    chiuChi: '',
   });
+  const branches = useRows('coSo').loaded;
+  const branchRows = branches.state === 'ready' ? branches.rows : [];
   const categories = CATEGORIES[form.loai] ?? [];
   const source = props.funds.find((fund) => String(fund.id) === form.quyId);
+  // The fund of a branch pays for that branch; out of a shared one the person says whom it is for.
+  const askBranch = form.loai === 'chi' && source?.coSoId === null;
   const fundOptions = props.funds.map((fund) => ({
     value: String(fund.id),
     label: `${fund.ten} · ${formatMoney(fund.soDu)}`,
@@ -70,6 +79,12 @@ export function EntryDialog(props: {
           danhMuc: form.danhMuc,
           soTien: Number(form.soTien),
           ngay: form.ngay,
+          ...(askBranch
+            ? {
+                coSoChiuChiId:
+                  form.chiuChi === WHOLE_CLUB ? null : Number(form.chiuChi),
+              }
+            : {}),
           ...(form.ghiChu.trim() ? { ghiChu: form.ghiChu.trim() } : {}),
         });
         props.onSaved();
@@ -115,6 +130,23 @@ export function EntryDialog(props: {
           onChange={(quyId) => setForm({ ...form, quyId })}
           options={fundOptions}
         />
+        {askBranch ? (
+          <SelectField
+            id='tc-chiu-chi'
+            label={t('edu.soQuy.entry.costBranch')}
+            value={form.chiuChi}
+            required
+            allowEmpty
+            onChange={(chiuChi) => setForm({ ...form, chiuChi })}
+            options={[
+              { value: WHOLE_CLUB, label: t('edu.soQuy.entry.wholeClub') },
+              ...branchRows.map((row) => ({
+                value: String(row.id),
+                label: `${text(row.ma)} · ${text(row.ten)}`,
+              })),
+            ]}
+          />
+        ) : null}
         {form.loai === 'chuyen' ? (
           <SelectField
             id='tc-quy-den'

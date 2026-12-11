@@ -113,6 +113,20 @@ export const EDU_SO_QUY_ROWS: readonly Row[] = [
   ['soQuy.entry.from', 'Từ quỹ', 'From fund', '转出资金'],
   ['soQuy.entry.to', 'Đến quỹ', 'To fund', '转入资金'],
   ['soQuy.entry.note', 'Ghi chú', 'Note', '备注'],
+  ['soQuy.entry.costBranch', 'Cơ sở chịu chi', 'Paid for', '费用归属校区'],
+  ['soQuy.entry.wholeClub', 'Chung CLB', 'The whole club', '全俱乐部'],
+  [
+    'soQuy.cancel.fromPayment',
+    'Muốn hủy: hủy phiếu thu ở Học phí',
+    'To cancel: void the payment in Tuition',
+    '如需作废：请在学费中作废收款',
+  ],
+  [
+    'soQuy.cancel.fromPayroll',
+    'Phiếu lương: chưa hủy được',
+    'Salary entry: cannot be cancelled yet',
+    '工资单据：暂不能作废',
+  ],
   [
     'soQuy.entry.available',
     'Quỹ đang có {{amount}} đồng',

@@ -1,6 +1,6 @@
 import type { DatabaseManager } from '@nocobase/db';
 
-import { RECEIPT_PREFIX } from './thanh-toan.js';
+import { RECEIPT_PREFIX, isActivePayment } from './thanh-toan.js';
 
 /**
  * The cash book (L2-1 of `docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md`). Money is whole dong.
@@ -12,7 +12,10 @@ import { RECEIPT_PREFIX } from './thanh-toan.js';
  * - the voucher number comes from a counter that never goes back: the next number is always above the highest number
  *   already in the ledger, so a restored backup continues after the numbers it holds;
  * - a payment of a student becomes a receipt (`thu`) exactly once, whatever the number of retries (the pair
- *   `nguon`/`nguonId` is unique).
+ *   `nguon`/`nguonId` is unique);
+ * - an entry that has a source is undone where it came from (the payment is voided), never cancelled in the ledger;
+ * - an expense says which branch it is for (`coSoChiuChiId`, `null` = the club as a whole). Who may see an entry is
+ *   still decided by `coSoId`, the branch of its fund.
  */
 type Query = ReturnType<DatabaseManager['connection']>['query'];
 
@@ -52,6 +55,9 @@ export const CATEGORIES: Readonly<Record<EntryKind, readonly string[]>> = {
 export const SOURCE_PAYMENT = 'thanh_toan';
 /** The book-money part of a payment: its own receipt, so the cash book shows "Tiền sách" apart from tuition. */
 export const SOURCE_PAYMENT_BOOK = 'thanh_toan_sach';
+
+/** The salary of a coach, paid through the payroll. */
+export const SOURCE_PAYROLL = 'luong';
 
 export const MAX_AMOUNT = 1_000_000_000;
 export const NOTE_MAX = 255;
@@ -271,6 +277,8 @@ export interface NewEntry {
   readonly ngay: string;
   readonly nguon?: string | null;
   readonly nguonId?: number | null;
+  /** Expenses only. Left out, it is the branch of the fund. */
+  readonly coSoChiuChiId?: number | null;
   readonly ghiChu?: string | null;
   readonly nguoiTaoId: string | null;
 }
@@ -294,6 +302,12 @@ export async function insertEntry(
       thang: monthOf(entry.ngay),
       nguon: entry.nguon ?? null,
       nguonId: entry.nguonId ?? null,
+      coSoChiuChiId:
+        entry.loai !== 'chi'
+          ? null
+          : entry.coSoChiuChiId === undefined
+            ? entry.coSoId
+            : entry.coSoChiuChiId,
       ghiChu: entry.ghiChu ?? null,
       tienTo: voucher.tienTo,
       soThuTu: voucher.soThuTu,
@@ -413,7 +427,10 @@ export async function recordPaymentReceipt(
   return 'created';
 }
 
-/** Payments (from `LEDGER_START` on) that have no receipt yet, oldest first, optionally of some branches only. */
+/**
+ * Payments (from `LEDGER_START` on) that have no receipt yet, oldest first, optionally of some branches only. A voided
+ * payment never gets one.
+ */
 export async function paymentsWithoutReceipt(
   query: Query,
   coSoIds: readonly number[] | null,
@@ -422,7 +439,15 @@ export async function paymentsWithoutReceipt(
   if (coSoIds && !coSoIds.length) return [];
   let select = query
     .selectFrom('eduThanhToan')
-    .select(['id', 'coSoId', 'soTien', 'tienSach', 'hinhThuc', 'ngay'])
+    .select([
+      'id',
+      'coSoId',
+      'soTien',
+      'tienSach',
+      'hinhThuc',
+      'ngay',
+      'trangThai',
+    ])
     .where('ngay', '>=', LEDGER_START);
   if (coSoIds) select = select.where('coSoId', 'in', [...coSoIds]);
   const payments = await select.orderBy('id').execute();
@@ -435,7 +460,7 @@ export async function paymentsWithoutReceipt(
     .execute();
   for (const row of receipts) done.add(num(row.nguonId));
   return payments
-    .filter((row) => !done.has(num(row.id)))
+    .filter((row) => isActivePayment(row) && !done.has(num(row.id)))
     .slice(0, limit)
     .map((row) => ({
       id: num(row.id),

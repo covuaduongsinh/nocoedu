@@ -1392,7 +1392,7 @@ test('a snapshot holds all 62 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.29');
+  expect(before.data.phienBan).toBe('2.30');
   expect(before.data.tongSoBang).toBe(62);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
