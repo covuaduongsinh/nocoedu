@@ -319,6 +319,10 @@ The admissions and tuition reminders carry **counts only**: no parent or student
 
 - The words are in `shared/edu-mau-tin.ts` (Vietnamese): a sentence without its fact is dropped, a progress summary needs two facts, no amount of money, no attitude score, no weak skill. A group notice (a postponed or cancelled lesson) names the class, day and time and no child, and logs nothing. Facts come from `POST /mauTin/duLieu` (`edu.chamSoc.record` + the student policy). Copying writes nothing; "Đã gửi" writes one `da_nhan` talk, which hides the work by the V-10 table.
 
+## Class drafts of the monthly comment (V-17)
+
+- `POST /nhanXet/nhapCaLop {lopId, thang}` (`edu.nhanXet.write`, monthly only) drafts, with the rule-based text of V-16, every studying student of the class who has no comment of that month by anybody. It never overwrites, never publishes, skips a student with no lesson, and a second press makes nothing.
+
 ## Admissions states and the board (D2-00)
 
 - By hand the status of a contact changes through `POST /lienHe/doiTrangThai` only (V-15); `lienHe/updateOne` refuses `trangThai`, and no contact is created `khong_chot`. Closing as `khong_chot` needs a reason code (`LY_DO_KHONG_CHOT`, column `lyDoKhongChot`); older rows without one show as unknown. Putting a contact off is a new `ngayNhac`, not a status. `/hocVien/taoMoi` with `lienHeId` closes the contact as `da_chot` in the same transaction (a contact with a trial child is enrolled from that child's file instead). `/lienHe/trungSo` only warns about a phone already listed.
