@@ -294,6 +294,10 @@ export default function BaoCaoPage(): ReactElement {
     resource: { type: 'composite', id: 'edu.soDuDieuChinh' },
     action: 'adjust',
   });
+  const { can: isAdministrator } = useCan({
+    resource: { type: 'composite', id: 'edu.luong' },
+    action: 'finalize',
+  });
   const kinds = [
     'siSo',
     // Studying students in no class (V-20).
@@ -317,6 +321,8 @@ export default function BaoCaoPage(): ReactElement {
     ...(canKnowledge && canAttendance ? ['loHongKienThuc'] : []),
     // What the import left incomplete (D1-12): its own route, the server sends the groups the caller may read.
     ...(canStudents ? ['duLieuThieu'] : []),
+    // Cancellations, reopenings and cash differences of the last 30 days (V-20).
+    ...(isAdministrator ? ['viecNhayCam'] : []),
   ];
   // The home page tile opens the data-gaps report with `?kind=duLieuThieu`.
   const [params] = useSearchParams();
@@ -464,6 +470,9 @@ export default function BaoCaoPage(): ReactElement {
           {t(`edu.baoCao.soSanh.${text(row.ma)}`)}
         </button>
       );
+    }
+    if (kind === 'viecNhayCam' && key === 'viec') {
+      return t(`edu.baoCao.viec.${text(row.ma)}`);
     }
     if (key === 'lop' && valText) {
       const id = classIdByName.get(valText);
