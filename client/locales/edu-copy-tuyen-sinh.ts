@@ -177,6 +177,12 @@ export const EDU_TUYEN_SINH_ROWS: readonly (readonly [
   ['tuyenSinh.move.later', 'Để sau', 'Later', '稍后'],
   ['tuyenSinh.move.lost', 'Không học', 'Not joining', '不报名'],
   [
+    'tuyenSinh.gioiThieu',
+    'Phụ huynh giới thiệu (nếu có)',
+    'Referred by (optional)',
+    '推荐家长（选填）',
+  ],
+  [
     'tuyenSinh.laterTitle',
     'Để sau: {{name}}',
     'Later: {{name}}',

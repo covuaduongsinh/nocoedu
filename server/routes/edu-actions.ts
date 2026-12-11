@@ -794,6 +794,12 @@ export default [
           }
           // Their portal link and sessions go with them (D4-01a).
           await deleteAccess(connection.query, id);
+          // A contact they referred stays; it only forgets who sent it (V-15).
+          await connection.query
+            .updateTable('eduLienHe')
+            .set({ gioiThieuPhuHuynhId: null })
+            .where('gioiThieuPhuHuynhId', '=', id)
+            .execute();
           // The care log of the parent goes with it (a foreign key points at the parent).
           await connection.query
             .deleteFrom('eduTuongTac')

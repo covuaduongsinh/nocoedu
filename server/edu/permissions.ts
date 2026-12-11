@@ -940,6 +940,8 @@ export const FIELDS = {
       'chuyenDoiLuc',
       // Why it was closed without enrolling (V-15). Written by `/lienHe/doiTrangThai`, the care log and the trials.
       'lyDoKhongChot',
+      // The parent who sent them our way (V-15), optional.
+      'gioiThieuPhuHuynhId',
     ],
     write: [
       'hoTen',
@@ -950,6 +952,7 @@ export const FIELDS = {
       'ngayNhac',
       'ghiChu',
       'ngayTao',
+      'gioiThieuPhuHuynhId',
     ],
   },
   xuatDuLieu: {

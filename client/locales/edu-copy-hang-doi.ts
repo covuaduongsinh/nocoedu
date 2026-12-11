@@ -272,6 +272,42 @@ export const EDU_HANG_DOI_ROWS: readonly Row[] = [
     '您好，之前您说孩子这时候回来上课。孩子准备好了吗？',
   ],
   [
+    'hangDoi.signal.lead_bo_quen',
+    'Khách bị bỏ quên',
+    'Prospect left alone',
+    '长期未跟进的客户',
+  ],
+  [
+    'hangDoi.signal.hoc_thu_ngay_mai',
+    'Mai học thử',
+    'Trial lesson tomorrow',
+    '明天试听',
+  ],
+  [
+    'hangDoi.why.lead_bo_quen',
+    'Hơn một tuần chưa liên lạc được và chưa hẹn ngày gọi lại.',
+    'Not reached for over a week and no day to call back.',
+    '一周多未联系上，也没有约定回访日期。',
+  ],
+  [
+    'hangDoi.why.hoc_thu_ngay_mai',
+    'Ngày mai bé đến học thử. Nhắc gia đình hôm nay.',
+    'The trial lesson is tomorrow. Remind the family today.',
+    '孩子明天试听，请今天提醒家长。',
+  ],
+  [
+    'hangDoi.script.lead_bo_quen',
+    'Chào anh/chị, em gọi từ CLB Cờ vua Dương Sinh. Anh/chị còn muốn cho bé tìm hiểu lớp cờ không ạ?',
+    'Hello, this is Duong Sinh Chess Club. Are you still interested in chess classes for your child?',
+    '您好，我是阳生国际象棋俱乐部。您还想让孩子了解象棋课吗？',
+  ],
+  [
+    'hangDoi.script.hoc_thu_ngay_mai',
+    'Chào anh/chị, em xin nhắc lịch học thử của bé vào ngày mai. Anh/chị đưa bé đến đúng giờ giúp em nhé.',
+    'Hello, a reminder that your child has a trial lesson tomorrow. Please arrive on time.',
+    '您好，提醒您孩子明天有试听课，请准时到达。',
+  ],
+  [
     'hangDoi.overdueTitle',
     'Gọi trước: bảo lưu đã quá hạn',
     'Call first: freezes past their deadline',
