@@ -43,6 +43,14 @@ import {
 } from '../edu/so-quy.js';
 import { todayVn } from '../edu/so-du.js';
 import {
+  advanceList,
+  deductedFrom,
+  deductionsFor,
+  lockCoach,
+  openAdvances,
+  owedByCoach,
+} from '../edu/ung-luong.js';
+import {
   auditedTargets,
   currentUserId,
   eduError,
@@ -75,6 +83,10 @@ import {
  * - `/kyLuong/khoanThem {thang, userId, loai, soTien, ghiChu?}` adds pay for work outside lessons (V-24: commentary,
  *   refereeing, or other with a note) to a month that is not closed (`edu.luong` `manage`: the administrator);
  *   `/kyLuong/khoanThem/huy {id}` undoes one with a row of the opposite sign, once.
+ * - `/kyLuong/ung {userId, quyId, ngay, soTien, ghiChu?}` hands a coach money ahead of their pay (V-24), as an entry of
+ *   the cash book (`edu.soQuy` `manage` and `edu.luong` `view`). The next `/kyLuong/chi` takes it out of the pay, down
+ *   to zero; what is left over waits for the one after. `/kyLuong/huyUng {id, lyDo}` (`finalize`) cancels an advance
+ *   nothing was taken from yet. Both are in `./edu-ung-luong.ts`.
  * - `/kyLuong/xuatCsv {thang}` is the month as a CSV text for the accounting export (`edu.luong` `view`).
  * All the writes need an `Idempotency-Key`.
  */
@@ -213,10 +225,15 @@ export default [
       const voucher = new Map(
         entries.map((entry) => [Number(entry.id), asText(entry.soChungTu)]),
       );
+      const deducted = await deductedFrom(
+        q,
+        rows.map((row) => Number(row.id)),
+      );
       return rows.map((row) => ({
         id: Number(row.id),
         userId: asText(row.userId),
         soTien: Number(row.soTien),
+        truUng: deducted.get(Number(row.id)) ?? 0,
         ngay: asText(row.ngay),
         soChungTu: voucher.get(Number(row.soQuyId)) ?? '',
       }));
@@ -250,6 +267,8 @@ export default [
               : null,
             bacDangDung: await bonusStepsOf(q, thang),
             daChi: await payoutsOf(thang),
+            ung: await advanceList(q),
+            conUng: owedByCoach(await openAdvances(q)),
           },
         });
       },
@@ -592,6 +611,7 @@ export default [
           id: number;
           soChungTu: string;
           soTien: number;
+          truUng: number;
           soDuSau: number;
         }>({
           connection,
@@ -652,6 +672,7 @@ export default [
                 'The month is closed.',
                 'ngay',
               );
+            await lockCoach(transaction.query, input.userId);
             // One payout in force per coach per period. Two requests that both pass here ask for the same `lanChi`,
             // and the unique key lets only one of them in.
             const earlier = await transaction.query
@@ -685,8 +706,21 @@ export default [
                 'EDU_NOTHING_TO_PAY',
                 'There is nothing to pay this coach for this period.',
               );
+            // Advances given up to that day come out first; what is left of them waits for the next payout.
+            const deductions = deductionsFor(
+              await openAdvances(transaction.query, {
+                userId: input.userId,
+                until: input.ngay,
+              }),
+              row.tong,
+            );
+            const truUng = deductions.reduce(
+              (sum, item) => sum + item.soTien,
+              0,
+            );
+            const net = row.tong - truUng;
             const balance = await balanceOf(transaction.query, fund);
-            if (row.tong > balance)
+            if (net > balance)
               throw eduError(
                 'FAILED_PRECONDITION',
                 'EDU_INSUFFICIENT_FUND',
@@ -696,23 +730,27 @@ export default [
             const lanChi =
               Math.max(0, ...earlier.map((row) => Number(row.lanChi))) + 1;
             // The entry comes first because the payout points to it, and it gets its source once the payout has an id.
-            const entry = await insertEntry(transaction.query, {
-              quyId: fund.id,
-              coSoId: fund.coSoId,
-              loai: 'chi',
-              danhMuc: 'luong',
-              soTien: row.tong,
-              ngay: input.ngay,
-              ghiChu: `Lương ${input.thang} - ${row.ten}`.slice(0, 255),
-              nguoiTaoId: userId,
-            });
+            // When the advances cover the whole pay no money moves, so there is no entry (`soQuyId` 0).
+            const entry =
+              net > 0
+                ? await insertEntry(transaction.query, {
+                    quyId: fund.id,
+                    coSoId: fund.coSoId,
+                    loai: 'chi',
+                    danhMuc: 'luong',
+                    soTien: net,
+                    ngay: input.ngay,
+                    ghiChu: `Lương ${input.thang} - ${row.ten}`.slice(0, 255),
+                    nguoiTaoId: userId,
+                  })
+                : { id: 0, soChungTu: '' };
             try {
               await transaction.query
                 .insertInto('eduChiLuong')
                 .values({
                   kyLuongId: period.id,
                   userId: input.userId,
-                  soTien: row.tong,
+                  soTien: net,
                   quyId: fund.id,
                   soQuyId: entry.id,
                   ngay: input.ngay,
@@ -733,22 +771,35 @@ export default [
             const payout = await transaction.query
               .selectFrom('eduChiLuong')
               .select('id')
-              .where('soQuyId', '=', entry.id)
+              .where('kyLuongId', '=', period.id)
+              .where('userId', '=', input.userId)
+              .where('lanChi', '=', lanChi)
               .executeTakeFirstOrThrow();
-            await transaction.query
-              .updateTable('eduSoQuy')
-              .set({ nguon: SOURCE_PAYOUT, nguonId: Number(payout.id) })
-              .where('id', '=', entry.id)
-              .execute();
+            for (const item of deductions)
+              await transaction.query
+                .insertInto('eduTruUng')
+                .values({
+                  ...item,
+                  chiLuongId: Number(payout.id),
+                  createdAt: new Date(),
+                })
+                .execute();
+            if (entry.id)
+              await transaction.query
+                .updateTable('eduSoQuy')
+                .set({ nguon: SOURCE_PAYOUT, nguonId: Number(payout.id) })
+                .where('id', '=', entry.id)
+                .execute();
             return {
               id: entry.id,
               soChungTu: entry.soChungTu,
-              soTien: row.tong,
-              soDuSau: balance - row.tong,
+              soTien: net,
+              truUng,
+              soDuSau: balance - net,
             };
           },
         });
-        noteAudit(c, 'eduSoQuy', result.data.id);
+        if (result.data.id) noteAudit(c, 'eduSoQuy', result.data.id);
         c.header('Idempotency-Replayed', String(result.replayed));
         return c.json({ data: result.data }, result.replayed ? 200 : 201);
       },
@@ -1016,6 +1067,7 @@ export default [
           'khoanThem',
           'tong',
           'daChi',
+          'truUng',
           'soChungTu',
         ];
         const lines = work.rows.map((row) =>
@@ -1031,6 +1083,7 @@ export default [
             row.khoanThem,
             row.tong,
             paid.has(row.userId) ? 'co' : 'khong',
+            paid.get(row.userId)?.truUng ?? 0,
             paid.get(row.userId)?.soChungTu ?? '',
           ]
             .map(cell)

@@ -810,3 +810,155 @@ test('work outside lessons is added with its kind, counted in the pay and frozen
   );
   expect(paid.data.soTien).toBe(450_000);
 });
+
+const ADVANCE = '/kyLuong/ung';
+const ADVANCE_CANCEL = '/kyLuong/huyUng';
+
+test('an advance comes out of the next pay once, goes back when the pay is cancelled, and the rest carries over', async ({
+  testApp,
+  connection,
+}) => {
+  // Both months are over; set before signing in, since a session does not survive a jump of weeks.
+  vi.setSystemTime(new Date('2027-03-03T03:00:00Z'));
+  const { admin, hlvA, hlvB, keToan, q, session, fund } = await setup(
+    testApp,
+    connection,
+  );
+  await session('2027-01-05', hlvA.id, ['co_mat']);
+  await session('2027-01-12', hlvA.id, ['co_mat']);
+  const quyId = await fund(2_000_000, 'Quỹ lương');
+  const advance = (patch: Record<string, unknown> = {}) => ({
+    userId: hlvA.id,
+    quyId,
+    ngay: '2027-01-20',
+    soTien: 200_000,
+    ...patch,
+  });
+  const balance = async () =>
+    (await json(await post(admin, '/soQuy/quy/danhSach', {}))).data.quy.find(
+      (item: any) => item.id === quyId,
+    ).soDu;
+
+  // The accountant pays it, a coach does not; the fund must hold it.
+  expect((await withKey(hlvB.session, ADVANCE, advance())).status).toBe(403);
+  expect(
+    await text(
+      await withKey(keToan.session, ADVANCE, advance({ soTien: 9_000_000 })),
+    ),
+  ).toContain('EDU_INSUFFICIENT_FUND');
+  const first = await json(await withKey(keToan.session, ADVANCE, advance()));
+  expect(await balance()).toBe(1_800_000);
+  // A second one: together they are more than the pay of the month.
+  expect(
+    (await withKey(keToan.session, ADVANCE, advance({ soTien: 250_000 })))
+      .status,
+  ).toBe(201);
+  expect(await balance()).toBe(1_550_000);
+
+  expect((await withKey(admin, CLOSE, { thang: '2027-01' })).status).toBe(200);
+  const pay = { thang: '2027-01', userId: hlvA.id, quyId, ngay: '2027-02-02' };
+  // Pay 300.000, advances 450.000: nothing leaves the fund and 150.000 stays owed.
+  const paid = await json(await withKey(keToan.session, PAY, pay));
+  expect(paid.data).toMatchObject({ soTien: 0, truUng: 300_000 });
+  expect(await balance()).toBe(1_550_000);
+  const view = async (thang: string) =>
+    (await json(await post(admin, VIEW, { thang }))).data;
+  expect((await view('2027-01')).conUng).toEqual([
+    { userId: hlvA.id, conLai: 150_000 },
+  ]);
+  // An advance already taken out of a pay is not cancelled.
+  expect(
+    await text(
+      await withKey(admin, ADVANCE_CANCEL, {
+        id: first.data.id,
+        lyDo: 'ghi nhầm',
+      }),
+    ),
+  ).toContain('EDU_ADVANCE_DEDUCTED');
+
+  // Cancelling the pay gives the advance back; paying again takes it out once, not twice.
+  const payout = (await view('2027-01')).daChi[0];
+  expect(
+    (await withKey(admin, UNPAY, { chiLuongId: payout.id, lyDo: 'chi nhầm' }))
+      .status,
+  ).toBe(200);
+  expect((await view('2027-01')).conUng).toEqual([
+    { userId: hlvA.id, conLai: 450_000 },
+  ]);
+  expect((await withKey(keToan.session, PAY, pay)).status).toBe(201);
+  expect((await view('2027-01')).conUng).toEqual([
+    { userId: hlvA.id, conLai: 150_000 },
+  ]);
+
+  // The next month pays what is earned less what is left of the advances.
+  await session('2027-02-02', hlvA.id, ['co_mat']);
+  await session('2027-02-09', hlvA.id, ['co_mat']);
+  expect((await withKey(admin, CLOSE, { thang: '2027-02' })).status).toBe(200);
+  const next = await json(
+    await withKey(keToan.session, PAY, {
+      ...pay,
+      thang: '2027-02',
+      ngay: '2027-03-02',
+    }),
+  );
+  expect(next.data).toMatchObject({ soTien: 150_000, truUng: 150_000 });
+  expect(await balance()).toBe(1_400_000);
+  expect((await view('2027-02')).conUng).toEqual([]);
+  // Cash out in all: 450.000 advanced and 150.000 paid, which is the 600.000 earned in two months.
+  const cash = await q
+    .selectFrom('eduSoQuy')
+    .select(['soTien'])
+    .where('trangThai', '=', 'da_ghi')
+    .where('loai', '=', 'chi')
+    .execute();
+  expect(
+    cash.reduce((sum: number, row: any) => sum + Number(row.soTien), 0),
+  ).toBe(600_000);
+});
+
+test('an advance not yet taken out is cancelled with its cash entry, which the cash book itself cannot cancel', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, keToan, q, fund } = await setup(testApp, connection);
+  const quyId = await fund(500_000, 'Quỹ lương');
+  const made = await json(
+    await withKey(keToan.session, ADVANCE, {
+      userId: hlvA.id,
+      quyId,
+      ngay: '2027-02-02',
+      soTien: 100_000,
+    }),
+  );
+  const entry = await q
+    .selectFrom('eduSoQuy')
+    .select(['id', 'nguon'])
+    .where('soChungTu', '=', made.data.soChungTu)
+    .executeTakeFirstOrThrow();
+  expect(entry.nguon).toBe('ung_luong');
+  expect(
+    await text(
+      await withKey(admin, '/soQuy/huy', {
+        id: Number(entry.id),
+        lyDo: 'thử hủy',
+      }),
+    ),
+  ).toContain('EDU_ENTRY_FROM_PAYROLL');
+  const body = { id: made.data.id, lyDo: 'ghi nhầm' };
+  expect((await withKey(keToan.session, ADVANCE_CANCEL, body)).status).toBe(
+    403,
+  );
+  expect((await withKey(admin, ADVANCE_CANCEL, body)).status).toBe(200);
+  expect(await text(await withKey(admin, ADVANCE_CANCEL, body))).toContain(
+    'EDU_ADVANCE_CANCELLED',
+  );
+  expect(
+    (
+      await q
+        .selectFrom('eduSoQuy')
+        .select('trangThai')
+        .where('id', '=', Number(entry.id))
+        .executeTakeFirstOrThrow()
+    ).trangThai,
+  ).toBe('da_huy');
+});

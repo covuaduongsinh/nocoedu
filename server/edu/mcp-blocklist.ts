@@ -41,6 +41,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduBacThuong',
   'eduChiLuong',
   'eduKhoanLuong',
+  'eduUngLuong',
+  'eduTruUng',
   // The trial lessons (D2-02a): a child who has not enrolled, with the note of a coach.
   'eduHocThu',
   // Names of children and guests who registered for an event (D2-10a).
