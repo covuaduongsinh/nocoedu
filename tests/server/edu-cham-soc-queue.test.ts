@@ -53,6 +53,7 @@ const talk = (over: Record<string, unknown> = {}) => ({
   phuHuynhId: null,
   hocVienId: null,
   chieu: 'di',
+  ketQua: 'lien_lac_duoc',
   ngay: TODAY,
   henLai: null,
   ...over,
@@ -107,6 +108,7 @@ describe('the rules of the care queue', () => {
             talk({
               lienHeId: 1,
               chieu: 'den',
+              ketQua: 'hen_lai',
               ngay: TODAY,
               henLai: '2026-03-15',
             }),
@@ -123,6 +125,7 @@ describe('the rules of the care queue', () => {
             talk({
               lienHeId: 1,
               chieu: 'den',
+              ketQua: 'hen_lai',
               ngay: '2026-03-05',
               henLai: '2026-03-09',
             }),

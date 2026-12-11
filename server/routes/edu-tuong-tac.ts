@@ -249,7 +249,11 @@ export default [
           // reminder. Written with the structural query: the caller's rights to the log decided this was allowed.
           if (contactId != null) {
             const patch: Record<string, unknown> = {};
-            const next = nextContactStatus(status ?? '', input.chieu);
+            const next = nextContactStatus(
+              status ?? '',
+              input.chieu,
+              input.ketQua,
+            );
             if (next) patch.trangThai = next;
             if (input.henLai) patch.ngayNhac = input.henLai;
             if (Object.keys(patch).length > 0) {

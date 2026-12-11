@@ -24,9 +24,13 @@ import {
 import { SelectField, TextField } from '../form-parts.js';
 import { post, text, todayVn, useErrorMessage, useRequest } from '../kit.js';
 
-/** The person a care log is about: a prospect or a parent (never both). */
+/**
+ * The person a care log is about: a prospect or a parent (never both). A parent may come with the child it is about, so
+ * the log does not close the work of a brother or sister (V-10).
+ */
 export type CareSubject =
-  { readonly lienHeId: number } | { readonly phuHuynhId: number };
+  | { readonly lienHeId: number }
+  | { readonly phuHuynhId: number; readonly hocVienId?: number };
 
 interface Page {
   readonly rows: readonly Record<string, unknown>[];
@@ -296,6 +300,7 @@ export function QuickLog({
         label={t('edu.chamSoc.henLai')}
         type='date'
         min={todayVn()}
+        required={ketQua === 'hen_lai'}
         value={henLai}
         onChange={setHenLai}
         {...('lienHeId' in subject

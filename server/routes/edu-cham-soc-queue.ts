@@ -168,6 +168,7 @@ export default [
           'id',
           'ketQua',
           'loai',
+          'nguoiGhiId',
         ])
         .where('ngay', '>=', addDays(today, -Math.max(WIN_BACK_DAYS, 120)))
         .execute();
@@ -188,6 +189,7 @@ export default [
           id: num(row.id),
           ketQua: asText(row.ketQua),
           loai: asText(row.loai),
+          nguoiGhiId: asText(row.nguoiGhiId),
         }));
 
       const studying = studentIds.filter((id) =>
