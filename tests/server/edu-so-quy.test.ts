@@ -509,3 +509,151 @@ test('the ledger list is scoped: a manager sees the entries of their branch, a c
   expect(filtered.data.tong).toBe(0);
   expect((await post(hlvA.session, LEDGER, {})).status).toBe(403);
 });
+
+// V-03: the three ways a payment meets the cash book, and pressing twice.
+const INSTALMENT = '/thanhToan/thuDot';
+
+const paymentsOf = (connection: Q) =>
+  connection.query
+    .selectFrom('eduThanhToan')
+    .select(['id', 'soTien'])
+    .orderBy('id')
+    .execute();
+
+const closeMonth = (connection: Q, thang: string) =>
+  connection.query
+    .insertInto('eduKhoaThang')
+    .values({ thang, khoaBoiId: 'seed', khoaLuc: new Date() })
+    .execute();
+
+test('a payment dated in a closed month is refused and leaves nothing behind', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  await openFund(admin, {
+    ten: 'Tiền mặt A',
+    loai: 'tien_mat',
+    coSoId: ids.coSoA,
+  });
+  await closeMonth(connection, '2027-01');
+  const pack = await packageOf(connection, ids.hocVienA);
+  const body = {
+    goiHocId: pack,
+    soTien: 100_000,
+    hinhThuc: 'tien_mat',
+    ngay: '2027-01-05',
+  };
+  const plain = await post(admin, PAY, body);
+  expect(plain.status).toBe(400);
+  expect((await json(plain)).error.reason).toBe('EDU_MONTH_LOCKED');
+
+  await connection.query
+    .updateTable('eduGoiHoc')
+    .set({ chiaDot: true })
+    .where('id', '=', pack)
+    .execute();
+  const part = await post(admin, INSTALMENT, body);
+  expect(part.status).toBe(400);
+  expect((await json(part)).error.reason).toBe('EDU_MONTH_LOCKED');
+
+  expect(await paymentsOf(connection)).toHaveLength(0);
+  expect(await entriesOf(connection)).toHaveLength(0);
+  expect(
+    await connection.query.selectFrom('eduDotThu').select('id').execute(),
+  ).toHaveLength(0);
+});
+
+test('without a fund the payment is saved, says so, and waits on the home page', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, keToan, hlvA, ids } = await setup(testApp, connection);
+  const pack = await packageOf(connection, ids.hocVienA);
+  const waiting = async (session: Session) =>
+    (await json(await post(session, '/trangChu/homNay', {}))).data
+      .phieuChoVaoQuy as number | null;
+  expect(await waiting(admin)).toBe(0);
+  const saved = await post(admin, PAY, {
+    goiHocId: pack,
+    soTien: 100_000,
+    hinhThuc: 'tien_mat',
+    ngay: '2027-01-05',
+  });
+  expect(saved.status).toBe(201);
+  expect((await json(saved)).data.chuaVaoQuy).toBe(true);
+  expect(await waiting(admin)).toBe(1);
+  expect(await waiting(keToan.session)).toBe(1);
+  // A coach sees no money.
+  expect(await waiting(hlvA.session)).toBeNull();
+
+  await openFund(admin, {
+    ten: 'Tiền mặt A',
+    loai: 'tien_mat',
+    coSoId: ids.coSoA,
+  });
+  const next = await post(admin, PAY, {
+    goiHocId: pack,
+    soTien: 100_000,
+    hinhThuc: 'tien_mat',
+    ngay: '2027-01-06',
+  });
+  expect((await json(next)).data.chuaVaoQuy).toBe(false);
+  // The day before the ledger starts needs no fund and is not waiting for one.
+  const old = await post(admin, PAY, {
+    goiHocId: pack,
+    soTien: 100_000,
+    hinhThuc: 'chuyen_khoan',
+    ngay: '2026-12-31',
+  });
+  expect(old.status).toBe(201);
+  expect((await json(old)).data.chuaVaoQuy).toBe(false);
+  expect(await waiting(admin)).toBe(1);
+});
+
+test('the same key sent twice makes one payment and one receipt', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  await openFund(admin, {
+    ten: 'Tiền mặt A',
+    loai: 'tien_mat',
+    coSoId: ids.coSoA,
+  });
+  const pack = await packageOf(connection, ids.hocVienA);
+  const instalments = await packageOf(connection, ids.hocVienA);
+  await connection.query
+    .updateTable('eduGoiHoc')
+    .set({ chiaDot: true })
+    .where('id', '=', instalments)
+    .execute();
+  const twice = async (path: string, goiHocId: number) => {
+    const key = `${Date.now()}.${crypto.randomUUID()}`;
+    const send = async () => {
+      const response = await admin.fetch(path, {
+        method: 'POST',
+        headers: { ...jsonHeaders(), 'idempotency-key': key },
+        body: JSON.stringify({
+          goiHocId,
+          soTien: 500_000,
+          hinhThuc: 'tien_mat',
+          ngay: '2027-01-05',
+        }),
+      });
+      expect(response.status).toBe(201);
+      return (await json(response)).data.soPhieu as string;
+    };
+    expect(await send()).toBe(await send());
+  };
+  await twice(PAY, pack);
+  await twice(INSTALMENT, instalments);
+  // The payment screen fills in what is still owed, not the price.
+  const owed = await post(admin, '/goiHoc/dotThu', { goiHocId: pack });
+  expect((await json(owed)).data.conPhaiThu).toBe(1_500_000);
+  expect(await paymentsOf(connection)).toHaveLength(2);
+  expect(await entriesOf(connection)).toHaveLength(2);
+  expect(
+    await connection.query.selectFrom('eduDotThu').select('id').execute(),
+  ).toHaveLength(1);
+});

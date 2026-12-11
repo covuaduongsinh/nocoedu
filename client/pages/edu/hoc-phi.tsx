@@ -744,7 +744,8 @@ function Served(props: {
                             onClick={() =>
                               setPay({
                                 goiHocId: String(pack.id),
-                                soTien: text(pack.thanhTien),
+                                // The dialog fills in what is still owed.
+                                soTien: '',
                                 hinhThuc: 'chuyen_khoan',
                                 noiDungCk: `HP ${text(row.ma)} ${text(pack.soBuoi)}B`,
                               })

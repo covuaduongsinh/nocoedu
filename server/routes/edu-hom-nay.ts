@@ -22,6 +22,7 @@ import { missingData } from '../edu/du-lieu-thieu.js';
 import { waitingForties } from '../edu/goi-40-cho.js';
 import { covers, extraLessons } from '../edu/ca-them.js';
 import { asText } from '../edu/names.js';
+import { paymentsWithoutReceipt } from '../edu/so-quy.js';
 import {
   ABSENT_STATUSES,
   LOW_BALANCE_THRESHOLD,
@@ -76,14 +77,21 @@ export default [
         const connection = database.connection();
         const q = connection.query;
         const sessionPolicy = policyOf(c, 'eduBuoiHoc');
-        const [branchPolicy, studentPolicy, payPolicy, packagePolicy, manage] =
-          await Promise.all([
-            optionalPolicy(c, 'edu.coSo', 'view', 'eduCoSo'),
-            optionalPolicy(c, 'edu.hocVien', 'view', 'eduHocVien'),
-            optionalPolicy(c, 'edu.thanhToan', 'view', 'eduThanhToan'),
-            optionalPolicy(c, 'edu.goiHoc', 'view', 'eduGoiHoc'),
-            optionalPolicy(c, 'edu.lop', 'manage', 'eduLop'),
-          ]);
+        const [
+          branchPolicy,
+          studentPolicy,
+          payPolicy,
+          packagePolicy,
+          manage,
+          ledgerPolicy,
+        ] = await Promise.all([
+          optionalPolicy(c, 'edu.coSo', 'view', 'eduCoSo'),
+          optionalPolicy(c, 'edu.hocVien', 'view', 'eduHocVien'),
+          optionalPolicy(c, 'edu.thanhToan', 'view', 'eduThanhToan'),
+          optionalPolicy(c, 'edu.goiHoc', 'view', 'eduGoiHoc'),
+          optionalPolicy(c, 'edu.lop', 'manage', 'eduLop'),
+          optionalPolicy(c, 'edu.soQuy', 'manage', 'eduSoQuy'),
+        ]);
         const read = async (
           name: string,
           policy: RepositoryPolicy,
@@ -387,6 +395,17 @@ export default [
           }
         }
 
+        // Payments taken that are not in the cash book yet (V-03), for whoever may write them into it.
+        const phieuChoVaoQuy = ledgerPolicy
+          ? (
+              await paymentsWithoutReceipt(
+                q,
+                branches.map((branch) => branch.id),
+                1000,
+              )
+            ).length
+          : null;
+
         return c.json({
           data: {
             ngay: today,
@@ -405,6 +424,7 @@ export default [
             deNghiThu,
             baoLuu,
             goi40,
+            phieuChoVaoQuy,
             thietLap,
           },
         });
