@@ -17,6 +17,7 @@ import { formatMoney } from './format.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { CloseDialog } from './khoa-ky-dialog.js';
 import { ExtraPay, type ExtraRow } from './ky-luong-khoan-them.js';
+import { Advances, type AdvanceRow } from './ky-luong-ung.js';
 import { post, todayVn, useRequest } from './kit.js';
 
 interface PayRow {
@@ -33,6 +34,11 @@ interface PeriodView {
   readonly batDauTu: string;
   readonly rows: readonly PayRow[];
   readonly khoanThem?: readonly ExtraRow[];
+  readonly ung?: readonly AdvanceRow[];
+  readonly conUng?: readonly {
+    readonly userId: string;
+    readonly conLai: number;
+  }[];
   readonly tong: number;
   readonly bacDangDung: readonly {
     readonly tuHocVien: number;
@@ -42,6 +48,7 @@ interface PeriodView {
     readonly id: number;
     readonly userId: string;
     readonly soTien: number;
+    readonly truUng?: number;
     readonly soChungTu: string;
   }[];
 }
@@ -178,7 +185,14 @@ export function PayPeriodSection(): ReactElement {
                   <TableCell>
                     {paid ? (
                       <span className='flex flex-wrap items-center gap-2'>
-                        {paid.soChungTu}
+                        {paid.soChungTu || t('edu.kyLuong.advance.coveredAll')}
+                        {paid.truUng ? (
+                          <span className='text-xs text-muted-foreground'>
+                            {t('edu.kyLuong.advance.deducted', {
+                              amount: formatMoney(paid.truUng),
+                            })}
+                          </span>
+                        ) : null}
                         {canFinalize ? (
                           <Button
                             size='sm'
@@ -218,6 +232,15 @@ export function PayPeriodSection(): ReactElement {
           onSaved={reload}
         />
       ) : null}
+      {data && open ? (
+        <Advances
+          people={data.rows}
+          rows={data.ung ?? []}
+          canGive={canPay}
+          canCancel={canFinalize}
+          onSaved={reload}
+        />
+      ) : null}
       {closing ? (
         <CloseDialog
           thang={month}
@@ -251,6 +274,10 @@ export function PayPeriodSection(): ReactElement {
         <PayDialog
           thang={month}
           row={paying}
+          owed={
+            data?.conUng?.find((item) => item.userId === paying.userId)
+              ?.conLai ?? 0
+          }
           onClose={() => setPaying(undefined)}
           onSaved={reload}
         />
@@ -385,12 +412,15 @@ function CancelPayDialog(props: {
 function PayDialog(props: {
   readonly thang: string;
   readonly row: PayRow;
+  /** What is still owed of advances: it comes out of this payment, down to zero. */
+  readonly owed: number;
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const [fund, setFund] = useState('');
+  const deducted = Math.min(props.owed, props.row.tong);
   const [date, setDate] = useState(() => todayVn());
   const funds = useRequest<{ quy: readonly Fund[] }>('/soQuy/quy/danhSach', {});
   const list = funds.result.state === 'ready' ? funds.result.data.quy : [];
@@ -399,9 +429,16 @@ function PayDialog(props: {
       open
       title={t('edu.kyLuong.payTitle', {
         name: props.row.ten,
-        amount: formatMoney(props.row.tong),
+        amount: formatMoney(props.row.tong - deducted),
       })}
-      description={t('edu.kyLuong.payHint')}
+      description={
+        deducted > 0
+          ? `${t('edu.kyLuong.advance.payNote', {
+              total: formatMoney(props.row.tong),
+              amount: formatMoney(deducted),
+            })} ${t('edu.kyLuong.payHint')}`
+          : t('edu.kyLuong.payHint')
+      }
       submitLabel={t('edu.kyLuong.pay')}
       onClose={props.onClose}
       onSubmit={async () => {

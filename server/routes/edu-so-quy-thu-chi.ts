@@ -25,6 +25,7 @@ import {
   SOURCE_BOOK_SALE,
   SOURCE_PAYMENT,
   SOURCE_PAYMENT_BOOK,
+  SOURCE_ADVANCE,
   SOURCE_PAYOUT,
   SOURCE_PAYROLL,
   balanceOf,
@@ -113,7 +114,11 @@ function generatedEntry(source: string) {
       'EDU_ENTRY_FROM_BOOK_SALE',
       'This receipt comes from book money. Void it on the Books page instead.',
     );
-  if (source === SOURCE_PAYROLL || source === SOURCE_PAYOUT)
+  if (
+    source === SOURCE_PAYROLL ||
+    source === SOURCE_PAYOUT ||
+    source === SOURCE_ADVANCE
+  )
     return eduError(
       'FAILED_PRECONDITION',
       'EDU_ENTRY_FROM_PAYROLL',

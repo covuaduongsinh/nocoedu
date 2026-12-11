@@ -671,3 +671,4 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 ## Pay outside lessons (V-24)
 
 - `eduKhoanLuong` holds amounts added to the pay of one coach in one month (commentary, refereeing, other with a note). Rows are only added, a mistake is a row of the opposite sign (`daoNguocId`). Both need an open pay period, so a closed month reads the rows it was closed with; `workOfMonth` adds them into `tong`.
+- Advances (`eduUngLuong`, `server/edu/ung-luong.ts`): money leaves the fund when given (cash source `ung_luong`) and `/kyLuong/chi` takes it out of the pay, oldest first, down to zero. A row of `eduTruUng` counts only while its payout is in force, so cancelling a payout needs no other write. A payout fully covered has `soTien` 0 and `soQuyId` 0 (no cash entry): do not join payouts to the cash book assuming one exists.

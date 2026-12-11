@@ -70,6 +70,8 @@ export const SOURCE_PAYROLL = 'luong';
  * id is the pay period, keep their meaning; there could only ever be one per period.
  */
 export const SOURCE_PAYOUT = 'chi_luong';
+/** An advance on pay (V-24): its source id is the `eduUngLuong` row. Cancelled from the pay period only. */
+export const SOURCE_ADVANCE = 'ung_luong';
 
 export const MAX_AMOUNT = 1_000_000_000;
 export const NOTE_MAX = 255;
