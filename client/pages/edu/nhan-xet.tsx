@@ -30,6 +30,7 @@ import {
   useRows,
   type Row,
 } from './kit.js';
+import { ClassDrafts } from './nhan-xet-ca-lop.js';
 import { PendingTab, UnpublishButton } from './nhan-xet-phat-hanh.js';
 
 /** The periodic reviews of a year: one after every five attended sessions. */
@@ -154,6 +155,8 @@ function WriteTab({
     };
   } | null>(null);
   const [filling, setFilling] = useState<Record<number, boolean>>({});
+  // Read the comments again after the drafts of a class were made.
+  const [version, setVersion] = useState(0);
 
   const fillFromLessons = async (student: Row): Promise<void> => {
     setFilling((prev) => ({ ...prev, [student.id]: true }));
@@ -271,7 +274,7 @@ function WriteTab({
     return () => {
       live = false;
     };
-  }, [api, month, periodValid, userId]);
+  }, [api, month, periodValid, userId, version]);
 
   const rows =
     students.loaded.state === 'ready'
@@ -355,6 +358,13 @@ function WriteTab({
           />
         ) : null}
       </div>
+      {kind === 'thang' && canWrite && periodValid ? (
+        <ClassDrafts
+          key={month}
+          month={month}
+          onDrafted={() => setVersion((value) => value + 1)}
+        />
+      ) : null}
       {kind !== 'thang' ? (
         <p className='text-sm text-muted-foreground'>
           {t('edu.nhanXet.template')}

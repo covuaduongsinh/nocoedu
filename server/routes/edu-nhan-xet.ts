@@ -9,7 +9,10 @@ import {
   defineApiRoutes,
   describeRoute,
 } from '@nocobase/app-server/router';
-import { databaseManagerToken } from '@nocobase/db';
+import {
+  databaseManagerToken,
+  isUniqueConstraintViolation,
+} from '@nocobase/db';
 import { buildFilter, buildSort } from '@nocobase/repository-input';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -287,6 +290,7 @@ export default [
       '/nhanXet/xuatVanBan',
       '/nhanXet/lichSuBuoiHoc',
       '/nhanXet/aiGoiY',
+      '/nhanXet/nhapCaLop',
     ]) {
       router.use(
         path,
@@ -596,6 +600,114 @@ export default [
           })
           .execute();
         return c.json({ data: { soDong: items.length, danhSach: items } });
+      },
+    );
+
+    // V-17: a draft for every student of a class who has no comment of the month, by anybody. The words come from the
+    // register (V-16); nothing is overwritten and nothing is published.
+    router.post(
+      '/nhanXet/nhapCaLop',
+      declare(
+        'Draft the missing monthly comments of a class',
+        'draftClassComments',
+      ),
+      needs('edu.nhanXet', 'write'),
+      apiValidator(
+        'json',
+        z.object({
+          lopId: Id,
+          thang: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/u),
+        }),
+      ),
+      async (c) => {
+        const { lopId, thang } = c.req.valid('json');
+        const userId = currentUserId(c);
+        const policy = policyOf(c, 'eduNhanXetThang');
+        const classPolicy = (await policiesOf(c, 'edu.lop', 'view')).eduLop;
+        const studentPolicy = (await policiesOf(c, 'edu.hocVien', 'view'))
+          .eduHocVien;
+        const lop = classPolicy
+          ? await database
+              .repository('eduLop')
+              .withPolicy(classPolicy)
+              .findOne({ filter: { id: lopId } })
+          : null;
+        if (!lop || !studentPolicy) {
+          throw eduError(
+            'NOT_FOUND',
+            'EDU_CLASS_NOT_FOUND',
+            'Class not found.',
+          );
+        }
+        const students = (
+          await readAllRows(
+            database,
+            'eduHocVien',
+            studentPolicy,
+            anyOf('lopId', [lopId]),
+            500,
+          )
+        ).filter((row) => asText(row.trangThai) === 'dang_hoc');
+        const done = new Set<number>();
+        for (const part of chunksOf(
+          students.map((row) => Number(row.id)),
+          400,
+        )) {
+          // Whoever wrote it: a second comment by another coach would be a duplicate to the family.
+          const rows = await database
+            .connection()
+            .query.selectFrom('eduNhanXetThang')
+            .select('hocVienId')
+            .where('hocVienId', 'in', part)
+            .where('thang', '=', thang)
+            .execute();
+          for (const row of rows) done.add(Number(row.hocVienId));
+        }
+        const result = { taoMoi: 0, daCo: 0, thieuDuLieu: 0 };
+        for (const student of students) {
+          const hocVienId = Number(student.id);
+          if (done.has(hocVienId)) {
+            result.daCo += 1;
+            continue;
+          }
+          const { rows } = await studentHistory(c, hocVienId, thang);
+          const noiDung = suggestComment({
+            name: shortName(asText(student.hoTen)),
+            period: thang,
+            lessons: rows.length,
+            attended: rows.filter((r) => isPresentStatus(String(r.trangThai)))
+              .length,
+            homeworkDone: rows.filter((r) => Boolean(r.daLamBtvn)).length,
+          });
+          if (!noiDung) {
+            result.thieuDuLieu += 1;
+            continue;
+          }
+          try {
+            await database.transaction(async (connection) => {
+              const comments = connection
+                .repository('eduNhanXetThang')
+                .withPolicy(policy);
+              const created = await comments.createOne({
+                values: { hocVienId, lopId, hlvId: userId, thang, noiDung },
+              });
+              const id = Number(created.record.id);
+              if (!(await comments.findOne({ filter: { id } }))) {
+                throw eduError(
+                  'PERMISSION_DENIED',
+                  'EDU_OUT_OF_SCOPE',
+                  'You may not write a comment here.',
+                );
+              }
+            });
+            result.taoMoi += 1;
+          } catch (error) {
+            // Pressed twice at once: the first press already made it.
+            if (!isUniqueConstraintViolation(error)) throw error;
+            result.daCo += 1;
+          }
+        }
+        return c.json({ data: result });
       },
     );
 

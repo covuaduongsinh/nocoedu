@@ -233,6 +233,19 @@ export const EDU_MORE_ROWS: readonly (readonly [
     '复制每段内容粘贴到 Zalo。导出会被记录。',
   ],
   ['nhanXet.month', 'Tháng', 'Month', '月份'],
+  ['nhanXet.caLop.class', 'Lớp', 'Class', '班级'],
+  [
+    'nhanXet.caLop.draft',
+    'Soạn nháp cả lớp',
+    'Draft for the whole class',
+    '为全班生成草稿',
+  ],
+  [
+    'nhanXet.caLop.done',
+    'Đã soạn {{created}} bản nháp. {{existing}} em đã có nhận xét, {{noData}} em chưa có buổi học nào trong tháng.',
+    '{{created}} drafts made. {{existing}} students already had a comment, {{noData}} had no lesson this month.',
+    '已生成 {{created}} 份草稿。{{existing}} 名学员已有评语，{{noData}} 名本月没有课。',
+  ],
   ['nhanXet.kindLabel', 'Loại nhận xét', 'Kind of comment', '评语类型'],
   ['nhanXet.kind.thang', 'Theo tháng', 'Monthly', '按月'],
   [
