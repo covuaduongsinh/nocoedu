@@ -6,6 +6,7 @@ import {
   FREEZE_JOB_USER,
   addMonths,
   expireOverdueFreezes,
+  settleFrozenSessions,
 } from '../../server/edu/bao-luu.js';
 import { addDays, todayVn } from '../../server/edu/so-du.js';
 import {
@@ -1086,4 +1087,71 @@ test('stopping for good during a freeze deducts what was attended before the res
     ['tru_bu_bao_luu', -1],
     ['het_han_bao_luu', -7],
   ]);
+});
+
+/** The connection, with `change` run just before the first write to an attendance row: a correction saved meanwhile. */
+function changedMeanwhile(connection: Q, change: () => Promise<unknown>) {
+  let pending = true;
+  const delayed = (builder: any): any =>
+    new Proxy(builder, {
+      get(target, property) {
+        if (property === 'execute')
+          return async () => {
+            if (pending) {
+              pending = false;
+              await change();
+            }
+            return target.execute();
+          };
+        const value = target[property];
+        return typeof value === 'function'
+          ? (...args: unknown[]) => delayed(value.apply(target, args))
+          : value;
+      },
+    });
+  const query: any = connection.query;
+  return {
+    query: {
+      selectFrom: (table: string) => query.selectFrom(table),
+      insertInto: (table: string) => query.insertInto(table),
+      updateTable: (table: string) =>
+        table === 'eduDiemDanh'
+          ? delayed(query.updateTable(table))
+          : query.updateTable(table),
+    },
+  };
+}
+
+test('a correction saved while a freeze is being closed fails the closing instead of losing or inventing a charge', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  const freezeId = await pastFreeze(connection, ids, {
+    start: 20,
+    deadline: 10,
+    status: 'dang_hoc',
+  });
+  const session = await lesson(connection, ids, 5);
+  // An absence that counts one session and a presence count the same, so correcting one into the other moves nothing.
+  for (const [from, to] of [
+    ['vang_co_phep', 'co_mat'],
+    ['co_mat', 'vang_co_phep'],
+  ] as const) {
+    await mark(admin, ids, session, from);
+    const row = connection.query
+      .updateTable('eduDiemDanh')
+      .set({ trangThai: to })
+      .where('hocVienId', '=', ids.hocVienA);
+    await expect(
+      settleFrozenSessions(
+        changedMeanwhile(connection, () => row.execute()) as never,
+        { id: freezeId, hocVienId: ids.hocVienA },
+        'u1',
+      ),
+    ).rejects.toMatchObject({ reason: 'EDU_BALANCE_CONFLICT' });
+    expect(await balanceOfA(connection, ids)).toBe(10);
+    expect(await studied(connection, ids)).toBe(1);
+    expect(await ledgerOfA(connection, ids)).toEqual([]);
+  }
 });

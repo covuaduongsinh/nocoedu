@@ -242,6 +242,8 @@ export async function stopNeedsDecision(
 
 interface UnsettledSession {
   readonly diemDanhId: number;
+  /** The status the row had when it was read. */
+  readonly trangThai: string;
   readonly attended: boolean;
   /** What the row says it deducts, and what the ledger really took for it (less). */
   readonly recorded: number;
@@ -296,6 +298,7 @@ async function unsettledSessions(
     )
     .map((row) => ({
       diemDanhId: Number(row.id),
+      trangThai: asText(row.trangThai),
       attended: (PRESENT_STATUSES as readonly string[]).includes(
         asText(row.trangThai),
       ),
@@ -377,7 +380,9 @@ export async function previewClosing(
  * Returns the sessions deducted.
  *
  * The caller holds the lock of the student (`lockBalance`) and has just taken the freeze out of `dang_bao_luu` with a
- * guarded update, so this runs once.
+ * guarded update, so this runs once. A correction that moves no session (absent to present, both counted as one) takes
+ * no lock of the student, so each row is written, guarded by the status and the number just read, before it is charged
+ * or not: if it changed meanwhile the whole closing fails and is tried again.
  */
 export async function settleFrozenSessions(
   connection: Queryable,
@@ -391,16 +396,18 @@ export async function settleFrozenSessions(
   );
   let total = 0;
   for (const row of rows) {
-    if (!row.attended) {
-      const updated = await connection.query
-        .updateTable('eduDiemDanh')
-        .set({ soBuoiDaTru: Math.max(0, row.taken) })
-        .where('id', '=', row.diemDanhId)
-        .where('soBuoiDaTru', '=', row.recorded)
-        .execute();
-      if (updated.updatedCount !== 1) throw conflict();
-      continue;
-    }
+    // For an attendance the value stays: the write only holds the row until the closing commits.
+    const held = await connection.query
+      .updateTable('eduDiemDanh')
+      .set({
+        soBuoiDaTru: row.attended ? row.recorded : Math.max(0, row.taken),
+      })
+      .where('id', '=', row.diemDanhId)
+      .where('soBuoiDaTru', '=', row.recorded)
+      .where('trangThai', '=', row.trangThai)
+      .execute();
+    if (held.updatedCount !== 1) throw conflict();
+    if (!row.attended) continue;
     const sessions = row.recorded - row.taken;
     const before = await balanceOf(connection, freeze.hocVienId);
     await moveBalance(connection, {
