@@ -23,6 +23,7 @@ import {
   nextContactStatus,
   TuongTacGhiInput,
 } from '../edu/tuong-tac.js';
+import { readRenewalCycles } from '../edu/chu-ky-tai-tuc.js';
 import { isOpenLienHe } from '../../shared/edu-lien-he-status.js';
 import {
   auditedTargets,
@@ -238,6 +239,23 @@ export default [
             },
           });
           const newId = Number(created.record.id);
+          // The intention belongs to the term the student is on. Written with the structural query, like the prospect
+          // below: these columns are not part of the log a person edits.
+          if (input.yDinh && input.hocVienId) {
+            const cycles = await readRenewalCycles(connection, [
+              input.hocVienId,
+            ]);
+            await connection.query
+              .updateTable('eduTuongTac')
+              .set({
+                yDinh: input.yDinh,
+                lyDoNghi:
+                  input.yDinh === 'khong_hoc_tiep' ? input.lyDoNghi : null,
+                goiHocId: cycles.get(input.hocVienId)?.goiHocId ?? null,
+              })
+              .where('id', '=', newId)
+              .execute();
+          }
           if (!(await repository.findOne({ filter: { id: newId } }))) {
             throw eduError(
               'PERMISSION_DENIED',

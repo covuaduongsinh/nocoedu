@@ -29,6 +29,7 @@ import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
 import { FREEZE_ACTIVE } from '../edu/bao-luu.js';
 import { asText } from '../edu/names.js';
 import { readCurrentMarks } from '../edu/phieu-bao.js';
+import { readRenewalCycles } from '../edu/chu-ky-tai-tuc.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
 import { INSTALMENT_WAITING } from '../edu/thu-dot.js';
 import {
@@ -169,6 +170,8 @@ export default [
           'ketQua',
           'loai',
           'nguoiGhiId',
+          'yDinh',
+          'goiHocId',
         ])
         .where('ngay', '>=', addDays(today, -Math.max(WIN_BACK_DAYS, 120)))
         .execute();
@@ -190,6 +193,8 @@ export default [
           ketQua: asText(row.ketQua),
           loai: asText(row.loai),
           nguoiGhiId: asText(row.nguoiGhiId),
+          yDinh: asText(row.yDinh) || null,
+          goiHocId: row.goiHocId == null ? null : num(row.goiHocId),
         }));
 
       const studying = studentIds.filter((id) =>
@@ -227,7 +232,7 @@ export default [
         }
       }
 
-      const told = new Set<number>();
+      const told = new Map<number, string>();
       const collecting = students
         .filter(
           (s) =>
@@ -237,8 +242,9 @@ export default [
         .map((s) => s.id);
       if (collecting.length > 0) {
         const marks = await readCurrentMarks(connection, collecting);
-        for (const [id, mark] of marks) if (mark) told.add(id);
+        for (const [id, mark] of marks) if (mark) told.set(id, mark.ngay);
       }
+      const cycles = await readRenewalCycles(connection, collecting);
 
       const reviews: { hocVienId: number; thang: string }[] = [];
       if (reviewPolicy) {
@@ -321,6 +327,7 @@ export default [
         trials,
         waiting,
         freezes,
+        cycles,
       };
       return {
         items: computeCareQueue(queue, now),
@@ -405,6 +412,9 @@ export default [
             hanChot: item.hanChot,
             quaHanGio: item.quaHanGio,
             diem: item.diem,
+            ...(item.soLanGoi ? { soLanGoi: item.soLanGoi } : {}),
+            ...(item.dotChuaThu ? { dotChuaThu: true } : {}),
+            ...(item.yeuCauGiaHan ? { yeuCauGiaHan: true } : {}),
           };
           if (item.loai === 'lienHe') {
             const row = contactById.get(item.id);

@@ -7,7 +7,9 @@ import {
   TUONG_TAC_KET_QUA,
   TUONG_TAC_LOAI,
   TUONG_TAC_NOI_DUNG_MAX,
+  Y_DINH_TAI_TUC,
 } from '../../shared/edu-tuong-tac.js';
+import { LY_DO_NGHI } from '../../shared/edu-ly-do-nghi.js';
 
 const Id = z.coerce.number().int().positive();
 const DayText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -34,6 +36,10 @@ export const TuongTacGhiInput = z.object({
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .nullish(),
   henLai: DayText.nullish(),
+  /** About going on, for a student who is running out (V-12). */
+  yDinh: z.enum(Y_DINH_TAI_TUC).nullish(),
+  /** Why they are not going on. */
+  lyDoNghi: z.enum(LY_DO_NGHI).nullish(),
   /** Only for a prospect who refused. */
   lyDoKhongChot: z.enum(LY_DO_KHONG_CHOT).nullish(),
 });
@@ -58,7 +64,16 @@ export function checkTuongTac(
     };
   if (input.diemHaiLong != null && input.loai !== 'khao_sat')
     return { reason: 'EDU_INTERACTION_SCORE_NOT_SURVEY', field: 'diemHaiLong' };
-  if (input.ketQua === 'hen_lai' && !input.henLai)
+  if (input.yDinh && !input.hocVienId)
+    return { reason: 'EDU_INTERACTION_INTENT_NEEDS_STUDENT', field: 'yDinh' };
+  if (input.yDinh === 'khong_hoc_tiep' && !input.lyDoNghi)
+    return { reason: 'EDU_INTERACTION_LEAVE_REASON', field: 'lyDoNghi' };
+  if (
+    (input.yDinh === 'se_dong' ||
+      input.yDinh === 'can_nhac' ||
+      input.ketQua === 'hen_lai') &&
+    !input.henLai
+  )
     return { reason: 'EDU_INTERACTION_CALLBACK_REQUIRED', field: 'henLai' };
   if (input.henLai && input.henLai < (input.ngay ?? today))
     return { reason: 'EDU_INTERACTION_CALLBACK_IN_PAST', field: 'henLai' };

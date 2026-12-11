@@ -53,6 +53,9 @@ export interface RuleTalk {
   readonly loai?: string;
   readonly henLai: string | null;
   readonly nguoiGhiId?: string;
+  /** About going on (V-12), and the package the talk was about. */
+  readonly yDinh?: string | null;
+  readonly goiHocId?: number | null;
 }
 
 /** A satisfaction survey is about a complaint, and a row of the system is not a talk. */
@@ -122,4 +125,35 @@ export function missedCalls(
 ): number {
   return talksSince(talks, signalDay).filter((t) => t.ketQua === 'khong_nghe')
     .length;
+}
+
+/**
+ * Whether the renewal work of a student is quiet today (V-12). On top of the `renewal` row of the table:
+ * - "not going on" closes the cycle: quiet for as long as the student is on that package;
+ * - "will pay on a day" is quiet through that day and comes back the day after, however recently they were reached;
+ * - "still thinking" is quiet until the day agreed.
+ */
+export function renewalHandled(
+  talks: readonly RuleTalk[],
+  goiHocId: number | null,
+  today: string,
+): boolean {
+  const all = talksSince(talks, '');
+  if (
+    all.some(
+      (t) => t.yDinh === 'khong_hoc_tiep' && (t.goiHocId ?? null) === goiHocId,
+    )
+  )
+    return true;
+  const latest = all.at(-1);
+  if (latest?.henLai && latest.yDinh === 'se_dong')
+    return today <= latest.henLai;
+  if (latest?.henLai && latest.yDinh === 'can_nhac')
+    return today < latest.henLai;
+  return isHandled(
+    'renewal',
+    talks,
+    addDays(today, -RENEWAL_LOOK_BACK_DAYS),
+    today,
+  );
 }

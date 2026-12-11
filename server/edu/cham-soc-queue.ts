@@ -6,12 +6,9 @@ import {
   type FreezeTalk,
 } from './bao-luu-goi.js';
 import { needsCollection } from './can-thu.js';
-import {
-  isHandled,
-  missedCalls,
-  RENEWAL_LOOK_BACK_DAYS,
-} from './cham-soc-quy-tac.js';
+import { isHandled, missedCalls, renewalHandled } from './cham-soc-quy-tac.js';
 import { addDays } from './so-du.js';
+import type { RenewalCycle } from './chu-ky-tai-tuc.js';
 
 /**
  * The care queue "Hôm nay" (D2-04a): who the branch manager should call first, and how long each has been waiting. A
@@ -22,8 +19,9 @@ import { addDays } from './so-du.js';
  * - `lead_moi`: a new prospect nobody has called (SLA 24 hours from the end of the day it came in);
  * - `lead_den_hen`: an open prospect whose call-back day has come;
  * - `goi_sau_nhan_xet`: 14 days after the end of the month of a monthly comment, a call to the family (SLA 72 hours);
- * - `sap_het_buoi`: a studying student who needs to pay for the next term, unless a notice was sent, a talk is still
- *   hiding it, or sessions already paid for are still waiting to be credited ("chờ cộng", U1);
+ * - `sap_het_buoi`: a studying student who needs to pay for the next term. A notice sent hides it for a few days, like
+ *   a message; so does a talk, or what the family said about going on (V-12). Sessions already paid for and waiting to
+ *   be credited ("chờ cộng", U1) remove it. A package with an instalment still to pay is marked as that, not a renewal;
  * - `vang_nhieu`: absent often (the same threshold as the "often absent" box of the home page);
  * - `win_back`: left in the last 60 days and the family has not been reached since;
  * - `hv_moi`: in the first 14 days of a new student.
@@ -116,6 +114,8 @@ export interface QueueTalk {
   readonly ketQua?: string;
   readonly loai?: string;
   readonly nguoiGhiId?: string;
+  readonly yDinh?: string | null;
+  readonly goiHocId?: number | null;
 }
 
 /** A running freeze of a student in `students`. */
@@ -152,8 +152,10 @@ export interface QueueInput {
   readonly firstDay: ReadonlyMap<number, string>;
   /** The day a student who left last moved to `da_nghi`. */
   readonly leftDay: ReadonlyMap<number, string>;
-  /** Students that already have a tuition notice for their current package. */
-  readonly told: ReadonlySet<number>;
+  /** The day the tuition notice for the current package was sent, by student. */
+  readonly told: ReadonlyMap<number, string>;
+  /** The renewal cycle of the students who are running out (V-12). */
+  readonly cycles?: ReadonlyMap<number, RenewalCycle>;
   /** Monthly comments that were sent on (not drafts): the student and the month `YYYY-MM`. */
   readonly reviews: readonly { hocVienId: number; thang: string }[];
   /** Complaints the caller may read (D2-07); left out when the caller has no right to them. */
@@ -180,6 +182,10 @@ export interface CareItem {
   readonly diem: number;
   /** Calls since the signal began that found nobody; left out when there were none. */
   readonly soLanGoi?: number;
+  /** On `sap_het_buoi`: what is due is the next instalment, not a new package. */
+  readonly dotChuaThu?: boolean;
+  /** On `sap_het_buoi`: the parent asked to go on and waits for an answer. */
+  readonly yeuCauGiaHan?: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -255,6 +261,7 @@ export function computeCareQueue(
     ngay: string,
     due: number | null,
     soLanGoi = 0,
+    extra: Pick<CareItem, 'dotChuaThu' | 'yeuCauGiaHan'> = {},
   ): void => {
     const overdue =
       due === null
@@ -273,6 +280,7 @@ export function computeCareQueue(
       diem:
         Math.round((SIGNAL_WEIGHT[tinHieu] + OVERDUE_BONUS * bonus) * 10) / 10,
       ...(soLanGoi > 0 ? { soLanGoi } : {}),
+      ...extra,
     });
   };
   /** Adds an item of the general rules unless a talk has closed it or put it off. */
@@ -406,13 +414,14 @@ export function computeCareQueue(
     }
 
     if (s.trangThai === 'dang_hoc') {
-      if (
-        needsCollection(s) &&
-        !input.told.has(s.id) &&
-        !input.waiting?.has(s.id)
-      ) {
-        const since = addDays(today, -RENEWAL_LOOK_BACK_DAYS);
-        if (!isHandled('renewal', list, since, today))
+      if (needsCollection(s) && !input.waiting?.has(s.id)) {
+        const cycle = input.cycles?.get(s.id);
+        const told = input.told.get(s.id);
+        // A notice sent counts like a message waiting for an answer; a talk of the same day says more.
+        const heard = told
+          ? [...list, { id: 0, ngay: told, ketQua: 'da_nhan', henLai: null }]
+          : list;
+        if (!renewalHandled(heard, cycle?.goiHocId ?? null, today))
           add(
             'sap_het_buoi',
             'hocVien',
@@ -421,6 +430,10 @@ export function computeCareQueue(
             today,
             null,
             missedCalls(list, addDays(today, -7)),
+            {
+              ...(cycle?.dotChuaThu ? { dotChuaThu: true } : {}),
+              ...(cycle?.yeuCauGiaHan ? { yeuCauGiaHan: true } : {}),
+            },
           );
       }
       if ((input.absences.get(s.id) ?? 0) >= OFTEN_ABSENT_COUNT) {

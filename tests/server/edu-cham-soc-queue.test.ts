@@ -29,7 +29,7 @@ const empty = (over: Partial<QueueInput> = {}): QueueInput => ({
   absences: new Map(),
   firstDay: new Map(),
   leftDay: new Map(),
-  told: new Set(),
+  told: new Map(),
   reviews: [],
   ...over,
 });
@@ -147,7 +147,7 @@ describe('the rules of the care queue', () => {
       signals(
         empty({
           students,
-          told: new Set([2]),
+          told: new Map([[2, TODAY]]),
           parentsOf: new Map([[3, [77]]]),
           talks: [talk({ phuHuynhId: 77, chieu: 'den', ngay: '2026-03-05' })],
         }),

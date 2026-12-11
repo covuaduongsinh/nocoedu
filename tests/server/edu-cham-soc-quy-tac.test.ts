@@ -26,7 +26,7 @@ const empty: QueueInput = {
   absences: new Map(),
   firstDay: new Map(),
   leftDay: new Map(),
-  told: new Set(),
+  told: new Map(),
   reviews: [],
 };
 const student = (id: number, over: Record<string, unknown> = {}) => ({
@@ -253,5 +253,56 @@ describe('what a talk does to the care work', () => {
     expect(checkTuongTac(input, DAY)?.reason).toBe(
       'EDU_INTERACTION_CALLBACK_REQUIRED',
     );
+  });
+});
+
+describe('the renewal of a student who is running out (V-12)', () => {
+  const running: QueueInput = {
+    ...empty,
+    students: [student(1, { soBuoiConLai: 1 })],
+  };
+  const cycle = (goiHocId: number, over: Record<string, unknown> = {}) =>
+    new Map([
+      [1, { goiHocId, dotChuaThu: false, yeuCauGiaHan: false, ...over }],
+    ]);
+  const due = (input: Partial<QueueInput>, day: string) =>
+    computeCareQueue({ ...running, ...input }, at(day)).find(
+      (item) => item.tinHieu === 'sap_het_buoi',
+    );
+
+  it('comes back 7 days after the notice when nothing was paid', () => {
+    const told = new Map([[1, DAY]]);
+    expect(due({ told }, addDays(DAY, 6))).toBeUndefined();
+    expect(due({ told }, addDays(DAY, 7))).toBeDefined();
+  });
+
+  it('waits through the promised day and comes back the day after', () => {
+    const talks = [
+      talk({ hocVienId: 1, yDinh: 'se_dong', henLai: addDays(DAY, 3) }),
+    ];
+    expect(due({ talks }, addDays(DAY, 3))).toBeUndefined();
+    expect(due({ talks }, addDays(DAY, 4))).toBeDefined();
+  });
+
+  it('comes back on the day agreed while the family is still thinking', () => {
+    const talks = [
+      talk({ hocVienId: 1, yDinh: 'can_nhac', henLai: addDays(DAY, 3) }),
+    ];
+    expect(due({ talks }, addDays(DAY, 2))).toBeUndefined();
+    expect(due({ talks }, addDays(DAY, 3))).toBeDefined();
+  });
+
+  it('stays closed for the term the family said no to, and asks again on a new package', () => {
+    const talks = [
+      talk({ hocVienId: 1, yDinh: 'khong_hoc_tiep', goiHocId: 5 }),
+    ];
+    expect(due({ talks, cycles: cycle(5) }, addDays(DAY, 60))).toBeUndefined();
+    expect(due({ talks, cycles: cycle(6) }, addDays(DAY, 60))).toBeDefined();
+  });
+
+  it('says when what is due is the next instalment, or the parent has asked to renew', () => {
+    expect(
+      due({ cycles: cycle(5, { dotChuaThu: true, yeuCauGiaHan: true }) }, DAY),
+    ).toMatchObject({ dotChuaThu: true, yeuCauGiaHan: true });
   });
 });
