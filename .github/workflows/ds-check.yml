@@ -115,6 +115,8 @@ jobs:
           tests/server/edu-danh-sach-buoi.test.ts
           tests/server/edu-bao-nghi.test.ts
           tests/server/edu-ca-them.test.ts
+          tests/server/edu-diem-thuong.test.ts
+          tests/server/edu-qua-tang.test.ts
           tests/server/edu-tao-buoi.test.ts
           tests/server/edu-phan-bo-lo.test.ts
           tests/server/edu-tai-tuc.test.ts

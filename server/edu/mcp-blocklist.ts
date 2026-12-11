@@ -70,6 +70,12 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduDangKyBuoi',
   // Which lessons a child attends (V-06): written only through `/hocVien/caThem/*`, which checks the branch.
   'eduCaThem',
+  // Reward points of a child (V-26), written only through `/diemThuong/*`, and their numbers.
+  'eduSoDiem',
+  'eduMucDiem',
+  // Gifts and which child was given them (V-26), written only through `/quaTang/*`.
+  'eduQua',
+  'eduDoiQua',
 ] as const;
 
 /**

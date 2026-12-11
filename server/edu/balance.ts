@@ -13,6 +13,7 @@ import {
   type AttendanceStatus,
 } from './so-du.js';
 import { assertPeriodOpen } from './cham-cong.js';
+import { syncAttendancePoints } from './diem-thuong.js';
 import { asText } from './names.js';
 import { isHoliday } from './ngay-nghi.js';
 import { toDay } from './phan-bo-doc.js';
@@ -572,6 +573,14 @@ export async function saveAttendanceRow(
     hocVienId: entry.hocVienId,
     diemDanhId,
     difference: target - alreadyDeducted,
+    userId,
+  });
+  // Reward points follow the line (V-26); they never move a balance.
+  await syncAttendancePoints(connection, {
+    buoiHocId: entry.buoiHocId,
+    hocVienId: entry.hocVienId,
+    trangThai: entry.trangThai,
+    daLamBtvn: entry.daLamBtvn,
     userId,
   });
   return { diemDanhId, soBuoiDaTru: target, soBuoiConLai };

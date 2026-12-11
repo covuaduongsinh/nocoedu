@@ -12,6 +12,7 @@ import {
   Grid3x3,
   Award,
   Home,
+  Gift,
   Hourglass,
   Landmark,
   Tags,
@@ -264,6 +265,19 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       name: 'edu-choXepLop',
       navigation: { title: 'edu.nav.choXepLop', icon: Hourglass, order: 3 },
       path: '/cho-xep-lop',
+    },
+    {
+      // The gifts for reward points (V-26) open with the page grant of the student list; the data is guarded by
+      // `edu.hocVien` manage.
+      auth: 'required' as const,
+      authz: {
+        resource: { type: 'page' as const, id: 'edu.hocVien' },
+        action: 'access',
+      },
+      componentLoader: () => import('./pages/edu/qua-tang.js'),
+      name: 'edu-quaTang',
+      navigation: { title: 'edu.nav.quaTang', icon: Gift, order: 4 },
+      path: '/qua-tang',
     },
   ]),
   eduGroup('nhomHocPhiSach', 30, [
