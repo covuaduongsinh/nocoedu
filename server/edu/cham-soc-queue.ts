@@ -14,6 +14,7 @@ import {
 } from './cham-soc-quy-tac.js';
 import { addDays } from './so-du.js';
 import type { RenewalCycle } from './chu-ky-tai-tuc.js';
+import { MISSED_IN_A_ROW, type AttendanceSummary } from './vang-lien-tiep.js';
 
 /**
  * The care queue "Hôm nay" (D2-04a): who the branch manager should call first, and how long each has been waiting. A
@@ -30,7 +31,11 @@ import type { RenewalCycle } from './chu-ky-tai-tuc.js';
  * - `sap_het_buoi`: a studying student who needs to pay for the next term. A notice sent hides it for a few days, like
  *   a message; so does a talk, or what the family said about going on (V-12). Sessions already paid for and waiting to
  *   be credited ("chờ cộng", U1) remove it. A package with an instalment still to pay is marked as that, not a renewal;
- * - `vang_nhieu`: absent often (the same threshold as the "often absent" box of the home page);
+ * - `lau_khong_den`, `vang_lien_tiep` (V-11): not seen for three weeks of lessons, or missed the last two days of class
+ *   (`vang-lien-tiep.ts`);
+ * - `vang_nhieu`: absent often (the same threshold as the "often absent" box of the home page). One student gets one
+ *   card about absences: the first of these three that no talk has dealt with. Each is dated from what happened last,
+ *   so a new absence brings it back;
  * - `win_back`: left in the last 60 days and the family has not been reached since;
  * - `hv_moi`: in the first 14 days of a new student.
  * - `phan_anh_qua_han` (D2-07): a complaint still open past its deadline; it stays until the complaint is resolved,
@@ -60,6 +65,8 @@ export const CARE_SIGNALS = [
   'bao_luu_hen_ve',
   'lead_bo_quen',
   'hoc_thu_ngay_mai',
+  'lau_khong_den',
+  'vang_lien_tiep',
 ] as const;
 export type CareSignal = (typeof CARE_SIGNALS)[number];
 
@@ -100,6 +107,8 @@ export const SIGNAL_WEIGHT: Readonly<Record<CareSignal, number>> = {
   // A place is kept for this child tomorrow.
   hoc_thu_ngay_mai: 75,
   lead_bo_quen: 50,
+  lau_khong_den: 68,
+  vang_lien_tiep: 67,
 };
 export const OVERDUE_BONUS = 10;
 const OVERDUE_BONUS_HOURS = 72;
@@ -165,6 +174,8 @@ export interface QueueInput {
   readonly parentsOf: ReadonlyMap<number, readonly number[]>;
   /** Absences of each student inside `OFTEN_ABSENT_DAYS`. */
   readonly absences: ReadonlyMap<number, number>;
+  /** The attendance of the studying students by day (V-11). */
+  readonly attendance?: ReadonlyMap<number, AttendanceSummary>;
   /** The day a student's first status row was written. */
   readonly firstDay: ReadonlyMap<number, string>;
   /** The day a student who left last moved to `da_nghi`. */
@@ -494,18 +505,20 @@ export function computeCareQueue(
             },
           );
       }
-      if ((input.absences.get(s.id) ?? 0) >= OFTEN_ABSENT_COUNT) {
-        const since = addDays(today, -(OFTEN_ABSENT_DAYS - 1));
-        addUnlessHandled(
-          list,
+      const seen = input.attendance?.get(s.id);
+      const missing = (tinHieu: CareSignal, since: string): boolean =>
+        addUnlessHandled(list, tinHieu, 'hocVien', s.id, s.coSoId, since, null);
+      // One card about absences: the most serious one still waiting.
+      let carded = false;
+      if (seen?.lauKhongDen)
+        carded = missing('lau_khong_den', seen.lauKhongDen);
+      if (!carded && seen?.ngayVangCuoi && seen.vangLienTiep >= MISSED_IN_A_ROW)
+        carded = missing('vang_lien_tiep', seen.ngayVangCuoi);
+      if (!carded && (input.absences.get(s.id) ?? 0) >= OFTEN_ABSENT_COUNT)
+        missing(
           'vang_nhieu',
-          'hocVien',
-          s.id,
-          s.coSoId,
-          since,
-          null,
+          seen?.ngayVangCuoi ?? addDays(today, -(OFTEN_ABSENT_DAYS - 1)),
         );
-      }
       const first = input.firstDay.get(s.id);
       if (first && first >= addDays(today, -(NEW_STUDENT_DAYS - 1)))
         addUnlessHandled(

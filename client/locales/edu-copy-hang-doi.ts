@@ -308,6 +308,42 @@ export const EDU_HANG_DOI_ROWS: readonly Row[] = [
     '您好，提醒您孩子明天有试听课，请准时到达。',
   ],
   [
+    'hangDoi.signal.lau_khong_den',
+    'Lâu không đến lớp',
+    'Not seen for weeks',
+    '长期缺课',
+  ],
+  [
+    'hangDoi.signal.vang_lien_tiep',
+    'Vắng liên tiếp',
+    'Missed lessons in a row',
+    '连续缺课',
+  ],
+  [
+    'hangDoi.why.lau_khong_den',
+    'Hơn 3 tuần chưa đến lớp trong khi lớp vẫn học.',
+    'Not in class for over three weeks while the class went on.',
+    '班级照常上课，但孩子已三周多未到。',
+  ],
+  [
+    'hangDoi.why.vang_lien_tiep',
+    'Vắng 2 buổi gần nhất, buổi cuối ngày {{day}}.',
+    'Missed the last two lessons, the latest on {{day}}.',
+    '最近两次课缺席，最后一次是 {{day}}。',
+  ],
+  [
+    'hangDoi.script.lau_khong_den',
+    'Chào anh/chị, lâu rồi thầy cô chưa thấy bé đến lớp. Bé vẫn khỏe chứ ạ? Em hỗ trợ xếp lại lịch học cho bé được không ạ?',
+    'Hello, we have not seen your child in class for a while. Is everything all right? Can I help find a time that suits?',
+    '您好，孩子有一段时间没来上课了。一切都好吗？需要我帮忙调整上课时间吗？',
+  ],
+  [
+    'hangDoi.script.vang_lien_tiep',
+    'Chào anh/chị, mấy buổi gần đây bé không đến lớp. Em gọi hỏi thăm bé và xem có cần đổi lịch hay học bù không ạ.',
+    'Hello, your child has missed the last lessons. I am calling to check in and see whether a make-up lesson or another time would help.',
+    '您好，孩子最近几次课没有来。想问候一下，看看是否需要补课或调整时间。',
+  ],
+  [
     'hangDoi.overdueTitle',
     'Gọi trước: bảo lưu đã quá hạn',
     'Call first: freezes past their deadline',
