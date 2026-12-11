@@ -2172,3 +2172,28 @@ describeMigration('202612110230_edu_lien_he_gioi_thieu', {
     await expectCollection('eduLienHe').not.toHaveField('gioiThieuPhuHuynhId');
   },
 });
+
+describeMigration('202612110240_create_edu_khoan_luong', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduKhoanLuong').toExist();
+    for (const field of ['thang', 'userId', 'loai', 'soTien'])
+      await expectCollection('eduKhoanLuong').toHaveField(field, {
+        nullable: false,
+      });
+    await expectCollection('eduKhoanLuong').toHaveField('daoNguocId', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduKhoanLuong').not.toExist();
+  },
+});

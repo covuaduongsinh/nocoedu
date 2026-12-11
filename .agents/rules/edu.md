@@ -667,3 +667,7 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 
 - `public/assets/pwa-manifest.json` is linked by `useInstallManifest` in the signed-in shell only, never by `index.html`: public pages must not offer to install. There is no caching service worker, and none may cache student data; `push-worker.js` belongs to the Web Push plugin.
 - `index.html` is in Vietnamese with the name of the club; its `<title>` and the `aria-label` of the loading placeholder must stay equal. The icons are a placeholder pawn in the club blue `#2b3990`; replace the files, keep the names.
+
+## Pay outside lessons (V-24)
+
+- `eduKhoanLuong` holds amounts added to the pay of one coach in one month (commentary, refereeing, other with a note). Rows are only added, a mistake is a row of the opposite sign (`daoNguocId`). Both need an open pay period, so a closed month reads the rows it was closed with; `workOfMonth` adds them into `tong`.

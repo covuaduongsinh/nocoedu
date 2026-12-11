@@ -20,6 +20,9 @@ import {
   closedPeriodOf,
   linesToFreeze,
   lockPeriod,
+  assertPeriodOpen,
+  EXTRA_KINDS,
+  MAX_EXTRA_AMOUNT,
   MONTH_PATTERN,
   WORK_START_MONTH,
   workOfMonth,
@@ -69,6 +72,9 @@ import {
  *   `manage` and `edu.luong` `view`: the accountant).
  * - `/kyLuong/huyChi {chiLuongId, lyDo}` cancels a payout and its cash-book entry (`edu.luong` `finalize`: the
  *   administrator alone), refused when the month of the entry is closed. The coach can then be paid again.
+ * - `/kyLuong/khoanThem {thang, userId, loai, soTien, ghiChu?}` adds pay for work outside lessons (V-24: commentary,
+ *   refereeing, or other with a note) to a month that is not closed (`edu.luong` `manage`: the administrator);
+ *   `/kyLuong/khoanThem/huy {id}` undoes one with a row of the opposite sign, once.
  * - `/kyLuong/xuatCsv {thang}` is the month as a CSV text for the accounting export (`edu.luong` `view`).
  * All the writes need an `Idempotency-Key`.
  */
@@ -112,6 +118,16 @@ const CancelPayoutInput = z.object({
   chiLuongId: z.coerce.number().int().positive(),
   lyDo: z.string().trim().min(3).max(500),
 });
+
+const ExtraInput = z.object({
+  thang: Month,
+  userId: z.string().min(1).max(64),
+  loai: z.enum(EXTRA_KINDS),
+  soTien: z.number().int().min(1).max(MAX_EXTRA_AMOUNT),
+  ghiChu: z.string().trim().max(500).optional(),
+});
+
+const UndoExtraInput = z.object({ id: z.coerce.number().int().positive() });
 
 const CloseInput = z.object({
   thang: Month,
@@ -824,6 +840,159 @@ export default [
     );
 
     router.post(
+      '/kyLuong/khoanThem',
+      declare('Add pay for work outside lessons', 'addExtraPay'),
+      describeAudit({
+        resource: 'eduKhoanLuong',
+        action: 'add',
+        // The note is free text about a person: it is kept on the row, never in the audit trail.
+        redact: { fields: ['ghiChu'] },
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.luong', 'manage'),
+      apiValidator('json', ExtraInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const userId = currentUserId(c);
+        const key = idempotencyKey(c.req.header('idempotency-key'));
+        if (input.loai === 'khac' && !input.ghiChu)
+          throw eduError(
+            'INVALID_ARGUMENT',
+            'EDU_NOTE_REQUIRED',
+            'Say what the amount is for.',
+            'ghiChu',
+          );
+        const result = await executeIdempotentMutation<{ id: number }>({
+          connection: database.connection(),
+          key,
+          principal: userId,
+          operation: 'kyLuong/khoanThem',
+          input,
+          authorize: async () => {
+            await requiredPolicy(c, 'edu.luong', 'manage', 'eduChamCong');
+          },
+          authorizeReplay: async () => {
+            await requiredPolicy(c, 'edu.luong', 'manage', 'eduChamCong');
+          },
+          execute: async (transaction) => {
+            await lockPeriod(transaction.query, input.thang);
+            await assertPeriodOpen(transaction.query, input.thang);
+            const profile = await transaction.query
+              .selectFrom('eduHoSoGv')
+              .select('id')
+              .where('userId', '=', input.userId)
+              .executeTakeFirst();
+            if (!profile)
+              throw eduError(
+                'NOT_FOUND',
+                'EDU_COACH_NOT_FOUND',
+                'The coach has no profile.',
+                'userId',
+              );
+            await transaction.query
+              .insertInto('eduKhoanLuong')
+              .values({
+                thang: input.thang,
+                userId: input.userId,
+                loai: input.loai,
+                soTien: input.soTien,
+                ghiChu: input.ghiChu || null,
+                nguoiGhiId: userId,
+                createdAt: new Date(),
+              })
+              .execute();
+            const row = await transaction.query
+              .selectFrom('eduKhoanLuong')
+              .select('id')
+              .where('nguoiGhiId', '=', userId)
+              .orderBy('id', 'desc')
+              .limit(1)
+              .executeTakeFirstOrThrow();
+            return { id: Number(row.id) };
+          },
+        });
+        noteAudit(c, 'eduKhoanLuong', result.data.id);
+        c.header('Idempotency-Replayed', String(result.replayed));
+        return c.json({ data: result.data });
+      },
+    );
+
+    router.post(
+      '/kyLuong/khoanThem/huy',
+      declare('Undo an amount added outside lessons', 'undoExtraPay'),
+      describeAudit({
+        resource: 'eduKhoanLuong',
+        action: 'undo',
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.luong', 'manage'),
+      apiValidator('json', UndoExtraInput),
+      async (c) => {
+        const { id } = c.req.valid('json');
+        const userId = currentUserId(c);
+        const key = idempotencyKey(c.req.header('idempotency-key'));
+        const alreadyReversed = () =>
+          eduError(
+            'FAILED_PRECONDITION',
+            'EDU_ALREADY_REVERSED',
+            'This row was already reversed.',
+          );
+        const result = await executeIdempotentMutation<{ id: number }>({
+          connection: database.connection(),
+          key,
+          principal: userId,
+          operation: 'kyLuong/khoanThem/huy',
+          input: { id },
+          authorize: async () => {
+            await requiredPolicy(c, 'edu.luong', 'manage', 'eduChamCong');
+          },
+          authorizeReplay: async () => {
+            await requiredPolicy(c, 'edu.luong', 'manage', 'eduChamCong');
+          },
+          execute: async (transaction) => {
+            const row = await transaction.query
+              .selectFrom('eduKhoanLuong')
+              .selectAll()
+              .where('id', '=', id)
+              .executeTakeFirst();
+            if (!row || row.daoNguocId != null)
+              throw eduError(
+                'NOT_FOUND',
+                'EDU_EXTRA_NOT_FOUND',
+                'The amount was not found.',
+                'id',
+              );
+            const thang = asText(row.thang);
+            await lockPeriod(transaction.query, thang);
+            await assertPeriodOpen(transaction.query, thang);
+            try {
+              await transaction.query
+                .insertInto('eduKhoanLuong')
+                .values({
+                  thang,
+                  userId: asText(row.userId),
+                  loai: asText(row.loai),
+                  soTien: -Number(row.soTien),
+                  daoNguocId: id,
+                  nguoiGhiId: userId,
+                  createdAt: new Date(),
+                })
+                .execute();
+            } catch (error) {
+              if (isDuplicate(error, 'uq_edu_khoan_luong_dao_nguoc'))
+                throw alreadyReversed();
+              throw error;
+            }
+            return { id };
+          },
+        });
+        noteAudit(c, 'eduKhoanLuong', result.data.id);
+        c.header('Idempotency-Replayed', String(result.replayed));
+        return c.json({ data: result.data });
+      },
+    );
+
+    router.post(
       '/kyLuong/xuatCsv',
       declare('The pay of a month as a CSV text', 'payPeriodCsv'),
       needs('edu.luong', 'view'),
@@ -844,6 +1013,7 @@ export default [
           'tienBuoi',
           'tienChinhTay',
           'thuong',
+          'khoanThem',
           'tong',
           'daChi',
           'soChungTu',
@@ -858,6 +1028,7 @@ export default [
             row.tienChinh + row.tienTroGiang,
             row.tienChinhTay,
             row.thuong,
+            row.khoanThem,
             row.tong,
             paid.has(row.userId) ? 'co' : 'khong',
             paid.get(row.userId)?.soChungTu ?? '',

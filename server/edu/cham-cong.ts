@@ -39,6 +39,22 @@ export type ManualReason = (typeof MANUAL_REASONS)[number];
 export const ROLES = ['chinh', 'tro_giang'] as const;
 export type WorkRole = (typeof ROLES)[number];
 
+/** Work outside lessons that is paid on top (V-24). "Other" needs a note. */
+export const EXTRA_KINDS = ['dan_giai', 'trong_tai', 'khac'] as const;
+export type ExtraKind = (typeof EXTRA_KINDS)[number];
+export const MAX_EXTRA_AMOUNT = 100_000_000;
+
+export interface ExtraRow {
+  readonly id: number;
+  readonly userId: string;
+  readonly loai: string;
+  readonly soTien: number;
+  readonly ghiChu: string | null;
+  /** On a reversing row: the id of the row it reverses. */
+  readonly daoNguocId: number | null;
+  readonly createdAt: string;
+}
+
 /** The most sessions a manual row may add or take at once. */
 export const MAX_MANUAL_SESSIONS = 31;
 
@@ -58,6 +74,8 @@ export interface CoachWork {
   readonly tienChinhTay: number;
   /** The headcount bonus of the sessions this coach taught as the teacher of the session. */
   readonly thuong: number;
+  /** Pay for work outside lessons (V-24). */
+  readonly khoanThem: number;
   readonly tong: number;
 }
 
@@ -83,6 +101,7 @@ export interface MonthWork {
   readonly daKhoa: boolean;
   readonly rows: readonly CoachWork[];
   readonly chinhTay: readonly ManualRow[];
+  readonly khoanThem: readonly ExtraRow[];
   readonly tong: number;
 }
 
@@ -438,11 +457,32 @@ export async function workOfMonth(
     );
     bump(manualMoney, userId, soBuoi * Number(row.donGia));
   }
+  // Added only while the month is open, so a closed month reads the same rows it was closed with.
+  const extraQuery = q
+    .selectFrom('eduKhoanLuong')
+    .select([
+      'id',
+      'userId',
+      'loai',
+      'soTien',
+      'ghiChu',
+      'daoNguocId',
+      'createdAt',
+    ])
+    .where('thang', '=', thang)
+    .orderBy('id');
+  const extras = await (
+    onlyUserId ? extraQuery.where('userId', '=', onlyUserId) : extraQuery
+  ).execute();
+  const extraMoney = new Map<string, number>();
+  for (const row of extras)
+    bump(extraMoney, asText(row.userId), Number(row.soTien));
   const rows: CoachWork[] = profiles.map((p) => {
     const tienChinh = mainMoney.get(p.userId) ?? 0;
     const tienTroGiang = assistMoney.get(p.userId) ?? 0;
     const tienChinhTay = manualMoney.get(p.userId) ?? 0;
     const thuong = bonus.get(p.userId) ?? 0;
+    const khoanThem = extraMoney.get(p.userId) ?? 0;
     return {
       userId: p.userId,
       ten: p.ten,
@@ -456,7 +496,8 @@ export async function workOfMonth(
       tienTroGiang,
       tienChinhTay,
       thuong,
-      tong: tienChinh + tienTroGiang + tienChinhTay + thuong,
+      khoanThem,
+      tong: tienChinh + tienTroGiang + tienChinhTay + thuong + khoanThem,
     };
   });
   return {
@@ -474,6 +515,15 @@ export async function workOfMonth(
       daoNguocId: row.daoNguocId == null ? null : Number(row.daoNguocId),
       ghiChu: row.ghiChu == null ? null : asText(row.ghiChu),
       nguoiGhiId: asText(row.nguoiGhiId),
+      createdAt: isoDate(row.createdAt),
+    })),
+    khoanThem: extras.map((row) => ({
+      id: Number(row.id),
+      userId: asText(row.userId),
+      loai: asText(row.loai),
+      soTien: Number(row.soTien),
+      ghiChu: row.ghiChu == null ? null : asText(row.ghiChu),
+      daoNguocId: row.daoNguocId == null ? null : Number(row.daoNguocId),
       createdAt: isoDate(row.createdAt),
     })),
     tong: rows.reduce((sum, row) => sum + row.tong, 0),

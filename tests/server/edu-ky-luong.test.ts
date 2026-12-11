@@ -729,3 +729,84 @@ test('a period is reopened once nobody is paid, and closing it again works the p
     [hlvB.id, 'tu_dong'],
   ]);
 });
+
+const EXTRA = '/kyLuong/khoanThem';
+const EXTRA_UNDO = '/kyLuong/khoanThem/huy';
+
+test('work outside lessons is added with its kind, counted in the pay and frozen with the period', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, keToan, q, session, fund } = await setup(
+    testApp,
+    connection,
+  );
+  await session('2027-01-05', hlvA.id, ['co_mat']);
+  const extra = (patch: Record<string, unknown> = {}) => ({
+    thang: '2027-01',
+    userId: hlvA.id,
+    loai: 'trong_tai',
+    soTien: 300_000,
+    ...patch,
+  });
+  // The administrator alone writes it; "other" needs a note; the amount is above zero; the coach needs a profile.
+  expect((await withKey(keToan.session, EXTRA, extra())).status).toBe(403);
+  expect(
+    await text(await withKey(admin, EXTRA, extra({ loai: 'khac' }))),
+  ).toContain('EDU_NOTE_REQUIRED');
+  expect((await withKey(admin, EXTRA, extra({ soTien: 0 }))).status).toBe(400);
+  expect((await withKey(admin, EXTRA, extra({ soTien: -5 }))).status).toBe(400);
+  expect(
+    (await withKey(admin, EXTRA, extra({ userId: 'nobody' }))).status,
+  ).toBe(404);
+
+  const key = `${Date.now()}.${crypto.randomUUID()}`;
+  const first = await json(await withKey(admin, EXTRA, extra(), key));
+  expect(await json(await withKey(admin, EXTRA, extra(), key))).toEqual(first);
+  const other = await json(
+    await withKey(
+      admin,
+      EXTRA,
+      extra({ loai: 'khac', soTien: 50_000, ghiChu: 'Hỗ trợ giải mẫu' }),
+    ),
+  );
+  // A mistake is undone by an opposite row, once.
+  expect((await withKey(admin, EXTRA_UNDO, { id: other.data.id })).status).toBe(
+    200,
+  );
+  expect(
+    await text(await withKey(admin, EXTRA_UNDO, { id: other.data.id })),
+  ).toContain('EDU_ALREADY_REVERSED');
+  expect(
+    await q.selectFrom('eduKhoanLuong').select('id').execute(),
+  ).toHaveLength(3);
+
+  const view = (await json(await post(admin, VIEW, { thang: '2027-01' }))).data;
+  const row = view.rows.find((item: any) => item.userId === hlvA.id);
+  expect(row).toMatchObject({ khoanThem: 300_000, tong: 450_000 });
+  expect(view.khoanThem.map((item: any) => item.soTien)).toEqual([
+    300_000, 50_000, -50_000,
+  ]);
+  const csv = (await json(await post(admin, CSV, { thang: '2027-01' }))).data;
+  expect(csv.csv).toContain('khoanThem');
+
+  // Closed: the total holds it, and nothing more is added or undone.
+  const closed = await json(await withKey(admin, CLOSE, { thang: '2027-01' }));
+  expect(closed.data.tongTien).toBe(450_000);
+  expect(await text(await withKey(admin, EXTRA, extra()))).toContain(
+    'EDU_PAY_PERIOD_LOCKED',
+  );
+  expect(
+    await text(await withKey(admin, EXTRA_UNDO, { id: first.data.id })),
+  ).toContain('EDU_PAY_PERIOD_LOCKED');
+
+  const paid = await json(
+    await withKey(keToan.session, PAY, {
+      thang: '2027-01',
+      userId: hlvA.id,
+      quyId: await fund(1_000_000, 'Quỹ lương'),
+      ngay: '2027-02-02',
+    }),
+  );
+  expect(paid.data.soTien).toBe(450_000);
+});
