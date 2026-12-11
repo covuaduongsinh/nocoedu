@@ -28,6 +28,7 @@ import { LIEN_HE_OPEN_STATUSES } from '../../../shared/edu-lien-he-status.js';
 import { TodayPanel } from './today-panel.js';
 import { CareCountCard } from './cham-soc-the.js';
 import { BirthdayCard } from './sinh-nhat-the.js';
+import { CashCountCard } from './dem-quy-the.js';
 import { LEVEL_KEYS, text, todayVn, useRequest, type Row } from './kit.js';
 
 interface SessionView {
@@ -236,6 +237,7 @@ export default function EduHome(): ReactElement {
             {/* Right Column (4 cols): Follow-ups & Level Distribution */}
             <div className='space-y-6 lg:col-span-4'>
               {/* Admissions CRM Call-Backs */}
+              <CashCountCard />
               <CareCountCard />
               <BirthdayCard />
               <CallBacks />

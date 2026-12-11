@@ -672,3 +672,7 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 
 - `eduKhoanLuong` holds amounts added to the pay of one coach in one month (commentary, refereeing, other with a note). Rows are only added, a mistake is a row of the opposite sign (`daoNguocId`). Both need an open pay period, so a closed month reads the rows it was closed with; `workOfMonth` adds them into `tong`.
 - Advances (`eduUngLuong`, `server/edu/ung-luong.ts`): money leaves the fund when given (cash source `ung_luong`) and `/kyLuong/chi` takes it out of the pay, oldest first, down to zero. A row of `eduTruUng` counts only while its payout is in force, so cancelling a payout needs no other write. A payout fully covered has `soTien` 0 and `soQuyId` 0 (no cash entry): do not join payouts to the cash book assuming one exists.
+
+## Counting the cash (V-19)
+
+`eduDemQuy` is one count of a cash fund; `server/routes/edu-dem-quy.ts` owns it. A count is a record only: it moves no money and corrects nothing. The book figure is worked out under `lockFund` and told only after the count is saved; a difference without a reason is refused without saying how large it is, so the count form must never show the balance. Counting needs `edu.soQuy` `manage` on that fund. A cash fund not counted for more than 7 days (from its opening day if never counted) shows on the home page. Bank accounts are not counted.

@@ -15,6 +15,7 @@ import { PAGE_SIZE, post, text, todayVn, useRequest, useRows } from './kit.js';
 import type { Loaded, Row } from './kit.js';
 import { ListPage } from './list-page.js';
 import { MonthReportDialog } from './so-quy-bao-cao.js';
+import { CashCounts } from './so-quy-dem.js';
 import { CancelDialog, EntryDialog } from './so-quy-thu-chi.js';
 import { useUrlState } from './url-state.js';
 
@@ -274,6 +275,7 @@ export default function SoQuyPage(): ReactElement {
           ) : null
         }
       />
+      <CashCounts canCount={canManage} />
       {creating ? (
         <FundDialog onClose={() => setCreating(false)} onSaved={reload} />
       ) : null}

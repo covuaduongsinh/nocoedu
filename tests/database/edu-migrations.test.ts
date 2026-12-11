@@ -2223,3 +2223,25 @@ describeMigration('202612110250_create_edu_ung_luong', {
       await expectCollection(name).not.toExist();
   },
 });
+
+describeMigration('202612110260_create_edu_dem_quy', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduDemQuy').toExist();
+    await expectCollection('eduDemQuy').toHaveField('soDem', {
+      nullable: false,
+    });
+    await expectCollection('eduDemQuy').toHaveField('lyDo', { nullable: true });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduDemQuy').not.toExist();
+  },
+});
