@@ -161,7 +161,7 @@ export function PayPeriodSection(): ReactElement {
             <TableRow>
               <TableHead>{t('edu.hoSoGv.tenVietTat')}</TableHead>
               <TableHead>{t('edu.kyLuong.bonus')}</TableHead>
-              <TableHead>{t('edu.kyLuong.extra')}</TableHead>
+              <TableHead>{t('edu.kyLuong.extraColumn')}</TableHead>
               <TableHead>{t('edu.hoSoGv.tong')}</TableHead>
               <TableHead>{t('edu.kyLuong.paid')}</TableHead>
             </TableRow>

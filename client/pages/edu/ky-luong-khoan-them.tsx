@@ -145,7 +145,7 @@ function ExtraDialog(props: {
       />
       <SelectField
         id='khoan-them-loai'
-        label={t('edu.kyLuong.extra.kind')}
+        label={t('edu.kyLuong.extra.kindLabel')}
         value={kind}
         required
         onChange={setKind}

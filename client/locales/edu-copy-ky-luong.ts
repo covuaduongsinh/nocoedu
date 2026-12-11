@@ -62,7 +62,7 @@ export const EDU_KY_LUONG_ROWS: readonly Row[] = [
   ['kyLuong.bonus', 'Thưởng sĩ số', 'Headcount bonus', '人数奖金'],
   ['kyLuong.paid', 'Đã chi', 'Paid', '已支付'],
   ['kyLuong.pay', 'Chi lương', 'Pay', '发放'],
-  ['kyLuong.extra', 'Khoản thêm', 'Extra pay', '额外报酬'],
+  ['kyLuong.extraColumn', 'Khoản thêm', 'Extra pay', '额外报酬'],
   [
     'kyLuong.extra.add',
     'Thêm khoản ngoài buổi dạy',
@@ -76,7 +76,7 @@ export const EDU_KY_LUONG_ROWS: readonly Row[] = [
     '解说、裁判或其他工作。仅在薪酬周期未锁定时可添加；记错请撤销。',
   ],
   ['kyLuong.extra.coach', 'Người nhận', 'Coach', '教练'],
-  ['kyLuong.extra.kind', 'Loại khoản', 'Kind', '类别'],
+  ['kyLuong.extra.kindLabel', 'Loại khoản', 'Kind', '类别'],
   ['kyLuong.extra.kind.dan_giai', 'Dẫn giải', 'Commentary', '解说'],
   ['kyLuong.extra.kind.trong_tai', 'Trọng tài', 'Refereeing', '裁判'],
   [
