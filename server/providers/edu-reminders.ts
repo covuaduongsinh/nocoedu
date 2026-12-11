@@ -11,14 +11,17 @@ import {
   ADMISSIONS_REMINDER_KIND,
   BIRTHDAY_REMINDER_KIND,
   COMPLAINT_REMINDER_KIND,
+  FREEZE_UNTOLD_REMINDER_KIND,
   TUITION_REMINDER_KIND,
   dispatchAdmissionsReminders,
   dispatchBirthdayReminders,
   dispatchComplaintReminders,
+  dispatchFreezeUntoldReminders,
   dispatchTuitionReminders,
   renderAdmissionsReminderContent,
   renderBirthdayReminderContent,
   renderComplaintReminderContent,
+  renderFreezeUntoldReminderContent,
   renderTuitionReminderContent,
 } from '../edu/reminders.js';
 import { portalOn } from '../edu/cong-phu-huynh.js';
@@ -144,6 +147,27 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
         content: renderComplaintReminderContent,
         sample: { branchName: 'Cơ sở Mẫu 1', count: 2 },
       }),
+      registry.register({
+        id: FREEZE_UNTOLD_REMINDER_KIND,
+        contributor: 'nocoedu',
+        contributorLabel: 'NocoEdu',
+        categoryKey: 'edu-reminders',
+        category: 'Nhắc việc NocoEdu',
+        name: 'Bảo lưu sắp hết hạn chưa báo phụ huynh',
+        trigger: 'Lịch tự động 08:10 mỗi ngày (Asia/Ho_Chi_Minh)',
+        recipients: 'Quản trị hệ thống',
+        businessRule:
+          'Gửi khi bảo lưu còn không quá 3 ngày mà chưa ai liên lạc được với phụ huynh. Chỉ có số đếm.',
+        locales: ['vi-VN', 'en-US', 'zh-CN'],
+        languagePolicy: 'Gửi theo ngôn ngữ ưu tiên của từng người nhận',
+        variables: [
+          { name: 'branchName', description: 'Tên cơ sở' },
+          { name: 'count', description: 'Số bảo lưu chưa báo' },
+        ],
+        channels: { 'in-app': 'required', 'web-push': 'on' },
+        content: renderFreezeUntoldReminderContent,
+        sample: { branchName: 'Cơ sở Mẫu 1', count: 1 },
+      }),
     );
 
     // A renewal request comes from the parent portal (D4-05): with the portal off the kind is not listed. In the
@@ -191,7 +215,8 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
             kind !== 'admissions-due' &&
             kind !== 'tuition-collection-due' &&
             kind !== 'student-birthday' &&
-            kind !== 'complaint-overdue'
+            kind !== 'complaint-overdue' &&
+            kind !== 'freeze-untold'
           ) {
             return { valid: false, reason: 'unsupported-reminder-kind' };
           }
@@ -210,11 +235,16 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
                 ? await dispatchBirthdayReminders(database, notifications)
                 : config.kind === 'complaint-overdue'
                   ? await dispatchComplaintReminders(database, notifications)
-                  : await dispatchTuitionReminders(
-                      database,
-                      notifications,
-                      options,
-                    );
+                  : config.kind === 'freeze-untold'
+                    ? await dispatchFreezeUntoldReminders(
+                        database,
+                        notifications,
+                      )
+                    : await dispatchTuitionReminders(
+                        database,
+                        notifications,
+                        options,
+                      );
           return {
             state: 'completed',
             outcome: 'succeeded',
@@ -260,6 +290,18 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
         target: {
           type: REMINDER_TARGET_TYPE,
           config: { kind: 'complaint-overdue' },
+        },
+      });
+
+      scheduler.defineSchedule({
+        key: 'edu.freeze-untold',
+        title: 'Nhắc bảo lưu sắp hết hạn chưa báo phụ huynh',
+        description:
+          'Gửi thông báo cho Quản trị khi bảo lưu sắp hết hạn mà chưa báo được phụ huynh.',
+        schedule: { cron: '10 8 * * *', timezone: 'Asia/Ho_Chi_Minh' },
+        target: {
+          type: REMINDER_TARGET_TYPE,
+          config: { kind: 'freeze-untold' },
         },
       });
 

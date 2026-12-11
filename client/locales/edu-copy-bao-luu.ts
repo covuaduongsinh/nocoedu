@@ -29,6 +29,23 @@ export const EDU_BAO_LUU_ROWS: readonly Row[] = [
   ['baoLuu.start', 'Ngày bắt đầu', 'Start day', '开始日期'],
   ['baoLuu.deadline', 'Hạn cuối', 'Deadline', '截止日期'],
   [
+    'baoLuu.returnDay',
+    'Ngày hẹn học lại (không bắt buộc)',
+    'Expected return (optional)',
+    '预计返回日期（选填）',
+  ],
+  [
+    'baoLuu.returnDayHint',
+    'Quá ngày này mà chưa học lại thì hiện việc gọi. Không đổi hạn cuối.',
+    'Once this day passes a call shows in the queue. It does not change the deadline.',
+    '过了这一天仍未返回就会出现回访任务。不改变截止日期。',
+  ],
+  ['baoLuu.returnSet', 'Hẹn học lại', 'Expected return', '预计返回'],
+  ['baoLuu.returnOn', 'Hẹn học lại {{day}}', 'Back on {{day}}', '{{day}} 返回'],
+  ['baoLuu.toldHeader', 'Báo phụ huynh', 'Family told', '是否已通知'],
+  ['baoLuu.told', 'Đã báo ngày {{day}}', 'Told on {{day}}', '{{day}} 已通知'],
+  ['baoLuu.notTold', 'Chưa báo', 'Not told', '未通知'],
+  [
     'baoLuu.preview.frozen',
     'Số buổi đóng băng: {{count}} (còn lại {{left}}, chờ cộng {{waiting}})',
     'Sessions frozen: {{count}} ({{left}} left, {{waiting}} waiting)',

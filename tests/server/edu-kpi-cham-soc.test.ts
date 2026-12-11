@@ -70,6 +70,24 @@ describe('the rules of the care KPIs', () => {
     expect(rows[2]).toMatchObject({ coSoId: 2, soDi: 1, csat: null });
   });
 
+  it('leaves a message still waiting for an answer out of the share that got through', () => {
+    const [row] = computeCareKpi(
+      {
+        tuNgay: '2026-01-01',
+        denNgay: '2026-12-31',
+        talks: [
+          talk({ id: 1, ketQua: 'lien_lac_duoc' }),
+          talk({ id: 2, ketQua: 'da_nhan' }),
+        ],
+        contacts: null,
+        returns: null,
+        parentsOf: new Map(),
+      },
+      '2027-01-01',
+    );
+    expect(row).toMatchObject({ soDi: 2, tiLeKetNoi: 100 });
+  });
+
   it('credits a prospect to the first caller, on time or not, and keeps those nobody called', () => {
     const rows = computeCareKpi(
       input({

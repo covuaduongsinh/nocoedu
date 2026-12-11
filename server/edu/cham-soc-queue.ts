@@ -1,5 +1,10 @@
 import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
 
+import {
+  freezeCallDue,
+  returnCallDue,
+  type FreezeTalk,
+} from './bao-luu-goi.js';
 import { needsCollection } from './can-thu.js';
 import { addDays } from './so-du.js';
 
@@ -21,6 +26,9 @@ import { addDays } from './so-du.js';
  *   whatever else is said to the family.
  * - `hoc_thu_chua_ket_qua` (D2-02): a child on trial whose latest appointment day has passed with no outcome written,
  *   for 30 days (SLA 24 hours from the end of that day).
+ * - `bao_luu_sap_het`, `bao_luu_qua_han`, `bao_luu_hen_ve` (V-13): a freeze ending within 14 days, one past its deadline
+ *   that nobody has processed, and a student who did not come back on the day the family said. Their own rules are in
+ *   `bao-luu-goi.ts`; an overdue freeze stays until it is closed, whatever was said.
  *
  * An item goes away when someone has called the family (`chieu = di`) on or after the signal day, and it sleeps while the
  * latest talk gave a call-back day in the future ("để sau").
@@ -36,6 +44,9 @@ export const CARE_SIGNALS = [
   'hv_moi',
   'phan_anh_qua_han',
   'hoc_thu_chua_ket_qua',
+  'bao_luu_sap_het',
+  'bao_luu_qua_han',
+  'bao_luu_hen_ve',
 ] as const;
 export type CareSignal = (typeof CARE_SIGNALS)[number];
 
@@ -66,6 +77,10 @@ export const SIGNAL_WEIGHT: Readonly<Record<CareSignal, number>> = {
   phan_anh_qua_han: 95,
   // A family that just tried a lesson is deciding now.
   hoc_thu_chua_ket_qua: 85,
+  // Sessions already paid for are about to be lost (or just were not processed): these are called first.
+  bao_luu_qua_han: 100,
+  bao_luu_sap_het: 88,
+  bao_luu_hen_ve: 55,
 };
 export const OVERDUE_BONUS = 10;
 const OVERDUE_BONUS_HOURS = 72;
@@ -92,6 +107,17 @@ export interface QueueTalk {
   readonly chieu: string;
   readonly ngay: string;
   readonly henLai: string | null;
+  /** What came of it; the rules of a freeze read it. */
+  readonly id?: number;
+  readonly ketQua?: string;
+  readonly loai?: string;
+}
+
+/** A running freeze of a student in `students`. */
+export interface QueueFreeze {
+  readonly hocVienId: number;
+  readonly hanCuoi: string;
+  readonly ngayHenQuayLai: string | null;
 }
 
 export interface QueueComplaint {
@@ -131,6 +157,8 @@ export interface QueueInput {
   readonly trials?: readonly QueueTrial[];
   /** Students who have paid-for sessions still waiting to be credited: they are not running out. */
   readonly waiting?: ReadonlySet<number>;
+  /** Running freezes (V-13); left out when the caller has no right to them. */
+  readonly freezes?: readonly QueueFreeze[];
 }
 
 export interface CareItem {
@@ -296,6 +324,42 @@ export function computeCareQueue(
     if (trial.trangThai !== 'da_hen') continue;
     const seen = lastTrial.get(trial.hocVienId);
     if (!seen || trial.ngay > seen.ngay) lastTrial.set(trial.hocVienId, trial);
+  }
+
+  const studentById = new Map(input.students.map((s) => [s.id, s]));
+  for (const freeze of input.freezes ?? []) {
+    const s = studentById.get(freeze.hocVienId);
+    if (!s) continue;
+    const end = dayStart(freeze.hanCuoi) + DAY_MS;
+    if (freeze.hanCuoi < today) {
+      add('bao_luu_qua_han', 'hocVien', s.id, s.coSoId, freeze.hanCuoi, end);
+      continue;
+    }
+    // A talk with a parent that names another child is about that child.
+    const about: FreezeTalk[] = talks
+      .student(s.id, input.parentsOf.get(s.id) ?? [])
+      .filter((t) => t.hocVienId === null || t.hocVienId === s.id)
+      .map((t) => ({
+        id: t.id ?? 0,
+        ngay: t.ngay,
+        ketQua: t.ketQua ?? '',
+        loai: t.loai ?? '',
+        henLai: t.henLai,
+      }));
+    if (freezeCallDue(freeze.hanCuoi, about, today))
+      add('bao_luu_sap_het', 'hocVien', s.id, s.coSoId, freeze.hanCuoi, end);
+    else if (
+      freeze.ngayHenQuayLai &&
+      returnCallDue(freeze.ngayHenQuayLai, about, today)
+    )
+      add(
+        'bao_luu_hen_ve',
+        'hocVien',
+        s.id,
+        s.coSoId,
+        freeze.ngayHenQuayLai,
+        null,
+      );
   }
 
   for (const s of input.students) {

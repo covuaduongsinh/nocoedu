@@ -29,6 +29,9 @@ interface Freeze {
   readonly soBuoiMat: number | null;
   readonly trangThai: string;
   readonly quaHan: boolean;
+  readonly ngayHenQuayLai?: string | null;
+  /** The day the family was told the freeze is ending, for a running one. */
+  readonly daBaoNgay?: string | null;
   /** Past the deadline but the student has come back: it can be closed with nothing lost. */
   readonly coTheDong?: boolean;
 }
@@ -65,6 +68,7 @@ export function FreezeSection(props: {
   const api = useApiClient();
   const [creating, setCreating] = useState(false);
   const [resuming, setResuming] = useState<Freeze>();
+  const [returning, setReturning] = useState<Freeze>();
   const [closing, setClosing] = useState<Freeze>();
   const [stopping, setStopping] = useState(false);
   const [note, setNote] = useState<string>();
@@ -152,6 +156,7 @@ export function FreezeSection(props: {
               <TableHead>{t('edu.baoLuu.frozen')}</TableHead>
               <TableHead>{t('edu.baoLuu.lost')}</TableHead>
               <TableHead>{t('edu.baoLuu.statusHeader')}</TableHead>
+              <TableHead>{t('edu.baoLuu.toldHeader')}</TableHead>
               {canManage ? (
                 <TableHead>{t('edu.common.actions')}</TableHead>
               ) : null}
@@ -171,11 +176,40 @@ export function FreezeSection(props: {
                     ? t('edu.baoLuu.status.quaHan')
                     : t(`edu.baoLuu.status.${row.trangThai}`)}
                 </TableCell>
+                <TableCell>
+                  {row.trangThai !== 'dang_bao_luu' ? (
+                    ''
+                  ) : (
+                    <div className='flex flex-col'>
+                      <span>
+                        {row.daBaoNgay
+                          ? t('edu.baoLuu.told', { day: row.daBaoNgay })
+                          : t('edu.baoLuu.notTold')}
+                      </span>
+                      {row.ngayHenQuayLai ? (
+                        <span className='text-xs text-muted-foreground'>
+                          {t('edu.baoLuu.returnOn', {
+                            day: row.ngayHenQuayLai,
+                          })}
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
+                </TableCell>
                 {canManage ? (
                   <TableCell>
                     {row.trangThai === 'dang_bao_luu' && !row.quaHan ? (
                       <Button size='sm' onClick={() => setResuming(row)}>
                         {t('edu.baoLuu.resume')}
+                      </Button>
+                    ) : null}
+                    {row.trangThai === 'dang_bao_luu' && !row.quaHan ? (
+                      <Button
+                        size='sm'
+                        variant='ghost'
+                        onClick={() => setReturning(row)}
+                      >
+                        {t('edu.baoLuu.returnSet')}
                       </Button>
                     ) : null}
                     {row.coTheDong ? (
@@ -210,6 +244,13 @@ export function FreezeSection(props: {
         <CloseDialog
           freeze={closing}
           onClose={() => setClosing(undefined)}
+          onSaved={changed}
+        />
+      ) : null}
+      {returning ? (
+        <ReturnDayDialog
+          freeze={returning}
+          onClose={() => setReturning(undefined)}
           onSaved={changed}
         />
       ) : null}
@@ -284,6 +325,7 @@ function CreateDialog(props: {
   const [start, setStart] = useState(() => todayVn());
   const [deadline, setDeadline] = useState('');
   const [reason, setReason] = useState<string>(LY_DO_NGHI[0]);
+  const [returnDay, setReturnDay] = useState('');
   return (
     <FormDialog
       open
@@ -297,6 +339,7 @@ function CreateDialog(props: {
           ngayBatDau: start,
           hanCuoi: deadline,
           lyDo: reason,
+          ...(returnDay ? { ngayHenQuayLai: returnDay } : {}),
         });
         props.onSaved();
       }}
@@ -317,6 +360,14 @@ function CreateDialog(props: {
         required
         onChange={setDeadline}
       />
+      <TextField
+        id='bl-hen-quay-lai'
+        label={t('edu.baoLuu.returnDay')}
+        hint={t('edu.baoLuu.returnDayHint')}
+        type='date'
+        value={returnDay}
+        onChange={setReturnDay}
+      />
       <SelectField
         id='bl-ly-do'
         label={t('edu.lyDoNghi.label')}
@@ -335,6 +386,42 @@ function CreateDialog(props: {
           deadline={deadline}
         />
       ) : null}
+    </FormDialog>
+  );
+}
+
+function ReturnDayDialog(props: {
+  readonly freeze: Freeze;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const [day, setDay] = useState(props.freeze.ngayHenQuayLai ?? '');
+  return (
+    <FormDialog
+      open
+      title={t('edu.baoLuu.returnSet')}
+      description={t('edu.baoLuu.returnDayHint')}
+      submitLabel={t('edu.common.save')}
+      onClose={props.onClose}
+      onSubmit={async () => {
+        await post(api, '/baoLuu/henQuayLai', {
+          id: props.freeze.id,
+          ngayHenQuayLai: day || null,
+        });
+        props.onSaved();
+      }}
+    >
+      <TextField
+        id='bl-hen-moi'
+        label={t('edu.baoLuu.returnDay')}
+        type='date'
+        min={todayVn()}
+        max={props.freeze.hanCuoi}
+        value={day}
+        onChange={setDay}
+      />
     </FormDialog>
   );
 }

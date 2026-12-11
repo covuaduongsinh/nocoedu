@@ -64,6 +64,12 @@ export const EDU_CHAM_SOC_ROWS: readonly (readonly [
   ['chamSoc.field.ketQua', 'Kết quả', 'Outcome', '结果'],
   ['chamSoc.ketQua.lien_lac_duoc', 'Đã trao đổi', 'Talked', '已沟通'],
   ['chamSoc.ketQua.khong_nghe', 'Không liên lạc được', 'No answer', '联系不上'],
+  [
+    'chamSoc.ketQua.da_nhan',
+    'Đã nhắn, chờ trả lời',
+    'Message sent, no reply yet',
+    '已发消息，等待回复',
+  ],
   ['chamSoc.ketQua.hen_lai', 'Hẹn gọi lại', 'Call back later', '约定回访'],
   ['chamSoc.ketQua.tu_choi', 'Từ chối', 'Declined', '拒绝'],
   ['chamSoc.field.loai', 'Nội dung', 'Purpose', '内容'],

@@ -637,6 +637,20 @@ export function freezeCounts(
   return { dangBaoLuu, sapHetHan, quaHan };
 }
 
+/** The day a family says the student comes back lies inside the freeze. It never moves the deadline. */
+export function checkReturnDay(
+  day: string,
+  earliest: string,
+  hanCuoi: string,
+): void {
+  if (day < earliest || day > hanCuoi)
+    throw refused(
+      'EDU_FREEZE_RETURN_DAY_OUTSIDE',
+      'The day of return must lie between today and the deadline of the freeze.',
+      'ngayHenQuayLai',
+    );
+}
+
 /**
  * Starts a freeze for a student in the caller's transaction: locks the student, refuses a second running freeze and
  * what the preview refuses, writes the row, and sets the student to `tam_nghi` through the status history. Used by
@@ -655,6 +669,7 @@ export async function startFreeze(
     hanCuoi: string;
     lyDo: string;
     ghiChu: string | undefined;
+    ngayHenQuayLai?: string | null;
     userId: string;
   },
 ): Promise<{ id: number; soBuoiDongBang: number }> {
@@ -700,6 +715,8 @@ export async function startFreeze(
         : 'The freeze must end after it starts.',
       'hanCuoi',
     );
+  if (request.ngayHenQuayLai)
+    checkReturnDay(request.ngayHenQuayLai, start, input.hanCuoi);
   const note = input.ghiChu ? cleanText(input.ghiChu, 500) : undefined;
   await transaction.query
     .insertInto('eduBaoLuu')
@@ -715,6 +732,7 @@ export async function startFreeze(
       trangThai: FREEZE_ACTIVE,
       lyDo: input.lyDo,
       ghiChu: note ?? null,
+      ngayHenQuayLai: request.ngayHenQuayLai ?? null,
       nguoiTaoId: userId,
       createdAt: new Date(),
     })

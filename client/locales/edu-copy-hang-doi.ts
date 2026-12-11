@@ -187,6 +187,68 @@ export const EDU_HANG_DOI_ROWS: readonly Row[] = [
     '您好，对于未能及时回复您的投诉，我们深表歉意。今天向您说明处理方案。',
   ],
 
+  [
+    'hangDoi.signal.bao_luu_sap_het',
+    'Bảo lưu sắp hết hạn',
+    'Freeze ending',
+    '保留即将到期',
+  ],
+  [
+    'hangDoi.signal.bao_luu_qua_han',
+    'Bảo lưu quá hạn',
+    'Freeze past its deadline',
+    '保留已逾期',
+  ],
+  [
+    'hangDoi.signal.bao_luu_hen_ve',
+    'Quá ngày hẹn quay lại',
+    'Did not come back',
+    '未按约定返回',
+  ],
+  [
+    'hangDoi.why.bao_luu_sap_het',
+    'Bảo lưu hết hạn ngày {{day}}. Quá ngày đó số buổi còn lại sẽ mất.',
+    'The freeze ends on {{day}}. After that the sessions left are lost.',
+    '保留于 {{day}} 到期，逾期后剩余课时作废。',
+  ],
+  [
+    'hangDoi.why.bao_luu_qua_han',
+    'Bảo lưu đã hết hạn từ ngày {{day}} mà chưa xử lý.',
+    'The freeze ended on {{day}} and has not been processed.',
+    '保留已于 {{day}} 到期，尚未处理。',
+  ],
+  [
+    'hangDoi.why.bao_luu_hen_ve',
+    'Phụ huynh hẹn cho bé học lại ngày {{day}}, đến nay chưa thấy.',
+    'The family expected to be back on {{day}}.',
+    '家长约定 {{day}} 返回上课，至今未到。',
+  ],
+  [
+    'hangDoi.script.bao_luu_sap_het',
+    'Chào anh/chị, thời gian bảo lưu của bé sắp hết. Anh/chị dự định cho bé học lại khi nào để em xếp lớp ạ?',
+    'Hello, the freeze of your child is about to end. When would you like them to come back, so I can place them in a class?',
+    '您好，孩子的课时保留即将到期。您打算什么时候让孩子回来上课？我好安排班级。',
+  ],
+  [
+    'hangDoi.script.bao_luu_qua_han',
+    'Chào anh/chị, thời gian bảo lưu của bé đã đến hạn. Em gọi để trao đổi việc cho bé học lại ạ.',
+    'Hello, the freeze of your child has reached its deadline. I am calling to talk about coming back.',
+    '您好，孩子的课时保留已到期。想和您商量孩子返回上课的事。',
+  ],
+  [
+    'hangDoi.script.bao_luu_hen_ve',
+    'Chào anh/chị, trước anh/chị hẹn cho bé học lại vào dịp này. Em hỏi thăm bé đã sẵn sàng chưa ạ?',
+    'Hello, you expected your child to be back around now. Are they ready?',
+    '您好，之前您说孩子这时候回来上课。孩子准备好了吗？',
+  ],
+  [
+    'hangDoi.overdueTitle',
+    'Gọi trước: bảo lưu đã quá hạn',
+    'Call first: freezes past their deadline',
+    '优先致电：已逾期的保留',
+  ],
+  ['hangDoi.openFreeze', 'Mở bảo lưu', 'Open freezes', '打开保留列表'],
+
   ['hangDoi.card.title', 'Chăm sóc hôm nay', 'Care today', '今日跟进'],
   [
     'hangDoi.card.hint',
