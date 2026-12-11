@@ -1939,3 +1939,21 @@ describeMigration('202612110120_create_edu_dang_ky_buoi', {
     await expectCollection('eduDangKyBuoi').not.toExist();
   },
 });
+
+describeMigration('202612110130_edu_dang_ky_buoi_bao_luc', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduDangKyBuoi').toHaveField('baoLuc');
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduDangKyBuoi').not.toHaveField('baoLuc');
+  },
+});

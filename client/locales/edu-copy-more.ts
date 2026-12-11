@@ -569,6 +569,24 @@ export const EDU_MORE_ROWS: readonly (readonly [
     '金额超过该课时包的未付款项。',
   ],
   [
+    'errors.EDU_LATE_NOTICE_UNMARKED',
+    'Có em báo nghỉ muộn chưa được chấm. Chọn trạng thái cho em rồi lưu.',
+    'A student told us late and is not marked yet. Choose a status, then save.',
+    '有临时请假的学员尚未点名，请选择状态后再保存。',
+  ],
+  [
+    'errors.EDU_NO_LESSON',
+    'Lớp không có buổi vào giờ này.',
+    'The class has no lesson at this time.',
+    '该班级此时间没有课。',
+  ],
+  [
+    'errors.EDU_NOTICE_IN_FUTURE',
+    'Giờ gia đình báo không thể ở tương lai.',
+    'The time the family told us cannot be in the future.',
+    '家长通知时间不能晚于现在。',
+  ],
+  [
     'errors.EDU_STUDENT_FROZEN',
     'Em đang bảo lưu, không sửa được dòng điểm danh này.',
     'The student is on hold: this line cannot be changed.',

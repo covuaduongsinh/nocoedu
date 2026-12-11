@@ -1,5 +1,6 @@
 import type { DatabaseManager } from '@nocobase/db';
 
+import { isNoticeOnTime } from '../../shared/edu-bao-nghi.js';
 import { trialStudentIds } from './hoc-thu.js';
 import { asText } from './names.js';
 
@@ -17,6 +18,7 @@ import { asText } from './names.js';
 type Query = ReturnType<DatabaseManager['connection']>['query'];
 
 export const BOOKING_MAKEUP = 'hoc_bu';
+export const BOOKING_ABSENCE = 'bao_nghi';
 export const BOOKING_ACTIVE = 'hieu_luc';
 export const BOOKING_WITHDRAWN = 'da_rut';
 
@@ -33,6 +35,8 @@ export interface RosterEntry {
   readonly marked: boolean;
   /** Booked into this lesson from another class. */
   readonly booked: boolean;
+  /** The family said the child will not come (V-09): in time, late, or no notice. */
+  readonly notice: 'dung_han' | 'muon' | null;
 }
 
 export async function rosterOf(
@@ -51,13 +55,12 @@ export async function rosterOf(
     .select('hocVienId')
     .where('buoiHocId', '=', lesson.id)
     .execute();
-  const booked = await query
+  const bookings = await query
     .selectFrom('eduDangKyBuoi')
-    .select('hocVienId')
+    .select(['hocVienId', 'loai', 'baoLuc'])
     .where('lopId', '=', lesson.lopId)
     .where('ngay', '=', lesson.ngay)
     .where('gioBatDau', '=', lesson.gioBatDau)
-    .where('loai', '=', BOOKING_MAKEUP)
     .where('trangThai', '=', BOOKING_ACTIVE)
     .execute();
   const roster = new Map<number, RosterEntry>();
@@ -68,6 +71,7 @@ export async function rosterOf(
         trial: false,
         marked: false,
         booked: false,
+        notice: null,
       }),
       ...patch,
     });
@@ -75,7 +79,23 @@ export async function rosterOf(
   for (const row of members) add(Number(row.id), { member: true });
   for (const id of trials) add(id, { trial: true });
   for (const row of marked) add(Number(row.hocVienId), { marked: true });
-  for (const row of booked) add(Number(row.hocVienId), { booked: true });
+  for (const row of bookings)
+    if (row.loai === BOOKING_MAKEUP)
+      add(Number(row.hocVienId), { booked: true });
+  // A notice never puts anybody on the list: it only says something about a child who is on it.
+  for (const row of bookings) {
+    const id = Number(row.hocVienId);
+    if (row.loai !== BOOKING_ABSENCE || !roster.has(id)) continue;
+    add(id, {
+      notice: isNoticeOnTime(
+        lesson.ngay,
+        lesson.gioBatDau,
+        new Date(row.baoLuc as string | number | Date),
+      )
+        ? 'dung_han'
+        : 'muon',
+    });
+  }
   return roster;
 }
 

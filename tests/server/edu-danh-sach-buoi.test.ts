@@ -249,6 +249,7 @@ test(
       nhomId: null,
       soBuoiConLai: null,
       hocThu: false,
+      baoNghi: null,
       hocBu: true,
       chiDoc: false,
     });

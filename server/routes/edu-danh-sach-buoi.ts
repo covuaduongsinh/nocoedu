@@ -180,6 +180,7 @@ export default [
                     entry.member && full?.nhomId ? Number(full.nhomId) : null,
                   soBuoiConLai: full ? Number(full.soBuoiConLai) : null,
                   hocThu: entry.trial,
+                  baoNghi: entry.notice,
                   hocBu: entry.booked && !entry.member,
                   // The line of a student on hold is kept as it is.
                   chiDoc: entry.marked && student.trangThai === 'tam_nghi',
@@ -241,12 +242,11 @@ export default [
       database
         .connection()
         .query.selectFrom('eduDangKyBuoi')
-        .select(['id', 'trangThai'])
+        .select(['id', 'trangThai', 'loai'])
         .where('hocVienId', '=', hocVienId)
         .where('lopId', '=', lesson.lopId)
         .where('ngay', '=', lesson.ngay)
         .where('gioBatDau', '=', lesson.gioBatDau)
-        .where('loai', '=', BOOKING_MAKEUP)
         .executeTakeFirst();
 
     router.post(
@@ -293,6 +293,7 @@ export default [
             await q
               .updateTable('eduDangKyBuoi')
               .set({
+                loai: BOOKING_MAKEUP,
                 trangThai: BOOKING_ACTIVE,
                 nguoiTaoId: userId,
                 nguoiRutId: null,
@@ -341,7 +342,11 @@ export default [
             'This student already has a mark on this register.',
           );
         const booking = await bookingOf(lesson, input.hocVienId);
-        if (booking && booking.trangThai === BOOKING_ACTIVE)
+        if (
+          booking &&
+          booking.loai === BOOKING_MAKEUP &&
+          booking.trangThai === BOOKING_ACTIVE
+        )
           await q
             .updateTable('eduDangKyBuoi')
             .set({

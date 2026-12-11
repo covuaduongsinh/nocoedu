@@ -359,6 +359,45 @@ describe('the day of a coach on a phone', () => {
     });
   });
 
+  it('fills in leave for a notice in time, and makes the coach decide a late one', async () => {
+    visitors = [
+      { id: 9, hoTen: 'Học viên Mẫu 09', soBuoiConLai: 4, baoNghi: 'dung_han' },
+      { id: 10, hoTen: 'Học viên Mẫu 10', soBuoiConLai: 4, baoNghi: 'muon' },
+    ];
+    await render();
+    const inTime = await card('Học viên Mẫu 09');
+    expect(inTime.getByText('Đã báo nghỉ')).toBeInTheDocument();
+    expect(
+      inTime.getByRole('button', { name: 'Vắng có phép', pressed: true }),
+    ).toBeInTheDocument();
+    const late = await card('Học viên Mẫu 10');
+    expect(late.getByText('Báo muộn')).toBeInTheDocument();
+    expect(late.getByText('Chưa chấm')).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /Có mặt các em còn lại/u }),
+    );
+    expect(late.getByText('Chưa chấm')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Có em báo nghỉ muộn chưa được chấm',
+    );
+    expect(callsTo('buoiHoc/luuTron')).toHaveLength(0);
+
+    // The child came after all.
+    await userEvent.click(late.getByRole('button', { name: 'Có mặt' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
+    await waitFor(() => expect(callsTo('buoiHoc/luuTron')).toHaveLength(1));
+    expect(callsTo('buoiHoc/luuTron')[0]?.[0].json).toMatchObject({
+      danhSach: [
+        { hocVienId: 7, trangThai: 'co_mat' },
+        { hocVienId: 8, trangThai: 'co_mat' },
+        { hocVienId: 9, trangThai: 'vang_co_phep' },
+        { hocVienId: 10, trangThai: 'co_mat' },
+      ],
+    });
+  });
+
   it('shows the line of a student on hold without letting it change, and does not send it', async () => {
     savedMarks = [{ hocVienId: 9, trangThai: 'co_mat', daLamBtvn: false }];
     visitors = [
