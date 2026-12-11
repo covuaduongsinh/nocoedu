@@ -1,0 +1,96 @@
+/**
+ * NocoEdu wording for the gifts bought with reward points (V-26). Same shape as the rows in `./edu-copy.ts`:
+ * `[key, Tiếng Việt, English, 中文]`.
+ */
+export const EDU_QUA_TANG_ROWS: readonly (readonly [
+  string,
+  string,
+  string,
+  string,
+])[] = [
+  ['nav.quaTang', 'Quà tặng', 'Gifts', '礼品'],
+  [
+    'quaTang.title',
+    'Quà đổi điểm thưởng',
+    'Gifts for reward points',
+    '积分礼品',
+  ],
+  [
+    'quaTang.description',
+    'Danh mục quà của từng cơ sở. Đổi quà cho em ở hồ sơ học viên, tab Buổi học.',
+    'The gifts of each branch. Give a gift from the student’s file, Lessons tab.',
+    '各分校的礼品目录。在学员档案的课时页签中兑换。',
+  ],
+  [
+    'quaTang.forbidden',
+    'Bạn không có quyền quản lý quà.',
+    'You may not manage gifts.',
+    '您无权管理礼品。',
+  ],
+  ['quaTang.empty', 'Chưa có quà nào.', 'No gifts yet.', '暂无礼品。'],
+  [
+    'quaTang.line',
+    '{{points}} điểm, còn {{left}}',
+    '{{points}} points, {{left}} left',
+    '{{points}} 分，剩余 {{left}}',
+  ],
+  ['quaTang.stopped', 'Ngưng dùng', 'Not offered', '已停用'],
+  ['quaTang.add', 'Thêm quà', 'Add a gift', '添加礼品'],
+  ['quaTang.edit', 'Sửa quà', 'Edit gift', '编辑礼品'],
+  ['quaTang.branch', 'Cơ sở', 'Branch', '分校'],
+  ['quaTang.name', 'Tên quà', 'Gift name', '礼品名称'],
+  ['quaTang.price', 'Số điểm', 'Points', '所需积分'],
+  ['quaTang.left', 'Số còn lại', 'Number left', '剩余数量'],
+  ['quaTang.active', 'Đang dùng', 'Offered', '启用'],
+  ['quaTang.save', 'Lưu quà', 'Save gift', '保存礼品'],
+  ['quaTang.cancelEdit', 'Bỏ sửa', 'Stop editing', '取消编辑'],
+  [
+    'quaTang.settings',
+    'Mức điểm và ngày bật',
+    'Points and start day',
+    '积分规则与启用日期',
+  ],
+  [
+    'quaTang.settingsHint',
+    'Mức mới chỉ áp cho lần cộng sau. Bỏ trống ngày thì cơ sở đó tắt điểm thưởng.',
+    'New numbers apply to points added later. A branch with no day has reward points off.',
+    '新规则仅对之后的积分生效。未填日期的分校不启用积分。',
+  ],
+  [
+    'quaTang.startDay',
+    'Bật từ ngày · {{branch}}',
+    'Starts on · {{branch}}',
+    '启用日期 · {{branch}}',
+  ],
+  ['quaTang.saveSettings', 'Lưu cài đặt', 'Save settings', '保存设置'],
+  ['quaTang.give', 'Đổi quà', 'Gift', '兑换礼品'],
+  ['quaTang.giveButton', 'Đổi', 'Give', '兑换'],
+  ['quaTang.cancelGift', 'Hủy đổi', 'Cancel gift', '撤销兑换'],
+  ['quaTang.cancelReason', 'Lý do hủy', 'Why cancel', '撤销原因'],
+  ['quaTang.cancelled', 'Đã hủy', 'Cancelled', '已撤销'],
+  ['diemThuong.kind.doi_qua', 'Đổi quà', 'Gift', '兑换礼品'],
+  [
+    'errors.EDU_GIFT_NOT_FOUND',
+    'Không tìm thấy món quà.',
+    'Gift not found.',
+    '未找到礼品。',
+  ],
+  [
+    'errors.EDU_GIFT_OUT',
+    'Món quà này đã hết hoặc ngưng dùng.',
+    'This gift is not available.',
+    '该礼品已无库存或已停用。',
+  ],
+  [
+    'errors.EDU_POINTS_NOT_ENOUGH',
+    'Em chưa đủ điểm để đổi món này.',
+    'Not enough points for this gift.',
+    '积分不足。',
+  ],
+  [
+    'errors.EDU_GIFT_ALREADY_CANCELLED',
+    'Lượt đổi này đã hủy rồi.',
+    'This gift was already cancelled.',
+    '该兑换已撤销。',
+  ],
+];

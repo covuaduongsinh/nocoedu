@@ -109,6 +109,8 @@ describe('app client routes', () => {
       { name: 'edu-hoSo360', authorizedAs: 'edu.hocVien' },
       // The waiting list (L4-3) opens with the grant of the student list.
       { name: 'edu-choXepLop', authorizedAs: 'edu.hocVien' },
+      // The gifts for reward points (V-26).
+      { name: 'edu-quaTang', authorizedAs: 'edu.hocVien' },
       { name: 'edu-hocPhi', authorizedAs: 'edu.hocPhi' },
       { name: 'edu-doi-soat', authorizedAs: 'edu.hocPhi' },
       { name: 'edu-phatSach', authorizedAs: 'edu.phatSach' },

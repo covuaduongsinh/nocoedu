@@ -8,6 +8,7 @@ import { Input } from '#components/ui/input';
 
 import { formatDayVn } from '../format.js';
 import { post, todayVn, useErrorMessage, useRequest } from '../kit.js';
+import { StudentGifts } from './doi-qua.js';
 
 interface PointRow {
   readonly id: number;
@@ -97,7 +98,9 @@ export function RewardPoints({
                   {row.lyDo
                     ? ` · ${t(`edu.diemThuong.reason.${row.lyDo}`)}`
                     : ''}
-                  {row.diem < 0 ? ` · ${t('edu.diemThuong.reversal')}` : ''}
+                  {(row.loai === 'doi_qua' ? row.diem > 0 : row.diem < 0)
+                    ? ` · ${t('edu.diemThuong.reversal')}`
+                    : ''}
                   {row.ghiChu ? ` · ${row.ghiChu}` : ''}
                   <span className='ml-2 text-muted-foreground'>
                     {formatDayVn(row.ngayBuoiHoc ?? row.createdAt.slice(0, 10))}
@@ -145,6 +148,7 @@ export function RewardPoints({
           ))}
         </ul>
       )}
+      {can ? <StudentGifts studentId={studentId} onChanged={reload} /> : null}
       {can && on ? (
         <div className='flex flex-wrap gap-2'>
           <Input

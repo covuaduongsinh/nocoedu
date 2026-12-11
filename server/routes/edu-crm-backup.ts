@@ -165,6 +165,9 @@ export const BACKUP_TABLES = [
   // Reward points (V-26): the ledger of each student and the numbers the administrator changed. No foreign key.
   'eduSoDiem',
   'eduMucDiem',
+  // Gifts bought with the points and who was given them (V-26 part 2). No foreign key.
+  'eduQua',
+  'eduDoiQua',
 ] as const;
 
 /**
@@ -192,7 +195,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.33';
+export const BACKUP_VERSION = '2.34';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -229,6 +232,7 @@ const SUPPORTED_VERSIONS = [
   '2.31',
   '2.32',
   '2.33',
+  '2.34',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;
