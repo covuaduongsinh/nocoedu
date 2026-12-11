@@ -33,6 +33,7 @@ import {
 } from '../kit.js';
 import type { CurriculumTree } from '../kien-thuc/types.js';
 import { clearDraft, readDraft, writeDraft, type Draft } from './draft.js';
+import { Praise } from './khen.js';
 
 export interface TodaySession {
   readonly id: number;
@@ -464,6 +465,7 @@ function RegisterForm({
       </ul>
 
       {canRecord ? <AddMakeUp buoiHocId={session.id} onAdded={added} /> : null}
+      {canRecord ? <Praise buoiHocId={session.id} students={students} /> : null}
 
       <details className='rounded-xl border bg-card p-3'>
         <summary className='flex min-h-8 cursor-pointer items-center text-sm font-semibold'>

@@ -25,6 +25,7 @@ import { NoteButton, RowManage } from '../sua-xoa.js';
 import { useUrlState } from '../url-state.js';
 import { AbsenceNotices } from './bao-nghi.js';
 import { Sessions } from './buoi-hoc.js';
+import { RewardPoints } from './diem-thuong.js';
 import { ExtraLessons } from './ca-them.js';
 import { ConsentHistory } from './dong-y-lich-su.js';
 import { Tuition } from './hoc-phi.js';
@@ -338,6 +339,7 @@ function StudentFile({
           <TabsContent value='buoi-hoc' className='flex flex-col gap-6 pt-4'>
             <ExtraLessons studentId={student.id} />
             <AbsenceNotices studentId={student.id} />
+            <RewardPoints studentId={Number(student.id)} />
             <Section request={profileRequest} profile={profile}>
               {(loaded) =>
                 loaded.buoiHoc ? (
