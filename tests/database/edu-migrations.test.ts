@@ -2265,3 +2265,24 @@ describeMigration('202612110270_edu_lop_si_so', {
     await expectCollection('eduLop').toExist();
   },
 });
+
+describeMigration('202612110280_create_edu_ton_sach', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduTonSach').toExist();
+    await expectCollection('eduPhatSach').toHaveField('trangThai', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduTonSach').not.toExist();
+  },
+});

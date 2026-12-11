@@ -496,7 +496,10 @@ export async function buildStudentFile(
   // --- Books handed out and the book fund -----------------------------------------------------------------
   let sach: Profile['sach'] = null;
   if (read.opens('eduPhatSach')) {
-    const handouts = await read.ofStudent('eduPhatSach', 5000);
+    // A cancelled handout was never given (V-23).
+    const handouts = (await read.ofStudent('eduPhatSach', 5000)).filter(
+      (handout) => handout.trangThai !== 'da_huy',
+    );
     const catalog = await read.byIds(
       'eduSach',
       handouts.map((handout) => Number(handout.sachId)),

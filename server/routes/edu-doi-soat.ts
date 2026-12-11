@@ -246,7 +246,12 @@ export default [
               ['soTien', 'trangThai'],
               studentIds,
             ),
-            rowsForStudents('eduPhatSach', ['tienSach'], studentIds),
+            // A cancelled handout takes nothing from the book money (V-23).
+            rowsForStudents(
+              'eduPhatSach',
+              ['tienSach', 'trangThai'],
+              studentIds,
+            ).then((rows) => rows.filter((row) => row.trangThai !== 'da_huy')),
           ]);
         const deducted = await sumBy('eduDiemDanh', 'soBuoiDaTru', studentIds);
         const bookPaid = await sumBy('eduNopSach', 'soTien', studentIds);

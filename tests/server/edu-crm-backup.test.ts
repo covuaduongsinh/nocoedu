@@ -1449,6 +1449,18 @@ async function everyTable(
     })
     .execute();
   await q
+    .insertInto('eduTonSach')
+    .values({
+      sachId: 1,
+      coSoId: ids.coSoA,
+      loai: 'nhap',
+      soLuong: 5,
+      ngay: '2027-01-10',
+      nguoiGhiId: 'u1',
+      createdAt: new Date('2027-01-10T01:00:00.000Z'),
+    })
+    .execute();
+  await q
     .insertInto('eduDemQuy')
     .values({
       quyId: 1,
@@ -1500,7 +1512,7 @@ async function everyTable(
     .execute();
 }
 
-test('a snapshot holds all 72 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 73 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1508,8 +1520,8 @@ test('a snapshot holds all 72 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.42');
-  expect(before.data.tongSoBang).toBe(72);
+  expect(before.data.phienBan).toBe('2.43');
+  expect(before.data.tongSoBang).toBe(73);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,

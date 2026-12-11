@@ -18,6 +18,7 @@ export interface SensitiveAction {
   readonly ma:
     | 'huyThanhToan'
     | 'huyGoi'
+    | 'huyPhatSach'
     | 'huyPhieuQuy'
     | 'huyChiLuong'
     | 'moKyLuong'
@@ -35,6 +36,7 @@ export interface SensitiveAction {
 const NAMES: Record<SensitiveAction['ma'], string> = {
   huyThanhToan: 'Hủy khoản thu học phí',
   huyGoi: 'Hủy gói học',
+  huyPhatSach: 'Hủy lần phát sách',
   huyPhieuQuy: 'Hủy phiếu sổ quỹ',
   huyChiLuong: 'Hủy chi lương',
   moKyLuong: 'Mở lại kỳ lương',
@@ -105,6 +107,19 @@ export async function sensitiveActions(
       row.huyBoiId,
       `#${Number(row.id)}`,
       row.thanhTien,
+      row.lyDoHuy,
+    );
+  for (const row of await q
+    .selectFrom('eduPhatSach')
+    .select(['id', 'tienSach', 'lyDoHuy', 'huyBoiId', 'huyLuc'])
+    .where('trangThai', '=', 'da_huy')
+    .execute())
+    add(
+      'huyPhatSach',
+      row.huyLuc,
+      row.huyBoiId,
+      `#${Number(row.id)}`,
+      row.tienSach,
       row.lyDoHuy,
     );
   for (const row of await q

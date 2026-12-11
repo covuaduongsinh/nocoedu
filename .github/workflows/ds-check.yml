@@ -116,6 +116,7 @@ jobs:
           tests/server/edu-viec-nhay-cam.test.ts
           tests/server/edu-tin-thu-hai.test.ts
           tests/server/edu-si-so.test.ts
+          tests/server/edu-ton-sach.test.ts
           tests/server/edu-nop-sach.test.ts
           tests/server/edu-nhan-xet-goi-y.test.ts
           tests/server/edu-danh-sach-buoi.test.ts
