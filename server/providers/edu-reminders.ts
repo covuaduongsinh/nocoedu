@@ -11,16 +11,19 @@ import {
   ADMISSIONS_REMINDER_KIND,
   BIRTHDAY_REMINDER_KIND,
   COMPLAINT_REMINDER_KIND,
+  FORGOTTEN_ATTENDANCE_KIND,
   FREEZE_UNTOLD_REMINDER_KIND,
   TUITION_REMINDER_KIND,
   dispatchAdmissionsReminders,
   dispatchBirthdayReminders,
   dispatchComplaintReminders,
+  dispatchForgottenAttendanceReminders,
   dispatchFreezeUntoldReminders,
   dispatchTuitionReminders,
   renderAdmissionsReminderContent,
   renderBirthdayReminderContent,
   renderComplaintReminderContent,
+  renderForgottenAttendanceContent,
   renderFreezeUntoldReminderContent,
   renderTuitionReminderContent,
 } from '../edu/reminders.js';
@@ -168,6 +171,24 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
         content: renderFreezeUntoldReminderContent,
         sample: { branchName: 'Cơ sở Mẫu 1', count: 1 },
       }),
+      registry.register({
+        id: FORGOTTEN_ATTENDANCE_KIND,
+        contributor: 'nocoedu',
+        contributorLabel: 'NocoEdu',
+        categoryKey: 'edu-reminders',
+        category: 'Nhắc việc NocoEdu',
+        name: 'Buổi dạy chưa điểm danh',
+        trigger: 'Lịch tự động 21:00 mỗi ngày (Asia/Ho_Chi_Minh)',
+        recipients: 'Huấn luyện viên và trợ giảng của buổi',
+        businessRule:
+          'Gửi khi buổi đã kết thúc hơn 2 giờ mà chưa điểm danh. Chỉ có số buổi.',
+        locales: ['vi-VN', 'en-US', 'zh-CN'],
+        languagePolicy: 'Gửi theo ngôn ngữ ưu tiên của từng người nhận',
+        variables: [{ name: 'count', description: 'Số buổi chưa điểm danh' }],
+        channels: { 'in-app': 'required', 'web-push': 'on' },
+        content: renderForgottenAttendanceContent,
+        sample: { count: 2 },
+      }),
     );
 
     // A renewal request comes from the parent portal (D4-05): with the portal off the kind is not listed. In the
@@ -216,6 +237,7 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
             kind !== 'tuition-collection-due' &&
             kind !== 'student-birthday' &&
             kind !== 'complaint-overdue' &&
+            kind !== 'attendance-forgotten' &&
             kind !== 'freeze-untold'
           ) {
             return { valid: false, reason: 'unsupported-reminder-kind' };
@@ -225,26 +247,31 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
         async start(config, context) {
           const options = { occurrenceId: context.occurrenceId };
           const summary =
-            config.kind === 'admissions-due'
-              ? await dispatchAdmissionsReminders(
+            config.kind === 'attendance-forgotten'
+              ? await dispatchForgottenAttendanceReminders(
                   database,
                   notifications,
-                  options,
                 )
-              : config.kind === 'student-birthday'
-                ? await dispatchBirthdayReminders(database, notifications)
-                : config.kind === 'complaint-overdue'
-                  ? await dispatchComplaintReminders(database, notifications)
-                  : config.kind === 'freeze-untold'
-                    ? await dispatchFreezeUntoldReminders(
-                        database,
-                        notifications,
-                      )
-                    : await dispatchTuitionReminders(
-                        database,
-                        notifications,
-                        options,
-                      );
+              : config.kind === 'admissions-due'
+                ? await dispatchAdmissionsReminders(
+                    database,
+                    notifications,
+                    options,
+                  )
+                : config.kind === 'student-birthday'
+                  ? await dispatchBirthdayReminders(database, notifications)
+                  : config.kind === 'complaint-overdue'
+                    ? await dispatchComplaintReminders(database, notifications)
+                    : config.kind === 'freeze-untold'
+                      ? await dispatchFreezeUntoldReminders(
+                          database,
+                          notifications,
+                        )
+                      : await dispatchTuitionReminders(
+                          database,
+                          notifications,
+                          options,
+                        );
           return {
             state: 'completed',
             outcome: 'succeeded',
@@ -290,6 +317,18 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
         target: {
           type: REMINDER_TARGET_TYPE,
           config: { kind: 'complaint-overdue' },
+        },
+      });
+
+      scheduler.defineSchedule({
+        key: 'edu.attendance-forgotten',
+        title: 'Nhắc huấn luyện viên buổi chưa điểm danh',
+        description:
+          'Gửi thông báo trong app & Web Push cho huấn luyện viên còn buổi chưa điểm danh (tắt đến khi bật ở Nhắc việc).',
+        schedule: { cron: '0 21 * * *', timezone: 'Asia/Ho_Chi_Minh' },
+        target: {
+          type: REMINDER_TARGET_TYPE,
+          config: { kind: 'attendance-forgotten' },
         },
       });
 

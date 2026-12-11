@@ -74,6 +74,18 @@ export const EDU_NHAC_VIEC_ROWS: readonly Row[] = [
     '每天 08:15 发送，当有投诉超过期限仍未解决时。仅含数量。',
   ],
   [
+    'nhacViec.loai.diem_danh_quen.title',
+    'Buổi chưa điểm danh (gửi huấn luyện viên)',
+    'Unmarked sessions (to coaches)',
+    '未点名课程（发给教练）',
+  ],
+  [
+    'nhacViec.loai.diem_danh_quen.hint',
+    'Gửi 21:00 mỗi ngày cho từng huấn luyện viên còn buổi kết thúc hơn 2 giờ mà chưa điểm danh. Chỉ có số buổi.',
+    'Sent at 21:00 every day to each coach with a session that ended over 2 hours ago and is not marked. The count only.',
+    '每天 21:00 发给仍有下课超过 2 小时未点名课程的教练。仅含数量。',
+  ],
+  [
     'sinhNhat.title',
     'Sinh nhật trong 7 ngày tới',
     'Birthdays in the next 7 days',

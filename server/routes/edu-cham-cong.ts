@@ -20,6 +20,7 @@ import {
   MANUAL_REASONS,
   MAX_MANUAL_SESSIONS,
   MONTH_PATTERN,
+  myLessonsOfMonth,
   ROLES,
   WORK_START_MONTH,
   workOfMonth,
@@ -131,6 +132,11 @@ export default [
             thang,
             truocKyLuong: work.truocKyLuong,
             rows: work.rows,
+            buoi: await myLessonsOfMonth(
+              database.connection().query,
+              thang,
+              userId,
+            ),
             chinhTay: work.chinhTay.map((row) => ({
               id: row.id,
               soBuoi: row.soBuoi,

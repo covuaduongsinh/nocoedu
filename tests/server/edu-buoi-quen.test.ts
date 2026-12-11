@@ -1,6 +1,8 @@
+import { databaseManagerToken } from '@nocobase/db';
 import { describe, expect, it } from 'vitest';
 
 import { isForgotten } from '../../server/edu/buoi-quen.js';
+import { dispatchForgottenAttendanceReminders } from '../../server/edu/reminders.js';
 import { addDays, todayVn } from '../../server/edu/so-du.js';
 import {
   adminSession,
@@ -158,4 +160,41 @@ test('the home page puts the oldest session first and counts all of them', async
   expect(summary.tongChuaDiemDanh).toBe(55);
   expect(summary.chuaDiemDanh).toHaveLength(50);
   expect(summary.chuaDiemDanh[0].id).toBe(added[0]);
+});
+
+test('the evening message is off until turned on, goes to each coach and carries a count only', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, hlvB, ids, add } = await setup(testApp, connection);
+  await add(ids.lopA, -1);
+  await add(ids.lopA, -2);
+  await add(ids.lopB, -1, { trangThai: 'huy' });
+  const sent: { to: readonly string[]; data: unknown; key: unknown }[] = [];
+  const notifications = {
+    notify: async (_kind: string, input: any) => {
+      sent.push({
+        to: input.to,
+        data: input.data,
+        key: input.idempotencyKey,
+      });
+    },
+  } as any;
+  const database = testApp.application.container.resolve(databaseManagerToken);
+
+  await dispatchForgottenAttendanceReminders(database, notifications);
+  expect(sent).toEqual([]);
+
+  const saved = await post(admin, '/luatNhac/luu', {
+    loai: 'diem_danh_quen',
+    batDat: true,
+    nguoiNhan: [],
+  });
+  expect(saved.status).toBe(200);
+  await dispatchForgottenAttendanceReminders(database, notifications);
+  expect(sent.map(({ to, data }) => ({ to, data }))).toEqual([
+    { to: [hlvA.id], data: { count: 2 } },
+  ]);
+  expect(String(sent[0]?.key)).toContain(hlvA.id);
+  expect(sent.some(({ to }) => to.includes(hlvB.id))).toBe(false);
 });

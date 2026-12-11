@@ -6,6 +6,7 @@ import type {
 import type { DatabaseManager } from '@nocobase/db';
 
 import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
+import { allForgotten } from './buoi-quen.js';
 import {
   FREEZE_CALL_DAYS,
   FREEZE_ESCALATE_DAYS,
@@ -29,6 +30,7 @@ export const TUITION_REMINDER_KIND = 'edu.tuition-collection-due';
 export const BIRTHDAY_REMINDER_KIND = 'edu.student-birthday';
 export const COMPLAINT_REMINDER_KIND = 'edu.complaint-overdue';
 export const FREEZE_UNTOLD_REMINDER_KIND = 'edu.freeze-untold';
+export const FORGOTTEN_ATTENDANCE_KIND = 'edu.attendance-forgotten';
 
 export interface BranchReminderGroup {
   readonly coSoId: number;
@@ -553,6 +555,76 @@ export async function dispatchFreezeUntoldReminders(
     notificationsSent,
     branchesNotified: notificationsSent,
     totalRecords,
+  };
+}
+
+export function renderForgottenAttendanceContent({
+  locale,
+  data,
+}: {
+  readonly locale: string;
+  readonly data: NotificationKindData;
+}): NotificationTemplateContent {
+  const count = asText(data.count ?? 0);
+  if (locale.startsWith('zh'))
+    return {
+      title: `您有 ${count} 节课尚未点名`,
+      body: '打开“我的今天”完成点名。',
+    };
+  if (locale.startsWith('en'))
+    return {
+      title: `${count} session(s) of yours are not marked`,
+      body: 'Open "My day" to take attendance.',
+    };
+  return {
+    title: `Bạn còn ${count} buổi chưa điểm danh`,
+    body: 'Mở "Hôm nay của tôi" để điểm danh.',
+  };
+}
+
+/** The forgotten sessions by branch: the preview of the evening message. Counts only. */
+export async function findForgottenByBranch(
+  database: DatabaseManager,
+): Promise<readonly BranchReminderGroup[]> {
+  const grouped = new Map<number, number>();
+  for (const session of await allForgotten(database.connection().query))
+    grouped.set(session.coSoId, (grouped.get(session.coSoId) ?? 0) + 1);
+  const names = await branchNamesMap(database, [...grouped.keys()]);
+  return [...grouped].map(([coSoId, count]) => ({
+    coSoId,
+    branchName: names.get(coSoId) || `#${coSoId}`,
+    count,
+  }));
+}
+
+/** The 21:00 message (V-08): one to each coach with sessions nobody took, saying how many. Off until turned on. */
+export async function dispatchForgottenAttendanceReminders(
+  database: DatabaseManager,
+  notifications: NotificationService,
+  options: { readonly now?: Date } = {},
+): Promise<DispatchSummary> {
+  const now = options.now ?? new Date();
+  const rule = await loadRule(database, 'diem_danh_quen');
+  const perCoach = new Map<string, number>();
+  const sessions = rule.batDat
+    ? await allForgotten(database.connection().query, now)
+    : [];
+  for (const session of sessions)
+    for (const userId of session.userIds)
+      perCoach.set(userId, (perCoach.get(userId) ?? 0) + 1);
+  const today = todayVn(now);
+  for (const [userId, count] of perCoach)
+    await notifications.notify(FORGOTTEN_ATTENDANCE_KIND, {
+      to: [userId],
+      data: { count },
+      target: { type: 'route', path: '/hom-nay' },
+      source: { type: 'eduBuoiHoc', referenceId: today },
+      idempotencyKey: `${FORGOTTEN_ATTENDANCE_KIND}:${today}:${userId}`,
+    });
+  return {
+    notificationsSent: perCoach.size,
+    branchesNotified: new Set(sessions.map((session) => session.coSoId)).size,
+    totalRecords: sessions.length,
   };
 }
 

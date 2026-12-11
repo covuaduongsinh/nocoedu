@@ -26,6 +26,13 @@ interface Day {
 
 interface MyWork {
   readonly truocKyLuong: boolean;
+  readonly buoi?: readonly {
+    readonly buoiHocId: number;
+    readonly ngay: string;
+    readonly gioBatDau: string;
+    readonly lop: string;
+    readonly vaiTro: string;
+  }[];
   readonly rows: readonly {
     readonly soBuoiChinh: number;
     readonly soBuoiTroGiang: number;
@@ -73,6 +80,27 @@ function MonthWork({ month }: { readonly month: string }): ReactElement | null {
           </dd>
         </div>
       </dl>
+      {result.data.buoi?.length ? (
+        <details className='mt-2 text-sm'>
+          <summary className='min-h-[44px] cursor-pointer content-center font-medium'>
+            {t('edu.homNayCuaToi.work.lessons')}
+          </summary>
+          <ul className='divide-y'>
+            {result.data.buoi.map((lesson) => (
+              <li
+                key={`${lesson.buoiHocId}:${lesson.vaiTro}`}
+                className='py-1.5'
+              >
+                {formatDayVn(lesson.ngay)} · {formatTime(lesson.gioBatDau)} ·{' '}
+                {lesson.lop}
+                {lesson.vaiTro === 'tro_giang'
+                  ? ` · ${t('edu.homNayCuaToi.assistant')}`
+                  : ''}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
       {result.data.truocKyLuong ? (
         <p className='mt-1 text-xs text-muted-foreground'>
           {t('edu.homNayCuaToi.work.reference')}

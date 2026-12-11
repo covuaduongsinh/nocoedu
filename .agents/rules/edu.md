@@ -660,3 +660,5 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 ## Forgotten sessions (V-08)
 
 - `server/edu/buoi-quen.ts` (`isForgotten`) is the one rule for "nobody took this session": 120 minutes after it ended, Vietnam time; holidays are left out by the caller; lists are oldest first and carry the real total. The pay-period check (`forgottenSessions`) is different on purpose: it looks at a whole month that has ended. A test that needs a waiting session uses a day gone by, never today.
+- The 21:00 message (`dispatchForgottenAttendanceReminders`) is the rule `diem_danh_quen`: off by default, turned on in Settings > Reminders. It goes to the coach and assistants of the session and carries the count only.
+- What a coach sees of their pay work is `myLessonsOfMonth`, built from the same lines as the pay. It returns no money field; keep it that way.

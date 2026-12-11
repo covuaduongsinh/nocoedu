@@ -162,6 +162,22 @@ test('the work of a month counts the sessions taken, not those called off, and p
   });
   expect(data.tong).toBe(650_000);
 
+  // The coach reads the same sessions one by one, with no money in them (V-08).
+  const mine = (
+    await json(await post(hlvB.session, MINE, { thang: '2027-01' }))
+  ).data;
+  expect(mine.buoi.map((line: any) => [line.ngay, line.vaiTro])).toEqual([
+    ['2027-01-05', 'tro_giang'],
+    ['2027-01-06', 'chinh'],
+  ]);
+  expect(Object.keys(mine.buoi[0]).sort()).toEqual([
+    'buoiHocId',
+    'gioBatDau',
+    'lop',
+    'ngay',
+    'vaiTro',
+  ]);
+
   // A month before the pay periods start is marked, and still worked out for reference.
   const december = await json(await post(admin, MONTH, { thang: '2026-12' }));
   expect(december.data.truocKyLuong).toBe(true);
