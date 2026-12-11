@@ -13,6 +13,8 @@ export const TUONG_TAC_CHIEU = ['di', 'den'] as const;
 export const TUONG_TAC_KET_QUA = [
   'lien_lac_duoc',
   'khong_nghe',
+  /** A message was sent and nobody has answered yet: the family has not been reached. */
+  'da_nhan',
   'hen_lai',
   'tu_choi',
 ] as const;

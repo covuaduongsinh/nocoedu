@@ -4,7 +4,8 @@
  * every definition is tested alone. All days are Vietnam days (`YYYY-MM-DD`).
  *
  * - `soDi`: outgoing talks (`chieu = di`) the person wrote in the range;
- * - `tiLeKetNoi`: of those, the share whose result is "talked" (`lien_lac_duoc`), as a percentage with one decimal;
+ * - `tiLeKetNoi`: of those that were calls or got an answer (a message still waiting, `da_nhan`, is neither), the share
+ *   whose result is "talked" (`lien_lac_duoc`), as a percentage with one decimal;
  * - `lienHeTong` / `lienHeDungHan` / `tiLeSla`: the new prospects that came in during the range and whose deadline has
  *   passed (the end of the next day), credited to the person who made the FIRST outgoing call; "on time" is a first call
  *   on or before the deadline day. A prospect nobody called is counted against the branch under no person;
@@ -81,6 +82,7 @@ const percent = (part: number, whole: number): number | null =>
 interface Cell {
   soDi: number;
   ketNoi: number;
+  daNhan: number;
   tong: number;
   dungHan: number;
   diem: number;
@@ -99,6 +101,7 @@ export function computeCareKpi(input: KpiInput, today: string): KpiRow[] {
         nguoiId,
         soDi: 0,
         ketNoi: 0,
+        daNhan: 0,
         tong: 0,
         dungHan: 0,
         diem: 0,
@@ -118,6 +121,7 @@ export function computeCareKpi(input: KpiInput, today: string): KpiRow[] {
     if (talk.chieu === 'di') {
       cell.soDi += 1;
       if (talk.ketQua === 'lien_lac_duoc') cell.ketNoi += 1;
+      if (talk.ketQua === 'da_nhan') cell.daNhan += 1;
     }
     if (talk.diemHaiLong != null) {
       cell.diem += talk.diemHaiLong;

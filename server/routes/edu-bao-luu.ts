@@ -21,6 +21,7 @@ import {
   FREEZE_ACTIVE,
   FREEZE_RETURNED,
   FREEZE_STATUSES,
+  checkReturnDay,
   expireOverdueFreeze,
   hasComeBack,
   previewClosing,
@@ -28,9 +29,14 @@ import {
   settleFrozenSessions,
   startFreeze,
 } from '../edu/bao-luu.js';
+import {
+  FREEZE_CALL_DAYS,
+  freezeToldDay,
+  readFreezeTalks,
+} from '../edu/bao-luu-goi.js';
 import { lockBalance } from '../edu/balance.js';
 import { asText } from '../edu/names.js';
-import { todayVn } from '../edu/so-du.js';
+import { addDays, todayVn } from '../edu/so-du.js';
 import { recordStatusChange } from '../edu/trang-thai-hv.js';
 import {
   auditedTargets,
@@ -59,7 +65,10 @@ import {
  *   (`soBuoiTruBu`).
  * - `/baoLuu/xemTruocDong` says how many that is, before the confirmation, and writes nothing.
  * - `/baoLuu/xuLyHetHan` processes the freezes past their deadline: the sessions are lost once (no refund).
- * - `/baoLuu/danhSach` lists them, through the branch scope of the caller.
+ * - `/baoLuu/henQuayLai` sets or clears the day the family says the student comes back (V-13): a reminder to call,
+ *   never a new deadline.
+ * - `/baoLuu/danhSach` lists them, through the branch scope of the caller; a running one also says on which day the
+ *   family was told it is ending (`daBaoNgay`, `null` when nobody has).
  * Every write needs an `Idempotency-Key`.
  */
 const Id = z.coerce.number().int().positive();
@@ -74,7 +83,10 @@ const PreviewInput = z.object({
 const CreateInput = PreviewInput.extend({
   lyDo: z.enum(LY_DO_NGHI),
   ghiChu: z.string().trim().max(500).optional(),
+  ngayHenQuayLai: Day.nullish(),
 });
+
+const ReturnDayInput = z.object({ id: Id, ngayHenQuayLai: Day.nullable() });
 
 const ListInput = z.object({
   trangThai: z.enum(FREEZE_STATUSES).optional(),
@@ -235,6 +247,7 @@ export default [
               hanCuoi: input.hanCuoi,
               lyDo: input.lyDo,
               ghiChu: input.ghiChu,
+              ngayHenQuayLai: input.ngayHenQuayLai,
               userId,
             });
           },
@@ -283,6 +296,19 @@ export default [
           unknown
         >[];
         const today = todayVn();
+        const active = rows.filter(
+          (row) => row.trangThai === FREEZE_ACTIVE && asText(row.hanCuoi),
+        );
+        const since = active
+          .map((row) => addDays(asText(row.hanCuoi), -FREEZE_CALL_DAYS))
+          .sort()[0];
+        const talks = since
+          ? await readFreezeTalks(
+              database.connection(),
+              active.map((row) => Number(row.hocVienId)),
+              since,
+            )
+          : new Map<number, never[]>();
         const listed = [];
         for (const row of rows) {
           const quaHan =
@@ -292,6 +318,12 @@ export default [
           listed.push({
             ...row,
             quaHan,
+            daBaoNgay: active.includes(row)
+              ? freezeToldDay(
+                  asText(row.hanCuoi),
+                  talks.get(Number(row.hocVienId)) ?? [],
+                )
+              : null,
             // Past the deadline but the student has come back: a person can close it without losing anything.
             coTheDong:
               quaHan &&
@@ -304,6 +336,67 @@ export default [
         return c.json({
           data: { tong: Number(total) || 0, rows: listed },
         });
+      },
+    );
+
+    router.post(
+      '/baoLuu/henQuayLai',
+      declare('Set the day a frozen student comes back', 'setFreezeReturnDay'),
+      describeAudit({
+        resource: 'eduBaoLuu',
+        action: 'returnDay',
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.baoLuu', 'manage'),
+      apiValidator('json', ReturnDayInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const key = idempotencyKey(c.req.header('idempotency-key'));
+        const policy = policyOf(c, 'eduBaoLuu');
+        const result = await executeIdempotentMutation<{ id: number }>({
+          connection: database.connection(),
+          key,
+          principal: currentUserId(c),
+          operation: 'baoLuu/henQuayLai',
+          input,
+          authorize: async () => {
+            await requiredPolicy(c, 'edu.baoLuu', 'manage', 'eduBaoLuu');
+          },
+          authorizeReplay: async (data) => {
+            const seen = await database
+              .repository('eduBaoLuu')
+              .withPolicy(policy)
+              .findOne({ filter: { id: data.id } });
+            if (!seen) throw notFound();
+          },
+          execute: async (transaction) => {
+            const freeze = await transaction
+              .repository('eduBaoLuu')
+              .withPolicy(policy)
+              .findOne({ filter: { id: input.id } });
+            if (!freeze) throw notFound();
+            if (asText(freeze.trangThai) !== FREEZE_ACTIVE)
+              throw refused(
+                'EDU_FREEZE_NOT_ACTIVE',
+                'Only a running freeze has a day of return.',
+              );
+            if (input.ngayHenQuayLai)
+              checkReturnDay(
+                input.ngayHenQuayLai,
+                todayVn(),
+                asText(freeze.hanCuoi),
+              );
+            await transaction.query
+              .updateTable('eduBaoLuu')
+              .set({ ngayHenQuayLai: input.ngayHenQuayLai })
+              .where('id', '=', input.id)
+              .execute();
+            return { id: input.id };
+          },
+        });
+        noteAudit(c, 'eduBaoLuu', result.data.id);
+        c.header('Idempotency-Replayed', String(result.replayed));
+        return c.json({ data: result.data });
       },
     );
 

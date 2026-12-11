@@ -574,6 +574,7 @@ export const FIELDS = {
       'lyDo',
       'ghiChu',
       'ngayHocLai',
+      'ngayHenQuayLai',
       'nguoiTaoId',
       'nguoiHocLaiId',
       'createdAt',

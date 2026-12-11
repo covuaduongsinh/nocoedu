@@ -69,6 +69,94 @@ export default function ChamSocHangDoiPage(): ReactElement {
   const sla =
     counts.result.state === 'ready' ? counts.result.data.slaTuan : undefined;
 
+  // Freezes past their deadline are a list of their own, above the rest: those families are called first (V-13).
+  const overdue =
+    data?.muc.filter((item) => item.tinHieu === 'bao_luu_qua_han') ?? [];
+  const rest =
+    data?.muc.filter((item) => item.tinHieu !== 'bao_luu_qua_han') ?? [];
+  const card = (item: QueueItem): ReactElement => {
+    const subject = subjectOf(item);
+    return (
+      <Card key={item.khoa} className='shadow-xs'>
+        <CardHeader className='pb-2'>
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <CardTitle className='text-base'>
+              {item.ten || item.ma}
+              {item.ma && item.loai === 'hocVien' ? (
+                <span className='ml-2 font-mono text-xs text-muted-foreground'>
+                  {item.ma}
+                </span>
+              ) : null}
+            </CardTitle>
+            <div className='flex items-center gap-2'>
+              <StatusBadge
+                size='sm'
+                tone={item.quaHanGio > 0 ? 'warning' : 'info'}
+              >
+                {t(`edu.hangDoi.signal.${item.tinHieu}`)}
+              </StatusBadge>
+              {item.quaHanGio > 0 ? (
+                <StatusBadge size='sm' tone='warning'>
+                  {t('edu.hangDoi.late', { hours: item.quaHanGio })}
+                </StatusBadge>
+              ) : null}
+            </div>
+          </div>
+          <CardDescription>
+            {t(`edu.hangDoi.why.${item.tinHieu}`, {
+              day: formatDay(item.ngay),
+            })}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className='flex flex-col gap-3'>
+          <p className='text-sm italic text-muted-foreground'>
+            {t(`edu.hangDoi.script.${item.tinHieu}`)}
+          </p>
+          <div className='flex flex-wrap items-center gap-2'>
+            {item.soDienThoai ? (
+              <>
+                <a
+                  href={`tel:${digits(item.soDienThoai)}`}
+                  className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                >
+                  <Phone className='h-3.5 w-3.5' />
+                  {t('edu.hangDoi.call')}
+                </a>
+                <a
+                  href={`https://zalo.me/${digits(item.soDienThoai)}`}
+                  target='_blank'
+                  rel='noreferrer'
+                  className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                >
+                  {t('edu.hangDoi.zalo')}
+                </a>
+              </>
+            ) : null}
+            {subject ? (
+              <CareLogButton subject={subject} name={item.ten} />
+            ) : null}
+            {item.tinHieu.startsWith('bao_luu') ? (
+              <Link
+                to='/hoc-phi?tab=bao-luu'
+                className={buttonVariants({ size: 'sm', variant: 'outline' })}
+              >
+                {t('edu.hangDoi.openFreeze')}
+              </Link>
+            ) : null}
+            {item.loai === 'phanAnh' ? (
+              <Link
+                to='/phan-anh'
+                className={buttonVariants({ size: 'sm', variant: 'outline' })}
+              >
+                {t('edu.hangDoi.openComplaint')}
+              </Link>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
+
   return (
     <PageContainer className='mx-auto max-w-4xl space-y-6'>
       <PageHeader
@@ -96,91 +184,18 @@ export default function ChamSocHangDoiPage(): ReactElement {
           {t('edu.hangDoi.empty')}
         </p>
       ) : null}
-      <div className='flex flex-col gap-3'>
-        {data?.muc.map((item) => {
-          const subject = subjectOf(item);
-          return (
-            <Card key={item.khoa} className='shadow-xs'>
-              <CardHeader className='pb-2'>
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <CardTitle className='text-base'>
-                    {item.ten || item.ma}
-                    {item.ma && item.loai === 'hocVien' ? (
-                      <span className='ml-2 font-mono text-xs text-muted-foreground'>
-                        {item.ma}
-                      </span>
-                    ) : null}
-                  </CardTitle>
-                  <div className='flex items-center gap-2'>
-                    <StatusBadge
-                      size='sm'
-                      tone={item.quaHanGio > 0 ? 'warning' : 'info'}
-                    >
-                      {t(`edu.hangDoi.signal.${item.tinHieu}`)}
-                    </StatusBadge>
-                    {item.quaHanGio > 0 ? (
-                      <StatusBadge size='sm' tone='warning'>
-                        {t('edu.hangDoi.late', { hours: item.quaHanGio })}
-                      </StatusBadge>
-                    ) : null}
-                  </div>
-                </div>
-                <CardDescription>
-                  {t(`edu.hangDoi.why.${item.tinHieu}`, {
-                    day: formatDay(item.ngay),
-                  })}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className='flex flex-col gap-3'>
-                <p className='text-sm italic text-muted-foreground'>
-                  {t(`edu.hangDoi.script.${item.tinHieu}`)}
-                </p>
-                <div className='flex flex-wrap items-center gap-2'>
-                  {item.soDienThoai ? (
-                    <>
-                      <a
-                        href={`tel:${digits(item.soDienThoai)}`}
-                        className={buttonVariants({
-                          size: 'sm',
-                          variant: 'outline',
-                        })}
-                      >
-                        <Phone className='h-3.5 w-3.5' />
-                        {t('edu.hangDoi.call')}
-                      </a>
-                      <a
-                        href={`https://zalo.me/${digits(item.soDienThoai)}`}
-                        target='_blank'
-                        rel='noreferrer'
-                        className={buttonVariants({
-                          size: 'sm',
-                          variant: 'outline',
-                        })}
-                      >
-                        {t('edu.hangDoi.zalo')}
-                      </a>
-                    </>
-                  ) : null}
-                  {subject ? (
-                    <CareLogButton subject={subject} name={item.ten} />
-                  ) : null}
-                  {item.loai === 'phanAnh' ? (
-                    <Link
-                      to='/phan-anh'
-                      className={buttonVariants({
-                        size: 'sm',
-                        variant: 'outline',
-                      })}
-                    >
-                      {t('edu.hangDoi.openComplaint')}
-                    </Link>
-                  ) : null}
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+      {overdue.length > 0 ? (
+        <section
+          aria-labelledby='hang-doi-qua-han'
+          className='flex flex-col gap-3'
+        >
+          <h2 id='hang-doi-qua-han' className='text-lg font-semibold'>
+            {t('edu.hangDoi.overdueTitle')}
+          </h2>
+          {overdue.map(card)}
+        </section>
+      ) : null}
+      <div className='flex flex-col gap-3'>{rest.map(card)}</div>
     </PageContainer>
   );
 }

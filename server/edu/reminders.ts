@@ -6,6 +6,13 @@ import type {
 import type { DatabaseManager } from '@nocobase/db';
 
 import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
+import {
+  FREEZE_CALL_DAYS,
+  FREEZE_ESCALATE_DAYS,
+  freezeToldDay,
+  readFreezeTalks,
+} from './bao-luu-goi.js';
+import { FREEZE_ACTIVE } from './bao-luu.js';
 import { addDays, loadRule } from './luat-nhac.js';
 import { asText } from './names.js';
 import { isOpen } from './phan-anh.js';
@@ -21,6 +28,7 @@ export const ADMISSIONS_REMINDER_KIND = 'edu.admissions-due';
 export const TUITION_REMINDER_KIND = 'edu.tuition-collection-due';
 export const BIRTHDAY_REMINDER_KIND = 'edu.student-birthday';
 export const COMPLAINT_REMINDER_KIND = 'edu.complaint-overdue';
+export const FREEZE_UNTOLD_REMINDER_KIND = 'edu.freeze-untold';
 
 export interface BranchReminderGroup {
   readonly coSoId: number;
@@ -131,6 +139,33 @@ export function renderComplaintReminderContent({
   return {
     title: `[${branchName}] ${count} phản ánh quá hạn xử lý`,
     body: `Có ${count} phản ánh đã quá hạn mà chưa giải quyết.`,
+  };
+}
+
+export function renderFreezeUntoldReminderContent({
+  locale,
+  data,
+}: {
+  readonly locale: string;
+  readonly data: NotificationKindData;
+}): NotificationTemplateContent {
+  const branchName = asText(data.branchName);
+  const count = asText(data.count ?? 0);
+  if (locale.startsWith('zh')) {
+    return {
+      title: `[${branchName}] ${count} 个停课保留即将到期，家长尚未通知`,
+      body: `有 ${count} 个停课保留将在 ${FREEZE_ESCALATE_DAYS} 天内到期，还没有联系到家长。`,
+    };
+  }
+  if (locale.startsWith('en')) {
+    return {
+      title: `[${branchName}] ${count} freeze(s) ending, family not told`,
+      body: `${count} freeze(s) end within ${FREEZE_ESCALATE_DAYS} days and nobody has reached the family.`,
+    };
+  }
+  return {
+    title: `[${branchName}] ${count} bảo lưu sắp hết hạn, chưa báo phụ huynh`,
+    body: `Còn không quá ${FREEZE_ESCALATE_DAYS} ngày mà chưa ai liên lạc được với phụ huynh của ${count} học viên.`,
   };
 }
 
@@ -294,6 +329,68 @@ export async function findOverdueComplaintsByBranch(
   }));
 }
 
+/** The running freezes ending within the last days whose family nobody has reached, by branch. */
+export async function findUntoldFreezesByBranch(
+  database: DatabaseManager,
+  today: string = todayVn(),
+): Promise<readonly BranchReminderGroup[]> {
+  const rows = await database
+    .connection()
+    .query.selectFrom('eduBaoLuu')
+    .select(['hocVienId', 'coSoId', 'hanCuoi'])
+    .where('trangThai', '=', FREEZE_ACTIVE)
+    .where('hanCuoi', '>=', today)
+    .where('hanCuoi', '<=', addDays(today, FREEZE_ESCALATE_DAYS))
+    .execute();
+  if (rows.length === 0) return [];
+  const talks = await readFreezeTalks(
+    database.connection(),
+    rows.map((row) => Number(row.hocVienId)),
+    addDays(today, -FREEZE_CALL_DAYS),
+  );
+  const grouped = new Map<number, number>();
+  for (const row of rows) {
+    const told = freezeToldDay(
+      asText(row.hanCuoi),
+      talks.get(Number(row.hocVienId)) ?? [],
+    );
+    if (told) continue;
+    const coSoId = Number(row.coSoId);
+    grouped.set(coSoId, (grouped.get(coSoId) ?? 0) + 1);
+  }
+  const names = await branchNamesMap(database, [...grouped.keys()]);
+  return [...grouped.entries()].map(([coSoId, count]) => ({
+    coSoId,
+    branchName: names.get(coSoId) || `#${coSoId}`,
+    count,
+  }));
+}
+
+/** The people who hold one of the sets, whose account is not disabled. */
+async function holdersOf(
+  database: DatabaseManager,
+  permissionSets: readonly string[],
+): Promise<readonly string[]> {
+  const q = database.connection().query;
+  const holders = await q
+    .selectFrom('authorizationPermissionSetAssignments')
+    .select('subjectId')
+    .where('subjectType', '=', 'user')
+    .where('permissionSetKey', 'in', [...permissionSets])
+    .execute();
+  const ids = [...new Set(holders.map((row) => asText(row.subjectId)))].filter(
+    Boolean,
+  );
+  if (ids.length === 0) return [];
+  const active = await q
+    .selectFrom('user')
+    .select('id')
+    .where('id', 'in', ids)
+    .where('disabledAt', 'is', null)
+    .execute();
+  return active.map((row) => asText(row.id));
+}
+
 export async function recipientsForBranch(
   database: DatabaseManager,
   coSoId: number,
@@ -423,6 +520,40 @@ export async function dispatchTuitionReminders(
   }
 
   return { notificationsSent, branchesNotified, totalRecords };
+}
+
+/** Tells the administrators, once a day, about freezes close to their deadline whose family nobody has reached. */
+export async function dispatchFreezeUntoldReminders(
+  database: DatabaseManager,
+  notifications: NotificationService,
+  options: { readonly today?: string } = {},
+): Promise<DispatchSummary> {
+  const today = options.today ?? todayVn();
+  let notificationsSent = 0;
+  let totalRecords = 0;
+  const groups = await findUntoldFreezesByBranch(database, today);
+  const recipients = groups.length
+    ? await holdersOf(database, ['edu_quan_tri', 'root'])
+    : [];
+
+  for (const group of groups) {
+    totalRecords += group.count;
+    if (recipients.length === 0) continue;
+    await notifications.notify(FREEZE_UNTOLD_REMINDER_KIND, {
+      to: recipients,
+      data: { branchName: group.branchName, count: group.count, today },
+      target: { type: 'route', path: '/cham-soc' },
+      source: { type: 'eduCoSo', referenceId: String(group.coSoId) },
+      idempotencyKey: `${FREEZE_UNTOLD_REMINDER_KIND}:${today}:coSo:${group.coSoId}`,
+    });
+    notificationsSent += 1;
+  }
+
+  return {
+    notificationsSent,
+    branchesNotified: notificationsSent,
+    totalRecords,
+  };
 }
 
 export async function dispatchBirthdayReminders(

@@ -26,6 +26,7 @@ import {
   type QueueTalk,
 } from '../edu/cham-soc-queue.js';
 import { LIEN_HE_OPEN_STATUSES } from '../../shared/edu-lien-he-status.js';
+import { FREEZE_ACTIVE } from '../edu/bao-luu.js';
 import { asText } from '../edu/names.js';
 import { readCurrentMarks } from '../edu/phieu-bao.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
@@ -92,6 +93,7 @@ export default [
         reviewPolicy,
         complaintPolicy,
         trialPolicy,
+        freezePolicy,
       ] = await Promise.all([
         optionalPolicy(c, 'edu.tuyenSinh', 'view', 'eduLienHe'),
         optionalPolicy(c, 'edu.hocVien', 'view', 'eduHocVien'),
@@ -100,6 +102,7 @@ export default [
         optionalPolicy(c, 'edu.nhanXet', 'view', 'eduNhanXetThang'),
         optionalPolicy(c, 'edu.phanAnh', 'view', 'eduPhanAnh'),
         optionalPolicy(c, 'edu.hocThu', 'view', 'eduHocThu'),
+        optionalPolicy(c, 'edu.baoLuu', 'view', 'eduBaoLuu'),
       ]);
       // The talks are read for the people this caller can already see, so they open nothing new.
       policyOf(c, 'eduTuongTac');
@@ -117,7 +120,7 @@ export default [
         .filter((row) => inBranch(row.coSoId));
       const studentRows = (
         await Promise.all(
-          ['dang_hoc', 'da_nghi', 'hoc_thu'].map((trangThai) =>
+          ['dang_hoc', 'da_nghi', 'hoc_thu', 'tam_nghi'].map((trangThai) =>
             rowsOf(database, 'eduHocVien', studentPolicy, { trangThai }),
           ),
         )
@@ -162,6 +165,9 @@ export default [
           'chieu',
           'ngay',
           'henLai',
+          'id',
+          'ketQua',
+          'loai',
         ])
         .where('ngay', '>=', addDays(today, -Math.max(WIN_BACK_DAYS, 120)))
         .execute();
@@ -179,6 +185,9 @@ export default [
           chieu: asText(row.chieu),
           ngay: asText(row.ngay),
           henLai: asText(row.henLai) || null,
+          id: num(row.id),
+          ketQua: asText(row.ketQua),
+          loai: asText(row.loai),
         }));
 
       const studying = studentIds.filter((id) =>
@@ -286,6 +295,16 @@ export default [
           if (num(row.soBuoi) > 0) waiting.add(num(row.hocVienId));
       }
 
+      const freezes = (
+        await rowsOf(database, 'eduBaoLuu', freezePolicy, {
+          trangThai: FREEZE_ACTIVE,
+        })
+      ).map((row) => ({
+        hocVienId: num(row.hocVienId),
+        hanCuoi: asText(row.hanCuoi),
+        ngayHenQuayLai: asText(row.ngayHenQuayLai) || null,
+      }));
+
       const queue: QueueInput = {
         contacts,
         students,
@@ -299,6 +318,7 @@ export default [
         complaints,
         trials,
         waiting,
+        freezes,
       };
       return {
         items: computeCareQueue(queue, now),
