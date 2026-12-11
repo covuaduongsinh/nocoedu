@@ -14,6 +14,8 @@ export const STATUSES = [
   'tang',
 ] as const;
 export type Status = (typeof STATUSES)[number];
+/** `''` = nobody has marked this student: the line is not sent when the register is saved. */
+export type MarkStatus = Status | '';
 /** A child who only comes to try: marked "trial" or absent, never anything that takes a lesson off him (D2-02a). */
 export const TRIAL_STATUSES = [
   'hoc_thu',

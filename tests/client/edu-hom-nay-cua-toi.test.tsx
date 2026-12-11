@@ -36,6 +36,7 @@ const record: AuthorizationSnapshot = {
 };
 let saveFails = false;
 let marksFail = false;
+let savedMarks: Record<string, unknown>[] = [];
 let sessions: Record<string, unknown>[] = [];
 let userId = 'hlv-1';
 const getSession = vi.fn(async () => ({
@@ -87,7 +88,9 @@ const api = vi.fn(({ method, path }: ApiCall) => {
     };
   if (path === 'hocThu/theoBuoi') return { data: { hocVien: [] } };
   if (path === 'diemDanh/findMany')
-    return marksFail ? new Response(null, { status: 500 }) : { data: [] };
+    return marksFail
+      ? new Response(null, { status: 500 })
+      : { data: savedMarks };
   if (path === 'buoiHoc/noiDung/xem')
     return { data: { noiDung: {}, yThuc: [] } };
   // Skill 12 was taught and then hidden.
@@ -175,6 +178,7 @@ describe('the day of a coach on a phone', () => {
     window.localStorage.clear();
     saveFails = false;
     marksFail = false;
+    savedMarks = [];
     sessions = [today()];
     userId = 'hlv-1';
   });
@@ -239,9 +243,9 @@ describe('the day of a coach on a phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
     await screen.findByRole('alert');
 
-    expect(draftKeys()).toEqual(['nocoedu.diemDanhNhap.hlv-1.5']);
+    expect(draftKeys()).toEqual(['nocoedu.diemDanhNhap.v2.hlv-1.5']);
     const stored =
-      window.localStorage.getItem('nocoedu.diemDanhNhap.hlv-1.5') ?? '';
+      window.localStorage.getItem('nocoedu.diemDanhNhap.v2.hlv-1.5') ?? '';
     expect(stored).toContain('vang_khong_phep');
     expect(stored).not.toContain('Lời nhận xét');
     expect(stored).not.toContain('Học viên');
@@ -306,6 +310,44 @@ describe('the day of a coach on a phone', () => {
       screen.queryByRole('button', { name: 'Lưu buổi' }),
     ).not.toBeInTheDocument();
     expect(callsTo('diemDanh/findMany')).toHaveLength(0);
+  });
+
+  it('leaves a child without a line of a saved register unmarked, and does not send them', async () => {
+    // Child 8 joined the class after this register was saved.
+    savedMarks = [{ hocVienId: 7, trangThai: 'co_mat', daLamBtvn: false }];
+    await render();
+    const second = await card('Học viên Mẫu 02');
+    expect(second.getByText('Chưa chấm')).toBeInTheDocument();
+    expect(second.getByRole('button', { name: 'Có mặt' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(screen.getByText('Đã chấm 1/2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
+    await waitFor(() => expect(callsTo('buoiHoc/luuTron')).toHaveLength(1));
+    expect(callsTo('buoiHoc/luuTron')[0]?.[0].json).toMatchObject({
+      danhSach: [{ hocVienId: 7, trangThai: 'co_mat' }],
+    });
+  });
+
+  it('marks only the children still unmarked as present, never over an absence', async () => {
+    savedMarks = [
+      { hocVienId: 7, trangThai: 'vang_co_phep', daLamBtvn: false },
+    ];
+    await render();
+    await card('Học viên Mẫu 02');
+    await userEvent.click(
+      screen.getByRole('button', { name: /Có mặt các em còn lại/u }),
+    );
+    expect(screen.getByText('Đã chấm 2/2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));
+    await waitFor(() => expect(callsTo('buoiHoc/luuTron')).toHaveLength(1));
+    expect(callsTo('buoiHoc/luuTron')[0]?.[0].json).toMatchObject({
+      danhSach: [
+        { hocVienId: 7, trangThai: 'vang_co_phep' },
+        { hocVienId: 8, trangThai: 'co_mat' },
+      ],
+    });
   });
 
   it('offers no save when the saved marks could not be read', async () => {

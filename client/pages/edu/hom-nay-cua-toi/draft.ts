@@ -1,4 +1,4 @@
-import { STATUSES, type Status } from '../diem-danh/roster.js';
+import { STATUSES, type MarkStatus, type Status } from '../diem-danh/roster.js';
 
 /**
  * The attendance a coach has tapped but not saved yet, kept in the browser so a lost signal or a closed tab does not
@@ -8,12 +8,14 @@ import { STATUSES, type Status } from '../diem-danh/roster.js';
  * browser may refuse storage (private window); the screen works without it.
  */
 export interface DraftMark {
-  readonly trangThai: Status;
+  readonly trangThai: MarkStatus;
   readonly daLamBtvn: boolean;
 }
 export type Draft = Readonly<Record<number, DraftMark>>;
 
-const PREFIX = 'nocoedu.diemDanhNhap.';
+const FAMILY = 'nocoedu.diemDanhNhap.';
+// A draft of an older version of the screen is thrown away: it was made when every child came filled in as present.
+const PREFIX = `${FAMILY}v2.`;
 const keyOf = (userId: string, buoiHocId: number): string =>
   `${PREFIX}${userId}.${buoiHocId}`;
 
@@ -84,7 +86,11 @@ function purge(today: string): void {
   const stale: string[] = [];
   for (let index = 0; index < window.localStorage.length; index += 1) {
     const key = window.localStorage.key(index);
-    if (!key?.startsWith(PREFIX)) continue;
+    if (!key?.startsWith(FAMILY)) continue;
+    if (!key.startsWith(PREFIX)) {
+      stale.push(key);
+      continue;
+    }
     try {
       const stored = JSON.parse(window.localStorage.getItem(key) ?? '') as {
         ngay?: string;

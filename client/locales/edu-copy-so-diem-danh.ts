@@ -418,9 +418,28 @@ export const EDU_SO_DIEM_DANH_ROWS: readonly (readonly [
   ],
   [
     'diemDanh.take.allPresent',
-    '⚡ Tất cả có mặt',
-    '⚡ All present',
-    '⚡ 全部出勤',
+    '⚡ Có mặt các em còn lại',
+    '⚡ Mark the rest present',
+    '⚡ 其余标记出勤',
+  ],
+  ['diemDanh.unmarked', 'Chưa chấm', 'Not marked', '未点名'],
+  [
+    'diemDanh.markedCount',
+    'Đã chấm {{marked}}/{{total}}',
+    'Marked {{marked}}/{{total}}',
+    '已点名 {{marked}}/{{total}}',
+  ],
+  [
+    'diemDanh.nothingMarked',
+    'Chưa chấm em nào.',
+    'Nobody is marked yet.',
+    '尚未点名任何学员。',
+  ],
+  [
+    'diemDanh.unmarkedNote',
+    'Có ghi chú hoặc điểm cho em chưa chấm. Chọn trạng thái cho em đó rồi lưu.',
+    'A child who is not marked has a remark or a score. Choose their status, then save.',
+    '有未点名的学员填写了评语或分数。请先选择其状态再保存。',
   ],
   [
     'diemDanh.take.allHomework',
@@ -512,13 +531,6 @@ export const EDU_SO_DIEM_DANH_ROWS: readonly (readonly [
     '{{name}} - {{date}}',
     '{{name}} - {{date}}',
   ],
-  [
-    'diemDanh.take.stickyCount',
-    '({{count}} học sinh)',
-    '({{count}} students)',
-    '（{{count}} 名学员）',
-  ],
-
   // --- Tab "Sổ điểm danh" ------------------------------------------------------------------------------------------
   ['diemDanh.so.title', 'Sổ điểm danh', 'Attendance register', '点名簿'],
   [
