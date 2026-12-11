@@ -68,6 +68,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduChungNhan',
   // Children booked into a lesson (V-05): written only through `/buoiHoc/themHocVienBu`, which checks the branch.
   'eduDangKyBuoi',
+  // Which lessons a child attends (V-06): written only through `/hocVien/caThem/*`, which checks the branch.
+  'eduCaThem',
 ] as const;
 
 /**

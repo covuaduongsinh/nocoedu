@@ -181,7 +181,7 @@ export default [
                   soBuoiConLai: full ? Number(full.soBuoiConLai) : null,
                   hocThu: entry.trial,
                   baoNghi: entry.notice,
-                  hocBu: entry.booked && !entry.member,
+                  hocBu: entry.booked && !entry.member && !entry.extra,
                   // The line of a student on hold is kept as it is.
                   chiDoc: entry.marked && student.trangThai === 'tam_nghi',
                 },
