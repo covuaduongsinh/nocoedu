@@ -268,6 +268,25 @@ export const EDU_MORE_ROWS: readonly (readonly [
   ['nhanXet.tab.pending', 'Chờ phát hành', 'Waiting to publish', '待发布'],
   ['nhanXet.published', 'Đã phát hành', 'Published', '已发布'],
   [
+    'nhanXet.fill',
+    'Điền từ dữ liệu buổi học',
+    'Fill in from the lessons',
+    '根据课堂记录填写',
+  ],
+  ['nhanXet.filling', 'Đang điền…', 'Filling in…', '正在填写…'],
+  [
+    'nhanXet.fillEmpty',
+    'Kỳ này chưa có dữ liệu buổi học để điền.',
+    'There is no lesson in this period to fill in from.',
+    '本期没有可用于填写的课堂记录。',
+  ],
+  [
+    'nhanXet.fillPlaceholder',
+    'Nhập nhận xét tháng, hoặc điền số buổi từ dữ liệu buổi học rồi viết thêm.',
+    'Write the monthly comment, or fill in the lesson figures first and add to them.',
+    '填写月度评语，或先根据课堂记录填写课时数据再补充。',
+  ],
+  [
     'nhanXet.publishedHint',
     'Đã phát hành nên không sửa được. Thu hồi trước khi sửa.',
     'Published, so it cannot be edited. Withdraw it first.',

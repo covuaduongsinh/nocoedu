@@ -2,6 +2,7 @@ import { copyText, useApiClient } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { buildSort } from '@nocobase/repository-input';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -33,6 +34,10 @@ import { PendingTab, UnpublishButton } from './nhan-xet-phat-hanh.js';
 
 /** The periodic reviews of a year: one after every five attended sessions. */
 const ROUNDS = Array.from({ length: 99 }, (_, index) => String(index + 1));
+/** One page of comments, and the most pages read: far above one comment per student of the club. */
+const COMMENT_PAGE = 100;
+const COMMENT_PAGES = 50;
+const byId = buildSort((sort) => sort.field('id').asc());
 
 /** The saved comment the box of a student shows. */
 interface Saved {
@@ -117,7 +122,9 @@ function WriteTab({
         : `${year}-CN`;
   const periodValid = /^\d{4}-(0[1-9]|1[0-2]|K[1-9]\d?|CN)$/u.test(month);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
-  const [status, setStatus] = useState<Record<number, 'saved' | 'error'>>({});
+  const [status, setStatus] = useState<
+    Record<number, 'saved' | 'error' | 'noData'>
+  >({});
   const [saveError, setSaveError] = useState<Record<number, string>>({});
   const [saved, setSaved] = useState<Record<number, Saved>>({});
   const [exported, setExported] = useState<{ ma: string; vanBan: string }[]>();
@@ -146,21 +153,26 @@ function WriteTab({
       };
     };
   } | null>(null);
-  const [aiLoading, setAiLoading] = useState<Record<number, boolean>>({});
+  const [filling, setFilling] = useState<Record<number, boolean>>({});
 
-  const generateAiReview = async (student: Row): Promise<void> => {
-    setAiLoading((prev) => ({ ...prev, [student.id]: true }));
+  const fillFromLessons = async (student: Row): Promise<void> => {
+    setFilling((prev) => ({ ...prev, [student.id]: true }));
     try {
       const res = await api.request<{ data: { goiY: string } }>({
         path: '/nhanXet/aiGoiY',
         method: 'POST',
         json: { hocVienId: student.id, thang: month },
       });
+      // Nothing in the register: what the coach has typed stays.
+      if (!res.data.goiY) {
+        setStatus((s) => ({ ...s, [student.id]: 'noData' }));
+        return;
+      }
       setDrafts((prev) => ({ ...prev, [student.id]: res.data.goiY }));
     } catch (err) {
       console.error(err);
     } finally {
-      setAiLoading((prev) => ({ ...prev, [student.id]: false }));
+      setFilling((prev) => ({ ...prev, [student.id]: false }));
     }
   };
 
@@ -202,17 +214,33 @@ function WriteTab({
   useEffect(() => {
     if (!periodValid) return;
     let live = true;
-    api
-      .request<{ data: Record<string, unknown>[] }>({
-        path: '/nhanXetThang/findMany',
-        method: 'POST',
-        json: { filter: { thang: month }, limit: 100 },
-      })
-      .then((response) => {
+    // Every comment of the period, page by page: the club writes more than one page of them.
+    const readAll = async (): Promise<Record<string, unknown>[]> => {
+      const all: Record<string, unknown>[] = [];
+      for (let page = 0; page < COMMENT_PAGES; page += 1) {
+        const response = await api.request<{
+          data: Record<string, unknown>[];
+        }>({
+          path: '/nhanXetThang/findMany',
+          method: 'POST',
+          json: {
+            filter: { thang: month },
+            sort: byId,
+            limit: COMMENT_PAGE,
+            offset: page * COMMENT_PAGE,
+          },
+        });
+        all.push(...response.data);
+        if (response.data.length < COMMENT_PAGE) break;
+      }
+      return all;
+    };
+    readAll()
+      .then((comments) => {
         if (!live) return;
         // Several people may have written about one student: the caller's own comment is the one saving changes.
         const shown = new Map<number, Record<string, unknown>>();
-        for (const row of response.data) {
+        for (const row of comments) {
           const id = Number(row.hocVienId);
           if (!shown.has(id) || row.hlvId === userId) shown.set(id, row);
         }
@@ -391,13 +419,13 @@ function WriteTab({
                         size='sm'
                         type='button'
                         variant='default'
-                        disabled={aiLoading[student.id]}
-                        onClick={() => void generateAiReview(student)}
+                        disabled={filling[student.id]}
+                        onClick={() => void fillFromLessons(student)}
                         className='h-7 text-xs font-medium gap-1 bg-violet-600 hover:bg-violet-700 text-white'
                       >
-                        {aiLoading[student.id]
-                          ? '⏳ Đang phân tích...'
-                          : '✨ AI Gợi ý nhận xét'}
+                        {filling[student.id]
+                          ? t('edu.nhanXet.filling')
+                          : t('edu.nhanXet.fill')}
                       </Button>
                     ) : null}
                   </div>
@@ -409,7 +437,7 @@ function WriteTab({
                   rows={4}
                   placeholder={
                     kind === 'thang'
-                      ? 'Nhập nhận xét tháng hoặc bấm "✨ AI Gợi ý nhận xét" để hệ thống tự động tổng hợp từ các buổi học...'
+                      ? t('edu.nhanXet.fillPlaceholder')
                       : t('edu.nhanXet.templateText')
                   }
                   maxLength={3000}
@@ -450,6 +478,14 @@ function WriteTab({
                       {status[student.id] === 'saved' ? (
                         <span className='text-xs font-medium text-emerald-600 flex items-center gap-1'>
                           ✅ Đã lưu nhận xét
+                        </span>
+                      ) : null}
+                      {status[student.id] === 'noData' ? (
+                        <span
+                          role='status'
+                          className='text-xs text-muted-foreground'
+                        >
+                          {t('edu.nhanXet.fillEmpty')}
                         </span>
                       ) : null}
                       {status[student.id] === 'error' ? (
