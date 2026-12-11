@@ -73,6 +73,9 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   // Reward points of a child (V-26), written only through `/diemThuong/*`, and their numbers.
   'eduSoDiem',
   'eduMucDiem',
+  // Gifts and which child was given them (V-26), written only through `/quaTang/*`.
+  'eduQua',
+  'eduDoiQua',
 ] as const;
 
 /**

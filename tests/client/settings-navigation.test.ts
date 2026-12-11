@@ -350,7 +350,10 @@ it('places database browsing and NocoEdu backup in System and keeps the working 
         'edu-marketing',
       ],
     ],
-    ['edu-nhomHocVien', ['edu-hocVien', 'edu-hoSo360', 'edu-choXepLop']],
+    [
+      'edu-nhomHocVien',
+      ['edu-hocVien', 'edu-hoSo360', 'edu-choXepLop', 'edu-quaTang'],
+    ],
     [
       'edu-nhomHocPhiSach',
       ['edu-hocPhi', 'edu-doi-soat', 'edu-phatSach', 'edu-soQuy'],

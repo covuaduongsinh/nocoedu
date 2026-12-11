@@ -56,10 +56,45 @@ export interface NewPoints {
   readonly nguoiTaoId: string;
 }
 
+/** The points a student has: the sum of their rows. */
+export async function pointsOf(
+  connection: DatabaseConnection,
+  hocVienId: number,
+): Promise<number> {
+  const rows = await connection.query
+    .selectFrom('eduSoDiem')
+    .select('diem')
+    .where('hocVienId', '=', hocVienId)
+    .execute();
+  return rows.reduce((sum, row) => sum + Number(row.diem), 0);
+}
+
+/**
+ * Holds the student until the transaction ends: two people giving or spending points at once are taken one after the
+ * other.
+ */
+export async function holdStudent(
+  connection: DatabaseConnection,
+  hocVienId: number,
+): Promise<{ coSoId: number; trial: boolean }> {
+  const row = await connection.query
+    .selectFrom('eduHocVien')
+    .select(['coSoId', 'trangThai'])
+    .where('id', '=', hocVienId)
+    .executeTakeFirstOrThrow();
+  await connection.query
+    .updateTable('eduHocVien')
+    .set({ coSoId: Number(row.coSoId) })
+    .where('id', '=', hocVienId)
+    .execute();
+  return { coSoId: Number(row.coSoId), trial: row.trangThai === 'hoc_thu' };
+}
+
+/** Adds one row and gives back its id. The caller holds the student when it needs the id. */
 export async function addPoints(
   connection: DatabaseConnection,
   row: NewPoints,
-): Promise<void> {
+): Promise<number> {
   await connection.query
     .insertInto('eduSoDiem')
     .values({
@@ -75,6 +110,14 @@ export async function addPoints(
       createdAt: new Date().toISOString(),
     })
     .execute();
+  const added = await connection.query
+    .selectFrom('eduSoDiem')
+    .select('id')
+    .where('hocVienId', '=', row.hocVienId)
+    .orderBy('id', 'desc')
+    .limit(1)
+    .executeTakeFirstOrThrow();
+  return Number(added.id);
 }
 
 /**

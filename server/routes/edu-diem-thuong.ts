@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { lessonRef, rosterOf } from '../edu/danh-sach-buoi.js';
 import {
   addPoints,
+  holdStudent,
   LEVEL_KINDS,
   pointsOnFor,
   PRAISE_MAX_PER_SESSION,
@@ -163,25 +164,6 @@ export default [
         coSoId: Number(branch.id),
         on: pointsOnFor(lesson.ngay, branch.tuNgay),
       };
-    };
-
-    /** Holds the student until the transaction ends: two people giving points at once are taken one after the other. */
-    const holdStudent = async (
-      connection: DatabaseConnection,
-      hocVienId: number,
-    ) => {
-      const row = await connection.query
-        .selectFrom('eduHocVien')
-        .select(['coSoId', 'trangThai'])
-        .where('id', '=', hocVienId)
-        .executeTakeFirst();
-      if (!row) throw studentNotFound();
-      await connection.query
-        .updateTable('eduHocVien')
-        .set({ coSoId: Number(row.coSoId) })
-        .where('id', '=', hocVienId)
-        .execute();
-      return { coSoId: Number(row.coSoId), trial: row.trangThai === 'hoc_thu' };
     };
 
     router.post(
