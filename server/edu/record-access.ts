@@ -5,6 +5,7 @@ import type { DatabaseManager } from '@nocobase/db';
 import { buildFilter } from '@nocobase/repository-input';
 
 import { extraLessons } from './ca-them.js';
+import { BOOKING_ACTIVE, BOOKING_MAKEUP } from './danh-sach-buoi.js';
 import { anyOf, anyOfNode } from './filters.js';
 import { addDays, todayVn } from './so-du.js';
 
@@ -146,6 +147,57 @@ async function classScope(query: Query, userId: string): Promise<Scope> {
   };
 }
 
+/**
+ * The lessons of the coach's own classes where somebody who is not their student has, or may get, a line: a student
+ * who moved, a make-up student, a trial child. Only these are added to the attendance scope: listing every lesson of
+ * every class would make each read of the register slow.
+ */
+async function registersWithVisitors(
+  query: Query,
+  own: Scope,
+  since: string,
+): Promise<number[]> {
+  if (!own.lopIds.length) return [];
+  const lopIds = [...own.lopIds];
+  const marked = query
+    .selectFrom('eduDiemDanh as mark')
+    .innerJoin('eduBuoiHoc as lesson', 'lesson.id', 'mark.buoiHocId')
+    .select('lesson.id as id')
+    .where('lesson.lopId', 'in', lopIds)
+    .where('lesson.ngay', '>=', since);
+  const moved = await (
+    own.hocVienIds.length
+      ? marked.where('mark.hocVienId', 'not in', [...own.hocVienIds])
+      : marked
+  ).execute();
+  const makeUps = await query
+    .selectFrom('eduDangKyBuoi as booking')
+    .innerJoin('eduBuoiHoc as lesson', (join) =>
+      join
+        .onRef('lesson.lopId', '=', 'booking.lopId')
+        .onRef('lesson.ngay', '=', 'booking.ngay')
+        .onRef('lesson.gioBatDau', '=', 'booking.gioBatDau'),
+    )
+    .select('lesson.id as id')
+    .where('booking.lopId', 'in', lopIds)
+    .where('booking.ngay', '>=', since)
+    .where('booking.loai', '=', BOOKING_MAKEUP)
+    .where('booking.trangThai', '=', BOOKING_ACTIVE)
+    .execute();
+  const trials = await query
+    .selectFrom('eduHocThu as trial')
+    .innerJoin('eduBuoiHoc as lesson', (join) =>
+      join
+        .onRef('lesson.lopId', '=', 'trial.lopId')
+        .onRef('lesson.ngay', '=', 'trial.ngay'),
+    )
+    .select('lesson.id as id')
+    .where('trial.lopId', 'in', lopIds)
+    .where('trial.ngay', '>=', since)
+    .execute();
+  return [...new Set(ids([...moved, ...makeUps, ...trials]))];
+}
+
 async function sessionScope(query: Query, userId: string) {
   const own = await classScope(query, userId);
   const today = todayVn();
@@ -164,17 +216,14 @@ async function sessionScope(query: Query, userId: string) {
     .where('ngay', '>=', addDays(today, -SUBSTITUTE_WINDOW_DAYS))
     .where('ngay', '<=', addDays(today, SUBSTITUTE_WINDOW_DAYS))
     .execute();
-  const ownRegisters = own.lopIds.length
-    ? await query
-        .selectFrom('eduBuoiHoc')
-        .select('id')
-        .where('lopId', 'in', own.lopIds)
-        .where('ngay', '>=', addDays(today, -OWN_REGISTER_DAYS))
-        .execute()
-    : [];
+  const visitorRegisters = await registersWithVisitors(
+    query,
+    own,
+    addDays(today, -OWN_REGISTER_DAYS),
+  );
   return {
     ...own,
-    ownBuoiHocIds: ids(ownRegisters),
+    visitorRegisters,
     buoiHocIds: [...new Set([...ids(given), ...ids(assisting, 'buoiHocId')])],
     givenLopIds: [
       ...new Set([...ids(given, 'lopId'), ...ids(assisting, 'lopId')]),
@@ -384,7 +433,10 @@ export function registerEduRecordAccess(
                 {
                   field: 'buoiHocId',
                   values: [
-                    ...new Set([...scope.buoiHocIds, ...scope.ownBuoiHocIds]),
+                    ...new Set([
+                      ...scope.buoiHocIds,
+                      ...scope.visitorRegisters,
+                    ]),
                   ],
                 },
               ]);
