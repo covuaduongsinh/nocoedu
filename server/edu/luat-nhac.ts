@@ -41,6 +41,12 @@ export const NHAC_REGISTRY: Readonly<Record<NhacLoai, NhacKind>> = {
   // Complaints still open past their deadline (D2-07): the deadline is on each complaint, so no list of days.
   phan_anh: { coMoc: false, nguoiNhan: ['edu_quan_tri'] },
   // The 21:00 message about sessions nobody took (V-08).
+  // The Monday morning message of counts (V-20).
+  tin_thu_hai: {
+    coMoc: false,
+    nguoiNhan: ['edu_quan_tri'],
+    macDinhTat: true,
+  },
   diem_danh_quen: {
     coMoc: false,
     nguoiNhan: [],

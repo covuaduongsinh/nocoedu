@@ -8,6 +8,7 @@ export const NHAC_LOAI = [
   'sinh_nhat',
   'phan_anh',
   'diem_danh_quen',
+  'tin_thu_hai',
 ] as const;
 export type NhacLoai = (typeof NHAC_LOAI)[number];
 

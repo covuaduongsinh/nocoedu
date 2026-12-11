@@ -86,6 +86,18 @@ export const EDU_NHAC_VIEC_ROWS: readonly Row[] = [
     '每天 21:00 发给仍有下课超过 2 小时未点名课程的教练。仅含数量。',
   ],
   [
+    'nhacViec.loai.tin_thu_hai.title',
+    'Tin tổng hợp sáng thứ Hai',
+    'Monday morning summary',
+    '周一早间汇总',
+  ],
+  [
+    'nhacViec.loai.tin_thu_hai.hint',
+    'Gửi 08:00 thứ Hai: số em học thật, ngừng đến, chưa học buổi nào, bảo lưu; buổi chưa điểm danh; két chưa đếm. Không có tiền, không có tên.',
+    'Sent Mondays at 08:00: students attending, stopped, never attended and on hold; unmarked sessions; cash not counted. No money, no names.',
+    '每周一 08:00 发送：在读、停课、从未上课与暂停学员数；未点名课程；未盘点现金。不含金额与姓名。',
+  ],
+  [
     'sinhNhat.title',
     'Sinh nhật trong 7 ngày tới',
     'Birthdays in the next 7 days',

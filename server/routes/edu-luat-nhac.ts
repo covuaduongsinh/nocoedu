@@ -220,14 +220,18 @@ export default [
         if (
           input.loai === 'hoc_phi' ||
           input.loai === 'phan_anh' ||
-          input.loai === 'diem_danh_quen'
+          input.loai === 'diem_danh_quen' ||
+          input.loai === 'tin_thu_hai'
         ) {
           const groups =
             input.loai === 'hoc_phi'
               ? await findTuitionDueByBranch(database)
               : input.loai === 'phan_anh'
                 ? await findOverdueComplaintsByBranch(database)
-                : await findForgottenByBranch(database);
+                : input.loai === 'diem_danh_quen'
+                  ? await findForgottenByBranch(database)
+                  : // The Monday message counts the whole school; there is nothing to break down.
+                    [];
           slots.push({
             moc: 0,
             branches: groups.map((g) => ({

@@ -369,7 +369,7 @@ export async function findUntoldFreezesByBranch(
 }
 
 /** The people who hold one of the sets, whose account is not disabled. */
-async function holdersOf(
+export async function holdersOf(
   database: DatabaseManager,
   permissionSets: readonly string[],
 ): Promise<readonly string[]> {

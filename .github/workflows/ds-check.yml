@@ -114,6 +114,7 @@ jobs:
           tests/server/edu-nhom-hoc-vien.test.ts
           tests/server/edu-so-co-so.test.ts
           tests/server/edu-viec-nhay-cam.test.ts
+          tests/server/edu-tin-thu-hai.test.ts
           tests/server/edu-nop-sach.test.ts
           tests/server/edu-nhan-xet-goi-y.test.ts
           tests/server/edu-danh-sach-buoi.test.ts

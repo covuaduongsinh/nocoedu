@@ -62,13 +62,20 @@ async function lastSessions(
   return last;
 }
 
-/** Counts by branch, with a total row when there is more than one. `students` are already within the caller's scope. */
-export async function studentGroupReport(
+const emptyCounts = () => ({
+  hocThat: 0,
+  ngungDen: 0,
+  chuaHoc: 0,
+  baoLuu: 0,
+  tongHocVien: 0,
+});
+
+/** How many of these students are in each group, altogether and by branch. */
+export async function countStudentGroups(
   database: DatabaseManager,
   students: readonly Row[],
-  branches: ReadonlyMap<number, string>,
   today: string,
-): Promise<EduReport> {
+) {
   const q = database.connection().query;
   const counted = students.filter(inScope);
   const ids = counted.map((s) => num(s.id));
@@ -83,15 +90,8 @@ export async function studentGroupReport(
       .execute();
     for (const row of rows) reserved.add(num(row.hocVienId));
   }
-  const empty = () => ({
-    hocThat: 0,
-    ngungDen: 0,
-    chuaHoc: 0,
-    baoLuu: 0,
-    tongHocVien: 0,
-  });
-  const total = empty();
-  const byBranch = new Map<number, ReturnType<typeof empty>>();
+  const total = emptyCounts();
+  const byBranch = new Map<number, ReturnType<typeof emptyCounts>>();
   for (const student of counted) {
     const id = num(student.id);
     const group = groupOf(
@@ -101,13 +101,28 @@ export async function studentGroupReport(
       },
       today,
     );
-    const branch = byBranch.get(num(student.coSoId)) ?? empty();
+    const branch = byBranch.get(num(student.coSoId)) ?? emptyCounts();
     byBranch.set(num(student.coSoId), branch);
     for (const figures of [branch, total]) {
       figures[group] += 1;
       figures.tongHocVien += 1;
     }
   }
+  return { total, byBranch };
+}
+
+/** Counts by branch, with a total row when there is more than one. `students` are already within the caller's scope. */
+export async function studentGroupReport(
+  database: DatabaseManager,
+  students: readonly Row[],
+  branches: ReadonlyMap<number, string>,
+  today: string,
+): Promise<EduReport> {
+  const { total, byBranch } = await countStudentGroups(
+    database,
+    students,
+    today,
+  );
   const rows = [...byBranch.entries()]
     .map(([id, figures]) => ({ coSo: branches.get(id) ?? '', ...figures }))
     .sort((a, b) => a.coSo.localeCompare(b.coSo, 'vi'));

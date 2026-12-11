@@ -16,9 +16,10 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { countOverdue } from '../edu/dem-quy.js';
 import { asText } from '../edu/names.js';
 import { balanceOf, fundOf, lockFund } from '../edu/so-quy.js';
-import { addDays, todayVn } from '../edu/so-du.js';
+import { todayVn } from '../edu/so-du.js';
 import {
   auditedTargets,
   currentUserId,
@@ -39,7 +40,6 @@ import {
  * - `/soQuy/demQuy/tinhTrang {}` (`edu.soQuy` `view`) is the cash funds the caller sees, with the last count of each
  *   and whether it is more than 7 days old.
  */
-const COUNT_EVERY_DAYS = 7;
 const CASH = 'tien_mat';
 
 const CountInput = z.object({
@@ -226,12 +226,11 @@ export default [
             .orderBy('id', 'desc')
             .limit(1)
             .executeTakeFirst();
-          // Never counted: the 7 days run from the day the fund was opened.
           const since = last ? asText(last.ngay) : fund.ngayBatDau;
           quy.push({
             quyId: fund.id,
             ten: fund.ten,
-            quaHan: addDays(since, COUNT_EVERY_DAYS) < today,
+            quaHan: countOverdue(since, today),
             lanCuoi: last
               ? {
                   ngay: asText(last.ngay),

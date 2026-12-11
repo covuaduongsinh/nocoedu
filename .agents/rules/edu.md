@@ -682,3 +682,7 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 `server/edu/nhom-hoc-vien.ts` owns it: students whose status is `dang_hoc` or `tam_nghi`, each in exactly one of `baoLuu` (paused or an open reservation), `chuaHoc` (no counted session ever), `ngungDen` (last counted session 30 days ago or more, the same line as the retention report) and `hocThat`. A new figure about "how many students are studying" reads these groups rather than inventing another rule. Reports `nhomHocVien` and `chuaCoLop`.
 
 The report `soSanhCoSo` (`server/edu/so-co-so.ts`) puts the branches of one month next to the month before. It computes nothing: every figure is read from `kpiGiuChan` or `doanhThu`, so a new figure is added by naming its source report, never by a second query.
+
+The report `viecNhayCam` (`server/edu/viec-nhay-cam.ts`) is for whoever may close a pay period (the administrator): cancellations, reopenings, skipped payroll warnings, cash differences and attendance corrections of the last 30 days, read from the records those actions leave. A new action that cancels or reopens something adds itself there.
+
+The Monday message (`server/edu/tin-thu-hai.ts`, rule `tin_thu_hai`, off by default) carries counts only: never money, never a name.
