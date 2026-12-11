@@ -611,3 +611,7 @@ It puts records about children on the public internet. Plan: `docs/plans/2026-12
 - An `eduSoQuy` entry with a `nguon` (a payment, the payroll) is never cancelled by `/soQuy/huy`: undo it where it came from. `null` or `''` means typed by hand.
 - The backfill (`paymentsWithoutReceipt`) skips voided payments.
 - `coSoChiuChiId` is the branch an expense is for (`null` = the club as a whole); `coSoId` still follows the fund and decides who sees the entry. Do not mix them.
+
+## The suggested comment (V-16)
+
+`server/edu/nhan-xet-goi-y.ts` writes only what the register shows (attendance, homework ticked). No fact, no sentence; no lesson, empty text. It never writes the awareness score, never copies lesson notes, and is never called AI on screen (QĐ24).

@@ -500,7 +500,7 @@ test('the session history and the review suggestion check the student first', as
     coMat: 2,
     vang: 1,
   });
-  expect(suggestion.data.goiY).toContain('2026-11');
+  expect(suggestion.data.goiY).toContain('tháng 11/2026');
 });
 
 test('a trial or a gift session counts as attended in the comment hint and the history, never as an absence', async ({

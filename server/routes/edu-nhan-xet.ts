@@ -17,6 +17,7 @@ import { z } from 'zod';
 
 import { anyOf } from '../edu/filters.js';
 import { asText, shortName } from '../edu/names.js';
+import { suggestComment } from '../edu/nhan-xet-goi-y.js';
 import { chunksOf, PAGE, readAllRows, type Row } from '../edu/read-all.js';
 import {
   COMMENT_DRAFT,
@@ -651,7 +652,7 @@ export default [
     router.post(
       '/nhanXet/aiGoiY',
       declare(
-        'Generate smart periodic review recommendation based on session history',
+        'Suggest the text of a periodic comment from the register of the period',
         'aiReviewRecommendation',
       ),
       needs('edu.nhanXet', 'write'),
@@ -683,33 +684,13 @@ export default [
             ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)
             : null;
 
-        const phanChuyenCan =
-          tongBuoi > 0 && vang === 0
-            ? `Trong đợt học vừa qua (${input.thang}), con ${name} đi học rất chuyên cần (tham gia đủ ${tongBuoi}/${tongBuoi} buổi).`
-            : tongBuoi > 0
-              ? `Trong đợt học vừa qua (${input.thang}), con ${name} tham gia ${coMat}/${tongBuoi} buổi học.`
-              : `Trong đợt học (${input.thang}), con ${name} duy trì việc học tập tại câu lạc bộ.`;
-
-        const phanYThuc =
-          avgScore && Number(avgScore) >= 8.5
-            ? `Trên lớp con có ý thức học tập rất tốt (điểm ý thức trung bình ${avgScore}/10), chăm chú nghe giảng và tích cực tham gia các bài thực hành.`
-            : avgScore && Number(avgScore) >= 7.0
-              ? `Ý thức học tập trên lớp khá tốt, con hòa đồng và chủ động tương tác với thầy cô và các bạn.`
-              : `Con cần tập trung hơn trong giờ học, hạn chế nói chuyện riêng để theo kịp toàn bộ các nội dung bài giảng.`;
-
-        const phanKienThuc =
-          notes.length > 0
-            ? `Ghi nhận qua các buổi học: ${notes.slice(0, 3).join('. ')}.`
-            : `Con nắm được các kiến thức trọng tâm của bài học và vận dụng vào các thế trận thực tế.`;
-
-        const phanBtvn =
-          tongBuoi > 0 && btvn >= Math.floor(tongBuoi * 0.7)
-            ? `Con hoàn thành tốt các bài tập về nhà được giao.`
-            : `Con cần chủ động hoàn thành đầy đủ bài tập về nhà hơn để củng cố kỹ năng.`;
-
-        const phanDinhHuong = `Định hướng thời gian tới: Thầy cô sẽ tiếp tục rèn luyện cho con tính cẩn thận, tư duy chiến thuật sâu hơn và khuyến khích con tự tin thi đấu. Chúc con ngày càng tiến bộ!`;
-
-        const banNhanXet = `${phanChuyenCan} ${phanYThuc} ${phanKienThuc} ${phanBtvn} ${phanDinhHuong}`;
+        const banNhanXet = suggestComment({
+          name,
+          period: input.thang,
+          lessons: tongBuoi,
+          attended: coMat,
+          homeworkDone: btvn,
+        });
 
         return c.json({
           data: {
