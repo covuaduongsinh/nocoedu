@@ -15,6 +15,8 @@ import {
 } from '#components/ui/table';
 
 import { formatMoney } from './format.js';
+import { ClassFullWarning } from './si-so-canh-bao.js';
+import { useClassSizes } from './si-so.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { post, text, todayVn, useRequest, useRows } from './kit.js';
 
@@ -501,6 +503,7 @@ function ResumeDialog(props: {
   readonly onSaved: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const sizes = useClassSizes();
   const api = useApiClient();
   const [newClass, setNewClass] = useState('');
   const classes = useRows('lop').loaded;
@@ -536,9 +539,10 @@ function ResumeDialog(props: {
         onChange={setNewClass}
         options={options.map((row) => ({
           value: String(row.id),
-          label: text(row.ten),
+          label: sizes.label(row.id, text(row.ten)),
         }))}
       />
+      <ClassFullWarning text={sizes.warning(newClass)} />
       {closing.block}
     </FormDialog>
   );

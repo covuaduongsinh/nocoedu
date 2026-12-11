@@ -9,6 +9,8 @@ import { Checkbox } from '#components/ui/checkbox';
 import { HOC_VIEN_STATUSES } from '../../../shared/edu-hoc-vien-status.js';
 import { needsReason } from '../../../shared/edu-ly-do-nghi.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
+import { ClassFullWarning } from './si-so-canh-bao.js';
+import { useClassSizes } from './si-so.js';
 import {
   changeStatus,
   NO_REASON,
@@ -257,6 +259,7 @@ function EditLop({ row, onChanged, onClose }: DialogProps): ReactElement {
     hlvId: text(row.hlvId),
     levelKey: text(row.levelKey) || 'tot',
     trangThai: text(row.trangThai),
+    siSoToiDa: text(row.siSoToiDa),
   }));
   const coachRows = coaches.state === 'ready' ? coaches.data : [];
   const { can: canSync } = useCan({
@@ -281,6 +284,7 @@ function EditLop({ row, onChanged, onClose }: DialogProps): ReactElement {
           levelKey: form.levelKey,
           levelOrder: LEVEL_ORDER[form.levelKey] ?? 1,
           trangThai: form.trangThai,
+          siSoToiDa: Number(form.siSoToiDa) || null,
         });
         if (coachChange && syncFrom)
           await post(api, '/lop/dongBoBuoi', {
@@ -298,6 +302,15 @@ function EditLop({ row, onChanged, onClose }: DialogProps): ReactElement {
         value={form.ten}
         required
         onChange={(ten) => setForm({ ...form, ten })}
+      />
+      <TextField
+        id='sua-lop-si-so'
+        type='number'
+        min='1'
+        label={t('edu.lop.maxSize')}
+        hint={t('edu.lop.maxSizeHint')}
+        value={form.siSoToiDa}
+        onChange={(siSoToiDa) => setForm({ ...form, siSoToiDa })}
       />
       <SelectField
         id='sua-lop-level'
@@ -360,6 +373,7 @@ function EditHocVien({ row, onChanged, onClose }: DialogProps): ReactElement {
   const [reason, setReason] = useState<StatusReason>(NO_REASON);
   const statusChanged = form.trangThai !== text(row.trangThai);
   const classRows = classes.state === 'ready' ? classes.rows : [];
+  const sizes = useClassSizes();
   return (
     <FormDialog
       open
@@ -413,8 +427,14 @@ function EditHocVien({ row, onChanged, onClose }: DialogProps): ReactElement {
               cls.coSoId === row.coSoId &&
               (cls.trangThai !== 'da_dong' || cls.id === row.lopId),
           )
-          .map((cls) => ({ value: String(cls.id), label: text(cls.ten) }))}
+          .map((cls) => ({
+            value: String(cls.id),
+            label: sizes.label(cls.id, text(cls.ten)),
+          }))}
       />
+      {form.lopId !== String(row.lopId) ? (
+        <ClassFullWarning text={sizes.warning(form.lopId)} />
+      ) : null}
       {statusField(
         'hocVien',
         form.trangThai,

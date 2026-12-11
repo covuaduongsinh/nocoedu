@@ -106,6 +106,7 @@ export const FIELDS = {
       'levelKey',
       'levelOrder',
       'trangThai',
+      'siSoToiDa',
     ],
     write: [
       'ma',
@@ -115,6 +116,7 @@ export const FIELDS = {
       'levelKey',
       'levelOrder',
       'trangThai',
+      'siSoToiDa',
     ],
   },
   lopLich: {
