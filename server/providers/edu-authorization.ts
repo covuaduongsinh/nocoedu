@@ -55,6 +55,7 @@ import {
   baiTapCo,
   btvn,
   congPhuHuynh,
+  giaHan,
 } from '../edu/permissions.js';
 import { registerEduRecordAccess } from '../edu/record-access.js';
 
@@ -115,6 +116,7 @@ export default class EduAuthorizationProvider extends ServiceProvider<AppPluginA
     authz.ui.place(authz.compositeResources.define(baiTapCo), section);
     authz.ui.place(authz.compositeResources.define(btvn), section);
     authz.ui.place(authz.compositeResources.define(congPhuHuynh), section);
+    authz.ui.place(authz.compositeResources.define(giaHan), section);
     authz.ui.place(authz.compositeResources.define(soDu), section);
     authz.ui.place(authz.compositeResources.define(soQuy), section);
     authz.ui.place(authz.compositeResources.define(bangGia), section);

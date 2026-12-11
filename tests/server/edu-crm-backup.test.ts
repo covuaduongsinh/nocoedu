@@ -1296,6 +1296,18 @@ async function everyTable(
       createdAt: new Date('2027-02-02T01:00:00.000Z'),
     })
     .execute();
+  // A renewal request of a parent (D4-05).
+  await q
+    .insertInto('eduYeuCauGiaHan')
+    .values({
+      coSoId: ids.coSoA,
+      hocVienId: ids.hocVienA,
+      phuHuynhId: parentId,
+      trangThai: 'moi',
+      khoaMo: `hv:${ids.hocVienA}`,
+      createdAt: new Date('2027-02-02T01:00:00.000Z'),
+    })
+    .execute();
   // A closed pay period, the bonus table and a payout (L5-2).
   await q
     .insertInto('eduKyLuong')
@@ -1355,7 +1367,7 @@ async function everyTable(
     .execute();
 }
 
-test('a snapshot holds all 60 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 61 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1363,8 +1375,8 @@ test('a snapshot holds all 60 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.26');
-  expect(before.data.tongSoBang).toBe(60);
+  expect(before.data.phienBan).toBe('2.27');
+  expect(before.data.tongSoBang).toBe(61);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,

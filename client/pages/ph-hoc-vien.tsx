@@ -7,6 +7,7 @@ import { Button } from '#components/ui/button';
 
 import type { ParentChildPage } from '../../shared/edu-cong-phu-huynh.js';
 import { ParentConsents } from './edu/cong-phu-huynh/consent-block.js';
+import { ParentRenewalRequest } from './edu/cong-phu-huynh/renewal-block.js';
 import {
   PORTAL_MESSAGE_KEYS,
   portalRefusal,
@@ -283,6 +284,10 @@ export default function ParentChildPortalPage(): ReactElement {
               </p>
             </header>
             <Sessions data={loaded.data} />
+            <ParentRenewalRequest
+              key={`giaHan-${loaded.data.con.id}`}
+              hocVienId={loaded.data.con.id}
+            />
             <Schedule data={loaded.data} />
             <Recent data={loaded.data} />
             <Comments data={loaded.data} />

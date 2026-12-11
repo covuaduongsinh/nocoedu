@@ -1,6 +1,7 @@
 import { describeAudit } from '@nocobase/audit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
+import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
@@ -37,6 +38,12 @@ import {
   withdrawFamilyConsent,
 } from '../edu/dong-y.js';
 import {
+  createRenewalRequest,
+  notifyRenewalRequest,
+  readParentRenewal,
+  type NewRenewal,
+} from '../edu/gia-han.js';
+import {
   activeParents,
   childNotFound,
   childrenOf,
@@ -59,7 +66,8 @@ import { closedWhenPortalOff } from './edu-cong-phu-huynh.js';
  *   `EDU_PORTAL_LINK_UNAVAILABLE`. No session, an ended one or a made-up cookie answer the same 401.
  * - What a session sees comes from `server/edu/gia-dinh.ts` and nowhere else; what it sees of one child is
  *   `shared/edu-cong-phu-huynh.ts` (D4-03b).
- * - The one thing a parent writes is their consent for a child (D4-07, `server/edu/dong-y.ts`).
+ * - A parent writes two things for a child: their consent (D4-07, `server/edu/dong-y.ts`) and a request to go on
+ *   with the next term (D4-05, `server/edu/gia-han.ts`). No money is shown or taken anywhere here.
  * - Limits per client address, per link, per session and for wrong links, and consent writes also per parent; the
  *   address is only counted in memory, never stored. These requests are left out of the audit log, and nothing logs a
  *   token, a name or a phone number.
@@ -119,6 +127,8 @@ const PATHS = [
   '/congPhuHuynh/dongY',
   '/congPhuHuynh/dongY/ghiNhan',
   '/congPhuHuynh/dongY/rutLai',
+  '/congPhuHuynh/giaHan',
+  '/congPhuHuynh/giaHan/xem',
 ];
 
 const unavailable = () =>
@@ -444,6 +454,82 @@ export default [
           },
         );
         return c.json({ data });
+      },
+    );
+
+    router.post(
+      '/congPhuHuynh/giaHan/xem',
+      declare(
+        'Whether one child of the signed-in parent is due, and whether a renewal request is waiting',
+        'getParentRenewal',
+      ),
+      describeAudit(false),
+      apiValidator('json', ChildInput),
+      async (c) => {
+        const session = await signedIn(c);
+        const child = await requireChild(
+          query(),
+          session,
+          c.req.valid('json').hocVienId,
+        );
+        return c.json({ data: await readParentRenewal(query(), child.id) });
+      },
+    );
+
+    /** The request is saved either way: a notification that fails is logged without anything about the family. */
+    const tellStaff = async (request: NewRenewal): Promise<void> => {
+      if (!app.container.has(notificationServiceToken)) return;
+      try {
+        await notifyRenewalRequest(
+          database,
+          app.container.resolve(notificationServiceToken),
+          request,
+        );
+      } catch {
+        if (app.container.has(loggingToken))
+          app.container
+            .resolve(loggingToken)
+            .getLogger('edu-parent-portal')
+            .warn(
+              `Renewal request ${request.id} was saved, but the staff could not be notified.`,
+            );
+      }
+    };
+
+    router.post(
+      '/congPhuHuynh/giaHan',
+      declare(
+        'The signed-in parent asks to go on with the next term for one child',
+        'requestParentRenewal',
+      ),
+      // The row of the request is the record.
+      describeAudit(false),
+      apiValidator('json', ChildInput),
+      async (c) => {
+        const session = await signedIn(c);
+        const { hocVienId } = c.req.valid('json');
+        // The check "no request is open" and the write are one step: under the lock and in one transaction.
+        const made = await withPortalLock(concurrency, () =>
+          database.transaction(async (connection) => {
+            const q = connection.query;
+            const live = await readSession(q, getCookie(c, cookie.name));
+            if (!live || live.id !== session.id) throw signedOut();
+            await requireChild(q, live, hocVienId);
+            const tie = await q
+              .selectFrom('eduHocVienPhuHuynh')
+              .select('phuHuynhId')
+              .where('hocVienId', '=', hocVienId)
+              .where('phuHuynhId', 'in', [...live.phuHuynhIds])
+              .executeTakeFirstOrThrow();
+            return createRenewalRequest(q, {
+              hocVienId,
+              phuHuynhId: Number(tie.phuHuynhId),
+              now: new Date(),
+            });
+          }),
+        );
+        await tellStaff(made);
+        return c.json({ data: await readParentRenewal(query(), hocVienId) });
       },
     );
 

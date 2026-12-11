@@ -63,6 +63,7 @@ export const COLLECTIONS = {
   boBaiTap: { name: 'eduBoBaiTap', title: 'Bộ bài tập cờ' },
   boBaiTapMuc: { name: 'eduBoBaiTapMuc', title: 'Bài trong bộ bài tập' },
   linkPhuHuynh: { name: 'eduLinkPhuHuynh', title: 'Link cổng phụ huynh' },
+  yeuCauGiaHan: { name: 'eduYeuCauGiaHan', title: 'Yêu cầu gia hạn' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -447,6 +448,21 @@ export const FIELDS = {
       'nangCapLuc',
       'diemHaiLong',
       'nguoiGhiId',
+      'createdAt',
+    ],
+    write: [],
+  },
+  // A renewal request of a parent (D4-05): made by the portal, answered by `/giaHan/xuLy`; no record API writes it.
+  yeuCauGiaHan: {
+    read: [
+      'id',
+      'coSoId',
+      'hocVienId',
+      'phuHuynhId',
+      'trangThai',
+      'nguoiXuLyId',
+      'ghiChuXuLy',
+      'xuLyLuc',
       'createdAt',
     ],
     write: [],
@@ -1439,6 +1455,20 @@ export const congPhuHuynh = defineCompositeResource('edu.congPhuHuynh', (r) =>
         .grant('data', linkPhuHuynhRead)
         .grant('parents', portalParentRead)
         .grant('students', portalStudentRead),
+    ),
+);
+
+// Renewal requests of parents (D4-05): `view` reads the queue, `process` answers one. The answer is written by
+// `/giaHan/xuLy` and sells nothing.
+const yeuCauGiaHanRead = perm('yeuCauGiaHan', FIELDS.yeuCauGiaHan);
+export const giaHan = defineCompositeResource('edu.giaHan', (r) =>
+  r
+    .title('Yêu cầu gia hạn của phụ huynh')
+    .action('view', (a) =>
+      a.title('Xem yêu cầu gia hạn').grant('data', yeuCauGiaHanRead),
+    )
+    .action('process', (a) =>
+      a.title('Xử lý yêu cầu gia hạn').grant('data', yeuCauGiaHanRead),
     ),
 );
 

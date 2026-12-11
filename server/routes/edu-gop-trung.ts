@@ -532,6 +532,7 @@ export default [
                 dongY: state.rows.eduDongY.bo,
                 tuongTac: state.rows.eduTuongTac.bo,
                 phanAnh: state.rows.eduPhanAnh.bo,
+                giaHan: state.rows.eduYeuCauGiaHan.bo,
                 lienHe: state.rows.eduLienHe.bo,
               }),
               nguoiThucHienId: userId,

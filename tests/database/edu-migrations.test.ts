@@ -1826,3 +1826,30 @@ describeMigration('202612110050_create_edu_cong_phu_huynh', {
     await expectCollection('eduLinkPhuHuynh').not.toExist();
   },
 });
+
+describeMigration('202612110070_create_edu_yeu_cau_gia_han', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduYeuCauGiaHan').toHaveIndex(['khoaMo'], {
+      unique: true,
+    });
+    await expectCollection('eduYeuCauGiaHan').toHaveIndex([
+      'coSoId',
+      'trangThai',
+    ]);
+    await expectCollection('eduYeuCauGiaHan').toHaveField('khoaMo', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduYeuCauGiaHan').not.toExist();
+  },
+});

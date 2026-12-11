@@ -72,6 +72,7 @@ const SCOPED_COLLECTIONS = [
   'eduSuKienDangKy',
   'eduChienDich',
   'eduLinkPhuHuynh',
+  'eduYeuCauGiaHan',
 ] as const;
 
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -258,6 +259,12 @@ export function registerEduRecordAccess(
         const parents = await parentIds(query, scope.hocVienIds);
         return parents.length ? anyOf('id', parents) : false;
       }
+      case 'eduYeuCauGiaHan':
+        // A renewal request follows the student: the manager of the branch the child is at now answers it. The row's
+        // `coSoId` only records where the child was when the parent asked.
+        return mode === 'branches' && scope.hocVienIds.length
+          ? anyOf('hocVienId', scope.hocVienIds)
+          : false;
       case 'eduLinkPhuHuynh': {
         // The portal link of a parent (D4-01a): only a branch manager scope, over the parents of their branches.
         if (mode !== 'branches') return false;

@@ -62,6 +62,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   // The parent portal (D4-01a): the private links of parents and their sessions (hashes of bearer tokens).
   'eduLinkPhuHuynh',
   'eduPhienPhuHuynh',
+  // Renewal requests of parents (D4-05): which family asked to go on, answered only through `/giaHan/*`.
+  'eduYeuCauGiaHan',
 ] as const;
 
 /**
@@ -77,4 +79,6 @@ export const EDU_MCP_BLOCKED_API_PREFIXES: readonly string[] = [
   '/api/hocVien/lichSuTrangThai',
   // The parent portal (D4-01a): making a link hands out a key to the records of a family.
   '/api/congPhuHuynh',
+  // The renewal requests of parents (D4-05), with the names of the children.
+  '/api/giaHan',
 ];

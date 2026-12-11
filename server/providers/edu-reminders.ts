@@ -21,6 +21,8 @@ import {
   renderComplaintReminderContent,
   renderTuitionReminderContent,
 } from '../edu/reminders.js';
+import { portalOn } from '../edu/cong-phu-huynh.js';
+import { RENEWAL_KIND, renderRenewalRequestContent } from '../edu/gia-han.js';
 
 const REMINDER_TARGET_TYPE = 'app.edu-reminders';
 
@@ -143,6 +145,33 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
         sample: { branchName: 'Cơ sở Mẫu 1', count: 2 },
       }),
     );
+
+    // A renewal request comes from the parent portal (D4-05): with the portal off the kind is not listed. In the
+    // application only: it names a child, so it never shows on a locked phone screen (web push).
+    if (portalOn())
+      this.unregister.push(
+        registry.register({
+          id: RENEWAL_KIND,
+          contributor: 'nocoedu',
+          contributorLabel: 'NocoEdu',
+          categoryKey: 'edu-reminders',
+          category: 'Nhắc việc NocoEdu',
+          name: 'Phụ huynh đề nghị gia hạn',
+          trigger: 'Khi phụ huynh gửi đề nghị gia hạn trên cổng phụ huynh',
+          recipients: 'Quản lý cơ sở của học viên, Kế toán và Quản trị',
+          businessRule:
+            'Gửi ngay khi có đề nghị mới. Chỉ có mã học viên và tên viết tắt.',
+          locales: ['vi-VN', 'en-US', 'zh-CN'],
+          languagePolicy: 'Gửi theo ngôn ngữ ưu tiên của từng người nhận',
+          variables: [
+            { name: 'studentCode', description: 'Mã học viên' },
+            { name: 'studentName', description: 'Tên viết tắt' },
+          ],
+          channels: { 'in-app': 'required' },
+          content: renderRenewalRequestContent,
+          sample: { studentCode: 'HS00001', studentName: 'Nguyễn V. An' },
+        }),
+      );
 
     if (this.app.container.has(schedulerServiceToken)) {
       const scheduler = this.app.container.resolve(schedulerServiceToken);
