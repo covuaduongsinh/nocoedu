@@ -26,6 +26,10 @@ interface NhacKind {
   /** Whether a list of days before the due day makes sense: tuition has no due day of its own. */
   readonly coMoc: boolean;
   readonly nguoiNhan: readonly string[];
+  /** The message goes to the coach it is about, so there are no recipients to choose. */
+  readonly chiHlv?: boolean;
+  /** Off until the administrator turns it on. */
+  readonly macDinhTat?: boolean;
 }
 
 /** What each kind is: the code of the kind and who is told when nobody changed it. */
@@ -36,12 +40,19 @@ export const NHAC_REGISTRY: Readonly<Record<NhacLoai, NhacKind>> = {
   sinh_nhat: { coMoc: true, nguoiNhan: ['edu_quan_tri'] },
   // Complaints still open past their deadline (D2-07): the deadline is on each complaint, so no list of days.
   phan_anh: { coMoc: false, nguoiNhan: ['edu_quan_tri'] },
+  // The 21:00 message about sessions nobody took (V-08).
+  diem_danh_quen: {
+    coMoc: false,
+    nguoiNhan: [],
+    chiHlv: true,
+    macDinhTat: true,
+  },
 };
 
 export function defaultRule(loai: NhacLoai): NhacRule {
   return {
     loai,
-    batDat: true,
+    batDat: !NHAC_REGISTRY[loai].macDinhTat,
     moc: [0],
     nguoiNhan: NHAC_REGISTRY[loai].nguoiNhan,
     macDinh: true,

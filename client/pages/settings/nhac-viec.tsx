@@ -30,6 +30,8 @@ interface Rule {
   readonly mocNgay: readonly number[];
   readonly coMoc: boolean;
   readonly nguoiNhan: readonly string[];
+  /** False when the message goes to the coach it is about. */
+  readonly coNguoiNhan?: boolean;
   readonly macDinh: boolean;
 }
 
@@ -105,7 +107,8 @@ function RuleCard(props: {
   const [preview, setPreview] = useState<Preview>();
 
   const parsed = rule.coMoc ? parseMoc(days) : [0];
-  const valid = parsed.length > 0 && people.length > 0;
+  const choosesPeople = rule.coNguoiNhan !== false;
+  const valid = parsed.length > 0 && (!choosesPeople || people.length > 0);
 
   const run = async (action: () => Promise<void>): Promise<void> => {
     setBusy(true);
@@ -164,7 +167,10 @@ function RuleCard(props: {
             </p>
           </div>
         ) : null}
-        <fieldset className='flex flex-col gap-1.5'>
+        <fieldset
+          className={choosesPeople ? 'flex flex-col gap-1.5' : 'hidden'}
+          disabled={!choosesPeople}
+        >
           <legend className='text-sm font-medium'>
             {t('edu.nhacViec.recipients')}
           </legend>

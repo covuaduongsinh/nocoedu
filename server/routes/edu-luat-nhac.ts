@@ -30,6 +30,7 @@ import {
 import {
   findBirthdaysByBranch,
   findDueAdmissionsByBranch,
+  findForgottenByBranch,
   findOverdueComplaintsByBranch,
   findTuitionDueByBranch,
 } from '../edu/reminders.js';
@@ -77,6 +78,7 @@ const present = (rule: NhacRule) => ({
   mocNgay: [...rule.moc],
   coMoc: NHAC_REGISTRY[rule.loai].coMoc,
   nguoiNhan: [...rule.nguoiNhan],
+  coNguoiNhan: !NHAC_REGISTRY[rule.loai].chiHlv,
   macDinh: rule.macDinh,
 });
 
@@ -145,7 +147,8 @@ export default [
             'mocNgay',
           );
         }
-        if (input.nguoiNhan.length === 0) {
+        const chiHlv = Boolean(NHAC_REGISTRY[input.loai].chiHlv);
+        if (!chiHlv && input.nguoiNhan.length === 0) {
           throw eduError(
             'INVALID_ARGUMENT',
             'EDU_REMINDER_RECIPIENTS_REQUIRED',
@@ -157,7 +160,7 @@ export default [
         const values = {
           batDat: input.batDat,
           mocNgay: formatMoc(days),
-          nguoiNhan: input.nguoiNhan.join(','),
+          nguoiNhan: chiHlv ? '' : input.nguoiNhan.join(','),
           capNhatBoiId: currentUserId(c),
           capNhatLuc: new Date(),
         };
@@ -214,11 +217,17 @@ export default [
           moc: number;
           branches: { coSoId: number; coSo: string; count: number }[];
         }[] = [];
-        if (input.loai === 'hoc_phi' || input.loai === 'phan_anh') {
+        if (
+          input.loai === 'hoc_phi' ||
+          input.loai === 'phan_anh' ||
+          input.loai === 'diem_danh_quen'
+        ) {
           const groups =
             input.loai === 'hoc_phi'
               ? await findTuitionDueByBranch(database)
-              : await findOverdueComplaintsByBranch(database);
+              : input.loai === 'phan_anh'
+                ? await findOverdueComplaintsByBranch(database)
+                : await findForgottenByBranch(database);
           slots.push({
             moc: 0,
             branches: groups.map((g) => ({

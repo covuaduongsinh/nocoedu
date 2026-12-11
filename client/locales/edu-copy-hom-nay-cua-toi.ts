@@ -88,6 +88,12 @@ export const EDU_HOM_NAY_CUA_TOI_ROWS: readonly Row[] = [
   ],
   ['homNayCuaToi.work.main', 'Buổi dạy chính', 'Main sessions', '主教课次'],
   [
+    'homNayCuaToi.work.lessons',
+    'Xem từng buổi đã tính công',
+    'See the sessions counted',
+    '查看已计工时的课次',
+  ],
+  [
     'homNayCuaToi.work.assistant',
     'Buổi trợ giảng',
     'Assistant sessions',

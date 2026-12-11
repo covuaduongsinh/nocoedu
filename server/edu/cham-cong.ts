@@ -319,6 +319,66 @@ export async function linesToFreeze(
   return liveLinesOf(q, thang, await profilesOf(q));
 }
 
+/** The lines the pay of a month is worked out from: the frozen ones once closed, the sessions taken so far before. */
+async function linesOfMonth(
+  q: Query,
+  thang: string,
+  closed: boolean,
+): Promise<readonly WorkLine[]> {
+  return closed
+    ? frozenLinesOf(q, thang)
+    : liveLinesOf(q, thang, await profilesOf(q));
+}
+
+export interface MyLesson {
+  readonly buoiHocId: number;
+  readonly ngay: string;
+  readonly gioBatDau: string;
+  readonly lop: string;
+  readonly vaiTro: WorkRole;
+}
+
+/** The sessions of one coach that count in a month, from the same lines as the pay, with no money in them (V-08). */
+export async function myLessonsOfMonth(
+  q: Query,
+  thang: string,
+  userId: string,
+): Promise<readonly MyLesson[]> {
+  const closed = await closedPeriodOf(q, thang);
+  const lines = (await linesOfMonth(q, thang, closed !== undefined)).filter(
+    (line) => line.userId === userId,
+  );
+  if (lines.length === 0) return [];
+  const sessions = await q
+    .selectFrom('eduBuoiHoc')
+    .select(['id', 'lopId', 'ngay', 'gioBatDau'])
+    .where('id', 'in', [...new Set(lines.map((line) => line.buoiHocId))])
+    .execute();
+  const classes = await q
+    .selectFrom('eduLop')
+    .select(['id', 'ten'])
+    .where('id', 'in', [...new Set(sessions.map((row) => Number(row.lopId)))])
+    .execute();
+  const nameOf = new Map(
+    classes.map((row) => [Number(row.id), asText(row.ten)]),
+  );
+  const sessionOf = new Map(sessions.map((row) => [Number(row.id), row]));
+  return lines
+    .map((line) => {
+      const session = sessionOf.get(line.buoiHocId);
+      return {
+        buoiHocId: line.buoiHocId,
+        ngay: asText(session?.ngay).slice(0, 10),
+        gioBatDau: asText(session?.gioBatDau),
+        lop: nameOf.get(Number(session?.lopId)) ?? '',
+        vaiTro: line.vaiTro,
+      };
+    })
+    .sort((a, b) =>
+      `${a.ngay} ${a.gioBatDau}`.localeCompare(`${b.ngay} ${b.gioBatDau}`),
+    );
+}
+
 /** The work of a month for every coach with a profile, or for one coach (`onlyUserId`). */
 export async function workOfMonth(
   q: Query,
@@ -327,9 +387,7 @@ export async function workOfMonth(
 ): Promise<MonthWork> {
   const profiles = await profilesOf(q, onlyUserId);
   const closed = await closedPeriodOf(q, thang);
-  const allLines = closed
-    ? await frozenLinesOf(q, thang)
-    : await liveLinesOf(q, thang, await profilesOf(q));
+  const allLines = await linesOfMonth(q, thang, closed !== undefined);
   const wanted = new Set(profiles.map((p) => p.userId));
   const lines = allLines.filter((line) => wanted.has(line.userId));
   const mainCount = new Map<string, number>();
