@@ -43,6 +43,7 @@ import { EDU_HOM_NAY_CUA_TOI_ROWS } from './edu-copy-hom-nay-cua-toi.js';
 import { EDU_BAO_LUU_ROWS } from './edu-copy-bao-luu.js';
 import { EDU_BAN_LICH_ROWS } from './edu-copy-ban-lich.js';
 import { EDU_VANG_KHONG_BU_ROWS } from './edu-copy-vang-khong-bu.js';
+import { EDU_THU_LAO_BA_BAC_ROWS } from './edu-copy-thu-lao-ba-bac.js';
 import { EDU_CHO_BU_ROWS } from './edu-copy-cho-bu.js';
 import { EDU_CHO_XEP_LOP_ROWS } from './edu-copy-cho-xep-lop.js';
 import { EDU_DE_NGHI_THU_ROWS } from './edu-copy-de-nghi-thu.js';
@@ -462,6 +463,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_BAO_LUU_ROWS,
     ...EDU_BAN_LICH_ROWS,
     ...EDU_VANG_KHONG_BU_ROWS,
+    ...EDU_THU_LAO_BA_BAC_ROWS,
     ...EDU_CHO_BU_ROWS,
     ...EDU_CHO_XEP_LOP_ROWS,
     ...EDU_PHAN_ANH_ROWS,

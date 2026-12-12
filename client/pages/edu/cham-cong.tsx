@@ -16,6 +16,7 @@ import {
 import { formatMoney } from './format.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { post, todayVn, useRequest } from './kit.js';
+import { PayLinesDialog } from './thu-lao-rieng.js';
 
 /** The reasons of a manual row the server accepts (`MANUAL_REASONS`) and the two roles of a session. */
 const REASONS = [
@@ -69,6 +70,7 @@ export function WorkSection(): ReactElement {
     action: 'manage',
   });
   const [adding, setAdding] = useState<CoachWork>();
+  const [inspecting, setInspecting] = useState<CoachWork>();
   const [reversing, setReversing] = useState<ManualRow>();
   const { result, reload } = useRequest<MonthWork>('/chamCong/thang', {
     thang: month,
@@ -105,9 +107,7 @@ export function WorkSection(): ReactElement {
               <TableHead>{t('edu.chamCong.troGiang')}</TableHead>
               <TableHead>{t('edu.chamCong.chinhTay')}</TableHead>
               <TableHead>{t('edu.hoSoGv.tong')}</TableHead>
-              {canManage ? (
-                <TableHead>{t('edu.common.actions')}</TableHead>
-              ) : null}
+              <TableHead>{t('edu.common.actions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -120,8 +120,16 @@ export function WorkSection(): ReactElement {
                   {row.chinhTayChinh + row.chinhTayTroGiang}
                 </TableCell>
                 <TableCell>{formatMoney(row.tong)}</TableCell>
-                {canManage ? (
-                  <TableCell>
+                <TableCell className='flex gap-2'>
+                  {/* Each session with its rate and the tier it came from (E-06). */}
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    onClick={() => setInspecting(row)}
+                  >
+                    {t('edu.thuLaoBuoi.open')}
+                  </Button>
+                  {canManage ? (
                     <Button
                       size='sm'
                       variant='outline'
@@ -130,15 +138,13 @@ export function WorkSection(): ReactElement {
                     >
                       {t('edu.chamCong.adjust')}
                     </Button>
-                  </TableCell>
-                ) : null}
+                  ) : null}
+                </TableCell>
               </TableRow>
             ))}
             <TableRow>
               <TableCell colSpan={4}>{t('edu.hoSoGv.tongCong')}</TableCell>
-              <TableCell colSpan={canManage ? 2 : 1}>
-                {formatMoney(data.tong)}
-              </TableCell>
+              <TableCell colSpan={2}>{formatMoney(data.tong)}</TableCell>
             </TableRow>
           </TableBody>
         </Table>
@@ -197,6 +203,15 @@ export function WorkSection(): ReactElement {
           coach={adding}
           onClose={() => setAdding(undefined)}
           onSaved={reload}
+        />
+      ) : null}
+      {inspecting ? (
+        <PayLinesDialog
+          thang={month}
+          userId={inspecting.userId}
+          name={inspecting.ten}
+          onClose={() => setInspecting(undefined)}
+          onChanged={reload}
         />
       ) : null}
       {reversing ? (

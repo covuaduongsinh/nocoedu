@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 
 import { SyncSchedule } from './dong-bo-buoi.js';
 import { weekdayLabel } from './format.js';
+import { ClassRatesPanel } from './thu-lao-rieng.js';
 import { text, usePagedRows, useRequest, useRows, type Row } from './kit.js';
 import { RowsTable } from './list-page.js';
 import { KnowledgePanel } from './kien-thuc/panel.js';
@@ -111,9 +112,15 @@ function ClassFile({
     resource: { type: 'composite', id: 'edu.kienThuc' },
     action: 'view',
   });
+  // The class pay rates (E-06) are offered to whoever may read the pay: never to a coach.
+  const { can: canPay } = useCan({
+    resource: { type: 'composite', id: 'edu.luong' },
+    action: 'view',
+  });
   const tab =
     (values.tab === 'groups' && !canGroups) ||
-    (values.tab === 'knowledge' && !canKnowledge)
+    (values.tab === 'knowledge' && !canKnowledge) ||
+    (values.tab === 'pay' && !canPay)
       ? 'info'
       : [
             'info',
@@ -122,6 +129,7 @@ function ClassFile({
             'groups',
             'knowledge',
             'sessions',
+            'pay',
           ].includes(values.tab)
         ? values.tab
         : 'info';
@@ -152,6 +160,9 @@ function ClassFile({
           <TabsTrigger value='sessions'>
             {t('edu.lop.tab.sessions')}
           </TabsTrigger>
+          {canPay ? (
+            <TabsTrigger value='pay'>{t('edu.lop.tab.pay')}</TabsTrigger>
+          ) : null}
         </TabsList>
         <TabsContent value='info' className='pt-4'>
           <dl className='grid grid-cols-2 gap-4 md:grid-cols-4'>
@@ -192,6 +203,11 @@ function ClassFile({
         <TabsContent value='sessions' className='pt-4'>
           <Sessions classId={lop.id} />
         </TabsContent>
+        {canPay ? (
+          <TabsContent value='pay' className='pt-4'>
+            <ClassRatesPanel lopId={Number(lop.id)} />
+          </TabsContent>
+        ) : null}
       </Tabs>
     </PageContainer>
   );

@@ -46,6 +46,9 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   // The bank account each coach is paid into (E-09): personal data, read only through `/hoSoGv/taiKhoan/*` by the
   // administrator.
   'eduTaiKhoanGv',
+  // The rate of a class and of a session (E-06): what a coach is paid, private to the administrator and the accountant.
+  'eduThuLaoLop',
+  'eduThuLaoBuoi',
   'eduUngLuong',
   'eduTruUng',
   'eduDemQuy',

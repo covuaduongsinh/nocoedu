@@ -2,7 +2,8 @@ import type { DatabaseManager } from '@nocobase/db';
 
 import { asText } from './names.js';
 import { PRESENT_STATUSES } from './so-du.js';
-import { lastDayOf, rateBookUpTo, type RateRole } from './thu-lao-moc.js';
+import { tierBookFor } from './thu-lao-ba-bac.js';
+import { lastDayOf, type RateRole } from './thu-lao-moc.js';
 
 /**
  * What must be right before a pay period is closed (V-02): closing freezes the work of the month, so a session that was
@@ -12,7 +13,8 @@ import { lastDayOf, rateBookUpTo, type RateRole } from './thu-lao-moc.js';
  * cancelled (holidays aside); a session was taken and has no coach. May be skipped with a written reason: a coach with
  * no profile, and an assistant with no rate (a rate of 0 typed in is a rate). Warnings only: a session nobody attended,
  * and a coach whose rate is 0. A rate is the one in force on the day of each session (E-05: the latest milestone of
- * `eduThuLaoMoc` not after it, else the profile), exactly as the pay is worked out.
+ * `eduThuLaoMoc` not after it, else the profile), exactly as the pay is worked out, after the rate of the session and
+ * of its class (E-06): an assistant paid by one of those has a rate, and a 0 written there on purpose is no warning.
  */
 type Query = ReturnType<DatabaseManager['connection']>['query'];
 
@@ -46,6 +48,7 @@ export interface CloseCheck {
 }
 
 interface Session extends SessionRef {
+  readonly lopId: number | null;
   readonly coSoId: number;
   readonly hlvId: string | null;
   readonly trangThai: string;
@@ -76,6 +79,7 @@ async function sessionsBetween(
     return {
       id: Number(row.id),
       lop: asText(lop?.ten),
+      lopId: row.lopId == null ? null : Number(row.lopId),
       coSoId: Number(lop?.coSoId),
       ngay: asText(row.ngay).slice(0, 10),
       gioBatDau: asText(row.gioBatDau),
@@ -175,8 +179,8 @@ export async function checkBeforeClosing(
         .execute()
     : [];
   const profileOf = new Map(profiles.map((p) => [asText(p.userId), p]));
-  const book = await rateBookUpTo(q, last, ids);
-  const dayOf = new Map(taken.map((row) => [row.id, row.ngay]));
+  const book = await tierBookFor(q, [...takenIds], last, ids);
+  const sessionOf = new Map(taken.map((row) => [row.id, row]));
   // The rates of the sessions of a coach in a role, each on its own day; only for a coach with a profile.
   const ratesOf = (
     userId: string,
@@ -191,7 +195,16 @@ export async function checkBeforeClosing(
         profile.thuLaoTroGiang == null ? null : Number(profile.thuLaoTroGiang),
     };
     return [...sessionIds].map((id) =>
-      book.rateOn(userId, vaiTro, dayOf.get(id) ?? '', rates),
+      book.priceOf(
+        {
+          userId,
+          vaiTro,
+          buoiHocId: id,
+          lopId: sessionOf.get(id)?.lopId ?? null,
+          ngay: sessionOf.get(id)?.ngay ?? '',
+        },
+        rates,
+      ),
     );
   };
   const nameOf = new Map(users.map((u) => [asText(u.id), asText(u.name)]));
@@ -238,13 +251,17 @@ export async function checkBeforeClosing(
       ),
     thieuMucTroGiang: [...assisted]
       .filter(([userId, sessionIds]) =>
-        ratesOf(userId, 'tro_giang', sessionIds).some((rate) => rate == null),
+        ratesOf(userId, 'tro_giang', sessionIds).some(
+          (rate) => rate.donGia == null,
+        ),
       )
       .map(([userId, sessionIds]) => coach(userId, sessionIds.size)),
     khongAiDen: taken.filter((row) => !attended.has(row.id)).map(ref),
     mucBangKhong: [...taught]
       .filter(([userId, sessionIds]) =>
-        ratesOf(userId, 'chinh', sessionIds).some((rate) => rate === 0),
+        ratesOf(userId, 'chinh', sessionIds).some(
+          (rate) => rate.donGia === 0 && rate.bac === 'hoSo',
+        ),
       )
       .map(([userId, sessionIds]) => coach(userId, sessionIds.size)),
   };

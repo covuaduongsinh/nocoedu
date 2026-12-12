@@ -2545,3 +2545,41 @@ describeMigration('202612120090_create_edu_tai_khoan_gv', {
     await expectCollection('eduHoSoGv').toExist();
   },
 });
+
+describeMigration('202612120080_create_edu_thu_lao_ba_bac', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduThuLaoLop').toHaveIndex(
+      ['userId', 'lopId', 'vaiTro', 'ngayApDung'],
+      { unique: true },
+    );
+    // An empty amount ends a class rate from its day.
+    await expectCollection('eduThuLaoLop').toHaveField('soTien', {
+      nullable: true,
+    });
+    await expectCollection('eduThuLaoBuoi').toHaveIndex(
+      ['userId', 'buoiHocId', 'vaiTro'],
+      { unique: true },
+    );
+    await expectCollection('eduThuLaoBuoi').toHaveField('lyDo', {
+      nullable: false,
+    });
+    await expectCollection('eduChamCong').toHaveField('bac', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduThuLaoLop').not.toExist();
+    await expectCollection('eduThuLaoBuoi').not.toExist();
+    await expectCollection('eduChamCong').not.toHaveField('bac');
+    await expectCollection('eduThuLaoMoc').toExist();
+  },
+});
