@@ -2506,3 +2506,42 @@ describeMigration('202612120060_create_edu_lop_moc', {
     await expectCollection('eduLopMoc').not.toExist();
   },
 });
+
+describeMigration('202612120090_create_edu_tai_khoan_gv', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ connection, expectCollection }) => {
+    // One account per coach (E-09).
+    await expectCollection('eduTaiKhoanGv').toHaveIndex(['userId'], {
+      unique: true,
+    });
+    await expectCollection('eduTaiKhoanGv').toHaveField('nguoiGhiId', {
+      nullable: true,
+    });
+    const row = {
+      userId: 'tk-a',
+      maNganHang: '970436',
+      soTaiKhoan: '0001112223',
+      tenChuTaiKhoan: 'HLV MAU',
+      ghiLuc: new Date('2027-01-05T01:00:00.000Z'),
+    };
+    await connection.query.insertInto('eduTaiKhoanGv').values(row).execute();
+    await expect(
+      connection.query
+        .insertInto('eduTaiKhoanGv')
+        .values({ ...row, soTaiKhoan: '0009998887' })
+        .execute(),
+    ).rejects.toThrow();
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduTaiKhoanGv').not.toExist();
+    await expectCollection('eduHoSoGv').toExist();
+  },
+});
