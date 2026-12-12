@@ -30,6 +30,7 @@ import { CareCountCard } from './cham-soc-the.js';
 import { BirthdayCard } from './sinh-nhat-the.js';
 import { CashCountCard } from './dem-quy-the.js';
 import { MyTasksCard } from './viec-the.js';
+import { WaitingMakeUpCard } from './cho-bu-the.js';
 import { LEVEL_KEYS, text, todayVn, useRequest, type Row } from './kit.js';
 
 interface SessionView {
@@ -168,6 +169,9 @@ export default function EduHome(): ReactElement {
                   </CardContent>
                 </Card>
               ) : null}
+
+              {/* Postponed sessions still waiting for a make-up (E-03) */}
+              <WaitingMakeUpCard />
 
               {/* Students Running Low on Sessions */}
               {low.result.state === 'ready' ? (

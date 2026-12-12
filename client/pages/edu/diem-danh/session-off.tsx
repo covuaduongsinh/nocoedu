@@ -11,7 +11,15 @@ import { post, todayVn } from '../kit.js';
 
 const REASONS = ['sick', 'repair', 'travel', 'other'] as const;
 
-/** Postpone (to be made up) or cancel one session, always with a reason. */
+type Kind = 'hoan' | 'huy';
+/** How a postponed session is made up (E-03): a make-up session now, or later by a deadline. */
+type MakeUpMode = 'now' | 'later';
+
+/**
+ * Postpone ("có bù") or cancel ("không bù") one session, always with a reason. Nothing is chosen at first: the person
+ * must pick one, and a postponement must also pick a make-up session now or a deadline for a later one (E-03). On a
+ * session already postponed, the same dialog sets its make-up, moves its deadline, or changes it to no make-up.
+ */
 export function CallOffDialog(props: {
   readonly sessionId: number;
   readonly title: string;
@@ -28,21 +36,26 @@ export function CallOffDialog(props: {
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
-  const [kind, setKind] = useState<'hoan' | 'huy'>('hoan');
+  const [kind, setKind] = useState<Kind>();
+  const [mode, setMode] = useState<MakeUpMode>();
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [day, setDay] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [deadline, setDeadline] = useState('');
   const other = t('edu.diemDanh.off.reason.other');
   const [copied, setCopied] = useState(false);
+  const chosen = kind === 'huy' || (kind === 'hoan' && mode !== undefined);
+  const makeUpNow = kind === 'hoan' && mode === 'now';
   const copyNotice = async (): Promise<void> => {
+    if (!kind) return;
     setCopied(
       await copyText(
         groupCallOffMessage({
           ...props.lesson,
           loai: kind,
-          ...(kind === 'hoan' && day && from
+          ...(makeUpNow && day && from
             ? { buoiBu: { ngay: day, gioBatDau: from } }
             : {}),
         }),
@@ -51,14 +64,16 @@ export function CallOffDialog(props: {
   };
 
   const submit = async (): Promise<void> => {
+    if (!kind) return;
     const extra = note.trim();
     await post(api, '/buoiHoc/hoanHuy', {
       buoiHocId: props.sessionId,
       loai: kind,
       lyDo: reason === other ? extra : extra ? `${reason}: ${extra}` : reason,
-      ...(kind === 'hoan' && day
+      ...(makeUpNow
         ? { buoiBu: { ngay: day, gioBatDau: from, gioKetThuc: to } }
         : {}),
+      ...(kind === 'hoan' && mode === 'later' ? { buSauHan: deadline } : {}),
     });
     props.onDone();
   };
@@ -67,16 +82,21 @@ export function CallOffDialog(props: {
     <FormDialog
       open
       title={props.title}
-      submitLabel={t(`edu.diemDanh.off.confirm.${kind}`)}
+      submitLabel={t(`edu.diemDanh.off.confirm.${kind ?? 'none'}`)}
+      submitDisabled={!chosen}
       onClose={props.onClose}
       onSubmit={submit}
     >
       <fieldset className='flex flex-col gap-2 text-sm'>
+        <legend className='mb-1 font-medium'>
+          {t('edu.diemDanh.off.kindLegend')}
+        </legend>
         {(['hoan', 'huy'] as const).map((value) => (
           <label key={value} className='flex items-center gap-2'>
             <input
               type='radio'
               name='call-off-kind'
+              required
               checked={kind === value}
               onChange={() => setKind(value)}
             />
@@ -103,6 +123,25 @@ export function CallOffDialog(props: {
         onChange={setNote}
       />
       {kind === 'hoan' ? (
+        <fieldset className='flex flex-col gap-2 text-sm'>
+          <legend className='mb-1 font-medium'>
+            {t('edu.diemDanh.off.modeLegend')}
+          </legend>
+          {(['now', 'later'] as const).map((value) => (
+            <label key={value} className='flex items-center gap-2'>
+              <input
+                type='radio'
+                name='call-off-mode'
+                required
+                checked={mode === value}
+                onChange={() => setMode(value)}
+              />
+              {t(`edu.diemDanh.off.mode.${value}`)}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
+      {makeUpNow ? (
         <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
           <TextField
             id='call-off-day'
@@ -110,7 +149,7 @@ export function CallOffDialog(props: {
             type='date'
             value={day}
             min={todayVn()}
-            required={from !== '' || to !== ''}
+            required
             onChange={setDay}
           />
           {(
@@ -124,12 +163,24 @@ export function CallOffDialog(props: {
                 id={id}
                 type='time'
                 value={value}
-                required={day !== ''}
+                required
                 onChange={(event) => set(event.target.value)}
               />
             </Field>
           ))}
         </div>
+      ) : null}
+      {kind === 'hoan' && mode === 'later' ? (
+        <TextField
+          id='call-off-deadline'
+          label={t('edu.diemDanh.off.makeupDeadline')}
+          type='date'
+          value={deadline}
+          min={todayVn()}
+          required
+          hint={t('edu.diemDanh.off.makeupLaterHint')}
+          onChange={setDeadline}
+        />
       ) : null}
       <p className='text-xs text-muted-foreground'>
         {t('edu.diemDanh.off.effect', { count: props.students })}
@@ -139,6 +190,7 @@ export function CallOffDialog(props: {
         variant='outline'
         size='sm'
         className='self-start'
+        disabled={!kind}
         onClick={() => void copyNotice()}
       >
         {copied ? t('edu.mauTin.copied') : t('edu.mauTin.group')}

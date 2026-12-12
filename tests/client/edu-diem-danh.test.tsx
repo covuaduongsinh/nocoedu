@@ -599,6 +599,14 @@ describe('called-off, holiday and future sessions', () => {
       await screen.findByRole('button', { name: 'Hoãn / hủy buổi' }),
     );
     const dialog = within(await screen.findByRole('dialog'));
+    const confirm = dialog.getByRole('button', { name: 'Xác nhận' });
+    // E-03: nothing is chosen at first, and a postponement must also choose how it is made up.
+    expect(confirm).toBeDisabled();
+    await userEvent.click(dialog.getByLabelText(/^Có bù/u));
+    expect(
+      dialog.getByRole('button', { name: 'Xác nhận hoãn buổi' }),
+    ).toBeDisabled();
+    await userEvent.click(dialog.getByLabelText('Đặt buổi bù ngay'));
     await userEvent.selectOptions(dialog.getByLabelText('Lý do'), 'HLV ốm');
     await userEvent.type(dialog.getByLabelText('Ngày bù'), '2999-01-02');
     await userEvent.type(dialog.getByLabelText('Giờ bắt đầu'), '18:00');
@@ -616,6 +624,53 @@ describe('called-off, holiday and future sessions', () => {
           gioBatDau: '18:00',
           gioKetThuc: '19:30',
         },
+      }),
+    );
+  });
+
+  it('postpones a session to be made up later by a deadline', async () => {
+    grant(['edu.buoiHoc', 'nghi']);
+    await open();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Hoãn / hủy buổi' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByLabelText(/^Có bù/u));
+    await userEvent.click(dialog.getByLabelText('Bù sau, ghi hạn'));
+    expect(dialog.queryByLabelText('Ngày bù')).not.toBeInTheDocument();
+    await userEvent.selectOptions(dialog.getByLabelText('Lý do'), 'HLV ốm');
+    await userEvent.type(dialog.getByLabelText('Hạn bù'), '2999-01-20');
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Xác nhận hoãn buổi' }),
+    );
+    await waitFor(() =>
+      expect(lastJson('buoiHoc/hoanHuy')).toEqual({
+        buoiHocId: 5,
+        loai: 'hoan',
+        lyDo: 'HLV ốm',
+        buSauHan: '2999-01-20',
+      }),
+    );
+  });
+
+  it('cancels a session with no make-up', async () => {
+    grant(['edu.buoiHoc', 'nghi']);
+    await open();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Hoãn / hủy buổi' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByLabelText(/^Không bù/u));
+    expect(dialog.queryByText('Dạy bù khi nào?')).not.toBeInTheDocument();
+    await userEvent.selectOptions(dialog.getByLabelText('Lý do'), 'HLV ốm');
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Xác nhận hủy buổi' }),
+    );
+    await waitFor(() =>
+      expect(lastJson('buoiHoc/hoanHuy')).toEqual({
+        buoiHocId: 5,
+        loai: 'huy',
+        lyDo: 'HLV ốm',
       }),
     );
   });

@@ -87,12 +87,19 @@ test('a postponed session keeps its reason, takes no attendance and deducts noth
 
   expect((await call({})).status).toBe(400);
   expect((await call({ lyDo: '   ' })).status).toBe(400);
-  expect((await call({ lyDo: 'HLV ốm' })).status).toBe(200);
+  // E-03: a postponement says how it is made up.
+  const bare = await call({ lyDo: 'HLV ốm' });
+  expect(bare.status).toBe(400);
+  expect(await text(bare)).toContain('EDU_MAKEUP_REQUIRED');
+  expect((await call({ lyDo: 'HLV ốm', buSauHan: later(14) })).status).toBe(
+    200,
+  );
   const [row] = await sessions();
   expect(row).toMatchObject({
     trangThai: 'hoan',
     lyDoNghi: 'HLV ốm',
     nguoiNghiId: managerA.id,
+    buSauHan: later(14),
   });
   expect(row.nghiLuc).toBeTruthy();
 
@@ -135,7 +142,7 @@ test('a make-up session can be created with the postponement or later, only once
       ...body,
     });
 
-  expect((await call({})).status).toBe(200);
+  expect((await call({ buSauHan: later(10) })).status).toBe(200);
   // The time of a session that exists is refused.
   const taken = await call({ buoiBu: { ...MAKEUP, ngay: later(3) } });
   expect(taken.status).toBe(409);

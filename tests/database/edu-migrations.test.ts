@@ -2378,3 +2378,24 @@ describeMigration('202612120030_edu_co_so_vang_khong_bu', {
     });
   },
 });
+
+describeMigration('202612120040_edu_buoi_hoc_bu_sau', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduBuoiHoc').toHaveField('buSauHan', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduBuoiHoc').toExist();
+    await expectCollection('eduBuoiHoc').not.toHaveField('buSauHan');
+  },
+});
