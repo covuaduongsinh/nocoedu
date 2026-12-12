@@ -19,3 +19,5 @@ export const VIEC_REASON_MAX = 200;
 export const VIEC_OPEN_DAYS = 30;
 /** A done task leaves the "done" list this many days after it was done. */
 export const VIEC_DONE_DAYS = 14;
+/** How many of one's own open tasks the home page lists (E-01). */
+export const VIEC_HOME_LIMIT = 5;

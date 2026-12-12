@@ -31,6 +31,7 @@ export const BIRTHDAY_REMINDER_KIND = 'edu.student-birthday';
 export const COMPLAINT_REMINDER_KIND = 'edu.complaint-overdue';
 export const FREEZE_UNTOLD_REMINDER_KIND = 'edu.freeze-untold';
 export const FORGOTTEN_ATTENDANCE_KIND = 'edu.attendance-forgotten';
+export const TASK_ASSIGNED_KIND = 'edu.task-assigned';
 
 export interface BranchReminderGroup {
   readonly coSoId: number;
@@ -706,4 +707,59 @@ export async function dispatchComplaintReminders(
   }
 
   return { notificationsSent, branchesNotified, totalRecords };
+}
+
+/**
+ * "A task was given to you" (E-01). The text of a task is free text that may name a child or a family, so it is never
+ * in the notification: only the deadline, when there is one.
+ */
+export function renderTaskAssignedContent({
+  locale,
+  data,
+}: {
+  readonly locale: string;
+  readonly data: NotificationKindData;
+}): NotificationTemplateContent {
+  const deadline = asText(data.hanXuLy ?? '');
+  const day = deadline
+    ? `${deadline.slice(8, 10)}/${deadline.slice(5, 7)}/${deadline.slice(0, 4)}`
+    : '';
+  if (locale.startsWith('zh'))
+    return {
+      title: '您被分配了一项新任务',
+      body: day
+        ? `截止日期 ${day}。打开“待办事项”查看。`
+        : '打开“待办事项”查看。',
+    };
+  if (locale.startsWith('en'))
+    return {
+      title: 'A task was given to you',
+      body: day
+        ? `Due ${day}. Open "To-do" to see it.`
+        : 'Open "To-do" to see it.',
+    };
+  return {
+    title: 'Bạn được giao một việc mới',
+    body: day
+      ? `Hạn ${day}. Mở "Việc cần xử lý" để xem.`
+      : 'Mở "Việc cần xử lý" để xem.',
+  };
+}
+
+/** Tells the person a task was given to, in the application. Never the text of the task. */
+export async function notifyTaskAssigned(
+  notifications: NotificationService,
+  task: {
+    readonly id: number;
+    readonly to: string;
+    readonly hanXuLy: string | null;
+  },
+): Promise<void> {
+  await notifications.notify(TASK_ASSIGNED_KIND, {
+    to: [task.to],
+    data: { hanXuLy: task.hanXuLy ?? '' },
+    target: { type: 'route', path: '/viec' },
+    source: { type: 'eduViec', referenceId: String(task.id) },
+    idempotencyKey: `${TASK_ASSIGNED_KIND}:${task.id}`,
+  });
 }

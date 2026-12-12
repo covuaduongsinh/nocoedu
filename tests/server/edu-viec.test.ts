@@ -292,7 +292,14 @@ test('a task is closed once with a short reason, can be opened again, and is nev
 
   // No delete route, and nobody signed out reaches the list.
   expect((await post(hlvA.session, '/viec/xoa', { id })).status).toBe(404);
-  for (const path of ['tao', 'danhSach', 'xong', 'moLai', 'nguoiNhan'])
+  for (const path of [
+    'tao',
+    'danhSach',
+    'xong',
+    'moLai',
+    'nguoiNhan',
+    'cuaToi',
+  ])
     expect(
       (
         await request(`/viec/${path}`, {
@@ -318,4 +325,5 @@ test('an account with no NocoEdu set may not use the list', async ({
     (await post(api.session, '/viec/tao', { noiDung: 'Không được' })).status,
   ).toBe(403);
   expect((await post(api.session, '/viec/danhSach', {})).status).toBe(403);
+  expect((await post(api.session, '/viec/cuaToi', {})).status).toBe(403);
 });
