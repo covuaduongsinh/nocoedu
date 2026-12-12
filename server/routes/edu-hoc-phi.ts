@@ -15,7 +15,12 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { balanceOf } from '../edu/balance.js';
+import {
+  balanceOf,
+  conflict,
+  lockBalance,
+  moveBalance,
+} from '../edu/balance.js';
 import {
   assertEachStudentOnce,
   RegisterList,
@@ -55,11 +60,15 @@ import {
   waitingSessions,
 } from '../edu/thu-dot.js';
 import {
+  ATTENDANCE_STATUSES,
+  asBoolean,
   datesBetween,
   LOW_BALANCE_THRESHOLD,
+  sessionsToDeduct,
   todayVn,
   vietQrConfig,
   vietQrUrl,
+  type AttendanceStatus,
 } from '../edu/so-du.js';
 import { missingSessions } from '../edu/tao-buoi.js';
 import {
@@ -908,6 +917,7 @@ export default [
       apiValidator('json', AssignSessionsInput),
       async (c) => {
         const input = c.req.valid('json');
+        const userId = currentUserId(c);
         const packagePolicy = policyOf(c, 'eduGoiHoc');
         const [studentPolicy, attendancePolicy, ledgerPolicy] =
           await Promise.all([
@@ -976,21 +986,170 @@ export default [
                 'The attendance session does not belong to the chosen student.',
                 'diemDanhIds',
               );
-            const assigningToPackage =
-              input.goiHocId !== null && !clearSet.has(id);
-            if (assigningToPackage && Number(mark.soBuoiDaTru || 0) <= 0)
-              throw eduError(
-                'FAILED_PRECONDITION',
-                'EDU_SESSION_NOT_DEDUCTED',
-                'A session that deducted nothing cannot be assigned to a tuition package.',
-                'diemDanhIds',
-              );
           }
-          if (assignIds.length > 0) {
+          // Read raw attendance fields (`tinhVaoSoDu` is not a permission field) for the policy-verified ids.
+          const rawMarks = new Map<
+            number,
+            {
+              buoiHocId: number;
+              trangThai: string;
+              soBuoiDaTru: number;
+              tinhVaoSoDu: boolean;
+            }
+          >();
+          if (allIds.length > 0) {
+            for (const row of await connection.query
+              .selectFrom('eduDiemDanh')
+              .select([
+                'id',
+                'buoiHocId',
+                'trangThai',
+                'soBuoiDaTru',
+                'tinhVaoSoDu',
+              ])
+              .where('id', 'in', allIds)
+              .execute()) {
+              rawMarks.set(Number(row.id), {
+                buoiHocId: Number(row.buoiHocId),
+                trangThai: asText(row.trangThai),
+                soBuoiDaTru: Number(row.soBuoiDaTru || 0),
+                tinhVaoSoDu:
+                  row.tinhVaoSoDu === null || row.tinhVaoSoDu === undefined
+                    ? true
+                    : asBoolean(row.tinhVaoSoDu),
+              });
+            }
+          }
+          const alreadyDeductedAssignIds: number[] = [];
+          const uncountedCandidateIds: number[] = [];
+          if (input.goiHocId !== null) {
+            for (const id of assignIds) {
+              const raw = rawMarks.get(id);
+              if (!raw)
+                throw notFound(
+                  'EDU_ATTENDANCE_NOT_FOUND',
+                  'Attendance record not found.',
+                );
+              if (raw.soBuoiDaTru > 0) {
+                alreadyDeductedAssignIds.push(id);
+              } else if (!raw.tinhVaoSoDu) {
+                uncountedCandidateIds.push(id);
+              } else {
+                throw eduError(
+                  'FAILED_PRECONDITION',
+                  'EDU_SESSION_NOT_DEDUCTED',
+                  'A session that deducted nothing cannot be assigned to a tuition package.',
+                  'diemDanhIds',
+                );
+              }
+            }
+          }
+          const toActivate: {
+            id: number;
+            units: number;
+            ngay: string;
+            gioBatDau: string;
+          }[] = [];
+          if (uncountedCandidateIds.length > 0) {
+            const sessionIds = [
+              ...new Set(
+                uncountedCandidateIds.map((id) => rawMarks.get(id)!.buoiHocId),
+              ),
+            ];
+            const sessionMap = new Map<
+              number,
+              {
+                ngay: string;
+                gioBatDau: string;
+                coPhep: boolean;
+                khongPhep: boolean;
+              }
+            >();
+            for (const row of await connection.query
+              .selectFrom('eduBuoiHoc')
+              .select([
+                'id',
+                'ngay',
+                'gioBatDau',
+                'truVangCoPhep',
+                'truVangKhongPhep',
+              ])
+              .where('id', 'in', sessionIds)
+              .execute()) {
+              sessionMap.set(Number(row.id), {
+                ngay: asText(row.ngay),
+                gioBatDau: asText(row.gioBatDau),
+                coPhep: asBoolean(row.truVangCoPhep),
+                khongPhep: asBoolean(row.truVangKhongPhep),
+              });
+            }
+            for (const id of uncountedCandidateIds) {
+              const raw = rawMarks.get(id)!;
+              const session = sessionMap.get(raw.buoiHocId);
+              const units = (ATTENDANCE_STATUSES as readonly string[]).includes(
+                raw.trangThai,
+              )
+                ? sessionsToDeduct(
+                    raw.trangThai as AttendanceStatus,
+                    session?.coPhep ?? false,
+                    session?.khongPhep ?? false,
+                  )
+                : 0;
+              if (units <= 0) {
+                throw eduError(
+                  'FAILED_PRECONDITION',
+                  'EDU_SESSION_NOT_DEDUCTED',
+                  'A session that deducted nothing cannot be assigned to a tuition package.',
+                  'diemDanhIds',
+                );
+              }
+              toActivate.push({
+                id,
+                units,
+                ngay: session?.ngay ?? '',
+                gioBatDau: session?.gioBatDau ?? '',
+              });
+            }
+            toActivate.sort(
+              (a, b) =>
+                a.ngay.localeCompare(b.ngay) ||
+                a.gioBatDau.localeCompare(b.gioBatDau) ||
+                a.id - b.id,
+            );
+            let balance = await lockBalance(connection, input.hocVienId);
+            for (const item of toActivate) {
+              const activated = await connection.query
+                .updateTable('eduDiemDanh')
+                .set({
+                  tinhVaoSoDu: true,
+                  soBuoiDaTru: item.units,
+                  goiHocId: input.goiHocId,
+                })
+                .where('id', '=', item.id)
+                .where('hocVienId', '=', input.hocVienId)
+                .where('tinhVaoSoDu', '=', false)
+                .where('soBuoiDaTru', '=', 0)
+                .execute();
+              if (Number(activated.updatedCount) !== 1) throw conflict();
+              await moveBalance(connection, {
+                hocVienId: input.hocVienId,
+                before: balance,
+                after: balance - item.units,
+                reason: 'diem_danh',
+                diemDanhId: item.id,
+                userId,
+              });
+              // Re-read in case hitting <= 0 auto-credited a waiting instalment.
+              balance = await balanceOf(connection, input.hocVienId);
+            }
+          }
+          const directAssignIds =
+            input.goiHocId === null ? assignIds : alreadyDeductedAssignIds;
+          if (directAssignIds.length > 0) {
             await connection.query
               .updateTable('eduDiemDanh')
               .set({ goiHocId: input.goiHocId })
-              .where('id', 'in', assignIds)
+              .where('id', 'in', directAssignIds)
               .where('hocVienId', '=', input.hocVienId)
               .execute();
           }
@@ -1022,6 +1181,7 @@ export default [
               input.goiHocId === null
                 ? assignIds.length + clearIds.length
                 : clearIds.length,
+            soBuoiKichHoat: toActivate.length,
             ky: targetTerm
               ? {
                   goiHocId: targetTerm.goiHocId,

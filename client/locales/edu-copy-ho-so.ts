@@ -660,6 +660,13 @@ export const EDU_HO_SO_ROWS: readonly Row[] = [
     '本节课未扣课时，无法归入学费周期。',
   ],
   ['hoSo.assign.pinnedBadge', 'Gắn tay', 'Pinned', '手动指定'],
+  ['hoSo.assign.uncountedBadge', 'Chưa trừ buổi', 'Uncounted', '未扣课'],
+  [
+    'hoSo.assign.activateNote',
+    '{{count}} buổi chưa trừ số dư sẽ được chuyển sang tính số dư (-1 buổi/buổi) và ghi vào sổ số dư khi lưu.',
+    '{{count}} uncounted sessions will be counted into the balance (-1 each) and recorded in the balance ledger on save.',
+    '保存时将把 {{count}} 节未扣课课程转为计入余额（每节 -1）并写入余额流水。',
+  ],
   [
     'hoSo.assign.dialogTitle',
     'Đưa buổi học vào kỳ học phí',

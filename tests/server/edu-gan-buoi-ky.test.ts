@@ -418,3 +418,162 @@ test('assigning rejects non-deducted sessions, inactive packages, cross-student 
   });
   expect(empty.status).toBe(400);
 });
+
+test('assigning uncounted historical attendance sessions activates balance deduction, writes ledger rows, and updates remaining sessions', async ({
+  testApp,
+  connection,
+}) => {
+  const s = await setup(testApp, connection);
+  const q = connection.query;
+
+  const addHistorical = async (ngay: string, trangThai: string) => {
+    await q
+      .insertInto('eduBuoiHoc')
+      .values({
+        lopId: s.ids.lopA,
+        ngay,
+        gioBatDau: '18:00',
+        gioKetThuc: '19:30',
+        trangThai: 'da_diem_danh',
+      })
+      .execute();
+    const session = await q
+      .selectFrom('eduBuoiHoc')
+      .select('id')
+      .where('lopId', '=', s.ids.lopA)
+      .where('ngay', '=', ngay)
+      .executeTakeFirstOrThrow();
+    await q
+      .insertInto('eduDiemDanh')
+      .values({
+        buoiHocId: Number(session.id),
+        hocVienId: s.ids.hocVienA,
+        trangThai,
+        soBuoiDaTru: 0,
+        tinhVaoSoDu: false,
+      })
+      .execute();
+    const mark = await q
+      .selectFrom('eduDiemDanh')
+      .select('id')
+      .where('buoiHocId', '=', Number(session.id))
+      .where('hocVienId', '=', s.ids.hocVienA)
+      .executeTakeFirstOrThrow();
+    return Number(mark.id);
+  };
+
+  const hist1 = await addHistorical('2026-10-25', 'co_mat');
+  const hist2 = await addHistorical('2026-10-27', 'co_mat');
+  const histTrial = await addHistorical('2026-10-29', 'hoc_thu');
+
+  // Student file surfaces uncounted deductible rows (`chuaTinhSoDu: true`) to tuition staff, not trial rows or coaches.
+  const beforeProfile = (
+    (await (
+      await post(s.admin, PROFILE, { hocVienId: s.ids.hocVienA })
+    ).json()) as {
+      data: {
+        tongHop: { soBuoiConLai: number };
+        buoiHoc: {
+          diemDanhId: number;
+          soBuoiDaTru: number;
+          chuaTinhSoDu?: boolean;
+        }[];
+      };
+    }
+  ).data;
+  const beforeMap = new Map(
+    beforeProfile.buoiHoc.map((row) => [row.diemDanhId, row]),
+  );
+  expect(beforeMap.get(hist1)?.chuaTinhSoDu).toBe(true);
+  expect(beforeMap.get(hist2)?.chuaTinhSoDu).toBe(true);
+  expect(beforeMap.get(histTrial)?.chuaTinhSoDu).toBeUndefined();
+  const balanceBefore = beforeProfile.tongHop.soBuoiConLai;
+
+  const coachProfile = (
+    (await (
+      await post(s.hlvA.session, PROFILE, { hocVienId: s.ids.hocVienA })
+    ).json()) as {
+      data: {
+        buoiHoc: { diemDanhId: number; chuaTinhSoDu?: boolean }[];
+      };
+    }
+  ).data;
+  expect(
+    coachProfile.buoiHoc.every((row) => row.chuaTinhSoDu === undefined),
+  ).toBe(true);
+
+  // Uncounted trial session is still refused even though `tinhVaoSoDu = false`.
+  const trialRes = await post(s.admin, ASSIGN, {
+    hocVienId: s.ids.hocVienA,
+    goiHocId: s.pack2,
+    diemDanhIds: [histTrial],
+  });
+  expect(trialRes.status).toBe(400);
+
+  // Pinning the 2 uncounted present sessions into pack2 activates deduction and updates term remaining sessions.
+  const assignRes = await post(s.keToan.session, ASSIGN, {
+    hocVienId: s.ids.hocVienA,
+    goiHocId: s.pack2,
+    diemDanhIds: [hist1, hist2],
+  });
+  expect(assignRes.status).toBe(200);
+  const assignBody = (await assignRes.json()) as {
+    data: {
+      soBuoiGan: number;
+      soBuoiKichHoat: number;
+      ky: { goiHocId: number; soBuoi: number; daDung: number; conLai: number };
+    };
+  };
+  expect(assignBody.data.soBuoiGan).toBe(2);
+  expect(assignBody.data.soBuoiKichHoat).toBe(2);
+  // pack2 (10 sessions): 2 pinned historical + 1 FIFO overflow from mark3 = 3 used, 7 left.
+  expect(assignBody.data.ky).toEqual({
+    goiHocId: s.pack2,
+    soBuoi: 10,
+    daDung: 3,
+    conLai: 7,
+  });
+
+  // Student balance moved down by 2 and 2 ledger rows were written.
+  const studentRow = await q
+    .selectFrom('eduHocVien')
+    .select('soBuoiConLai')
+    .where('id', '=', s.ids.hocVienA)
+    .executeTakeFirstOrThrow();
+  expect(Number(studentRow.soBuoiConLai)).toBe(balanceBefore - 2);
+  const ledgerRows = await q
+    .selectFrom('eduSoDuNhatKy')
+    .select(['diemDanhId', 'thayDoi', 'lyDo'])
+    .where('diemDanhId', 'in', [hist1, hist2])
+    .execute();
+  expect(ledgerRows).toHaveLength(2);
+  expect(
+    ledgerRows.every(
+      (row) => Number(row.thayDoi) === -1 && row.lyDo === 'diem_danh',
+    ),
+  ).toBe(true);
+
+  // After saving, the rows are normal counted pinned sessions with no `chuaTinhSoDu` flag.
+  const afterProfile = (
+    (await (
+      await post(s.admin, PROFILE, { hocVienId: s.ids.hocVienA })
+    ).json()) as {
+      data: {
+        buoiHoc: {
+          diemDanhId: number;
+          soBuoiDaTru: number;
+          ganTayGoiHocId: number | null;
+          chuaTinhSoDu?: boolean;
+        }[];
+      };
+    }
+  ).data;
+  const afterMap = new Map(
+    afterProfile.buoiHoc.map((row) => [row.diemDanhId, row]),
+  );
+  expect(afterMap.get(hist1)).toMatchObject({
+    soBuoiDaTru: 1,
+    ganTayGoiHocId: s.pack2,
+  });
+  expect(afterMap.get(hist1)?.chuaTinhSoDu).toBeUndefined();
+});

@@ -119,6 +119,12 @@ export interface SessionRow {
   readonly goiHocId?: number | null;
   /** Non-null when this attendance row was manually pinned to a package (`eduDiemDanh.goiHocId`). */
   readonly ganTayGoiHocId?: number | null;
+  /**
+   * `true` when this attendance row is uncounted historical attendance (`tinhVaoSoDu = false`, `soBuoiDaTru = 0`)
+   * whose status would deduct under the session's rule; assigning it to a tuition term activates deduction and records
+   * it in the balance ledger.
+   */
+  readonly chuaTinhSoDu?: boolean;
   readonly vuotSoDu: boolean;
 }
 

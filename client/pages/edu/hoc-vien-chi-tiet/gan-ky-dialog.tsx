@@ -24,6 +24,12 @@ import type { SessionRow, Term } from './types.js';
 
 const AUTO_VALUE = '__auto__';
 
+const isAssignable = (session: SessionRow): boolean =>
+  session.soBuoiDaTru > 0 || session.chuaTinhSoDu === true;
+
+const effectiveUnits = (session: SessionRow): number =>
+  session.soBuoiDaTru > 0 ? session.soBuoiDaTru : session.chuaTinhSoDu ? 1 : 0;
+
 /**
  * Assign one or more selected attendance sessions to any active tuition term of the student, or reset them to
  * automatic FIFO allocation (`POST /goiHoc/ganBuoiHoc`).
@@ -55,13 +61,16 @@ export function AssignSessionsToTermDialog(props: {
       : realTerms.find((term) => String(term.goiHocId) === target);
 
   const totalSelectedUnits = props.sessions.reduce(
-    (sum, session) => sum + session.soBuoiDaTru,
+    (sum, session) => sum + effectiveUnits(session),
     0,
   );
+  const uncountedSelectedCount = props.sessions.filter(
+    (session) => session.chuaTinhSoDu === true,
+  ).length;
   const newlyAddedUnits = selectedTerm
     ? props.sessions
         .filter((session) => session.kySo !== selectedTerm.kySo)
-        .reduce((sum, session) => sum + session.soBuoiDaTru, 0)
+        .reduce((sum, session) => sum + effectiveUnits(session), 0)
     : 0;
   const projectedUsed = selectedTerm
     ? selectedTerm.daDung + newlyAddedUnits
@@ -156,6 +165,13 @@ export function AssignSessionsToTermDialog(props: {
               })}
             </p>
           ) : null}
+          {uncountedSelectedCount > 0 ? (
+            <p className='pt-1 text-foreground'>
+              {t('edu.hoSo.assign.activateNote', {
+                count: uncountedSelectedCount,
+              })}
+            </p>
+          ) : null}
           <p className='pt-1 text-muted-foreground'>
             {t('edu.hoSo.assign.fifoNote')}
           </p>
@@ -189,11 +205,7 @@ export function PickTermSessionsDialog(props: {
   const goiHocId = props.term.goiHocId;
 
   const deductible = useMemo(
-    () =>
-      props.sessions
-        .filter((session) => session.soBuoiDaTru > 0)
-        .slice()
-        .reverse(),
+    () => props.sessions.filter(isAssignable).slice().reverse(),
     [props.sessions],
   );
 
@@ -222,7 +234,11 @@ export function PickTermSessionsDialog(props: {
             checked.has(session.diemDanhId) || session.kySo === props.term.kySo
           );
         if (filter === 'unpinned')
-          return session.ganTayGoiHocId == null || session.vuotSoDu;
+          return (
+            session.ganTayGoiHocId == null ||
+            session.vuotSoDu ||
+            session.chuaTinhSoDu === true
+          );
         if (filter === 'other')
           return session.kySo !== null && session.kySo !== props.term.kySo;
         return true;
@@ -247,12 +263,17 @@ export function PickTermSessionsDialog(props: {
   );
   const addedUnits = toAssign.reduce((sum, id) => {
     const row = byId.get(id);
-    return row && row.kySo !== props.term.kySo ? sum + row.soBuoiDaTru : sum;
+    return row && row.kySo !== props.term.kySo
+      ? sum + effectiveUnits(row)
+      : sum;
   }, 0);
   const removedUnits = toClear.reduce((sum, id) => {
     const row = byId.get(id);
-    return row ? sum + row.soBuoiDaTru : sum;
+    return row ? sum + effectiveUnits(row) : sum;
   }, 0);
+  const uncountedCheckedCount = toAssign.filter(
+    (id) => byId.get(id)?.chuaTinhSoDu === true,
+  ).length;
   const projectedUsed = Math.max(
     0,
     props.term.daDung + addedUnits - removedUnits,
@@ -442,7 +463,11 @@ export function PickTermSessionsDialog(props: {
                           status={session.trangThai}
                           size='sm'
                         />
-                        {session.vuotSoDu ? (
+                        {session.chuaTinhSoDu ? (
+                          <StatusBadge tone='warning' size='sm'>
+                            {t('edu.hoSo.assign.uncountedBadge')}
+                          </StatusBadge>
+                        ) : session.vuotSoDu ? (
                           <StatusBadge tone='warning' size='sm'>
                             {t('edu.hoSo.vuotGoi')}
                           </StatusBadge>
@@ -479,6 +504,14 @@ export function PickTermSessionsDialog(props: {
             remove: toClear.length,
           })}
         </p>
+
+        {uncountedCheckedCount > 0 ? (
+          <p className='text-xs text-foreground'>
+            {t('edu.hoSo.assign.activateNote', {
+              count: uncountedCheckedCount,
+            })}
+          </p>
+        ) : null}
 
         {error ? (
           <p role='alert' className='text-sm text-destructive'>
