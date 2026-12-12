@@ -2399,3 +2399,82 @@ describeMigration('202612120040_edu_buoi_hoc_bu_sau', {
     await expectCollection('eduBuoiHoc').not.toHaveField('buSauHan');
   },
 });
+
+describeMigration('202612120070_create_edu_thu_lao_moc', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  // Two coach profiles as they stand before the table exists: one with an assistant rate, one without.
+  before: async ({ connection }) => {
+    await connection.query
+      .insertInto('eduHoSoGv')
+      .values([
+        {
+          userId: 'moc-a',
+          tinhTrang: 'dang_lam',
+          thuLaoMotBuoi: 150_000,
+          thuLaoTroGiang: 60_000,
+        },
+        { userId: 'moc-b', tinhTrang: 'dang_lam', thuLaoMotBuoi: 0 },
+      ])
+      .execute();
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('eduThuLaoMoc').toHaveIndex(
+      ['userId', 'vaiTro', 'ngayApDung'],
+      { unique: true },
+    );
+    await expectCollection('eduThuLaoMoc').toHaveField('nguoiGhiId', {
+      nullable: true,
+    });
+    // The first milestone of each coach is the stored rate from 2027-01-01 (decision "Câu 5"); an assistant rate only
+    // when it was set, a main rate of 0 is a rate.
+    const rows = await connection.query
+      .selectFrom('eduThuLaoMoc')
+      .select(['userId', 'vaiTro', 'ngayApDung', 'soTien', 'nguoiGhiId'])
+      .orderBy('userId')
+      .orderBy('vaiTro')
+      .execute();
+    expect(
+      rows.map((row) => ({
+        ...row,
+        soTien: Number(row.soTien),
+        ngayApDung: String(row.ngayApDung),
+      })),
+    ).toEqual([
+      {
+        userId: 'moc-a',
+        vaiTro: 'chinh',
+        ngayApDung: '2027-01-01',
+        soTien: 150_000,
+        nguoiGhiId: null,
+      },
+      {
+        userId: 'moc-a',
+        vaiTro: 'tro_giang',
+        ngayApDung: '2027-01-01',
+        soTien: 60_000,
+        nguoiGhiId: null,
+      },
+      {
+        userId: 'moc-b',
+        vaiTro: 'chinh',
+        ngayApDung: '2027-01-01',
+        soTien: 0,
+        nguoiGhiId: null,
+      },
+    ]);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduThuLaoMoc').not.toExist();
+    await expectCollection('eduHoSoGv').toHaveField('thuLaoTroGiang', {
+      nullable: true,
+    });
+  },
+});
