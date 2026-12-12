@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { assertCoachFree } from '../edu/ban-lich.js';
 import { isCoach } from '../edu/coach.js';
 import { assertPeriodOpen } from '../edu/cham-cong.js';
 import { asText } from '../edu/names.js';
@@ -208,6 +209,18 @@ export default [
               'userId',
             );
           }
+          // E-02: a coach is never put on two lessons at once.
+          await assertCoachFree(
+            connection.query,
+            input.userId,
+            {
+              ngay: asText(session.ngay),
+              gioBatDau: asText(session.gioBatDau),
+              gioKetThuc: asText(session.gioKetThuc),
+              buoiHocId: input.buoiHocId,
+            },
+            'userId',
+          );
           await connection.query
             .insertInto('eduBuoiHocGiaoVien')
             .values({

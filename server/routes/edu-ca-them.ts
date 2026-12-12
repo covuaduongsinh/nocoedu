@@ -14,6 +14,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { assertStudentWeeklyFree } from '../edu/ban-lich.js';
 import { extraLessons } from '../edu/ca-them.js';
 import { asText } from '../edu/names.js';
 import { addDays, todayVn } from '../edu/so-du.js';
@@ -180,7 +181,13 @@ export default [
         const slot = await query()
           .selectFrom('eduLopLich as slot')
           .innerJoin('eduLop as lop', 'lop.id', 'slot.lopId')
-          .select(['slot.lopId as lopId', 'lop.coSoId as coSoId'])
+          .select([
+            'slot.lopId as lopId',
+            'lop.coSoId as coSoId',
+            'slot.thu as thu',
+            'slot.gioBatDau as gioBatDau',
+            'slot.gioKetThuc as gioKetThuc',
+          ])
           .where('slot.id', '=', input.lopLichId)
           .executeTakeFirst();
         if (!slot)
@@ -222,6 +229,19 @@ export default [
             'The student already comes to this lesson.',
             'lopLichId',
           );
+        // E-02: an extra lesson never falls at the time of a lesson the student already has every week.
+        await assertStudentWeeklyFree(
+          query(),
+          input.hocVienId,
+          {
+            id: input.lopLichId,
+            lopId: Number(slot.lopId),
+            thu: Number(slot.thu),
+            gioBatDau: asText(slot.gioBatDau),
+            gioKetThuc: asText(slot.gioKetThuc),
+          },
+          input.tuNgay,
+        );
         const createdAt = new Date().toISOString();
         await query()
           .insertInto('eduCaThem')

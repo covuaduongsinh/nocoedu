@@ -70,14 +70,18 @@ async function setup(
     .execute();
   const lopA2 = await idByMa(connection, 'eduLop', 'LOP-A2');
   const today = todayVn();
-  const slot = async (lopId: number, gioBatDau: string) => {
+  const slot = async (
+    lopId: number,
+    gioBatDau: string,
+    gioKetThuc = '21:00',
+  ) => {
     await q
       .insertInto('eduLopLich')
       .values({
         lopId,
         thu: weekdayOf(today),
         gioBatDau,
-        gioKetThuc: '21:00',
+        gioKetThuc,
       })
       .execute();
     const row = await q
@@ -272,7 +276,8 @@ test(
   { timeout: 180_000 },
   async ({ testApp, connection }) => {
     const s = await setup(testApp, connection);
-    await s.slot(s.ids.lopA, '17:30');
+    // The lesson of the class ends when the extra one starts (E-02: they may not overlap).
+    await s.slot(s.ids.lopA, '17:30', '19:00');
     const runOut = async () =>
       (
         await readForecast(
