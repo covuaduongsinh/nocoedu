@@ -27,16 +27,25 @@ Business code of the club's training system. Read this before changing students,
 - **Session content and awareness score** (DS-61): the four text columns of `eduBuoiHoc` (`keHoachDay`, `kienThucMoi`, `giaoBtvn`, `keHoachBuoiSau`) and `eduDiemDanh.yThucDiem` (0–10) are written by the Lark import and are **not permission fields**, so no standard record API returns them. They are read and written only by `POST /buoiHoc/noiDung/xem` (`edu.diemDanh` `view`) and `/buoiHoc/noiDung/luu` (`edu.diemDanh` `record`) in `server/routes/edu-noi-dung-buoi.ts`, both behind the caller's `edu.buoiHoc` scope (out of scope is 404). A score is written only for a student who already has an attendance row in that session (404 `EDU_ATTENDANCE_NOT_FOUND`); a field not sent stays, an empty text clears it, and a save never touches the balance or the attendance status. Page: the "Nội dung buổi học" block and the awareness column of `client/pages/edu/diem-danh.tsx`. Tests: `tests/server/edu-noi-dung-buoi.test.ts`.
 - **Negative-balance report** (DS-61): `baoCao` kind `soDuAm` (gate `edu.hocVien`) lists studying students whose `soBuoiConLai` is below zero, worst first, with `buoiNo`. It is the list to tell parents that the next term's fee is due (the 103 students that kept their old balance after DS-60 were decided to be handled this way, 13/11/2026).
 
-## Which sessions were deducted from which package (DS-60 PR 3)
+## Which sessions were deducted from which package (DS-60 PR 3, updated 12/12/2026)
 
 `POST /goiHoc/chiTiet` (`server/routes/edu-hoc-phi.ts`) answers `{ goiHocId }` with the package, `daDung`, `conLai`, the
-sessions deducted from it (`cacBuoi`) and `vuotSoDu` (sessions beyond everything the student bought). It needs
-`edu.goiHoc` `view` for the package (so a coach gets 403 and a branch manager sees their branch only) and `edu.soDu`
-`view` for the ledger. Nothing is stored: `server/edu/phan-bo-goi.ts` works the allocation out on every read, first in
-first out, from the packages (by `ngayMua`, then id) and the ledger (the sum per attendance row, so a refund cancels its
-deduction; a positive `dieu_chinh` without a package counts as a package of its own, a negative one as a deduction
-without a session). A deduction takes the earliest package with room, whatever the date of the session; the rules are
-at the top of that file and are the only place to change them. `useRows(name, { newestFirst: true })` reads a growing
+sessions deducted from it (`cacBuoi`, each with `ganTay`) and `vuotSoDu` (sessions beyond everything the student bought).
+It needs `edu.goiHoc` `view` for the package (so a coach gets 403 and a branch manager sees their branch only) and
+`edu.soDu` `view` for the ledger. `server/edu/phan-bo-goi.ts` works the allocation out on every read from the packages
+(by `ngayMua`, then id), the ledger (the sum per attendance row, so a refund cancels its deduction; a positive
+`dieu_chinh` without a package counts as a package of its own, a negative one as a deduction without a session) and
+explicit manual assignments on `eduDiemDanh.goiHocId` (migration `202612120001_edu_diem_danh_goi_hoc`, nullable indexed
+integer, not in `FIELDS.diemDanh.write`). Pass 1 places deductions pinned to an active package directly into that
+package (`ganTay: true`; its `conLai` may be negative if pinned past `soBuoi`, while preserving
+`sum(conLai) - vuotSoDu = balance`, and a pin to a cancelled package falls back to FIFO); Pass 2 fills remaining room
+first in, first out. `POST /goiHoc/ganBuoiHoc` (`{ hocVienId, goiHocId | null, diemDanhIds, boGanIds }`, gated by
+`edu.goiHoc` `manage` plus `view` on `edu.hocVien`, `edu.diemDanh` and `edu.soDu`) updates `eduDiemDanh.goiHocId` inside
+one transaction, refusing inactive packages, cross-student rows and sessions with `soBuoiDaTru <= 0`. `/hocVien/hoSo360`
+(`server/edu/ho-so.ts`) returns `goiHocId` / `ganTayGoiHocId` on each session and `soBuoiGanTay` on each term; the
+student file lets authorized staff batch-assign sessions from the Sessions tab or pick sessions per term from the
+Tuition tab (which also displays each term's `Buổi tồn`). Plan:
+`docs/plans/2026-12-12-ke-hoach-gan-buoi-hoc-vao-ky-hoc-phi.md`. `useRows(name, { newestFirst: true })` reads a growing
 collection (sessions) newest first, so its cap of 2,000 rows never drops the newest.
 
 ## Editing and removing (DS-60 PR 4)

@@ -47,6 +47,8 @@
         "nhanXet": "",
         "soBuoiDaTru": 1,
         "kySo": null,
+        "goiHocId": null,
+        "ganTayGoiHocId": null,
         "vuotSoDu": false
       },
       {
@@ -64,6 +66,8 @@
         "nhanXet": "Tốt",
         "soBuoiDaTru": 1,
         "kySo": null,
+        "goiHocId": null,
+        "ganTayGoiHocId": null,
         "vuotSoDu": false
       },
       {
@@ -81,6 +85,8 @@
         "nhanXet": "",
         "soBuoiDaTru": 1,
         "kySo": null,
+        "goiHocId": null,
+        "ganTayGoiHocId": null,
         "vuotSoDu": false
       },
       {
@@ -98,6 +104,8 @@
         "nhanXet": "",
         "soBuoiDaTru": 0,
         "kySo": null,
+        "goiHocId": null,
+        "ganTayGoiHocId": null,
         "vuotSoDu": false
       },
       {
@@ -115,6 +123,8 @@
         "nhanXet": "",
         "soBuoiDaTru": 1,
         "kySo": null,
+        "goiHocId": null,
+        "ganTayGoiHocId": null,
         "vuotSoDu": false
       },
       {
@@ -132,6 +142,8 @@
         "nhanXet": "",
         "soBuoiDaTru": 0,
         "kySo": null,
+        "goiHocId": null,
+        "ganTayGoiHocId": null,
         "vuotSoDu": false
       },
       {
@@ -149,6 +161,8 @@
         "nhanXet": "",
         "soBuoiDaTru": 1,
         "kySo": null,
+        "goiHocId": null,
+        "ganTayGoiHocId": null,
         "vuotSoDu": false
       },
       {
@@ -166,6 +180,8 @@
         "nhanXet": "",
         "soBuoiDaTru": 1,
         "kySo": null,
+        "goiHocId": null,
+        "ganTayGoiHocId": null,
         "vuotSoDu": false
       }
     ],

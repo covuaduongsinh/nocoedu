@@ -362,6 +362,7 @@ function StudentFile({
                   <Tuition
                     terms={loaded.hocPhi.cacKy}
                     payments={loaded.hocPhi.cacLanNop ?? []}
+                    sessions={loaded.buoiHoc}
                     studentId={student.id}
                     canSeeSessions={canSessions}
                     onChanged={reloadAll}

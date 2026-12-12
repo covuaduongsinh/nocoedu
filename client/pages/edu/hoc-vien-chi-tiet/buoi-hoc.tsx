@@ -1,8 +1,8 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Pencil } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { FolderInput, Pencil, Pin, RotateCcw } from 'lucide-react';
+import { useMemo, useState, type ReactElement } from 'react';
 
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
@@ -26,9 +26,10 @@ import { AttendanceStatusBadge } from '../edu-ui-parts.js';
 import { FilterSelect } from '../filter-select.js';
 import { Field, FormDialog, SelectField } from '../form-parts.js';
 import { formatTime } from '../format.js';
-import { PAGE_SIZE, post } from '../kit.js';
+import { PAGE_SIZE, post, useErrorMessage } from '../kit.js';
 import { Pager } from '../list-page.js';
 import { useUrlState } from '../url-state.js';
+import { AssignSessionsToTermDialog } from './gan-ky-dialog.js';
 import { termShortLabel } from './terms.js';
 import type { SessionRow, Term } from './types.js';
 
@@ -57,13 +58,30 @@ export function Sessions(props: {
   readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const api = useApiClient();
+  const errorMessage = useErrorMessage();
   const url = useUrlState({ ky: '', trangThai: '' });
   const { can: canEdit } = useCan({
     resource: { type: 'composite', id: 'edu.diemDanh' },
     action: 'record',
   });
+  const { can: canManagePackages } = useCan({
+    resource: { type: 'composite', id: 'edu.goiHoc' },
+    action: 'manage',
+  });
   const [editing, setEditing] = useState<SessionRow>();
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
+  const [assigning, setAssigning] = useState<readonly SessionRow[]>();
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetError, setResetError] = useState<string>();
   const recent = useRecentLessons([props.hocVienId]).get(props.hocVienId);
+
+  const realTerms = useMemo(
+    () => (props.terms ?? []).filter((term) => term.goiHocId !== null),
+    [props.terms],
+  );
+  const canAssign = canManagePackages && realTerms.length > 0;
+  const showActionColumn = canEdit || canAssign;
 
   const shown = props.sessions
     .filter((session) =>
@@ -83,6 +101,56 @@ export function Sessions(props: {
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const page = Math.min(url.page, pages);
   const rows = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const deductibleOnPage = rows.filter((session) => session.soBuoiDaTru > 0);
+  const allPageSelected =
+    deductibleOnPage.length > 0 &&
+    deductibleOnPage.every((session) => selectedIds.has(session.diemDanhId));
+  const selectedSessions = props.sessions.filter(
+    (session) => session.soBuoiDaTru > 0 && selectedIds.has(session.diemDanhId),
+  );
+  const selectedHasPinned = selectedSessions.some(
+    (session) => session.ganTayGoiHocId != null,
+  );
+
+  const toggleRow = (id: number): void => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const togglePage = (): void => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) {
+        for (const session of deductibleOnPage) next.delete(session.diemDanhId);
+      } else {
+        for (const session of deductibleOnPage) next.add(session.diemDanhId);
+      }
+      return next;
+    });
+  };
+
+  const resetToAuto = async (): Promise<void> => {
+    if (resetBusy || selectedSessions.length === 0) return;
+    setResetBusy(true);
+    setResetError(undefined);
+    try {
+      await post(api, '/goiHoc/ganBuoiHoc', {
+        hocVienId: props.hocVienId,
+        goiHocId: null,
+        diemDanhIds: selectedSessions.map((session) => session.diemDanhId),
+      });
+      setSelectedIds(new Set());
+      props.onChanged();
+    } catch (cause) {
+      setResetError(errorMessage(cause));
+    } finally {
+      setResetBusy(false);
+    }
+  };
   const termName = (kySo: number | null): string => {
     if (kySo === null) return t('edu.hoSo.noKy');
     const term = props.terms?.find((candidate) => candidate.kySo === kySo);
@@ -131,6 +199,50 @@ export function Sessions(props: {
         </span>
       </div>
 
+      {canAssign && selectedSessions.length > 0 ? (
+        <div
+          role='region'
+          aria-label={t('edu.hoSo.assign.batchBar')}
+          className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2'
+        >
+          <span className='text-sm font-medium'>
+            {t('edu.hoSo.assign.selectedCount', {
+              count: selectedSessions.length,
+            })}
+          </span>
+          <div className='flex flex-wrap items-center gap-2'>
+            <Button size='sm' onClick={() => setAssigning(selectedSessions)}>
+              <FolderInput className='size-3.5' />
+              {t('edu.hoSo.assign.batchButton')}
+            </Button>
+            {selectedHasPinned ? (
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={resetBusy}
+                onClick={() => void resetToAuto()}
+              >
+                <RotateCcw className='size-3.5' />
+                {t('edu.hoSo.assign.resetAuto')}
+              </Button>
+            ) : null}
+            <Button
+              size='sm'
+              variant='ghost'
+              onClick={() => setSelectedIds(new Set())}
+            >
+              {t('edu.hoSo.assign.clearSelection')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {resetError ? (
+        <p role='alert' className='text-sm text-destructive'>
+          {resetError}
+        </p>
+      ) : null}
+
       {rows.length === 0 ? (
         <p className='rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground'>
           {props.sessions.length === 0
@@ -142,6 +254,16 @@ export function Sessions(props: {
           <Table>
             <TableHeader>
               <TableRow>
+                {canAssign ? (
+                  <TableHead className='w-10'>
+                    <Checkbox
+                      aria-label={t('edu.hoSo.assign.selectPage')}
+                      checked={allPageSelected}
+                      disabled={deductibleOnPage.length === 0}
+                      onCheckedChange={() => togglePage()}
+                    />
+                  </TableHead>
+                ) : null}
                 <TableHead>{t('edu.hoSo.col.stt')}</TableHead>
                 <TableHead>{t('edu.hoSo.col.ngayGio')}</TableHead>
                 <TableHead>{t('edu.hocVien.lop')}</TableHead>
@@ -153,7 +275,7 @@ export function Sessions(props: {
                   <TableHead>{t('edu.hoSo.col.ky')}</TableHead>
                 ) : null}
                 <TableHead>{t('edu.hoSo.col.tru')}</TableHead>
-                {canEdit ? (
+                {showActionColumn ? (
                   <TableHead className='text-right'>
                     {t('edu.common.actions')}
                   </TableHead>
@@ -161,77 +283,125 @@ export function Sessions(props: {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((session) => (
-                <TableRow key={session.diemDanhId}>
-                  <TableCell className='text-muted-foreground'>
-                    {session.stt}
-                  </TableCell>
-                  <TableCell className='whitespace-nowrap'>
-                    <RecordLink to={`/diem-danh?buoi=${session.buoiHocId}`}>
-                      {session.ngay}
-                    </RecordLink>{' '}
-                    <span className='text-muted-foreground'>
-                      {formatTime(session.gioBatDau)}
-                    </span>
-                  </TableCell>
-                  <TableCell>{session.lopTen ?? '—'}</TableCell>
-                  <TableCell>
-                    <AttendanceStatusBadge
-                      status={session.trangThai}
-                      size='sm'
-                    />
-                  </TableCell>
-                  <TableCell>
-                    {session.daLamBtvn
-                      ? t('edu.common.yes')
-                      : t('edu.common.no')}
-                  </TableCell>
-                  <TableCell>
-                    {session.yThucDiem === null
-                      ? '—'
-                      : `${session.yThucDiem}/10`}
-                  </TableCell>
-                  <TableCell className='max-w-sm whitespace-pre-wrap break-words'>
-                    {session.nhanXet || (
-                      <span className='text-muted-foreground'>
-                        {t('edu.hoSo.noComment')}
-                      </span>
-                    )}
-                  </TableCell>
-                  {props.terms ? (
-                    <TableCell>
-                      {session.vuotSoDu ? (
-                        <StatusBadge tone='warning' size='sm'>
-                          {t('edu.hoSo.vuotGoi')}
-                        </StatusBadge>
-                      ) : (
-                        <span
-                          className={
-                            session.kySo === null ? 'text-muted-foreground' : ''
+              {rows.map((session) => {
+                const selectable = session.soBuoiDaTru > 0;
+                const isPinned = session.ganTayGoiHocId != null;
+                return (
+                  <TableRow key={session.diemDanhId}>
+                    {canAssign ? (
+                      <TableCell>
+                        <Checkbox
+                          aria-label={t('edu.hoSo.assign.selectSession', {
+                            date: session.ngay,
+                          })}
+                          checked={
+                            selectable && selectedIds.has(session.diemDanhId)
                           }
-                        >
-                          {termName(session.kySo)}
+                          disabled={!selectable}
+                          title={
+                            selectable
+                              ? undefined
+                              : t('edu.hoSo.assign.notDeductedHint')
+                          }
+                          onCheckedChange={() => toggleRow(session.diemDanhId)}
+                        />
+                      </TableCell>
+                    ) : null}
+                    <TableCell className='text-muted-foreground'>
+                      {session.stt}
+                    </TableCell>
+                    <TableCell className='whitespace-nowrap'>
+                      <RecordLink to={`/diem-danh?buoi=${session.buoiHocId}`}>
+                        {session.ngay}
+                      </RecordLink>{' '}
+                      <span className='text-muted-foreground'>
+                        {formatTime(session.gioBatDau)}
+                      </span>
+                    </TableCell>
+                    <TableCell>{session.lopTen ?? '—'}</TableCell>
+                    <TableCell>
+                      <AttendanceStatusBadge
+                        status={session.trangThai}
+                        size='sm'
+                      />
+                    </TableCell>
+                    <TableCell>
+                      {session.daLamBtvn
+                        ? t('edu.common.yes')
+                        : t('edu.common.no')}
+                    </TableCell>
+                    <TableCell>
+                      {session.yThucDiem === null
+                        ? '—'
+                        : `${session.yThucDiem}/10`}
+                    </TableCell>
+                    <TableCell className='max-w-sm whitespace-pre-wrap break-words'>
+                      {session.nhanXet || (
+                        <span className='text-muted-foreground'>
+                          {t('edu.hoSo.noComment')}
                         </span>
                       )}
                     </TableCell>
-                  ) : null}
-                  <TableCell>
-                    {session.soBuoiDaTru > 0 ? `-${session.soBuoiDaTru}` : '0'}
-                  </TableCell>
-                  {canEdit ? (
-                    <TableCell className='text-right'>
-                      <Button
-                        size='sm'
-                        variant='ghost'
-                        aria-label={t('edu.hoSo.edit.title')}
-                        onClick={() => setEditing(session)}
-                      >
-                        <Pencil className='size-3.5' />
-                      </Button>
+                    {props.terms ? (
+                      <TableCell className='whitespace-nowrap'>
+                        {session.vuotSoDu ? (
+                          <StatusBadge tone='warning' size='sm'>
+                            {t('edu.hoSo.vuotGoi')}
+                          </StatusBadge>
+                        ) : (
+                          <span
+                            className={`inline-flex items-center gap-1.5 ${
+                              session.kySo === null
+                                ? 'text-muted-foreground'
+                                : ''
+                            }`}
+                          >
+                            <span>{termName(session.kySo)}</span>
+                            {isPinned ? (
+                              <StatusBadge tone='info' size='sm'>
+                                <Pin className='mr-0.5 inline size-2.5' />
+                                {t('edu.hoSo.assign.pinnedBadge')}
+                              </StatusBadge>
+                            ) : null}
+                          </span>
+                        )}
+                      </TableCell>
+                    ) : null}
+                    <TableCell>
+                      {session.soBuoiDaTru > 0
+                        ? `-${session.soBuoiDaTru}`
+                        : '0'}
                     </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
+                    {showActionColumn ? (
+                      <TableCell className='whitespace-nowrap text-right'>
+                        <div className='inline-flex items-center gap-1'>
+                          {canAssign && selectable ? (
+                            <Button
+                              size='sm'
+                              variant='ghost'
+                              aria-label={t('edu.hoSo.assign.singleButton')}
+                              title={t('edu.hoSo.assign.singleButton')}
+                              onClick={() => setAssigning([session])}
+                            >
+                              <FolderInput className='size-3.5' />
+                            </Button>
+                          ) : null}
+                          {canEdit ? (
+                            <Button
+                              size='sm'
+                              variant='ghost'
+                              aria-label={t('edu.hoSo.edit.title')}
+                              onClick={() => setEditing(session)}
+                            >
+                              <Pencil className='size-3.5' />
+                            </Button>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
           <Pager
@@ -247,6 +417,19 @@ export function Sessions(props: {
           session={editing}
           onClose={() => setEditing(undefined)}
           onSaved={props.onChanged}
+        />
+      ) : null}
+
+      {assigning && props.terms ? (
+        <AssignSessionsToTermDialog
+          studentId={props.hocVienId}
+          sessions={assigning}
+          terms={props.terms}
+          onClose={() => setAssigning(undefined)}
+          onSaved={() => {
+            setSelectedIds(new Set());
+            props.onChanged();
+          }}
         />
       ) : null}
     </div>

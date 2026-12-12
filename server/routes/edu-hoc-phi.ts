@@ -40,6 +40,7 @@ import { readNeedCollectionWithMarks } from '../edu/can-thu.js';
 import { withRunOutDay } from '../edu/du-bao-thu-doc.js';
 import { loadAllocation } from '../edu/phan-bo-doc.js';
 import { readCurrentMarks } from '../edu/phieu-bao.js';
+import { readRowsByIds } from '../edu/read-all.js';
 import {
   ReceiptRefusal,
   cancelPaymentReceipt,
@@ -152,6 +153,18 @@ const LowBalanceInput = z.object({
   baoPhuHuynh: z.enum(['tat_ca', 'chua_bao', 'da_bao']).default('tat_ca'),
 });
 const DetailInput = z.object({ goiHocId: Id });
+/** Assign one or more attendance sessions to a tuition package (or clear manual assignment back to automatic FIFO). */
+const AssignSessionsInput = z
+  .object({
+    hocVienId: Id,
+    goiHocId: Id.nullable(),
+    diemDanhIds: z.array(Id).max(200).default([]),
+    boGanIds: z.array(Id).max(200).default([]),
+  })
+  .refine((value) => value.diemDanhIds.length + value.boGanIds.length > 0, {
+    path: ['diemDanhIds'],
+    message: 'At least one attendance session is required.',
+  });
 
 const today = (): string => todayVn();
 
@@ -230,6 +243,7 @@ export default [
       '/diemDanh/luu',
       '/goiHoc/taoMoi',
       '/goiHoc/chiTiet',
+      '/goiHoc/ganBuoiHoc',
       '/thanhToan/ghiNhan',
       '/thanhToan/huy',
       '/thanhToan/thuDot',
@@ -830,12 +844,17 @@ export default [
         const mine = result.cacGoi.find((entry) => entry.goiHocId === goiHocId);
         if (!mine)
           throw notFound('EDU_PACKAGE_NOT_FOUND', 'Package not found.');
-        const describe = (diemDanhId: number | null, soBuoi: number) => {
+        const describe = (
+          diemDanhId: number | null,
+          soBuoi: number,
+          ganTay: boolean,
+        ) => {
           const info =
             diemDanhId === null ? undefined : sessions.get(diemDanhId);
           return {
             diemDanhId,
             soBuoi,
+            ganTay,
             buoiHocId: info?.buoiHocId ?? null,
             lopId: info?.lopId ?? null,
             ngay: info?.ngay ?? null,
@@ -857,7 +876,11 @@ export default [
             conLai: mine.conLai,
             cacBuoi: mine.cacLanTru.map((entry, index) => ({
               stt: index + 1,
-              ...describe(entry.diemDanhId, entry.soBuoi),
+              ...describe(
+                entry.diemDanhId,
+                entry.soBuoi,
+                entry.ganTay === true,
+              ),
             })),
             // Sessions the student attended beyond everything they paid for.
             vuotSoDu: result.vuotSoDu.reduce(
@@ -866,6 +889,151 @@ export default [
             ),
           },
         });
+      },
+    );
+
+    // --- Assign one or more attendance sessions to a tuition package (or clear back to automatic FIFO) ------------
+    router.post(
+      '/goiHoc/ganBuoiHoc',
+      declare(
+        'Assign one or more attendance sessions to a tuition package, or clear manual assignment',
+        'assignSessionsToPackage',
+      ),
+      describeAudit({
+        resource: 'eduDiemDanh',
+        action: 'assignSessionsToPackage',
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.goiHoc', 'manage'),
+      apiValidator('json', AssignSessionsInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const packagePolicy = policyOf(c, 'eduGoiHoc');
+        const [studentPolicy, attendancePolicy, ledgerPolicy] =
+          await Promise.all([
+            requiredPolicy(c, 'edu.hocVien', 'view', 'eduHocVien'),
+            requiredPolicy(c, 'edu.diemDanh', 'view', 'eduDiemDanh'),
+            requiredPolicy(c, 'edu.soDu', 'view', 'eduSoDuNhatKy'),
+          ]);
+        const assignIds = [...new Set(input.diemDanhIds)];
+        const clearIds = [...new Set(input.boGanIds)];
+        const clearSet = new Set(clearIds);
+        if (assignIds.some((id) => clearSet.has(id))) {
+          throw eduError(
+            'INVALID_ARGUMENT',
+            'EDU_OVERLAPPING_SESSIONS',
+            'A session cannot be both assigned and unassigned in the same request.',
+            'diemDanhIds',
+          );
+        }
+        const allIds = [...assignIds, ...clearIds];
+        const result = await database.transaction(async (connection) => {
+          const student = await connection
+            .repository('eduHocVien')
+            .withPolicy(studentPolicy)
+            .findOne({ filter: { id: input.hocVienId } });
+          if (!student)
+            throw notFound('EDU_STUDENT_NOT_FOUND', 'Student not found.');
+          if (input.goiHocId !== null) {
+            const pack = await connection
+              .repository('eduGoiHoc')
+              .withPolicy(packagePolicy)
+              .findOne({ filter: { id: input.goiHocId } });
+            if (!pack)
+              throw notFound('EDU_PACKAGE_NOT_FOUND', 'Package not found.');
+            if (Number(pack.hocVienId) !== input.hocVienId)
+              throw eduError(
+                'INVALID_ARGUMENT',
+                'EDU_PACKAGE_OTHER_STUDENT',
+                'This tuition package does not belong to the chosen student.',
+                'goiHocId',
+              );
+            if (asText(pack.trangThai) !== 'hieu_luc')
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_PACKAGE_INACTIVE',
+                'Sessions can only be assigned to an active tuition package.',
+                'goiHocId',
+              );
+          }
+          const marks = await readRowsByIds(
+            connection,
+            'eduDiemDanh',
+            attendancePolicy,
+            allIds,
+          );
+          for (const id of allIds) {
+            const mark = marks.get(id);
+            if (!mark)
+              throw notFound(
+                'EDU_ATTENDANCE_NOT_FOUND',
+                'Attendance record not found.',
+              );
+            if (Number(mark.hocVienId) !== input.hocVienId)
+              throw eduError(
+                'INVALID_ARGUMENT',
+                'EDU_ATTENDANCE_OTHER_STUDENT',
+                'The attendance session does not belong to the chosen student.',
+                'diemDanhIds',
+              );
+            const assigningToPackage =
+              input.goiHocId !== null && !clearSet.has(id);
+            if (assigningToPackage && Number(mark.soBuoiDaTru || 0) <= 0)
+              throw eduError(
+                'FAILED_PRECONDITION',
+                'EDU_SESSION_NOT_DEDUCTED',
+                'A session that deducted nothing cannot be assigned to a tuition package.',
+                'diemDanhIds',
+              );
+          }
+          if (assignIds.length > 0) {
+            await connection.query
+              .updateTable('eduDiemDanh')
+              .set({ goiHocId: input.goiHocId })
+              .where('id', 'in', assignIds)
+              .where('hocVienId', '=', input.hocVienId)
+              .execute();
+          }
+          if (clearIds.length > 0) {
+            await connection.query
+              .updateTable('eduDiemDanh')
+              .set({ goiHocId: null })
+              .where('id', 'in', clearIds)
+              .where('hocVienId', '=', input.hocVienId)
+              .execute();
+          }
+          const allocation = await loadAllocation(
+            connection,
+            input.hocVienId,
+            packagePolicy,
+            ledgerPolicy,
+          );
+          const targetTerm =
+            input.goiHocId === null
+              ? null
+              : (allocation.result.cacGoi.find(
+                  (entry) => entry.goiHocId === input.goiHocId,
+                ) ?? null);
+          return {
+            hocVienId: input.hocVienId,
+            goiHocId: input.goiHocId,
+            soBuoiGan: input.goiHocId === null ? 0 : assignIds.length,
+            soBuoiBoGan:
+              input.goiHocId === null
+                ? assignIds.length + clearIds.length
+                : clearIds.length,
+            ky: targetTerm
+              ? {
+                  goiHocId: targetTerm.goiHocId,
+                  soBuoi: targetTerm.soBuoi,
+                  daDung: targetTerm.daDung,
+                  conLai: targetTerm.conLai,
+                }
+              : null,
+          };
+        });
+        for (const id of allIds) noteAudit(c, 'eduDiemDanh', id);
+        return c.json({ data: result });
       },
     );
 
