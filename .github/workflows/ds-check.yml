@@ -181,3 +181,4 @@ jobs:
           tests/server/edu-buoi-hom-nay.test.ts
           tests/server/edu-ho-so-dich-vu.test.ts
           tests/server/edu-gan-buoi-ky.test.ts
+          tests/server/edu-viec.test.ts

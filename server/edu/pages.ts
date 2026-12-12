@@ -43,4 +43,6 @@ export const PAGES = {
   gopTrung: 'edu.gopTrung',
   // Granted by `202612110024_edu_bai_tap_co_grant` (D3-05a): the exercise library `/bai-tap-co` (page in D3-05b).
   baiTapCo: 'edu.baiTapCo',
+  // Granted by `202612120011_edu_viec_grant` (E-01): the club's to-do list `/viec`, every NocoEdu set but the API one.
+  viec: 'edu.viec',
 } as const;
