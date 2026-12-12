@@ -1,6 +1,11 @@
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
-import { coachTimeline } from './moc-lop.js';
+import {
+  coachTimeline,
+  readMilestones,
+  type Slot,
+  slotsOnDay,
+} from './moc-lop.js';
 import { asText } from './names.js';
 import { addDays, isCalendarDay, weekdayOf } from './so-du.js';
 
@@ -18,7 +23,25 @@ export interface PlannedSession {
   readonly ngay: string;
   readonly gioBatDau: string;
   readonly gioKetThuc: string;
-  readonly lopLichId: number;
+  /** The timetable row the lesson comes from; `null` for a slot of an older timetable that no longer exists. */
+  readonly lopLichId: number | null;
+}
+
+/**
+ * The timetable row an older slot lives on now: the same weekday and times, or else the same weekday (a timetable
+ * milestone moves a slot to new times on the same row, `replaceSlots`), or none when the weekday was dropped.
+ */
+function slotRowOf(
+  current: readonly (Slot & { readonly id: number })[],
+  slot: Slot,
+): number | null {
+  const same = current.find(
+    (row) =>
+      row.thu === slot.thu &&
+      row.gioBatDau === slot.gioBatDau &&
+      row.gioKetThuc === slot.gioKetThuc,
+  );
+  return (same ?? current.find((row) => row.thu === slot.thu))?.id ?? null;
 }
 
 /**
@@ -34,12 +57,24 @@ export async function missingSessions(
   const first = dates[0];
   const last = dates.at(-1);
   if (first === undefined || last === undefined) return [];
-  const slots = await query
-    .selectFrom('eduLopLich')
-    .select(['id', 'thu', 'gioBatDau', 'gioKetThuc'])
-    .where('lopId', '=', lopId)
-    .orderBy('gioBatDau', 'asc')
-    .execute();
+  const current = (
+    await query
+      .selectFrom('eduLopLich')
+      .select(['id', 'thu', 'gioBatDau', 'gioKetThuc'])
+      .where('lopId', '=', lopId)
+      .orderBy('gioBatDau', 'asc')
+      .execute()
+  ).map((row) => ({
+    id: Number(row.id),
+    thu: Number(row.thu),
+    gioBatDau: asText(row.gioBatDau),
+    gioKetThuc: asText(row.gioKetThuc),
+  }));
+  // A day before the newest timetable milestone (E-07) takes the timetable as it was then.
+  const milestones = await readMilestones(query, [lopId], {
+    activeOnly: true,
+    loai: 'lich',
+  });
   const existing = await query
     .selectFrom('eduBuoiHoc')
     .select(['ngay', 'gioBatDau', 'lopLichId'])
@@ -59,18 +94,25 @@ export async function missingSessions(
   );
   const planned: PlannedSession[] = [];
   for (const ngay of dates) {
+    const slots = [...slotsOnDay(milestones, current, ngay)].sort((a, b) =>
+      a.gioBatDau.localeCompare(b.gioBatDau),
+    );
     for (const slot of slots) {
       if (Number(slot.thu) !== weekdayOf(ngay)) continue;
       const gioBatDau = asText(slot.gioBatDau);
+      const lopLichId = slot.id ?? slotRowOf(current, slot);
       const key = `${ngay}|${gioBatDau}`;
-      if (taken.has(key) || slotDone.has(`${ngay}|${Number(slot.id)}`))
+      if (
+        taken.has(key) ||
+        (lopLichId != null && slotDone.has(`${ngay}|${lopLichId}`))
+      )
         continue;
       taken.add(key);
       planned.push({
         ngay,
         gioBatDau,
         gioKetThuc: asText(slot.gioKetThuc),
-        lopLichId: Number(slot.id),
+        lopLichId,
       });
     }
   }

@@ -89,6 +89,9 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   // The dated log of a class's timetable and main coach (E-07): an audit record, written and taken back only through
   // `/lop/moc/*`, which keep the class and its sessions in step; a generic write would make the log lie.
   'eduLopMoc',
+  // The weekly timetable of a class (E-07): once the class has sessions it changes only through `/lop/moc/*`, a check
+  // the record route makes (`/lopLich/createOne`) and the generic record tools would skip.
+  'eduLopLich',
 ] as const;
 
 /**

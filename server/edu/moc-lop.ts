@@ -201,6 +201,26 @@ export async function coachTimeline(
 }
 
 /**
+ * The weekly timetable of a class on a day, from its active timetable milestones (oldest first) and the slots it has
+ * now, the same way as `coachOnDay`: on or after the newest milestone the class's own slots; before it, the slots after
+ * the last milestone on or before that day, or the slots before the first one. A milestone dated far ahead therefore
+ * leaves the days before it on the old timetable.
+ */
+export function slotsOnDay<T extends Slot>(
+  milestones: readonly Milestone[],
+  current: readonly T[],
+  ngay: string,
+): readonly (Slot & { readonly id?: number })[] {
+  const timetable = milestones.filter(
+    (row) => row.loai === 'lich' && row.trangThai === MILESTONE_ACTIVE,
+  );
+  const last = timetable.at(-1);
+  if (!last || ngay >= last.ngayApDung) return current;
+  const before = timetable.filter((row) => row.ngayApDung <= ngay).at(-1);
+  return before ? before.lichSau : (timetable[0]?.lichTruoc ?? []);
+}
+
+/**
  * Puts a timetable on a class, keeping the slot rows that stay (an extra lesson of a student, V-06, and the sessions
  * already made point at a slot by id): a slot with the same weekday and times is kept, one on the same weekday takes
  * the new times, the rest are added or removed. A slot that a student's extra lesson still uses on or after `fromDay`

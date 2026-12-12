@@ -1,7 +1,11 @@
 import { databaseManagerToken } from '@nocobase/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { coachOnDay, type Milestone } from '../../server/edu/moc-lop.js';
+import {
+  coachOnDay,
+  type Milestone,
+  slotsOnDay,
+} from '../../server/edu/moc-lop.js';
 import { weekdayOf } from '../../server/edu/so-du.js';
 import { createUpcomingSessions } from '../../server/edu/tao-buoi.js';
 import {
@@ -662,6 +666,221 @@ test(
     expect(await frozen()).toBe(linesBefore);
   },
 );
+
+test(
+  'a timetable change dated far ahead leaves the sessions created for the days before it on the old timetable',
+  { timeout: 180_000 },
+  async ({ testApp, connection }) => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2027-01-02T03:00:00Z'),
+    });
+    const s = await setup(testApp, connection);
+    const monday = weekdayOf('2027-01-04');
+    const wednesday = weekdayOf('2027-01-06');
+    // From Monday 1 March 2027: Monday moves to 18:00 and a Wednesday lesson is added.
+    const change = await post(s.admin, '/lop/moc/tao', {
+      lopId: s.ids.lopA,
+      loai: 'lich',
+      ngayApDung: '2027-03-01',
+      lich: [
+        { thu: monday, gioBatDau: '18:00', gioKetThuc: '19:30' },
+        { thu: wednesday, gioBatDau: '17:00', gioKetThuc: '18:30' },
+      ],
+      apDung: true,
+    });
+    expect(change.status).toBe(200);
+    expect(await s.slots()).toEqual(
+      expect.arrayContaining([
+        `${monday} 18:00-19:30`,
+        `${wednesday} 17:00-18:30`,
+      ]),
+    );
+    expect(await s.sessions()).toEqual([]);
+
+    // The night job, across the day of the change.
+    await s.q
+      .updateTable('eduCoSo')
+      .set({ tuTaoBuoiTuNgay: '2027-01-02' })
+      .where('id', '=', s.ids.coSoA)
+      .execute();
+    await createUpcomingSessions(s.database, '2027-02-20');
+    expect(await s.sessions()).toEqual([
+      '2027-02-22 17:30 A du_kien',
+      '2027-03-01 18:00 A du_kien',
+      '2027-03-03 17:00 A du_kien',
+    ]);
+    // The lesson of the old Monday points at the Monday row, which the change moved to the new times.
+    const mondayRow = await s.q
+      .selectFrom('eduLopLich')
+      .select('id')
+      .where('lopId', '=', s.ids.lopA)
+      .where('thu', '=', monday)
+      .executeTakeFirstOrThrow();
+    const oldLesson = await s.q
+      .selectFrom('eduBuoiHoc')
+      .select('lopLichId')
+      .where('lopId', '=', s.ids.lopA)
+      .where('ngay', '=', '2027-02-22')
+      .executeTakeFirstOrThrow();
+    expect(Number(oldLesson.lopLichId)).toBe(Number(mondayRow.id));
+
+    // The button (`/buoiHoc/taoTheoLich`), before and after the day.
+    for (const [tuNgay, denNgay] of [
+      ['2027-02-08', '2027-02-14'],
+      ['2027-03-08', '2027-03-14'],
+    ] as const)
+      expect(
+        (
+          await post(s.admin, '/buoiHoc/taoTheoLich', {
+            lopId: s.ids.lopA,
+            tuNgay,
+            denNgay,
+          })
+        ).status,
+      ).toBe(201);
+    expect(await s.sessions()).toEqual([
+      '2027-02-08 17:30 A du_kien',
+      '2027-02-22 17:30 A du_kien',
+      '2027-03-01 18:00 A du_kien',
+      '2027-03-03 17:00 A du_kien',
+      '2027-03-08 18:00 A du_kien',
+      '2027-03-10 17:00 A du_kien',
+    ]);
+  },
+);
+
+test(
+  'MCP never writes a timetable row, so a class with sessions only changes its timetable through a milestone',
+  { timeout: 180_000 },
+  async ({ testApp, connection }) => {
+    const s = await setup(testApp, connection);
+    await s.q
+      .insertInto('eduBuoiHoc')
+      .values({
+        lopId: s.ids.lopA,
+        ngay: '2027-01-04',
+        gioBatDau: '17:30',
+        gioKetThuc: '19:00',
+        hlvId: s.hlvA.id,
+        trangThai: 'du_kien',
+      })
+      .execute();
+    const opened = await s.admin.fetch('/mcpServer/configuration', {
+      method: 'PUT',
+      headers: jsonHeaders(),
+      body: JSON.stringify({
+        readOnly: false,
+        allowCreate: true,
+        allowUpdate: true,
+        allowDelete: true,
+        allowApiCall: true,
+      }),
+    });
+    expect(opened.status).toBe(200);
+    const values = {
+      lopId: s.ids.lopA,
+      thu: 5,
+      gioBatDau: '17:30',
+      gioKetThuc: '19:00',
+    };
+    for (const [name, args] of [
+      ['nb_create_record', { collection: 'eduLopLich', values }],
+      [
+        'nb_update_record',
+        { collection: 'eduLopLich', id: 1, values: { gioBatDau: '08:00' } },
+      ],
+      ['nb_delete_record', { collection: 'eduLopLich', id: 1 }],
+    ] as const)
+      expect({ name, code: (await mcpTool(s.admin, name, args)).code }).toEqual(
+        { name, code: 'COLLECTION_BLOCKED' },
+      );
+    // `nb_call_api` reaches `/api/lopLich/createOne`, whose own refusal for a class with sessions is tested above.
+    expect(await s.slots()).toEqual(['2 17:30-19:00']);
+  },
+);
+
+/** One MCP `tools/call` as the signed-in person; the tool's own JSON answer. */
+async function mcpTool(
+  session: Awaited<ReturnType<typeof adminSession>>,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const response = await session.fetch('/mcp', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      origin: 'http://localhost',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    }),
+  });
+  expect(response.status).toBe(200);
+  const body = JSON.parse(await response.text()) as {
+    result?: { content?: { text: string }[] };
+  };
+  return JSON.parse(body.result?.content?.[0]?.text ?? '{}') as Record<
+    string,
+    unknown
+  >;
+}
+
+describe('the timetable of a class on a day', () => {
+  const slot = (thu: number, gioBatDau: string, gioKetThuc: string) => ({
+    thu,
+    gioBatDau,
+    gioKetThuc,
+  });
+  const milestone = (
+    id: number,
+    ngayApDung: string,
+    lichTruoc: ReturnType<typeof slot>[],
+    lichSau: ReturnType<typeof slot>[],
+    trangThai = 'hieu_luc',
+  ): Milestone => ({
+    id,
+    lopId: 1,
+    loai: 'lich',
+    ngayApDung,
+    hlvTruoc: null,
+    hlvSau: null,
+    lichTruoc,
+    lichSau,
+    trangThai,
+    nguoiTaoId: 'u1',
+    createdAt: '2027-01-01T00:00:00.000Z',
+    nguoiGoId: null,
+    goLuc: null,
+  });
+  const a = [slot(2, '17:30', '19:00')];
+  const b = [slot(2, '18:00', '19:30')];
+  const c = [slot(4, '17:00', '18:30')];
+
+  it('is the timetable of the class when there is no milestone', () => {
+    expect(slotsOnDay([], c, '2026-05-01')).toEqual(c);
+  });
+
+  it('is the timetable before each change on the days before it', () => {
+    const log = [
+      milestone(1, '2027-01-10', a, b),
+      milestone(2, '2027-03-01', b, c),
+    ];
+    expect(slotsOnDay(log, c, '2027-01-09')).toEqual(a);
+    expect(slotsOnDay(log, c, '2027-01-10')).toEqual(b);
+    expect(slotsOnDay(log, c, '2027-02-28')).toEqual(b);
+    expect(slotsOnDay(log, c, '2027-03-01')).toEqual(c);
+  });
+
+  it('ignores a milestone that was taken back', () => {
+    const log = [milestone(1, '2027-03-01', a, b, 'da_go')];
+    expect(slotsOnDay(log, a, '2027-01-01')).toEqual(a);
+  });
+});
 
 describe('the coach of a class on a day', () => {
   const milestone = (
