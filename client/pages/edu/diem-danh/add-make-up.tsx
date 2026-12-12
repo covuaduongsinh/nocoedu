@@ -30,6 +30,8 @@ export function AddMakeUp({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<readonly Found[]>();
+  // E-02 PR2: how many matching students were left out because they have another lesson at that time.
+  const [busyCount, setBusyCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -47,12 +49,15 @@ export function AddMakeUp({
   };
   const search = (): Promise<void> =>
     run(async () => {
-      const response = await api.request<{ data: { hocVien: Found[] } }>({
+      const response = await api.request<{
+        data: { hocVien: Found[]; soBan?: number };
+      }>({
         path: '/buoiHoc/timHocVienBu',
         method: 'POST',
         json: { buoiHocId, tuKhoa: query.trim() },
       });
       setFound(response.data.hocVien);
+      setBusyCount(response.data.soBan ?? 0);
     });
   const add = (hocVienId: number): Promise<void> =>
     run(async () => {
@@ -117,6 +122,11 @@ export function AddMakeUp({
       {found && found.length === 0 ? (
         <p role='status' className='text-sm text-muted-foreground'>
           {t('edu.diemDanh.makeUp.none')}
+        </p>
+      ) : null}
+      {found && busyCount > 0 ? (
+        <p role='note' className='text-xs text-muted-foreground'>
+          {t('edu.diemDanh.makeUp.busyHidden', { n: busyCount })}
         </p>
       ) : null}
       {found && found.length > 0 ? (

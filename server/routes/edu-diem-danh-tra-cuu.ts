@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { freeCoaches } from '../edu/ban-lich.js';
 import { coachIds } from '../edu/coach.js';
 import { anyOfNode, anyOfText, inRanges } from '../edu/filters.js';
 import { asText } from '../edu/names.js';
@@ -577,7 +578,13 @@ export default [
         'listAttendanceTeachers',
       ),
       needs('edu.diemDanh', 'view'),
-      apiValidator('query', z.object({ ungVien: z.enum(['1']).optional() })),
+      apiValidator(
+        'query',
+        z.object({
+          ungVien: z.enum(['1']).optional(),
+          buoiHocId: z.coerce.number().int().positive().optional(),
+        }),
+      ),
       async (c) => {
         const classes = await visibleClasses(c, {});
         const ids = [
@@ -589,23 +596,48 @@ export default [
         ];
         // `?ungVien=1`: the choices for "change the teacher of a session", every coach, only for a person who holds
         // that action (D3-01a). Otherwise the list is the teachers of the classes the caller sees.
-        if (
-          c.req.valid('query').ungVien === '1' &&
-          (await optionalPolicy(
-            c,
-            'edu.buoiHoc',
-            'assignTeacher',
-            'eduBuoiHoc',
-          ))
-        ) {
-          ids.push(...(await coachIds(database)));
+        const { ungVien, buoiHocId } = c.req.valid('query');
+        const assignPolicy =
+          ungVien === '1'
+            ? await optionalPolicy(
+                c,
+                'edu.buoiHoc',
+                'assignTeacher',
+                'eduBuoiHoc',
+              )
+            : undefined;
+        if (assignPolicy) ids.push(...(await coachIds(database)));
+        let listed = [...new Set(ids)];
+        // E-02 PR2: `&buoiHocId=` offers only the coaches free at that session (the session itself is no clash), and counts the
+        // others without naming them.
+        let soBan: number | undefined;
+        if (assignPolicy && buoiHocId !== undefined) {
+          const session = await database
+            .repository('eduBuoiHoc')
+            .withPolicy(assignPolicy)
+            .findOne({ filter: { id: buoiHocId } });
+          if (!session)
+            throw eduError(
+              'NOT_FOUND',
+              'EDU_SESSION_NOT_FOUND',
+              'Session not found.',
+            );
+          const found = await freeCoaches(database.connection().query, listed, {
+            ngay: asText(session.ngay).slice(0, 10),
+            gioBatDau: asText(session.gioBatDau),
+            gioKetThuc: asText(session.gioKetThuc),
+            lopId: Number(session.lopId),
+            buoiHocId,
+          });
+          listed = found.free;
+          soBan = found.busy;
         }
-        const names = await staffNames([...new Set(ids)]);
-        const listed = [...new Set(ids)];
+        const names = await staffNames(listed);
         return c.json({
           data: listed
             .map((id) => ({ id, ten: names.get(id) ?? '' }))
             .sort((a, b) => a.ten.localeCompare(b.ten, 'vi')),
+          ...(soBan === undefined ? {} : { meta: { soBan } }),
         });
       },
     );

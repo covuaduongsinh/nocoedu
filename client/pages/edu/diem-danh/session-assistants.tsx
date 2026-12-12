@@ -6,6 +6,8 @@ import { Button } from '#components/ui/button';
 
 import { FormDialog, SelectField, TextField } from '../form-parts.js';
 import { post, useErrorMessage, useRequest } from '../kit.js';
+import { useFreeCoaches } from './free-coaches.js';
+import { BusyCoachesNote } from './session-teacher.js';
 
 interface Assistant {
   readonly id: number;
@@ -31,10 +33,7 @@ export function SessionAssistantsDialog(props: {
   const list = useRequest<readonly Assistant[]>('/buoiHoc/troGiang/danhSach', {
     buoiHocId: props.sessionId,
   });
-  const choices = useRequest<readonly { id: string; ten: string }[]>(
-    '/diemDanh/giaoVien?ungVien=1',
-    {},
-  ).result;
+  const choices = useFreeCoaches(props.sessionId);
   const [coach, setCoach] = useState('');
   const [role, setRole] = useState('tro_giang');
   const [reason, setReason] = useState('');
@@ -114,11 +113,12 @@ export function SessionAssistantsDialog(props: {
         required
         allowEmpty
         onChange={setCoach}
-        options={(choices.state === 'ready' ? choices.data : []).map((row) => ({
+        options={choices.coaches.map((row) => ({
           value: row.id,
           label: row.ten || row.id,
         }))}
       />
+      <BusyCoachesNote busy={choices.busy} />
       <SelectField
         id='assistant-role'
         label={t('edu.diemDanh.assistants.roleLabel')}
