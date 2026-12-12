@@ -23,6 +23,7 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 
 let permissions: AuthorizationSnapshot;
 let canThu: { tong: number; chuaBao: number } | null;
+let choBu: unknown[] = [];
 const today = () => ({
   ngay: '2026-12-07',
   coSo: [{ id: 1, ten: 'Cơ sở Mẫu' }],
@@ -77,6 +78,8 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
     return { data: permissions };
   if (path === 'trangChu/homNay') return { data: today() };
+  if (path === 'buoiHoc/choBu')
+    return { data: { tong: choBu.length, buoi: choBu } };
   if (path === 'trangChu/tomTat')
     return { data: { homNay: [], chuaDiemDanh: [] } };
   if (path === 'soDu/canhBao')
@@ -175,6 +178,7 @@ describe('home page', () => {
     permissions = { unrestricted: true, permissions: [] };
     many = false;
     canThu = { tong: 4, chuaBao: 3 };
+    choBu = [];
   });
 
   it('shows the four tiles, the schedule of the day and the setup checklist', async () => {
@@ -259,6 +263,57 @@ describe('home page', () => {
       api.mock.calls.some(([request]) => request.path === 'viec/cuaToi'),
     ).toBe(false);
     expect(screen.queryByText('Việc của tôi')).toBeNull();
+  });
+
+  it('lists postponed sessions still waiting for a make-up, with their deadline (E-03)', async () => {
+    choBu = [
+      {
+        id: 11,
+        lopId: 1,
+        lop: 'Lớp Hoãn 1',
+        ngay: '2026-12-01',
+        gioBatDau: '17:30',
+        gioKetThuc: '19:00',
+        lyDoNghi: 'HLV ốm',
+        buSauHan: '2026-12-05',
+        quaHan: true,
+      },
+      {
+        id: 12,
+        lopId: 2,
+        lop: 'Lớp Hoãn 2',
+        ngay: '2026-12-02',
+        gioBatDau: '18:00',
+        gioKetThuc: '19:30',
+        lyDoNghi: 'HLV ốm',
+        buSauHan: null,
+        quaHan: false,
+      },
+    ];
+    await render(<EduHome />, '/', '/');
+    expect(await screen.findByText('Buổi hoãn chưa bù')).toBeInTheDocument();
+    expect(screen.getByText('Lớp Hoãn 1')).toBeInTheDocument();
+    expect(screen.getByText('Quá hạn 05/12/2026')).toBeInTheDocument();
+    expect(screen.getByText('Chưa có hạn')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Xử lý' })[0]).toHaveAttribute(
+      'href',
+      '/diem-danh?buoi=11',
+    );
+  });
+
+  it('asks for no postponed sessions without the permission to call sessions off', async () => {
+    permissions = { unrestricted: false, permissions: [] };
+    choBu = [{ id: 11 }];
+    await render(<EduHome />, '/', '/');
+    await waitFor(() =>
+      expect(
+        api.mock.calls.some(([request]) => request.path === 'trangChu/tomTat'),
+      ).toBe(true),
+    );
+    expect(
+      api.mock.calls.some(([request]) => request.path === 'buoiHoc/choBu'),
+    ).toBe(false);
+    expect(screen.queryByText('Buổi hoãn chưa bù')).not.toBeInTheDocument();
   });
 
   it('links the coach profiles shortcut to the page that exists', async () => {

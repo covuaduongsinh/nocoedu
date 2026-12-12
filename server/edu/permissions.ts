@@ -229,6 +229,7 @@ export const FIELDS = {
       'lyDoNghi',
       'nghiLuc',
       'buoiBuChoId',
+      'buSauHan',
     ],
     write: [
       'lopId',
@@ -1768,7 +1769,13 @@ export const buoiHoc = defineCompositeResource('edu.buoiHoc', (r) =>
           'data',
           buoiHocRead
             .create([...FIELDS.buoiHoc.write, 'buoiBuChoId'])
-            .update(['trangThai', 'lyDoNghi', 'nguoiNghiId', 'nghiLuc']),
+            .update([
+              'trangThai',
+              'lyDoNghi',
+              'nguoiNghiId',
+              'nghiLuc',
+              'buSauHan',
+            ]),
         ),
     )
     .action('assignTeacher', (a) =>

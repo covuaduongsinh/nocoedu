@@ -89,6 +89,7 @@ jobs:
           tests/server/edu-doanh-thu-ghi-nhan.test.ts
           tests/server/edu-du-lieu-thieu.test.ts
           tests/server/edu-lich-nghi-khoa.test.ts
+          tests/server/edu-hoan-chon-bu.test.ts
           tests/server/edu-lark-import-commit.test.ts
           tests/server/edu-lark-import-update.test.ts
           tests/server/edu-lark-import-update-qa.test.ts
