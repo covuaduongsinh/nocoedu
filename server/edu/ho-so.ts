@@ -4,6 +4,7 @@ import { buildFilter } from '@nocobase/repository-input';
 import type { Profile, SessionRow } from '../../shared/edu-phieu-bao.js';
 import { eduError } from '../routes/edu-support.js';
 import { balanceBand, needsCollection } from './can-thu.js';
+import { flagPackages } from './co-canh-bao-goi.js';
 import { readStudentSummary } from './kien-thuc-doc.js';
 import { asText } from './names.js';
 import { loadAllocations, type StudentAllocation } from './phan-bo-doc.js';
@@ -282,6 +283,7 @@ export async function buildStudentFile(
     // Which packages came from Lark: `ghiChu` is not a permission field, so it is read for the packages the policy
     // returned, the way the awareness score is read below.
     const fromLark = new Set<number>();
+    const priorOf = new Map<number, number>();
     for (const part of chunksOf(
       packages.map((pack) => Number(pack.id)),
       200,
@@ -293,6 +295,7 @@ export async function buildStudentFile(
         .execute()) {
         // What a package collected before the ledger (L3-3b) is tuition paid, with no payment row.
         const prior = Number(row.daThuTruoc || 0);
+        priorOf.set(Number(row.id), prior);
         if (
           prior > 0 &&
           asText(packageById.get(Number(row.id))?.trangThai) === 'hieu_luc'
@@ -309,6 +312,38 @@ export async function buildStudentFile(
         )
           fromLark.add(Number(row.id));
       }
+    // E-04: the warning flags of each package in effect, from the rows read above (`priorOf` is the tuition collected
+    // before the ledger, read with the packages' `ghiChu`).
+    const takeBacks = await query
+      .selectFrom('eduSoDuNhatKy')
+      .select(['goiHocId', 'thayDoi', 'lyDo'])
+      .where('hocVienId', '=', hocVienId)
+      .where('goiHocId', 'is not', null)
+      .where('thayDoi', '<', 0)
+      .execute();
+    const flagsOfPackage = new Map(
+      flagPackages({
+        packages: packages.map((pack) => ({
+          id: Number(pack.id),
+          soBuoi: Number(pack.soBuoi || 0),
+          donGia: Number(pack.donGia || 0),
+          thanhTien: Number(pack.thanhTien || 0),
+          trangThai: asText(pack.trangThai),
+          daThuTruoc: priorOf.get(Number(pack.id)) ?? 0,
+        })),
+        payments: payments.map((payment) => ({
+          goiHocId: payment.goiHocId == null ? null : Number(payment.goiHocId),
+          soTien: Number(payment.soTien || 0),
+          tienSach: bookOf.get(Number(payment.id)) ?? 0,
+          trangThai: payment.trangThai,
+        })),
+        ledger: takeBacks.map((row) => ({
+          goiHocId: row.goiHocId == null ? null : Number(row.goiHocId),
+          thayDoi: Number(row.thayDoi || 0),
+          lyDo: asText(row.lyDo),
+        })),
+      }).map((entry) => [entry.goiHocId, entry.flags] as const),
+    );
     // A cancelled package (an opening balance replaced by the terms of Lark) is not a term of the student.
     const inEffect = (id: number | null) =>
       id === null || asText(packageById.get(id)?.trangThai) === 'hieu_luc';
@@ -363,6 +398,18 @@ export async function buildStudentFile(
           daDung: entry.daDung,
           conLai: entry.conLai,
           soBuoiGanTay,
+          // Only present when a flag is raised, so a file with none is byte for byte what it was.
+          // An object, not a list: a one-line list in the snapshot files is rewritten by Prettier and breaks the test.
+          ...(entry.goiHocId !== null && flagsOfPackage.has(entry.goiHocId)
+            ? {
+                canhBao: Object.fromEntries(
+                  (flagsOfPackage.get(entry.goiHocId) ?? []).map((flag) => [
+                    flag,
+                    true,
+                  ]),
+                ),
+              }
+            : {}),
           tienDo:
             entry.soBuoi > 0
               ? Math.round((entry.daDung / entry.soBuoi) * 100)

@@ -44,6 +44,13 @@ const row = {
   tongConNoHocPhi: 200000,
   tongTienSachDaPhat: 40000,
   tienSachTon: -30000,
+  goiCoCanhBao: [
+    {
+      goiHocId: 11,
+      ngayMua: '2026-11-11',
+      canhBao: ['thuVuotHocPhi', 'coHoanHoacHuy'],
+    },
+  ],
 };
 const api = vi.fn(({ method, path }: ApiCall) => {
   if (method === 'GET' && path === 'authorization/permissions')
@@ -59,6 +66,9 @@ const api = vi.fn(({ method, path }: ApiCall) => {
           soHocVienCanThu: 3,
           tongCongNoHocPhi: 200000,
           tongCongNoSach: 30000,
+          soHocVienCoCanhBao: 1,
+          soGoiCoCanhBao: 1,
+          canhBaoDayDu: true,
         },
         tong: 60,
         trang: 1,
@@ -133,6 +143,25 @@ describe('audit page', () => {
     await waitFor(() =>
       expect(requests().some((r) => r.trang === 2)).toBe(true),
     );
+  });
+
+  it('shows the flags of a package, links them to the tuition tab and states what they cannot see (E-04)', async () => {
+    await render('/doi-soat');
+    const flags = await screen.findByText(
+      'Gói 2026-11-11: Thu vượt học phí, Có khoản hủy hoặc lấy lại buổi',
+    );
+    expect(flags.closest('a')).toHaveAttribute(
+      'href',
+      '/hoc-vien/7?tab=hoc-phi',
+    );
+    expect(screen.getByText('Gói cần xem').parentElement).toHaveTextContent(
+      '1',
+    );
+    expect(
+      screen.getByText(/không gắn với gói nên cờ "hoàn hoặc hủy"/),
+    ).toBeInTheDocument();
+    // The ledger part is complete for this caller: no "partial" sentence.
+    expect(screen.queryByText(/chưa được xem sổ buổi/)).not.toBeInTheDocument();
   });
 
   it('sends a row to the student file on the sessions tab', async () => {

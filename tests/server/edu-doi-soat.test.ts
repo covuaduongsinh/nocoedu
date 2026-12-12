@@ -554,3 +554,212 @@ test('a trial or a gift session counts as attended in the comment hint and the h
     soBuoiVang: 1,
   });
 });
+
+/** E-04: packages whose money looks wrong, added next to the clean package of `fixture`. */
+async function flaggedPackages(
+  connection: Q,
+  ids: Awaited<ReturnType<typeof setup>>['ids'],
+) {
+  const q = connection.query;
+  const addPack = async (
+    hocVienId: number,
+    values: Record<string, unknown>,
+  ): Promise<number> => {
+    await q
+      .insertInto('eduGoiHoc')
+      .values({
+        hocVienId,
+        soBuoi: 12,
+        donGia: 100000,
+        thanhTien: 1200000,
+        ngayMua: '2026-11-10',
+        nguoiTaoId: 'x',
+        ...values,
+      })
+      .execute();
+    return Number(
+      (
+        await q
+          .selectFrom('eduGoiHoc')
+          .select('id')
+          .where('hocVienId', '=', hocVienId)
+          .orderBy('id', 'desc')
+          .executeTakeFirstOrThrow()
+      ).id,
+    );
+  };
+  const pay = async (
+    goiHocId: number,
+    hocVienId: number,
+    coSoId: number,
+    soTien: number,
+    extra: Record<string, unknown> = {},
+  ) =>
+    q
+      .insertInto('eduThanhToan')
+      .values({
+        goiHocId,
+        hocVienId,
+        coSoId,
+        soTien,
+        hinhThuc: 'tien_mat',
+        ngay: '2026-11-10',
+        thang: '2026-11',
+        nguoiGhiNhanId: 'x',
+        ...extra,
+      })
+      .execute();
+  // Student A (branch A): one package paid past its price, one with a price of zero, one with a voided receipt, one
+  // with sessions taken back, one fully paid and clean.
+  const over = await addPack(ids.hocVienA, { ngayMua: '2026-11-11' });
+  await pay(over, ids.hocVienA, ids.coSoA, 1300000);
+  const zero = await addPack(ids.hocVienA, {
+    ngayMua: '2026-11-12',
+    donGia: 0,
+    thanhTien: 0,
+  });
+  const voided = await addPack(ids.hocVienA, { ngayMua: '2026-11-13' });
+  await pay(voided, ids.hocVienA, ids.coSoA, 1200000);
+  await pay(voided, ids.hocVienA, ids.coSoA, 1200000, {
+    trangThai: 'da_huy',
+  });
+  const takenBack = await addPack(ids.hocVienA, { ngayMua: '2026-11-14' });
+  await q
+    .insertInto('eduSoDuNhatKy')
+    .values({
+      hocVienId: ids.hocVienA,
+      thayDoi: -3,
+      soDuSau: 8,
+      lyDo: 'huy_dot',
+      goiHocId: takenBack,
+      createdAt: new Date(),
+    })
+    .execute();
+  const clean = await addPack(ids.hocVienA, { ngayMua: '2026-11-15' });
+  await pay(clean, ids.hocVienA, ids.coSoA, 1200000);
+  // Student B (branch B): a package paid past its price, which branch A must never see.
+  const overB = await addPack(ids.hocVienB, {});
+  await pay(overB, ids.hocVienB, ids.coSoB, 2000000);
+  return { over, zero, voided, takenBack, clean, overB };
+}
+
+const flagTables = [
+  'eduGoiHoc',
+  'eduThanhToan',
+  'eduSoDuNhatKy',
+  'eduHocVien',
+] as const;
+const snapshotOf = async (connection: Q) => {
+  const out: Record<string, unknown[]> = {};
+  for (const table of flagTables)
+    out[table] = await connection.query
+      .selectFrom(table)
+      .selectAll()
+      .orderBy('id', 'asc')
+      .execute();
+  return JSON.stringify(out);
+};
+
+test('E-04: the overview flags each package whose money looks wrong, per scope, and writes nothing', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, hlvA, managerA, keToan, ids } = await setup(
+    testApp,
+    connection,
+  );
+  await fixture(connection, ids);
+  const pack = await flaggedPackages(connection, ids);
+  const before = await snapshotOf(connection);
+
+  const all = await json(await post(admin, TONG_QUAN, {}));
+  const byStudent = new Map<number, Record<string, any>>(
+    all.data.danhSach.map((row: { id: number }) => [row.id, row]),
+  );
+  const flagsA = Object.fromEntries(
+    (byStudent.get(ids.hocVienA)!.goiCoCanhBao as any[]).map((entry) => [
+      entry.goiHocId,
+      entry.canhBao,
+    ]),
+  );
+  // The clean package of the fixture (600,000 of 1,200,000) and the fully paid one raise nothing.
+  expect(flagsA).toEqual({
+    [pack.over]: ['thuVuotHocPhi'],
+    [pack.zero]: ['giaGoiBatThuong'],
+    [pack.voided]: ['coHoanHoacHuy'],
+    [pack.takenBack]: ['coHoanHoacHuy'],
+  });
+  expect(pack.clean in flagsA).toBe(false);
+  expect(
+    byStudent.get(ids.hocVienB)!.goiCoCanhBao.map((e: any) => e.canhBao),
+  ).toEqual([['thuVuotHocPhi']]);
+  expect(all.data.thongKe.soHocVienCoCanhBao).toBe(2);
+  expect(all.data.thongKe.soGoiCoCanhBao).toBe(5);
+  expect(all.data.thongKe.canhBaoDayDu).toBe(true);
+
+  // The filter keeps the students who have a flag only.
+  const filtered = await json(
+    await post(admin, TONG_QUAN, { trangThaiLoc: 'co_canh_bao' }),
+  );
+  expect(filtered.data.tong).toBe(2);
+
+  // A branch manager sees the packages of their branch and nothing of branch B (not even in the counters).
+  const manager = await json(await post(managerA.session, TONG_QUAN, {}));
+  expect(manager.data.danhSach.map((row: { id: number }) => row.id)).toEqual([
+    ids.hocVienA,
+  ]);
+  expect(manager.data.thongKe.soHocVienCoCanhBao).toBe(1);
+  expect(manager.data.thongKe.soGoiCoCanhBao).toBe(4);
+
+  // The accountant reads the same page; a coach is still refused.
+  expect((await post(keToan.session, TONG_QUAN, {})).status).toBe(200);
+  expect((await post(hlvA.session, TONG_QUAN, {})).status).toBe(403);
+
+  // Reading wrote nothing.
+  expect(await snapshotOf(connection)).toBe(before);
+});
+
+test('E-04: a student whose packages are all in order has no flag, and a voided package is not judged', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  await fixture(connection, ids);
+  await connection.query
+    .insertInto('eduGoiHoc')
+    .values({
+      hocVienId: ids.hocVienB,
+      soBuoi: 12,
+      donGia: 0,
+      thanhTien: 0,
+      ngayMua: '2026-11-01',
+      trangThai: 'da_huy',
+      nguoiTaoId: 'x',
+    })
+    .execute();
+  const answer = await json(await post(admin, TONG_QUAN, {}));
+  expect(answer.data.thongKe.soHocVienCoCanhBao).toBe(0);
+  for (const row of answer.data.danhSach) expect(row.goiCoCanhBao).toEqual([]);
+});
+
+test('E-04: the student file marks the flagged term and leaves a clean one without the key', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+  await fixture(connection, ids);
+  const pack = await flaggedPackages(connection, ids);
+  const file = await json(
+    await post(admin, '/hocVien/hoSo360', { hocVienId: ids.hocVienA }),
+  );
+  const terms = file.data.hocPhi.cacKy as {
+    goiHocId: number | null;
+    canhBao?: Record<string, true>;
+  }[];
+  const flagOf = (id: number) =>
+    terms.find((term) => term.goiHocId === id)?.canhBao;
+  expect(flagOf(pack.over)).toEqual({ thuVuotHocPhi: true });
+  expect(flagOf(pack.zero)).toEqual({ giaGoiBatThuong: true });
+  expect(flagOf(pack.voided)).toEqual({ coHoanHoacHuy: true });
+  expect(flagOf(pack.clean)).toBeUndefined();
+});

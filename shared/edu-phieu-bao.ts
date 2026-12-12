@@ -96,6 +96,8 @@ export interface Term {
   readonly conLai: number;
   /** Sessions inside this term that were manually pinned (`eduDiemDanh.goiHocId`). */
   readonly soBuoiGanTay?: number;
+  /** E-04: warning flags on the money of this term (`thuVuotHocPhi`, `giaGoiBatThuong`, `coHoanHoacHuy`); absent when none. */
+  readonly canhBao?: Readonly<Record<string, boolean>>;
   readonly tienDo: number;
 }
 

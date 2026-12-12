@@ -1,5 +1,6 @@
 import type { RepositoryPolicy } from '@nocobase/db';
 
+import { isZeroPriced } from './co-canh-bao-goi.js';
 import { asText } from './names.js';
 import { readAllRows, chunksOf, type Row } from './read-all.js';
 
@@ -131,7 +132,11 @@ export async function missingData(
         .filter(
           (p) =>
             p.trangThai === 'hieu_luc' &&
-            (num(p.donGia) === 0 || num(p.thanhTien) === 0) &&
+            // The same rule as the "package price" flag of the audit page (E-04).
+            isZeroPriced({
+              donGia: num(p.donGia),
+              thanhTien: num(p.thanhTien),
+            }) &&
             inScope(p.hocVienId),
         )
         .map((p) => ({
