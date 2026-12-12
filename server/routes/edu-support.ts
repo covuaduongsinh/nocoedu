@@ -135,6 +135,7 @@ export function eduError(
   reason: string,
   message: string,
   field?: string,
+  metadata?: Readonly<Record<string, unknown>>,
 ): ApiError {
   return new ApiError({
     status,
@@ -142,6 +143,7 @@ export function eduError(
     domain: DOMAIN,
     message,
     ...(field ? { fieldViolations: [{ field, description: message }] } : {}),
+    ...(metadata ? { metadata } : {}),
   });
 }
 
