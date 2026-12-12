@@ -101,12 +101,14 @@ export function Sessions(props: {
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const page = Math.min(url.page, pages);
   const rows = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const deductibleOnPage = rows.filter((session) => session.soBuoiDaTru > 0);
+  const isSelectable = (session: SessionRow): boolean =>
+    session.soBuoiDaTru > 0 || session.chuaTinhSoDu === true;
+  const deductibleOnPage = rows.filter(isSelectable);
   const allPageSelected =
     deductibleOnPage.length > 0 &&
     deductibleOnPage.every((session) => selectedIds.has(session.diemDanhId));
   const selectedSessions = props.sessions.filter(
-    (session) => session.soBuoiDaTru > 0 && selectedIds.has(session.diemDanhId),
+    (session) => isSelectable(session) && selectedIds.has(session.diemDanhId),
   );
   const selectedHasPinned = selectedSessions.some(
     (session) => session.ganTayGoiHocId != null,
@@ -284,7 +286,7 @@ export function Sessions(props: {
             </TableHeader>
             <TableBody>
               {rows.map((session) => {
-                const selectable = session.soBuoiDaTru > 0;
+                const selectable = isSelectable(session);
                 const isPinned = session.ganTayGoiHocId != null;
                 return (
                   <TableRow key={session.diemDanhId}>
@@ -344,7 +346,11 @@ export function Sessions(props: {
                     </TableCell>
                     {props.terms ? (
                       <TableCell className='whitespace-nowrap'>
-                        {session.vuotSoDu ? (
+                        {session.chuaTinhSoDu ? (
+                          <StatusBadge tone='warning' size='sm'>
+                            {t('edu.hoSo.assign.uncountedBadge')}
+                          </StatusBadge>
+                        ) : session.vuotSoDu ? (
                           <StatusBadge tone='warning' size='sm'>
                             {t('edu.hoSo.vuotGoi')}
                           </StatusBadge>

@@ -734,6 +734,74 @@ describe('student file', () => {
     });
   });
 
+  it('lists uncounted historical sessions in the term picker and projects their deduction before saving', async () => {
+    const baseTerm = profile.hocPhi.cacKy[0];
+    profileAnswer = {
+      ...profile,
+      hocPhi: {
+        cacKy: [
+          {
+            ...baseTerm,
+            kySo: 1,
+            goiHocId: 41,
+            soBuoi: 10,
+            daDung: 0,
+            conLai: 10,
+            soBuoiGanTay: 0,
+            tienDo: 0,
+          },
+        ],
+      },
+      buoiHoc: [
+        {
+          ...profile.buoiHoc[0],
+          diemDanhId: 51,
+          buoiHocId: 61,
+          stt: 1,
+          ngay: '2026-10-15',
+          soBuoiDaTru: 0,
+          kySo: null,
+          goiHocId: null,
+          ganTayGoiHocId: null,
+          chuaTinhSoDu: true,
+        },
+        {
+          ...profile.buoiHoc[1],
+          diemDanhId: 52,
+          buoiHocId: 62,
+          stt: 2,
+          ngay: '2026-10-20',
+          soBuoiDaTru: 0,
+          kySo: null,
+          goiHocId: null,
+          ganTayGoiHocId: null,
+        },
+      ],
+    };
+    await render('/hoc-vien/7?tab=hoc-phi');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Chọn buổi' }),
+    );
+    const pickDialog = within(await screen.findByRole('dialog'));
+    expect(pickDialog.getByText('2026-10-15')).toBeInTheDocument();
+    expect(pickDialog.getByText('Chưa trừ buổi')).toBeInTheDocument();
+    expect(pickDialog.queryByText('2026-10-20')).not.toBeInTheDocument();
+    await userEvent.click(pickDialog.getByRole('checkbox'));
+    expect(
+      pickDialog.getByText(
+        /1 buổi chưa trừ số dư sẽ được chuyển sang tính số dư/,
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(pickDialog.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(callsTo('goiHoc/ganBuoiHoc')).toHaveLength(1));
+    expect(callsTo('goiHoc/ganBuoiHoc')[0]?.json).toEqual({
+      hocVienId: 7,
+      goiHocId: 41,
+      diemDanhIds: [51],
+      boGanIds: [],
+    });
+  });
+
   it('hides session-to-term assignment controls when the user lacks package manage permission', async () => {
     permissions = {
       unrestricted: false,
