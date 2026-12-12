@@ -409,6 +409,7 @@ export default [
           all.coMat += counts.coMat;
           all.vangCoPhep += counts.vangCoPhep;
           all.vangKhongPhep += counts.vangKhongPhep;
+          all.vangKhongBu += counts.vangKhongBu;
           all.hocBu += counts.hocBu;
         }
         const tongHop = summary(kept.length, all);
@@ -474,6 +475,7 @@ export default [
               entry.counts.coMat += counts.coMat;
               entry.counts.vangCoPhep += counts.vangCoPhep;
               entry.counts.vangKhongPhep += counts.vangKhongPhep;
+              entry.counts.vangKhongBu += counts.vangKhongBu;
               entry.counts.hocBu += counts.hocBu;
             }
           }

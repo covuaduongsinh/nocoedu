@@ -80,6 +80,8 @@ const STATUSES = [
   'co_mat',
   'vang_co_phep',
   'vang_khong_phep',
+  // Excused, no make-up (E-03): an absence that uses a session.
+  'vang_phep_khong_bu',
   'hoc_bu',
   // Present, nothing deducted (`server/edu/so-du.ts`).
   'hoc_thu',
@@ -104,6 +106,7 @@ interface Summary {
   readonly coMat: number;
   readonly vangCoPhep: number;
   readonly vangKhongPhep: number;
+  readonly vangKhongBu: number;
   readonly hocBu: number;
   readonly hocThu: number;
   readonly tang: number;
@@ -374,7 +377,9 @@ export function SoDiemDanhTab({
 
   const summary =
     loaded.state === 'ready' ? loaded.value.meta.tongHop : undefined;
-  const absent = summary ? summary.vangCoPhep + summary.vangKhongPhep : 0;
+  const absent = summary
+    ? summary.vangCoPhep + summary.vangKhongPhep + (summary.vangKhongBu ?? 0)
+    : 0;
   const rangeLabel =
     period.from === period.to
       ? displayDay(period.from)
@@ -401,6 +406,9 @@ export function SoDiemDanhTab({
       </TableCell>
       <TableCell className='text-right tabular-nums'>
         {text(row.vangKhongPhep)}
+      </TableCell>
+      <TableCell className='text-right tabular-nums'>
+        {text(row.vangKhongBu ?? 0)}
       </TableCell>
       <TableCell className='text-right tabular-nums'>
         {text(row.hocBu)}
@@ -639,7 +647,7 @@ export function SoDiemDanhTab({
           subtitle={
             summary
               ? t('edu.diemDanh.so.k.absentHint', {
-                  excused: summary.vangCoPhep,
+                  excused: summary.vangCoPhep + (summary.vangKhongBu ?? 0),
                   unexcused: summary.vangKhongPhep,
                 })
               : undefined

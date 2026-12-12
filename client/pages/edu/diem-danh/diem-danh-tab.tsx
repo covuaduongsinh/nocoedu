@@ -60,8 +60,7 @@ import { saveCsvStream } from '../download.js';
 import { addDays, daysIn, periodOf } from './periods.js';
 import {
   QUICK_TAGS,
-  STATUSES,
-  TRIAL_STATUSES,
+  statusChoices,
   presentStatus,
   suggestedStatus,
   useSessionRoster,
@@ -287,6 +286,8 @@ export function DiemDanhTab({
   const rosterState = sessionRoster.result;
   const roster: readonly RosterStudent[] =
     rosterState.state === 'ready' ? rosterState.value.hocVien : [];
+  const noMakeup =
+    rosterState.state === 'ready' && rosterState.value.vangKhongBu === true;
   const serverMarks = new Map<number, Mark>(
     (rosterState.state === 'ready' ? rosterState.value.diemDanh : []).map(
       (row) => [
@@ -1228,7 +1229,8 @@ export function DiemDanhTab({
                                 className={`h-8 w-full rounded-md border px-2 text-xs font-semibold ${
                                   mark.trangThai === 'co_mat'
                                     ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                    : mark.trangThai === 'vang_co_phep'
+                                    : mark.trangThai === 'vang_co_phep' ||
+                                        mark.trangThai === 'vang_phep_khong_bu'
                                       ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
                                       : mark.trangThai === 'vang_khong_phep'
                                         ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400'
@@ -1240,13 +1242,15 @@ export function DiemDanhTab({
                                     {t('edu.diemDanh.unmarked')}
                                   </option>
                                 )}
-                                {(isTrial ? TRIAL_STATUSES : STATUSES).map(
-                                  (status) => (
-                                    <option key={status} value={status}>
-                                      {t(`edu.diemDanh.s.${status}`)}
-                                    </option>
-                                  ),
-                                )}
+                                {statusChoices(
+                                  isTrial,
+                                  noMakeup,
+                                  mark.trangThai,
+                                ).map((status) => (
+                                  <option key={status} value={status}>
+                                    {t(`edu.diemDanh.s.${status}`)}
+                                  </option>
+                                ))}
                               </select>
                             </TableCell>
 

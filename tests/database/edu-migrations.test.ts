@@ -2355,3 +2355,26 @@ describeMigration('202612120010_create_edu_viec', {
     await expectCollection('eduViec').not.toExist();
   },
 });
+
+describeMigration('202612120030_edu_co_so_vang_khong_bu', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduCoSo').toHaveField('vangKhongBuTuNgay', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduCoSo').not.toHaveField('vangKhongBuTuNgay');
+    await expectCollection('eduCoSo').toHaveField('truVangKhongPhepTuNgay', {
+      nullable: true,
+    });
+  },
+});

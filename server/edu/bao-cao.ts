@@ -567,6 +567,7 @@ export async function generateEduReport(
           coMat: number;
           vangCoPhep: number;
           vangKhongPhep: number;
+          vangKhongBu: number;
         }
       >();
       for (const part of chunks(studentIds, 400)) {
@@ -598,11 +599,13 @@ export async function generateEduReport(
             coMat: 0,
             vangCoPhep: 0,
             vangKhongPhep: 0,
+            vangKhongBu: 0,
           };
           t.tong += 1;
           const status = asText(m.trangThai);
           if (PRESENT.includes(status)) t.coMat += 1;
           else if (status === 'vang_co_phep') t.vangCoPhep += 1;
+          else if (status === 'vang_phep_khong_bu') t.vangKhongBu += 1;
           else t.vangKhongPhep += 1;
           tally.set(lopId, t);
         }
@@ -615,6 +618,7 @@ export async function generateEduReport(
           coMat: t.coMat,
           vangCoPhep: t.vangCoPhep,
           vangKhongPhep: t.vangKhongPhep,
+          vangKhongBu: t.vangKhongBu,
           tyLe: t.tong ? Math.round((t.coMat / t.tong) * 100) : 0,
         }))
         .sort((a, b) => a.lop.localeCompare(b.lop, 'vi'));
@@ -625,6 +629,7 @@ export async function generateEduReport(
           { key: 'coMat', label: 'Có mặt hoặc học bù' },
           { key: 'vangCoPhep', label: 'Vắng có phép' },
           { key: 'vangKhongPhep', label: 'Vắng không phép' },
+          { key: 'vangKhongBu', label: 'Vắng có phép, không bù' },
           { key: 'tyLe', label: 'Chuyên cần (%)' },
         ],
         rows,

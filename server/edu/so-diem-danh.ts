@@ -46,6 +46,8 @@ export interface Counts {
   coMat: number;
   vangCoPhep: number;
   vangKhongPhep: number;
+  /** Excused, no make-up (E-03): an absence, always deducted. */
+  vangKhongBu: number;
   hocBu: number;
   /** Trial sessions and sessions given for free: present, nothing deducted. */
   hocThu: number;
@@ -56,6 +58,7 @@ export const emptyCounts = (): Counts => ({
   coMat: 0,
   vangCoPhep: 0,
   vangKhongPhep: 0,
+  vangKhongBu: 0,
   hocBu: 0,
   hocThu: 0,
   tang: 0,
@@ -65,6 +68,7 @@ const FIELD_OF: Record<AttendanceStatus, keyof Counts> = {
   co_mat: 'coMat',
   vang_co_phep: 'vangCoPhep',
   vang_khong_phep: 'vangKhongPhep',
+  vang_phep_khong_bu: 'vangKhongBu',
   hoc_bu: 'hocBu',
   hoc_thu: 'hocThu',
   tang: 'tang',
@@ -79,7 +83,13 @@ export function addMarks(counts: Counts, status: string, n: number): void {
 }
 
 export const totalOf = (c: Counts): number =>
-  c.coMat + c.vangCoPhep + c.vangKhongPhep + c.hocBu + c.hocThu + c.tang;
+  c.coMat +
+  c.vangCoPhep +
+  c.vangKhongPhep +
+  c.vangKhongBu +
+  c.hocBu +
+  c.hocThu +
+  c.tang;
 
 /** Attendance rate in percent: present (also making up, on trial or on a free session), over every mark. 0 when there is no mark. */
 export function rateOf(c: Counts): number {

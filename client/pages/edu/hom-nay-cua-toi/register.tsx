@@ -12,8 +12,7 @@ import { Textarea } from '#components/ui/textarea';
 
 import {
   QUICK_TAGS,
-  STATUSES,
-  TRIAL_STATUSES,
+  statusChoices,
   presentStatus,
   suggestedStatus,
   useSessionRoster,
@@ -124,6 +123,7 @@ export function SessionRegister(props: FormProps): ReactElement {
       {...props}
       students={roster.result.value.hocVien}
       marks={roster.result.value.diemDanh}
+      noMakeup={roster.result.value.vangKhongBu === true}
       content={content.result.data}
       onRosterChanged={roster.reload}
     />
@@ -138,11 +138,13 @@ function RegisterForm({
   onSaved,
   students,
   marks,
+  noMakeup,
   content,
   onRosterChanged,
 }: FormProps & {
   readonly students: readonly RosterStudent[];
   readonly marks: readonly Row[];
+  readonly noMakeup: boolean;
   readonly content: Content;
   readonly onRosterChanged: () => void;
 }): ReactElement {
@@ -435,6 +437,7 @@ function RegisterForm({
             key={student.id}
             name={text(student.hoTen)}
             isTrial={student.hocThu === true}
+            noMakeup={noMakeup}
             isMakeUp={student.hocBu === true}
             isFrozen={student.chiDoc === true}
             notice={student.baoNghi}
@@ -546,6 +549,8 @@ function RegisterForm({
 function StudentCard(props: {
   readonly name: string;
   readonly isTrial: boolean;
+  /** Whether "excused, no make-up" is offered for this lesson. */
+  readonly noMakeup: boolean;
   readonly isMakeUp: boolean;
   readonly isFrozen: boolean;
   readonly notice?: 'dung_han' | 'muon' | null;
@@ -626,21 +631,23 @@ function StudentCard(props: {
         aria-label={t('edu.diemDanh.status')}
         className='grid grid-cols-3 gap-1.5'
       >
-        {(props.isTrial ? TRIAL_STATUSES : STATUSES).map((status) => {
-          const chosen = props.mark.trangThai === status;
-          return (
-            <Button
-              key={status}
-              variant={chosen ? 'default' : 'outline'}
-              aria-pressed={chosen}
-              disabled={props.disabled}
-              className='h-auto min-h-[44px] min-w-0 px-1 text-xs leading-tight whitespace-normal'
-              onClick={() => props.onMark({ trangThai: status })}
-            >
-              {t(`edu.diemDanh.s.${status}`)}
-            </Button>
-          );
-        })}
+        {statusChoices(props.isTrial, props.noMakeup, props.mark.trangThai).map(
+          (status) => {
+            const chosen = props.mark.trangThai === status;
+            return (
+              <Button
+                key={status}
+                variant={chosen ? 'default' : 'outline'}
+                aria-pressed={chosen}
+                disabled={props.disabled}
+                className='h-auto min-h-[44px] min-w-0 px-1 text-xs leading-tight whitespace-normal'
+                onClick={() => props.onMark({ trangThai: status })}
+              >
+                {t(`edu.diemDanh.s.${status}`)}
+              </Button>
+            );
+          },
+        )}
       </div>
 
       <div className='flex flex-wrap items-center justify-between gap-2'>

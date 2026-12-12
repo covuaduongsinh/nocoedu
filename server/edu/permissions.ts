@@ -81,6 +81,7 @@ export const FIELDS = {
       'nguoiPhuTrachId',
       'truBuoiVangCoPhep',
       'truVangKhongPhepTuNgay',
+      'vangKhongBuTuNgay',
       'trangThai',
     ],
     write: [
@@ -90,6 +91,7 @@ export const FIELDS = {
       'nguoiPhuTrachId',
       'truBuoiVangCoPhep',
       'truVangKhongPhepTuNgay',
+      'vangKhongBuTuNgay',
       'trangThai',
     ],
   },

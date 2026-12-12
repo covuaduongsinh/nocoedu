@@ -70,6 +70,13 @@ export function checkUpdate(
       !isCalendarDay(values.truVangKhongPhepTuNgay)
     )
       return invalid('truVangKhongPhepTuNgay');
+    // The day from which "excused, no make-up" may be marked (E-03): a real calendar day, or `null` for "off".
+    if (
+      has('vangKhongBuTuNgay') &&
+      values.vangKhongBuTuNgay !== null &&
+      !isCalendarDay(values.vangKhongBuTuNgay)
+    )
+      return invalid('vangKhongBuTuNgay');
     return status();
   }
   if (name === 'lop') {

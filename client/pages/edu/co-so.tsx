@@ -89,6 +89,17 @@ export default function CoSoPage(): ReactElement {
                 : t('edu.coSo.truVangKhongPhepNone'),
           },
           {
+            // From which day "excused, no make-up" may be marked (empty: off).
+            key: 'vangKhongBuTuNgay',
+            label: t('edu.coSo.vangKhongBu'),
+            render: (row) =>
+              typeof row.vangKhongBuTuNgay === 'string' && row.vangKhongBuTuNgay
+                ? t('edu.coSo.truVangKhongPhepFrom', {
+                    date: formatDayVn(row.vangKhongBuTuNgay),
+                  })
+                : t('edu.coSo.vangKhongBuNone'),
+          },
+          {
             key: 'trangThai',
             label: t('edu.coSo.trangThai'),
             render: (row) => (

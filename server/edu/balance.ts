@@ -7,6 +7,8 @@ import type {
 import { eduError } from '../routes/edu-support.js';
 import {
   asBoolean,
+  NO_MAKEUP_STATUS,
+  noMakeupAllowedOn,
   sessionsToDeduct,
   todayVn,
   unexcusedAbsenceDeductsOn,
@@ -469,6 +471,28 @@ async function logCorrection(
     .execute();
 }
 
+/** Refuses "excused, no make-up" for a session the branch has not turned it on for (`eduCoSo.vangKhongBuTuNgay`). */
+async function assertNoMakeupAllowed(
+  connection: DatabaseConnection,
+  buoiHocId: number,
+): Promise<void> {
+  const row = await connection.query
+    .selectFrom('eduBuoiHoc as buoi')
+    .innerJoin('eduLop as lop', 'lop.id', 'buoi.lopId')
+    .innerJoin('eduCoSo as coSo', 'coSo.id', 'lop.coSoId')
+    .select(['buoi.ngay as ngay', 'coSo.vangKhongBuTuNgay as tuNgay'])
+    .where('buoi.id', '=', buoiHocId)
+    .executeTakeFirst();
+  if (!row || !noMakeupAllowedOn(String(row.ngay), row.tuNgay)) {
+    throw eduError(
+      'FAILED_PRECONDITION',
+      'EDU_NO_MAKEUP_OFF',
+      'This branch does not take "excused, no make-up" for this session.',
+      'trangThai',
+    );
+  }
+}
+
 /**
  * Saves one attendance row of a session and moves the balance by the difference, in the caller's transaction. Shared by
  * the register (`/diemDanh/luu`), the quick edit of the reconciliation page and the CSV import, so all three apply the
@@ -501,6 +525,14 @@ export async function saveAttendanceRow(
         f.number('hocVienId').eq(entry.hocVienId),
       ]),
   });
+  // "Excused, no make-up" is chosen only where the branch has turned it on for the day of the session (E-03). A line
+  // already marked so keeps it, so turning the switch off later never blocks saving an old register again.
+  if (
+    entry.trangThai === NO_MAKEUP_STATUS &&
+    existing?.trangThai !== NO_MAKEUP_STATUS
+  ) {
+    await assertNoMakeupAllowed(connection, entry.buoiHocId);
+  }
   // A row imported from Lark that lies before the opening balance is already inside that balance: it is not a
   // permission field, so it is read directly. Correcting such a row never moves the balance.
   const countsTowardBalance = existing

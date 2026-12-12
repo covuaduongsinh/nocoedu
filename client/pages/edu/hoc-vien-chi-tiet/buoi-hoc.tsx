@@ -42,6 +42,8 @@ const STATUSES = [
   'hoc_thu',
   'tang',
 ] as const;
+/** Excused, no make-up (E-03): chosen on the register of a branch that took it on; listed here only to find it. */
+const NO_MAKEUP = 'vang_phep_khong_bu';
 
 /** `ky` in the address: empty for every term, a term number, or `vuot` for the sessions beyond everything bought. */
 const BEYOND = 'vuot';
@@ -187,7 +189,7 @@ export function Sessions(props: {
           label={t('edu.hocVien.trangThai')}
           value={url.values.trangThai}
           allLabel={t('edu.hoSo.filter.allStatus')}
-          options={STATUSES.map((status) => ({
+          options={[...STATUSES, NO_MAKEUP].map((status) => ({
             value: status,
             label: t(`edu.diemDanh.s.${status}`),
           }))}
@@ -485,7 +487,10 @@ function EditSession(props: {
         label={t('edu.hoSo.edit.status')}
         value={status}
         onChange={setStatus}
-        options={STATUSES.map((value) => ({
+        options={(session.trangThai === NO_MAKEUP
+          ? [...STATUSES, NO_MAKEUP]
+          : STATUSES
+        ).map((value) => ({
           value,
           label: t(`edu.diemDanh.s.${value}`),
         }))}

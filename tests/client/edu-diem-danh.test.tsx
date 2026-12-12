@@ -31,6 +31,8 @@ let registerFails = false;
 let sessionPatch: Record<string, string> = {};
 let holidays: unknown[] = [];
 let trialStudents: unknown[] = [];
+/** Whether the lesson takes "excused, no make-up" (E-03). */
+let noMakeup = false;
 const getSession = vi.fn(async () => ({ data: null }));
 const session = {
   id: 5,
@@ -91,6 +93,7 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
           ...trialStudents,
         ],
         diemDanh: [],
+        vangKhongBu: noMakeup,
       },
     };
   if (path === 'diemDanh/luu')
@@ -239,6 +242,7 @@ describe('attendance tab', () => {
     registerTotal = 1;
     registerFails = false;
     sessionPatch = {};
+    noMakeup = false;
     permissions = { unrestricted: false, permissions: [] };
   });
 
@@ -401,6 +405,44 @@ describe('attendance tab', () => {
       ),
     );
   });
+  it('offers excused, no make-up only where the branch has turned it on for the lesson', async () => {
+    sessionPatch = { ngay: todayVn() };
+    noMakeup = true;
+    permissions = {
+      unrestricted: false,
+      permissions: [
+        {
+          resource: { type: 'composite', id: 'edu.diemDanh' },
+          actions: ['record'],
+        },
+      ],
+    };
+    await render(<DiemDanhPage />, '/diem-danh?buoi=5', '/diem-danh');
+    const [status] = await screen.findAllByRole('combobox', {
+      name: 'Trạng thái',
+    });
+    expect(
+      within(status as HTMLElement)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toContain('Vắng có phép, không bù');
+    await userEvent.selectOptions(status as HTMLElement, 'vang_phep_khong_bu');
+    const [save] = screen.getAllByRole('button', { name: 'Lưu điểm danh' });
+    await userEvent.click(save as HTMLElement);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'diemDanh/luu',
+          json: expect.objectContaining({
+            danhSach: [
+              expect.objectContaining({ trangThai: 'vang_phep_khong_bu' }),
+            ],
+          }),
+        }),
+      ),
+    );
+  });
+
   it('adds the trial children of the day, marked as trial so nothing is deducted', async () => {
     // Only a lesson of today whose register was never saved comes filled in.
     sessionPatch = { ngay: todayVn() };
