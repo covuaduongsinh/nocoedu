@@ -53,7 +53,25 @@ const api = vi.fn(({ method, path }: ApiCall) => {
         tongTroGiang: 0,
       },
     };
-  if (path === 'hoSoGv/thuLaoTroGiang') return { data: {} };
+  if (path === 'hoSoGv/mocThuLao/danhSach')
+    return {
+      data: {
+        userId: 'u1',
+        homNay: '2027-02-03',
+        hienHanh: { chinh: 200000, troGiang: null },
+        moc: [
+          {
+            id: 7,
+            vaiTro: 'chinh',
+            ngayApDung: '2027-01-01',
+            soTien: 200000,
+            nguoiGhi: '',
+            ghiLuc: '2027-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    };
+  if (path === 'hoSoGv/mocThuLao/them') return { data: { id: 8 } };
   return new Response(null, { status: 404 });
 });
 const callsTo = (path: string) =>
@@ -113,21 +131,33 @@ describe('assistants of a session', () => {
     );
   });
 
-  it('sets the pay of one assisted session', async () => {
+  it('sets the pay of assisted sessions from a day, as a milestone', async () => {
     await render(<Pay />);
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Đặt mức trợ giảng' }),
+      await screen.findByRole('button', { name: 'Mức thù lao' }),
+    );
+    await screen.findByText('Lấy từ hồ sơ');
+    await userEvent.selectOptions(
+      screen.getByLabelText(/^Vai trò/u),
+      'tro_giang',
     );
     await userEvent.type(
-      await screen.findByLabelText('Thù lao một ca trợ giảng'),
-      '80000',
+      screen.getByLabelText(/^Áp dụng từ ngày/u),
+      '2027-02-16',
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await userEvent.type(screen.getByLabelText(/^Số tiền một buổi/u), '80000');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu mức mới' }));
     await waitFor(() =>
-      expect(callsTo('hoSoGv/thuLaoTroGiang')[0]?.json).toEqual({
+      expect(callsTo('hoSoGv/mocThuLao/them')[0]?.json).toEqual({
         userId: 'u1',
-        thuLaoTroGiang: 80000,
+        vaiTro: 'tro_giang',
+        ngayApDung: '2027-02-16',
+        soTien: 80000,
       }),
     );
+    // The only milestone of a role is never offered for removal.
+    expect(
+      screen.queryByRole('button', { name: 'Gỡ mốc mới nhất' }),
+    ).toBeNull();
   });
 });

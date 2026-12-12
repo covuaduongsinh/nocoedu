@@ -3,6 +3,7 @@ import type { DatabaseManager } from '@nocobase/db';
 import { eduError } from '../routes/edu-support.js';
 import { asText } from './names.js';
 import { PRESENT_STATUSES } from './so-du.js';
+import { lastDayOf, rateBookUpTo } from './thu-lao-moc.js';
 
 /**
  * The work and the pay of the coaches for a month (L5-1 and L5-2 of
@@ -13,6 +14,11 @@ import { PRESENT_STATUSES } from './so-du.js';
  * other. The main teacher of a session is `eduBuoiHoc.hlvId` (or a second main teacher of `eduBuoiHocGiaoVien`); an
  * assistant is a `tro_giang` row there, paid at their own rate per session (`eduHoSoGv.thuLaoTroGiang`). Manual rows of
  * `eduChamCong` add or take sessions at the rate they were written with. Money is whole dong.
+ *
+ * The rate of each session is the one in force on its day (E-05, `server/edu/thu-lao-moc.ts`): the latest milestone of
+ * `eduThuLaoMoc` not after the day, else the profile number. Every session is a line of its own, so a month whose rate
+ * changed on the 16th pays the 1st to the 15th at the old rate and the rest at the new one, and closing it freezes each
+ * line with its own rate.
  *
  * The bonus (L5-2) belongs to the teacher of the session only: "from N students present, add X dong for that session",
  * the highest step reached, from the table in force for the month. An assistant and a second main teacher get none.
@@ -65,8 +71,9 @@ export interface CoachWork {
   readonly soBuoiTroGiang: number;
   readonly chinhTayChinh: number;
   readonly chinhTayTroGiang: number;
+  /** The rate in force on the last day of the month (a month may pay some sessions at an earlier rate, E-05). */
   readonly donGiaChinh: number;
-  /** `null` when no rate was set for the assistant: the sessions are counted and not priced. */
+  /** `null` when no rate was set for the assistant: the sessions are counted and not priced. Last day of the month too. */
   readonly donGiaTroGiang: number | null;
   readonly tienChinh: number;
   readonly tienTroGiang: number;
@@ -222,7 +229,10 @@ async function profilesOf(
   }));
 }
 
-/** The sessions of the month taken so far, one line per coach per session, priced from the profiles and the bonus table. */
+/**
+ * The sessions of the month taken so far, one line per coach per session, each priced at the rate in force on the day
+ * of the session (a milestone, else the profile) and the bonus table of the month.
+ */
 export async function liveLinesOf(
   q: Query,
   thang: string,
@@ -230,7 +240,7 @@ export async function liveLinesOf(
 ): Promise<readonly WorkLine[]> {
   const sessions = await q
     .selectFrom('eduBuoiHoc')
-    .select(['id', 'hlvId'])
+    .select(['id', 'hlvId', 'ngay'])
     .where('ngay', 'like', `${thang}-%`)
     .where('trangThai', '=', 'da_diem_danh')
     .execute();
@@ -254,6 +264,17 @@ export async function liveLinesOf(
   }
   const steps = await bonusStepsOf(q, thang);
   const rateOf = new Map(profiles.map((p) => [p.userId, p]));
+  const book = await rateBookUpTo(q, lastDayOf(thang));
+  const dayOf = new Map(
+    sessions.map((row) => [Number(row.id), asText(row.ngay).slice(0, 10)]),
+  );
+  const rate = (
+    userId: string,
+    vaiTro: WorkRole,
+    buoiHocId: number,
+    profile: Profile,
+  ): number =>
+    book.rateOn(userId, vaiTro, dayOf.get(buoiHocId) ?? '', profile) ?? 0;
   const lines: WorkLine[] = [];
   const teacherOf = new Map<number, string>();
   for (const row of sessions) {
@@ -269,7 +290,7 @@ export async function liveLinesOf(
       userId,
       vaiTro: 'chinh',
       soCoMat,
-      donGia: profile.thuLaoMotBuoi,
+      donGia: rate(userId, 'chinh', buoiHocId, profile),
       thuong: bonusFor(steps, soCoMat),
     });
   }
@@ -291,7 +312,7 @@ export async function liveLinesOf(
         userId,
         vaiTro: 'tro_giang',
         soCoMat: null,
-        donGia: profile.thuLaoTroGiang ?? 0,
+        donGia: rate(userId, 'tro_giang', buoiHocId, profile),
         thuong: 0,
       });
       // A second main teacher of the same session is paid as a main teacher (once, never the teacher twice), no bonus.
@@ -301,7 +322,7 @@ export async function liveLinesOf(
         userId,
         vaiTro: 'chinh',
         soCoMat: null,
-        donGia: profile.thuLaoMotBuoi,
+        donGia: rate(userId, 'chinh', buoiHocId, profile),
         thuong: 0,
       });
     }
@@ -330,7 +351,7 @@ async function frozenLinesOf(
   }));
 }
 
-/** The lines to freeze when a month is closed: what an open month would be paid now. */
+/** The lines to freeze when a month is closed: what an open month would be paid now, each at the rate of its day. */
 export async function linesToFreeze(
   q: Query,
   thang: string,
@@ -477,6 +498,12 @@ export async function workOfMonth(
   const extraMoney = new Map<string, number>();
   for (const row of extras)
     bump(extraMoney, asText(row.userId), Number(row.soTien));
+  const monthEnd = lastDayOf(thang);
+  const book = await rateBookUpTo(
+    q,
+    monthEnd,
+    profiles.map((p) => p.userId),
+  );
   const rows: CoachWork[] = profiles.map((p) => {
     const tienChinh = mainMoney.get(p.userId) ?? 0;
     const tienTroGiang = assistMoney.get(p.userId) ?? 0;
@@ -490,8 +517,8 @@ export async function workOfMonth(
       soBuoiTroGiang: assistCount.get(p.userId) ?? 0,
       chinhTayChinh: manualSessions.get(p.userId) ?? 0,
       chinhTayTroGiang: manualAssistant.get(p.userId) ?? 0,
-      donGiaChinh: p.thuLaoMotBuoi,
-      donGiaTroGiang: p.thuLaoTroGiang,
+      donGiaChinh: book.rateOn(p.userId, 'chinh', monthEnd, p) ?? 0,
+      donGiaTroGiang: book.rateOn(p.userId, 'tro_giang', monthEnd, p),
       tienChinh,
       tienTroGiang,
       tienChinhTay,

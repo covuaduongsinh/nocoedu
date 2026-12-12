@@ -26,6 +26,7 @@ import {
   workOfMonth,
 } from '../edu/cham-cong.js';
 import { cleanText } from '../edu/kien-thuc.js';
+import { lastDayOf, rateBookUpTo } from '../edu/thu-lao-moc.js';
 import {
   auditedTargets,
   currentUserId,
@@ -42,8 +43,9 @@ import {
  * - `POST /chamCong/thang {thang}` is the work of a month, worked out from the sessions taught, with the manual rows
  *   (`edu.luong` `view`: the administrator and the accountant).
  * - `POST /chamCong/chinhTay {userId, thang, soBuoi, vaiTro, lyDo, ghiChu?}` adds or takes sessions with a reason chosen
- *   from a list (`edu.luong` `manage`: the administrator), under an `Idempotency-Key`, at the rate of that moment. A row is
- *   never edited or deleted: a mistake is undone by a row of the opposite sign. Only for a month from `WORK_START_MONTH`.
+ *   from a list (`edu.luong` `manage`: the administrator), under an `Idempotency-Key`, at the rate in force on the last
+ *   day of that month (a milestone of E-05, else the profile), kept on the row. A row is never edited or deleted: a
+ *   mistake is undone by a row of the opposite sign. Only for a month from `WORK_START_MONTH`.
  * - `POST /chamCong/daoNguoc {id}` undoes a manual row with a row of the opposite sign at the rate of the first (once; a
  *   reversal is not reversed), under an `Idempotency-Key`, with the same right.
  * - `POST /chamCong/cuaToi {thang}` is the work of the signed-in coach alone: it needs no right on `edu.luong`, only a
@@ -222,10 +224,17 @@ export default [
                 'The coach has no profile.',
                 'userId',
               );
-            const rate =
-              input.vaiTro === 'tro_giang'
-                ? profile.thuLaoTroGiang
-                : profile.thuLaoMotBuoi;
+            // The rate in force on the last day of the month (E-05): a manual row has no day of its own.
+            const monthEnd = lastDayOf(input.thang);
+            const rate = (
+              await rateBookUpTo(transaction.query, monthEnd, [input.userId])
+            ).rateOn(input.userId, input.vaiTro, monthEnd, {
+              thuLaoMotBuoi: Number(profile.thuLaoMotBuoi),
+              thuLaoTroGiang:
+                profile.thuLaoTroGiang == null
+                  ? null
+                  : Number(profile.thuLaoTroGiang),
+            });
             if (rate == null)
               throw eduError(
                 'FAILED_PRECONDITION',

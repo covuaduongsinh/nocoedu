@@ -62,6 +62,7 @@ test('the generic MCP tools never reach the sensitive NocoEdu tables, even for a
       'eduQua',
       'eduDoiQua',
       'eduViec',
+      'eduThuLaoMoc',
     ]),
   );
 

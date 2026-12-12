@@ -41,6 +41,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduBacThuong',
   'eduChiLuong',
   'eduKhoanLuong',
+  // Pay rates from a day (E-05): what each coach is paid, private to the administrator and the accountant.
+  'eduThuLaoMoc',
   'eduUngLuong',
   'eduTruUng',
   'eduDemQuy',
