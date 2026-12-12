@@ -183,3 +183,78 @@ test('a deduction larger than the room left in a package is split over two', () 
   );
   expect(result.cacGoi.map((p) => p.daDung)).toEqual([1, 1]);
 });
+
+test('pinned sessions go directly into their chosen package while unpinned sessions fill remaining room FIFO', () => {
+  const pinned = new Map<number, number | null>([
+    [1, 12],
+    [3, 12],
+  ]);
+  const { deductions } = fromLedger(
+    [mark(1, -1, 1), mark(2, -1, 2), mark(3, -1, 3), mark(4, -1, 4)],
+    times,
+    pinned,
+  );
+  const result = allocateFifo(
+    [pack(11, 2, '2026-09-01'), pack(12, 5, '2026-10-01')],
+    deductions,
+  );
+  expect(result.cacGoi.map((p) => [p.goiHocId, p.daDung, p.conLai])).toEqual([
+    [11, 2, 0],
+    [12, 2, 3],
+  ]);
+  expect(result.cacGoi[0].cacLanTru).toEqual([
+    { diemDanhId: 2, soBuoi: 1 },
+    { diemDanhId: 4, soBuoi: 1 },
+  ]);
+  expect(result.cacGoi[1].cacLanTru).toEqual([
+    { diemDanhId: 1, soBuoi: 1, ganTay: true },
+    { diemDanhId: 3, soBuoi: 1, ganTay: true },
+  ]);
+  expect(result.vuotSoDu).toEqual([]);
+});
+
+test('pinning past package capacity produces negative remaining sessions and preserves the balance invariant', () => {
+  const pinned = new Map<number, number | null>([
+    [1, 11],
+    [2, 11],
+    [3, 11],
+  ]);
+  const { deductions } = fromLedger(
+    [mark(1, -1, 1), mark(2, -1, 2), mark(3, -1, 3), mark(4, -1, 4)],
+    times,
+    pinned,
+  );
+  const result = allocateFifo(
+    [pack(11, 2, '2026-09-01'), pack(12, 3, '2026-10-01')],
+    deductions,
+  );
+  expect(result.cacGoi.map((p) => [p.goiHocId, p.daDung, p.conLai])).toEqual([
+    [11, 3, -1],
+    [12, 1, 2],
+  ]);
+  const totalLeft = result.cacGoi.reduce((sum, p) => sum + p.conLai, 0);
+  const totalOver = result.vuotSoDu.reduce((sum, a) => sum + a.soBuoi, 0);
+  expect(totalLeft - totalOver).toBe(1);
+});
+
+test('a pin pointing to a cancelled package falls back to FIFO and mixed sessions stay chronologically sorted', () => {
+  const pinned = new Map<number, number | null>([
+    [1, 99],
+    [4, 11],
+  ]);
+  const { deductions } = fromLedger(
+    [mark(1, -1, 1), mark(2, -1, 2), mark(4, -1, 4)],
+    times,
+    pinned,
+  );
+  const result = allocateFifo(
+    [pack(11, 5, '2026-09-01'), pack(99, 5, '2026-09-02', { hieuLuc: false })],
+    deductions,
+  );
+  expect(result.cacGoi[0].cacLanTru).toEqual([
+    { diemDanhId: 1, soBuoi: 1 },
+    { diemDanhId: 2, soBuoi: 1 },
+    { diemDanhId: 4, soBuoi: 1, ganTay: true },
+  ]);
+  expect(result.cacGoi[0].conLai).toBe(2);
+});

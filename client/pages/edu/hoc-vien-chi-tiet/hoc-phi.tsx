@@ -21,7 +21,8 @@ import { FormDialog, TextField } from '../form-parts.js';
 import { post, text, usePagedRows } from '../kit.js';
 import { RowsTable } from '../list-page.js';
 import { ReceiptPrint, type ReceiptFormat } from './bien-nhan.js';
-import type { Payment, Term } from './types.js';
+import { PickTermSessionsDialog } from './gan-ky-dialog.js';
+import type { Payment, SessionRow, Term } from './types.js';
 import { termLabel } from './terms.js';
 import { AdjustButton, ReverseDialog } from './dieu-chinh.js';
 import { VoidPackageButton } from './huy-goi.js';
@@ -36,6 +37,7 @@ const signed = (value: unknown): string =>
 export function Tuition(props: {
   readonly terms: readonly Term[];
   readonly payments: readonly Payment[];
+  readonly sessions: readonly SessionRow[] | null;
   readonly studentId: number;
   readonly sessionsLink: (kySo: number) => string;
   readonly canSeeSessions: boolean;
@@ -47,6 +49,13 @@ export function Tuition(props: {
     resource: { type: 'composite', id: 'edu.goiHocHuy' },
     action: 'void',
   });
+  const { can: canManagePackages } = useCan({
+    resource: { type: 'composite', id: 'edu.goiHoc' },
+    action: 'manage',
+  });
+  const [pickingTerm, setPickingTerm] = useState<Term>();
+  const canPickSessions = canManagePackages && props.sessions !== null;
+  const showActions = props.canSeeSessions || canVoidPackage || canPickSessions;
   return (
     <div className='flex flex-col gap-8'>
       <section className='flex flex-col gap-3'>
@@ -72,6 +81,9 @@ export function Tuition(props: {
                     {t('edu.hoSo.col.daDung')}
                   </TableHead>
                   <TableHead className='text-right'>
+                    {t('edu.hoSo.col.conLai')}
+                  </TableHead>
+                  <TableHead className='text-right'>
                     {t('edu.hocVien.thanhTien')}
                   </TableHead>
                   <TableHead className='text-right'>
@@ -81,9 +93,7 @@ export function Tuition(props: {
                     {t('edu.hoSo.col.conNo')}
                   </TableHead>
                   <TableHead>{t('edu.hocVien.trangThai')}</TableHead>
-                  {props.canSeeSessions || canVoidPackage ? (
-                    <TableHead />
-                  ) : null}
+                  {showActions ? <TableHead /> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -104,6 +114,15 @@ export function Tuition(props: {
                       </TableCell>
                       <TableCell className='text-right'>
                         {term.daDung} / {term.soBuoi}
+                      </TableCell>
+                      <TableCell
+                        className={
+                          term.conLai < 0
+                            ? 'text-right font-semibold text-destructive'
+                            : 'text-right font-medium'
+                        }
+                      >
+                        {term.conLai}
                       </TableCell>
                       <TableCell className='text-right'>
                         {money(term.thanhTien)}
@@ -144,9 +163,18 @@ export function Tuition(props: {
                           </StatusBadge>
                         )}
                       </TableCell>
-                      {props.canSeeSessions || canVoidPackage ? (
-                        <TableCell className='text-right'>
+                      {showActions ? (
+                        <TableCell className='whitespace-nowrap text-right'>
                           <div className='flex justify-end gap-2'>
+                            {canPickSessions && term.goiHocId !== null ? (
+                              <Button
+                                size='sm'
+                                variant='outline'
+                                onClick={() => setPickingTerm(term)}
+                              >
+                                {t('edu.hoSo.assign.pickForTerm')}
+                              </Button>
+                            ) : null}
                             {canVoidPackage &&
                             term.goiHocId !== null &&
                             term.trangThaiGoi === 'hieu_luc' &&
@@ -181,6 +209,16 @@ export function Tuition(props: {
       </section>
       <Payments payments={props.payments} onChanged={props.onChanged} />
       <Ledger studentId={props.studentId} onChanged={props.onChanged} />
+      {pickingTerm && props.sessions ? (
+        <PickTermSessionsDialog
+          studentId={props.studentId}
+          term={pickingTerm}
+          terms={props.terms}
+          sessions={props.sessions}
+          onClose={() => setPickingTerm(undefined)}
+          onSaved={props.onChanged}
+        />
+      ) : null}
     </div>
   );
 }

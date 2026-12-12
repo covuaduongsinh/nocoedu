@@ -2309,3 +2309,26 @@ describeMigration('202612110290_edu_link_ph_bon_so', {
     await expectCollection('eduLinkPhuHuynh').toExist();
   },
 });
+
+describeMigration('202612120001_edu_diem_danh_goi_hoc', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduDiemDanh').toHaveField('goiHocId', {
+      nullable: true,
+    });
+    await expectCollection('eduDiemDanh').toHaveIndex(['goiHocId']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduDiemDanh').toExist();
+    await expectCollection('eduDiemDanh').not.toHaveField('goiHocId');
+    await expectCollection('eduDiemDanh').toHaveIndex(['hocVienId']);
+  },
+});

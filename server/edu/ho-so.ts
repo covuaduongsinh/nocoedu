@@ -229,6 +229,8 @@ export async function buildStudentFile(
   // --- Tuition: terms, allocation, money --------------------------------------------------------------------
   let hocPhi: Profile['hocPhi'] = null;
   const termOfMark = new Map<number, number>();
+  const packageOfMark = new Map<number, number | null>();
+  const pinnedPackageOfMark = new Map<number, number>();
   const overBalance = new Set<number>();
   if (
     read.opens('eduGoiHoc') &&
@@ -327,9 +329,15 @@ export async function buildStudentFile(
           unallocated -= part;
         }
         const conNo = Math.max(0, thanhTien - daThanhToan);
+        let soBuoiGanTay = 0;
         for (const taken of entry.cacLanTru) {
-          if (taken.diemDanhId !== null && !termOfMark.has(taken.diemDanhId))
+          if (taken.ganTay === true) soBuoiGanTay += taken.soBuoi;
+          if (taken.diemDanhId !== null && !termOfMark.has(taken.diemDanhId)) {
             termOfMark.set(taken.diemDanhId, index + 1);
+            packageOfMark.set(taken.diemDanhId, entry.goiHocId);
+            if (taken.ganTay === true && entry.goiHocId !== null)
+              pinnedPackageOfMark.set(taken.diemDanhId, entry.goiHocId);
+          }
         }
         return {
           kySo: index + 1,
@@ -349,6 +357,7 @@ export async function buildStudentFile(
             fromLark.has(entry.goiHocId),
           daDung: entry.daDung,
           conLai: entry.conLai,
+          soBuoiGanTay,
           tienDo:
             entry.soBuoi > 0
               ? Math.round((entry.daDung / entry.soBuoi) * 100)
@@ -487,6 +496,8 @@ export async function buildStudentFile(
         soBuoiDaTru: deducted,
         // `null` when the caller sees no tuition, or when the row deducted nothing (so it belongs to no term).
         kySo: termOfMark.get(markId) ?? null,
+        goiHocId: packageOfMark.get(markId) ?? null,
+        ganTayGoiHocId: pinnedPackageOfMark.get(markId) ?? null,
         vuotSoDu: overBalance.has(markId),
       };
     });
