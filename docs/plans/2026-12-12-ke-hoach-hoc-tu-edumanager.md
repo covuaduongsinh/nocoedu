@@ -1,20 +1,20 @@
 # Kế hoạch học từ EduManager đưa vào NocoEdu
 
-Mã: PLAN-DSC-EDU-EM. Ngày lập: 12/12/2026. Trạng thái: Thầy đã chốt 8 ý ngày 12/12/2026; chờ Thầy duyệt bản kế hoạch và trả lời 5 câu ở mục 7.
+Mã: PLAN-DSC-EDU-EM. Ngày lập: 12/12/2026. Trạng thái: Thầy đã duyệt ngày 12/12/2026.
 
 ## 1. Mục đích và phạm vi
 
 Lấy những điểm hay của EduManager (webapp quản lý trung tâm, Thầy đang dùng thử song song để so sánh) mà NocoEdu chưa có và CLB cần, để dùng thật và so sánh trước khi chốt một nền tảng (cuối tháng 3/2027). Không chuyển dữ liệu, không chép mã, giao diện hay văn bản của EduManager. Nó nối tiếp `2026-12-10-ke-hoach-hoc-tu-seny-dotb-easyedu-eduspace.md` (gọi là "kế hoạch 10/12"); các mã V-xx là của kế hoạch đó và không làm lại ở đây.
 
-Thầy chốt 8 ý. Đọc mã `main` (e2913d1, đã gộp tới PR #199) cho thấy: 1 ý đã có đủ (ý 5) và bị bỏ khỏi danh sách làm; 3 ý đã có một phần (ý 1, 4, 7) nên chỉ làm phần thiếu; 1 ý bỏ một nửa vì NocoEdu không có giảm giá (ý 8). Còn lại **9 hạng mục E-01 đến E-09, ước lượng 15 PR** (16 nếu Thầy trả lời "có" ở câu 1).
+Thầy chốt 8 ý. Đọc mã `main` (e2913d1, đã gộp tới PR #199) cho thấy: 1 ý đã có đủ (ý 5) và bị bỏ khỏi danh sách làm; 3 ý đã có một phần (ý 1, 4, 7) nên chỉ làm phần thiếu; 1 ý bỏ một nửa vì NocoEdu không có giảm giá (ý 8). Còn lại **9 hạng mục E-01 đến E-09, ước lượng 15 PR**.
 
 **Không được thành:** tính lại lương hay số liệu của tháng đã khóa; trừ buổi hay tiền sai; lộ tài khoản ngân hàng hay dữ liệu của trẻ; tự gửi tin hay đẩy thông báo cho phụ huynh.
 
 ## 2. Các hướng đã xem
 
-- **Hướng 1: Làm cả 9 hạng mục, chia ba đợt theo mức rủi ro** (khoảng 15 PR). Được: Phần không đụng tiền xong sớm, có cái để so ngay; phần lương làm sau cùng một nền (mốc hiệu lực) nên không phải sửa hai lần; mọi mốc tiền đều nằm ngoài khoảng chốt quỹ. Mất: Nhiều PR, gộp tuần tự; hai ý ngoài lương (E-03, E-09) còn chờ Thầy trả lời.
+- **Hướng 1: Làm cả 9 hạng mục, chia ba đợt theo mức rủi ro** (khoảng 15 PR). Được: Phần không đụng tiền xong sớm, có cái để so ngay; phần lương làm sau cùng một nền (mốc hiệu lực) nên không phải sửa hai lần; mọi mốc tiền đều nằm ngoài khoảng chốt quỹ. Mất: Nhiều PR, gộp tuần tự và đi cùng phiên khác.
 - **Hướng 2: Chỉ làm phần không đụng tiền và số buổi** (E-01, E-02, E-04, E-07; khoảng 6 PR). Được: Nhanh, gần như không rủi ro, không đụng tuần chốt quỹ. Mất: Bỏ đúng những ý Thầy muốn thử nhất ở EduManager (mức thù lao 3 bậc, phiếu lương, loại nghỉ thứ ba), nên so sánh thiếu phần quan trọng.
-- **Hướng 3: Làm lương trước, phần còn lại sau** (E-05, E-06, E-08, E-09; khoảng 7 PR). Được: Trúng kỳ lương thử tháng 1/2027 sớm. Mất: Lương là phần dễ sai nhất mà lại làm khi chưa có ai dùng việc chung hay kiểm trùng lịch; ép Thầy trả lời câu về tài khoản ngân hàng sớm.
+- **Hướng 3: Làm lương trước, phần còn lại sau** (E-05, E-06, E-08, E-09; khoảng 7 PR). Được: Trúng kỳ lương thử tháng 1/2027 sớm. Mất: Lương là phần dễ sai nhất mà lại làm khi chưa có ai dùng việc chung hay kiểm trùng lịch; ép chốt chuyện tài khoản ngân hàng HLV sớm.
 
 **Dùng hướng 1.** Thầy không nêu số hướng; kế hoạch lập theo hướng này vì các ý Thầy chốt trải khắp ba nhóm.
 
@@ -85,7 +85,7 @@ Thầy chốt 8 ý. Đọc mã `main` (e2913d1, đã gộp tới PR #199) cho th
 - **Quy tắc:**
   - PR1, bảng và màn hình: bảng `eduViec` gồm nội dung (tối đa 500 ký tự), cơ sở (hoặc chung CLB), người tạo, người được giao (tùy chọn), trạng thái mở hoặc xong, hạn tùy chọn, lúc tạo, lúc xong và người đánh dấu xong. Ô liên kết tùy chọn tới học viên hoặc lớp bằng mã id, tên chỉ hiện khi mở. Nội dung tự do không đi vào log, nhật ký sửa hay thông báo.
   - Tự ẩn khi đọc, không có tác vụ nền: việc mở quá 30 ngày kể từ lúc tạo hiện nhãn "hết hạn xử lý" rồi ẩn khỏi danh sách mặc định; việc xong ẩn sau 14 ngày kể từ lúc xong. Bộ lọc Chưa xong, Đã xong, Tất cả; bộ lọc Tất cả vẫn thấy mọi việc. Không xóa việc; ghi nhầm thì đánh dấu xong kèm lý do ngắn.
-  - Ai thấy: người tạo và người được giao; Quản trị thấy tất cả; Quản lý cơ sở thấy việc của cơ sở mình. HLV chỉ thấy việc giao cho mình và tạo được việc cho chính mình. Đề xuất của kế hoạch, chờ Thầy xác nhận ở câu 4.
+  - Ai thấy: người tạo và người được giao; Quản trị thấy tất cả; Quản lý cơ sở thấy việc của cơ sở mình. HLV chỉ thấy việc giao cho mình và tạo được việc cho chính mình. Thầy đã duyệt (câu 4).
   - PR2, nối vào nơi người ta đã nhìn: khối "Việc của tôi" và số việc hết hạn ở trang chủ; thông báo trong ứng dụng khi được giao (cùng cơ chế nhắc nội bộ đang có). Không gửi gì cho phụ huynh.
   - Không thay thế hàng đợi chăm sóc và phản ánh; việc tay là một thứ khác.
 - **Nơi sửa:** Migration bảng mới; route `/viec/*`; bộ quyền mới trong `database/seed-data/edu-permission-sets.ts` và bản literal trong seed (hai nơi, xem edu.md); sao lưu; danh sách chặn MCP; client/pages/edu/viec.tsx; trang chủ; server/edu/reminders.ts; bản dịch; tên trang trong `client/pages/settings/page-permission-titles.ts`
@@ -112,15 +112,15 @@ Thầy chốt 8 ý. Đọc mã `main` (e2913d1, đã gộp tới PR #199) cho th
 
 #### E-03. Loại nghỉ thứ ba "có phép không bù" và lớp nghỉ chọn ngay bù hay không bù
 
-- **Mức:** cốt lõi; 2 PR (3 nếu Thầy trả lời "có" ở câu 1); đụng tiền hoặc số buổi
+- **Mức:** cốt lõi; 2 PR; đụng tiền hoặc số buổi
 - **Học từ:** EduManager mục 2 (ba loại nghỉ, lớp nghỉ chọn cách tính buổi) và điểm đáng học 2, 3; ý Y4
 - **Vấn đề:** Điểm danh có 6 trạng thái, trong đó vắng chỉ có `vang_co_phep` (trừ 0, hoặc 1 nếu cơ sở đặt `truBuoiVangCoPhep`) và `vang_khong_phep` (trừ từ ngày cơ sở đặt). Không có trường hợp phụ huynh báo trước hợp lệ nhưng đã thỏa thuận không học bù, buổi vẫn mất. Hoãn hoặc hủy buổi (`/buoiHoc/hoanHuy`) đã có hai nhánh `hoan` và `huy`, nhưng `hoan` không bắt chọn: chọn hoãn xong không đặt buổi bù thì không ai biết còn nợ buổi bù.
 - **Quy tắc:**
   - PR1, trạng thái `vang_co_phep_khong_bu`: nhãn "Vắng có phép, không bù". Trừ 1 buổi, bất kể `truBuoiVangCoPhep`; không ghép với học bù (học bù sau đó trừ 1 như thường, không "bù cho" buổi này). Tính là vắng ở mọi báo cáo, chuyên cần, điểm rủi ro, cổng phụ huynh; không cộng điểm thưởng. HLV hoặc quản lý cơ sở chọn trong sổ; báo nghỉ trước của V-09 vẫn điền `vang_co_phep`, người chấm đổi nếu đã thỏa thuận không bù. Bật theo cơ sở bằng một cột ngày bắt đầu như `truVangKhongPhepTuNgay` (trống là tắt, nút ẩn), để Thầy chọn ngày. Bảng đối chiếu `so-du.ts`, `balance.ts`, `phan-bo-goi.ts`, `so-diem-danh.ts`, `diem-thuong.ts`, sao lưu phải cùng đọc trạng thái mới.
   - PR2, lớp nghỉ chọn ngay: màn hoãn hoặc hủy bắt chọn một trong hai. **Có bù** (hoãn): phải đặt buổi bù ngay, hoặc chọn "bù sau" và ghi hạn; buổi hoãn chưa có buổi bù hiện thành danh sách ở trang chủ cơ sở cho tới khi có buổi bù hoặc đổi sang không bù. **Không bù** (hủy): như hiện nay, không trừ buổi của học viên.
-  - **Nếu Thầy muốn "không bù (tính 1 buổi)" đúng nghĩa EduManager, tức trừ 1 buổi của mọi học viên trong lớp:** thêm PR3 riêng, chỉ Quản trị, có lý do, xem trước danh sách em bị trừ, ghi sổ buổi từng em kèm Idempotency-Key, hoàn lại được. Mặc định của kế hoạch là không trừ (câu 1), vì lớp nghỉ do CLB thì học viên không mất buổi.
+  - Thầy đã chốt (câu 1): "không bù" không trừ buổi của học viên. Không có PR3 ở E-03. Lớp nghỉ do CLB thì học viên không mất buổi.
 - **Nơi sửa:** server/edu/so-du.ts (ATTENDANCE_STATUSES, ABSENT_STATUSES, quy tắc trừ), server/edu/balance.ts, server/edu/phan-bo-goi.ts, server/edu/so-diem-danh.ts, server/edu/diem-thuong.ts, cột ngày trên eduCoSo, server/routes/edu-buoi-nghi.ts, màn điểm danh và màn hoãn hủy, cổng phụ huynh (nhãn), test sao lưu và khôi phục
-- **Phụ thuộc:** V-05, V-09 (đã gộp). PR3 phụ thuộc câu 1
+- **Phụ thuộc:** V-05, V-09 (đã gộp).
 - **Công tắc:** Ngày bật `vang_co_phep_khong_bu` của từng cơ sở để trống khi gộp; Thầy bảo mới đặt. PR2 không cần công tắc
 - **Xong khi:** Test: vắng có phép không bù trừ đúng 1 buổi dù `truBuoiVangCoPhep` tắt; học bù sau đó trừ 1 như thường; ngày bật trống thì nút ẩn và máy chủ từ chối trạng thái; báo cáo chuyên cần và điểm rủi ro đếm là vắng; hoãn mà không đặt buổi bù hay "bù sau" bị từ chối; danh sách buổi hoãn chưa bù đúng; số buổi không đổi vì việc chọn hoãn hay hủy.
 
@@ -178,7 +178,7 @@ Thầy chốt 8 ý. Đọc mã `main` (e2913d1, đã gộp tới PR #199) cho th
   - Mỗi dòng công của một người ghi một câu: buổi theo lịch của các lớp họ phụ trách − buổi hoãn hoặc hủy − buổi giao người khác dạy + buổi dạy thay nhận được + buổi làm trợ giảng = số buổi tính công, rồi số buổi × mức = tiền, nêu bậc mức đã dùng (E-06). Vế nào bằng 0 thì bỏ. Vế nào không truy được từ dữ liệu (ví dụ buổi bị đổi người mà không còn biết người cũ) thì không viết, và không đoán.
   - Tổng của câu phải bằng số buổi tính công; test bắt buộc kiểm. Nếu không khớp thì không hiện câu, hiện cờ "cần kiểm" cho Quản trị.
   - Phiếu in (xem trước khi chuyển khoản) có số tiền bằng chữ, dùng lại `server/edu/doc-so-tien.ts`. HLV chỉ thấy phiếu của mình; quản lý cơ sở và Quản trị theo quyền hiện có.
-  - **Chốt bổ sung:** không làm hạng mục riêng. Buổi phát sinh sau khi chốt được xử lý bằng hai đường đã có: mở lại kỳ (V-02, khi chưa chi ai hoặc đã hủy hết chi) và khoản thêm ở kỳ sau (V-24). Máy còn chặn chốt tháng chưa hết nên không có "buổi chưa kết thúc" như EduManager. Chờ Thầy xác nhận ở câu 3; nếu Thầy vẫn muốn một nút chốt bổ sung cho kỳ đã có người nhận tiền thì mở hạng mục mới.
+  - **Chốt bổ sung:** không làm hạng mục riêng. Buổi phát sinh sau khi chốt được xử lý bằng hai đường đã có: mở lại kỳ (V-02, khi chưa chi ai hoặc đã hủy hết chi) và khoản thêm ở kỳ sau (V-24). Máy còn chặn chốt tháng chưa hết nên không có "buổi chưa kết thúc" như EduManager. Thầy đã chốt bỏ (câu 3). Nếu sau này có tình huống thật mà hai đường đó không xử lý được thì mở hạng mục mới.
 - **Nơi sửa:** server/edu/cham-cong.ts (thêm bản phân tích từng vế), server/routes/edu-ho-so-gv.ts, edu-cham-cong.ts, màn Công của tôi và màn Kỳ lương, phiếu in, bản dịch vi/en/zh
 - **Phụ thuộc:** E-06
 - **Công tắc:** Không cần công tắc
@@ -190,27 +190,27 @@ Thầy chốt 8 ý. Đọc mã `main` (e2913d1, đã gộp tới PR #199) cho th
 - **Học từ:** EduManager mục 5 (phiếu chi lương có VietQR theo tài khoản giáo viên, ghi nhận thanh toán tự sinh chi, hủy thì xóa chi) và điểm đáng học 16; ý Y7, phần sau
 - **Vấn đề:** Phần sổ quỹ đã có: `/kyLuong/chi` ghi chứng từ chi lương trong cùng giao dịch, `/kyLuong/huyChi` hủy luôn chứng từ (V-02). Còn thiếu: kế toán phải tự gõ số tài khoản của từng HLV khi chuyển khoản, không có mã QR, và không có nơi lưu tài khoản (`eduHoSoGv` không giữ tài khoản ngân hàng theo thiết kế ban đầu).
 - **Quy tắc:**
-  - PR1, tài khoản nhận lương: bảng riêng `eduTaiKhoanGv` (HLV, mã ngân hàng, số tài khoản, tên chủ tài khoản in hoa không dấu), không đi qua API bản ghi chung, chỉ người có quyền quản lý lương đọc và ghi qua route riêng; giá trị không vào log hay nhật ký sửa (chỉ ghi "đã đổi"); vào sao lưu và danh sách chặn MCP; HLV không đọc được cả của chính mình qua API chung. **Đây là dữ liệu cá nhân của người lớn nên cần Thầy đồng ý ở câu 2 trước khi viết.**
+  - PR1, tài khoản nhận lương: bảng riêng `eduTaiKhoanGv` (HLV, mã ngân hàng, số tài khoản, tên chủ tài khoản in hoa không dấu), không đi qua API bản ghi chung, chỉ người có quyền quản lý lương đọc và ghi qua route riêng; giá trị không vào log hay nhật ký sửa (chỉ ghi "đã đổi"); vào sao lưu và danh sách chặn MCP; HLV không đọc được cả của chính mình qua API chung. **Đây là dữ liệu cá nhân của người lớn nên Thầy đã đồng ý (câu 2): bảng riêng, chỉ Quản trị nhập và xem.**
   - PR2, mã QR: ở dòng chi lương của kỳ đã khóa và chưa chi, nút "Mã QR chuyển lương" dựng VietQR động bằng `vietQrUrl` của `server/edu/so-du.ts` (số tiền = số chi, nội dung "LUONG <tên viết tắt> <tháng>", bỏ dấu, tối đa 40 ký tự, không có tên trẻ). Bấm "Đã chuyển" mới gọi `/kyLuong/chi` (giữ Idempotency-Key và khóa quỹ như nay). Máy không tự nhận biết tiền đã chuyển; đối soát ngân hàng thuộc D1-08.
   - Thêm test hồi quy: hủy chi lương xóa chứng từ quỹ và cho chi lại, đây là điều Thầy mong ở EduManager và đã có sẵn.
 - **Nơi sửa:** Migration bảng tài khoản; route mới `/hoSoGv/taiKhoan`; server/routes/edu-ky-luong.ts và client/pages/edu/ky-luong.tsx (nút QR); sao lưu; danh sách chặn MCP; permissions.ts
-- **Phụ thuộc:** Câu 2 của Thầy; V-02. Không phụ thuộc E-05 đến E-08
+- **Phụ thuộc:** V-02. Không phụ thuộc E-05 đến E-08
 - **Công tắc:** Không cần công tắc cho tài khoản; nút QR chỉ hiện khi HLV đã có tài khoản. Không gộp trong 29–31/12/2026
 - **Xong khi:** HLV không đọc được tài khoản (kể cả của mình) qua API bản ghi; giá trị tài khoản không có trong log; mã QR đúng số tiền và nội dung; chưa có tài khoản thì không hiện nút; bấm Đã chuyển hai lần chỉ ra một chứng từ; hủy chi rồi chi lại được.
 
 ## 7. Việc của Thầy
 
-| Việc                                                                                                                                                                                                                  | Hạn                                |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Duyệt kế hoạch này và trả lời năm câu bên dưới                                                                                                                                                                        | Trước khi bắt đầu E-03, E-05, E-09 |
-| **Câu 1.** Lớp nghỉ chọn "không bù (tính 1 buổi)": có trừ 1 buổi của học viên không? Đề xuất: **không trừ**, giữ hủy buổi như nay (lớp nghỉ do CLB thì em không mất buổi); nếu Thầy muốn trừ thì thêm PR3 ở E-03      | Trước khi viết PR2 của E-03        |
-| **Câu 2.** Có lưu số tài khoản ngân hàng của HLV trong NocoEdu không, và ai nhập? Đề xuất: **có**, bảng riêng ở E-09, chỉ Quản trị nhập và xem; nếu không thì bỏ E-09 PR1, PR2 chỉ dựng được mã QR khi kế toán gõ tay | Trước E-09                         |
-| **Câu 3.** Bỏ "chốt bổ sung" vì đã có mở lại kỳ và khoản thêm kỳ sau? Đề xuất: **bỏ**, ghi vào phụ lục A; nếu có tình huống thật chưa xử lý được bằng hai đường đó thì Thầy báo để mở hạng mục                        | Trước E-08                         |
-| **Câu 4.** Việc cần xử lý: ai tạo, ai thấy? Đề xuất: Quản trị và Quản lý cơ sở tạo và giao; HLV chỉ thấy việc giao cho mình và tạo cho chính mình; Quản lý cơ sở chỉ thấy cơ sở mình                                  | Trước E-01                         |
-| **Câu 5.** Mốc đầu của mức thù lao: lấy mức đang có trong hồ sơ làm mốc "từ 01/01/2027", rồi mức chính thức Thầy gửi trước 10/01/2027 nhập thành mốc mới? Đề xuất: **đúng như vậy**                                   | Trước E-05                         |
-| Bảng thưởng sĩ số, mức thù lao HLV và trợ giảng (đã hẹn ở kế hoạch 10/12), nhập sau khi E-05 lên production                                                                                                           | Trước 10/01/2027                   |
-| Ngày bật "vắng có phép, không bù" cho từng cơ sở                                                                                                                                                                      | Khi E-03 PR1 gộp                   |
-| Báo phụ huynh qua nhóm Zalo từng cơ sở khi bật loại nghỉ mới: ba loại nghỉ và cách tính buổi                                                                                                                          | Cùng lúc bật                       |
+| Việc                                                                                                                                                            | Hạn              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| Duyệt kế hoạch và trả lời năm câu: **xong ngày 12/12/2026**, bên dưới                                                                                           | Xong             |
+| **Câu 1.** Lớp nghỉ "không bù (tính 1 buổi)" có trừ buổi học viên không? **Không trừ.** Giữ hủy buổi như nay; không có PR3 ở E-03                               | Đã chốt          |
+| **Câu 2.** Có lưu tài khoản ngân hàng HLV không? **Có**, bảng riêng ở E-09, chỉ Quản trị nhập và xem                                                            | Đã chốt          |
+| **Câu 3.** Chốt bổ sung? **Bỏ**, đã có mở lại kỳ và khoản thêm kỳ sau; ghi vào phụ lục A                                                                        | Đã chốt          |
+| **Câu 4.** Việc cần xử lý: Quản trị và Quản lý cơ sở tạo và giao việc; HLV chỉ thấy việc giao cho mình và tạo cho chính mình; Quản lý cơ sở chỉ thấy cơ sở mình | Đã chốt          |
+| **Câu 5.** Mức thù lao hiện có làm mốc từ 01/01/2027; mức chính thức Thầy gửi nhập thành mốc mới                                                                | Đã chốt          |
+| Bảng thưởng sĩ số, mức thù lao HLV và trợ giảng (đã hẹn ở kế hoạch 10/12), nhập sau khi E-05 lên production                                                     | Trước 10/01/2027 |
+| Ngày bật "vắng có phép, không bù" cho từng cơ sở                                                                                                                | Khi E-03 PR1 gộp |
+| Báo phụ huynh qua nhóm Zalo từng cơ sở khi bật loại nghỉ mới: ba loại nghỉ và cách tính buổi                                                                    | Cùng lúc bật     |
 
 ## 8. Để người triển khai tự quyết
 
@@ -224,7 +224,7 @@ Tên bảng, cột, route; bố cục màn hình; cách chia tệp và test; cá
 - **Ý 1, áp dụng từ ngày cho buổi: đã có** (V-07 PR2, `/lop/dongBoBuoi` với `tuNgay`, xem trước, không đụng buổi đã điểm danh). Phần thiếu là nhật ký và gỡ mốc (E-07) và mức thù lao (E-05).
 - **Ý 4, hoãn hoặc hủy buổi: đã có hai nhánh** `hoan` (có thể kèm buổi bù) và `huy` (không bù, không ai bị trừ), với lý do (L1, `/buoiHoc/hoanHuy`). Phần thiếu là bắt chọn bù hay không và loại vắng thứ ba (E-03).
 - **Ý 4, học bù:** đăng ký học bù, báo nghỉ trước theo đúng buổi, em học bù cùng cơ sở thêm vào sổ (V-05, V-09, V-18).
-- **Ý 7, kỳ lương:** khóa kỳ có kiểm trước, mở lại kỳ có lý do, chi lương từng người và hủy chi (V-02); chi lương ghi sổ quỹ với nguồn `chi_luong`, hủy chi hủy luôn chứng từ; khoản ngoài buổi dạy và ứng lương (V-24); danh sách công theo buổi (V-08). Nên **"sổ quỹ tự ghi khoản chi, hủy trả thì xóa khoản chi" đã có đủ**; "chốt bổ sung" thay bằng mở lại kỳ và khoản thêm (E-08, chờ câu 3).
+- **Ý 7, kỳ lương:** khóa kỳ có kiểm trước, mở lại kỳ có lý do, chi lương từng người và hủy chi (V-02); chi lương ghi sổ quỹ với nguồn `chi_luong`, hủy chi hủy luôn chứng từ; khoản ngoài buổi dạy và ứng lương (V-24); danh sách công theo buổi (V-08). Nên **"sổ quỹ tự ghi khoản chi, hủy trả thì xóa khoản chi" đã có đủ**; "chốt bổ sung" thay bằng mở lại kỳ và khoản thêm (E-08).
 - **Ý 7, VietQR:** `vietQrUrl` và biến `EDU_VIETQR_*` đã có cho phiếu thu của CLB; chưa có cho tài khoản HLV (E-09).
 - **Ý 8, đối soát:** trang Đối soát có nhóm vượt gói buổi, nợ học phí, nợ sách; báo cáo "dữ liệu cần bổ sung" có gói giá 0. Chưa có ba cờ tiền của E-04.
 - **Ý 3, ý 6:** chưa có (đã đọc mã: không đường nào kiểm trùng giờ; không có bảng việc tay).
@@ -272,7 +272,7 @@ Việc: triển khai kế hoạch docs/plans/2026-12-12-ke-hoach-hoc-tu-edumanag
 BƯỚC 0 (làm trước mọi việc khác, chưa sửa gì):
 1. Đọc kỹ cả plan, rồi AGENTS.md, .agents/rules/edu.md, .agents/rules/plans.md và luật tiền §4.1 của docs/plans/2026-12-09-ke-hoach-hop-nhat-lopone-va-tinh-hoa.md.
 2. Kiểm thư mục D:/code/nocoedu chỉ bằng lệnh đọc: git -C D:/code/nocoedu status -sb, git -C D:/code/nocoedu log -1 --oneline, git -C D:/code/nocoedu stash list. Thư mục này có thể đang ở một nhánh cũ và có việc chưa commit (lúc lập plan: nhánh feat/gan-buoi-hoc-vao-ky-hoc-phi với hai tệp kế hoạch chưa theo dõi; trước đó là nhánh docs/ke-hoach-len-production-15-12 với migration 202612120001_edu_diem_danh_goi_hoc.ts, gan-ky-dialog.tsx, phan-bo-goi.ts). KHÔNG sửa, không reset, không stash, không xóa, không checkout, không commit gì trong thư mục đó. Báo cho Thầy trạng thái bạn thấy và HỎI Thầy cách xử lý phần chưa commit (giữ nguyên, commit vào nhánh nào, hay bỏ), rồi chờ trả lời. Mọi việc của bạn làm trong một worktree riêng tách từ origin/main, không làm trong D:/code/nocoedu.
-3. Kiểm năm câu hỏi ở mục 7 của plan đã được Thầy trả lời chưa. Hạng mục nào phụ thuộc câu chưa trả lời (E-03 PR2 với câu 1; E-09 với câu 2; E-08 với câu 3; E-01 với câu 4; E-05 với câu 5) thì HỎI Thầy trước khi viết mã, đừng tự chọn.
+3. Năm câu hỏi ở mục 7 của plan đã được Thầy trả lời ngày 12/12/2026, tất cả theo đúng đề xuất; không cần hỏi lại. Nếu khi làm gặp tình huống mà câu trả lời không phủ được thì mới hỏi Thầy.
 
 CÁCH LÀM:
 - Mỗi hạng mục (và mỗi PR trong hạng mục, theo "Quy tắc (chia PR)") là một PR nhỏ, tách từ origin/main mới nhất (git fetch rồi tạo nhánh từ origin/main). Tên nhánh theo repo: feat/e-05-moc-thu-lao, fix/..., docs/... Commit message tiếng Anh dạng feat(edu): <việc> (E-05), thân commit nói vì sao; kết thúc bằng dòng đồng tác giả theo quy định attribution của phiên bạn.
