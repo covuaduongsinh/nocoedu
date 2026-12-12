@@ -359,25 +359,23 @@ test('the pay of an assistant is private to the administrator and counted apart 
     testApp,
     connection,
   );
+  // The pay of an assistant is a milestone of role `tro_giang` from a day (E-05), from the first of this month.
+  const firstOfMonth = `${todayVn().slice(0, 7)}-01`;
+  const rate = (soTien: number) => ({
+    userId: helper.id,
+    vaiTro: 'tro_giang',
+    ngayApDung: firstOfMonth,
+    soTien,
+  });
   for (const person of [hlvA, helper, managerA, keToan]) {
     expect(
-      (
-        await post(person.session, '/hoSoGv/thuLaoTroGiang', {
-          userId: helper.id,
-          thuLaoTroGiang: 1,
-        })
-      ).status,
+      (await post(person.session, '/hoSoGv/mocThuLao/them', rate(1))).status,
     ).toBe(403);
   }
   // No profile yet.
-  expect(
-    (
-      await post(admin, '/hoSoGv/thuLaoTroGiang', {
-        userId: helper.id,
-        thuLaoTroGiang: 1,
-      })
-    ).status,
-  ).toBe(404);
+  expect((await post(admin, '/hoSoGv/mocThuLao/them', rate(1))).status).toBe(
+    404,
+  );
   expect(
     (
       await post(admin, '/hoSoGv/createOne', {
@@ -385,19 +383,11 @@ test('the pay of an assistant is private to the administrator and counted apart 
       })
     ).status,
   ).toBe(200);
-  const set = await post(admin, '/hoSoGv/thuLaoTroGiang', {
-    userId: helper.id,
-    thuLaoTroGiang: 80000,
-  });
+  expect((await post(admin, '/hoSoGv/mocThuLao/them', rate(-1))).status).toBe(
+    400,
+  );
+  const set = await post(admin, '/hoSoGv/mocThuLao/them', rate(80000));
   expect(set.status).toBe(200);
-  expect(
-    (
-      await post(admin, '/hoSoGv/thuLaoTroGiang', {
-        userId: helper.id,
-        thuLaoTroGiang: -1,
-      })
-    ).status,
-  ).toBe(400);
 
   // The record API never carries the column.
   const records = (await json(await post(admin, '/hoSoGv/findMany', {})))

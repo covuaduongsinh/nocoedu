@@ -137,13 +137,14 @@ const EXPOSURES: readonly Exposure[] = [
   { name: 'phatSach', key: 'phatSach', resource: phatSach },
   // The books a student learns or has learned: read only (the Lark import writes it).
   { name: 'sachHoc', key: 'sachHoc', resource: sachHoc },
-  // Coach profile and pay: the administrator only; the account of a profile never changes.
+  // Coach profile and pay: the administrator only; the account of a profile never changes, and the rate changes only
+  // through a milestone (E-05).
   {
     name: 'hoSoGv',
     key: 'hoSoGv',
     resource: hoSoGv,
     create: true,
-    update: ['tenVietTat', 'viTri', 'tinhTrang', 'thuLaoMotBuoi'],
+    update: ['tenVietTat', 'viTri', 'tinhTrang'],
   },
   // Admissions: a family that has not enrolled; created and edited through the record API. It is deleted by
   // `POST /lienHe/xoa`, which removes the care log of the contact first (a foreign key points at the contact).
@@ -304,6 +305,23 @@ export default [
         await next();
       });
     }
+    // The rates of a profile move only through a milestone (E-05): an edit naming them is refused with a reason, before
+    // the generated route would refuse the field anyway.
+    router.use('/hoSoGv/updateOne', authz.middleware(), async (c, next) => {
+      const body = (await c.req.raw
+        .clone()
+        .json()
+        .catch(() => null)) as { values?: Record<string, unknown> } | null;
+      for (const field of ['thuLaoMotBuoi', 'thuLaoTroGiang'])
+        if (body?.values && field in body.values)
+          throw eduError(
+            'FAILED_PRECONDITION',
+            'EDU_RATE_VIA_MILESTONE',
+            'A pay rate changes only through a milestone with a day.',
+            field,
+          );
+      await next();
+    });
     // What a group holds: a name that is not empty and unique inside its class, a known status, an order. A group that
     // still has active students is not hidden: they must be moved first.
     for (const method of ['createOne', 'updateOne']) {
