@@ -94,3 +94,79 @@ export async function rateBookUpTo(
     })),
   );
 }
+
+/**
+ * The first day a milestone may move pay: the first day of the first pay period (`WORK_START_MONTH` of `cham-cong.ts`),
+ * the day the migration dates the first milestones from. Written out here so this module imports nothing of the pay.
+ */
+export const FIRST_PAID_DAY = '2027-01-01';
+
+/** One stored milestone, as the history of a coach lists it. */
+export interface StoredMilestone extends Milestone {
+  readonly id: number;
+  readonly nguoiGhiId: string | null;
+  readonly ghiLuc: string;
+}
+
+/** Every milestone of a coach, oldest first within a role. */
+export async function milestonesOf(
+  q: Query,
+  userId: string,
+): Promise<StoredMilestone[]> {
+  const rows = await q
+    .selectFrom('eduThuLaoMoc')
+    .select([
+      'id',
+      'userId',
+      'vaiTro',
+      'ngayApDung',
+      'soTien',
+      'nguoiGhiId',
+      'ghiLuc',
+    ])
+    .where('userId', '=', userId)
+    .orderBy('vaiTro')
+    .orderBy('ngayApDung')
+    .execute();
+  return rows.map((row) => ({
+    id: Number(row.id),
+    userId: asText(row.userId),
+    vaiTro: row.vaiTro === 'tro_giang' ? 'tro_giang' : 'chinh',
+    ngayApDung: asText(row.ngayApDung).slice(0, 10),
+    soTien: Number(row.soTien),
+    nguoiGhiId: row.nguoiGhiId == null ? null : asText(row.nguoiGhiId),
+    ghiLuc: new Date(row.ghiLuc as string | Date).toISOString(),
+  }));
+}
+
+/**
+ * Keeps `eduHoSoGv.thuLaoMotBuoi` / `thuLaoTroGiang` the current rate after the milestones of a coach changed (E-05 PR2):
+ * the milestone of the role in force today. The column also prices the days before the first milestone of a role
+ * (`rateBookOf`), so it is moved only when that first milestone is on or before `FIRST_PAID_DAY`: then no paid day
+ * reads it any more. An assistant role that had no rate and got its first milestone later keeps the empty column, so
+ * the assisted sessions before that day stay unpriced as they were. With no milestone in force today (all of them
+ * later), the column is left as it is. A milestone dated after today reaches the column at the next change of that
+ * coach's milestones; the screens read the current rate from the milestones, never from the column.
+ */
+export async function syncCurrentRates(
+  q: Query,
+  userId: string,
+  today: string,
+): Promise<void> {
+  const all = await milestonesOf(q, userId);
+  const set: Record<string, number> = {};
+  for (const vaiTro of ['chinh', 'tro_giang'] as const) {
+    const own = all.filter((m) => m.vaiTro === vaiTro);
+    if (own.length === 0 || own[0].ngayApDung > FIRST_PAID_DAY) continue;
+    const current = own.filter((m) => m.ngayApDung <= today).at(-1);
+    if (!current) continue;
+    set[vaiTro === 'chinh' ? 'thuLaoMotBuoi' : 'thuLaoTroGiang'] =
+      current.soTien;
+  }
+  if (Object.keys(set).length === 0) return;
+  await q
+    .updateTable('eduHoSoGv')
+    .set(set)
+    .where('userId', '=', userId)
+    .execute();
+}

@@ -535,21 +535,39 @@ async function handleRow(
         targetUserId = String(user.id);
       }
     }
+    const existing = targetUserId ? await own('userId', targetUserId) : null;
+    // A rate is set when the profile is made; afterwards it moves only through a milestone with a day (E-05), so a
+    // file may repeat the current rate or leave it empty, never change it.
+    if (
+      existing &&
+      data.thuLaoMotBuoi !== undefined &&
+      data.thuLaoMotBuoi !== '' &&
+      Number(existing.thuLaoMotBuoi) !== thuLao
+    ) {
+      problems.push(
+        bad(
+          'RATE_VIA_MILESTONE',
+          'Mức thù lao của hồ sơ đã có chỉ đổi bằng mốc thù lao có ngày áp dụng',
+        ),
+      );
+    }
     if (problems.length > 0 || !apply || !targetUserId) return problems;
     const values = {
       tenVietTat: tenVietTat || null,
       viTri: viTri || null,
-      thuLaoMotBuoi: thuLao,
       tinhTrang,
     };
-    const existing = await own('userId', targetUserId);
     if (existing) {
       await repo(conn, 'eduHoSoGv', primary).updateOne({
         filter: { id: Number(existing.id) },
         values,
       });
     } else {
-      await created('eduHoSoGv', primary, { userId: targetUserId, ...values });
+      await created('eduHoSoGv', primary, {
+        userId: targetUserId,
+        ...values,
+        thuLaoMotBuoi: thuLao,
+      });
     }
     return problems;
   }

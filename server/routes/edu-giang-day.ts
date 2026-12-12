@@ -37,8 +37,9 @@ import {
  *   changing the teacher of a session (`edu.buoiHoc` `assignTeacher`, `assignTeacherMarked` once the register was taken, with
  *   a reason): an assistant is paid per session, so changing who taught a taken register changes pay.
  * - The assistant opens the session through the scope `edu.mySessions` (see `record-access.ts`) and nothing else of the class.
- * - `POST /hoSoGv/thuLaoTroGiang` sets the pay of one session of an assistant (`eduHoSoGv.thuLaoTroGiang`). Pay is private to
- *   the people who hold `edu.hoSoGv` (the administrator): the column is not in the record API, so a coach never reads it.
+ * - The pay of one session of an assistant is a milestone of role `tro_giang` (E-05, `/hoSoGv/mocThuLao/them` in
+ *   `edu-ho-so-gv.ts`); the route that wrote `eduHoSoGv.thuLaoTroGiang` directly is gone. The column is not in the record
+ *   API, so a coach never reads it.
  *
  * The table `eduBuoiHocGiaoVien` is read and written by raw queries after the session has been found through the caller's
  * own `edu.buoiHoc` policy, so a session outside the caller's scope answers 404.
@@ -54,10 +55,6 @@ const SetInput = SessionInput.extend({
 const RemoveInput = SessionInput.extend({
   userId: z.string().trim().min(1).max(64),
   lyDo: z.string().trim().min(5).max(500).optional(),
-});
-const PayInput = z.object({
-  userId: z.string().trim().min(1).max(64),
-  thuLaoTroGiang: z.number().int().min(0).max(100_000_000).nullable(),
 });
 
 const refused = (reason: string, message: string) =>
@@ -85,7 +82,6 @@ export default [
       '/buoiHoc/troGiang/dat',
       '/buoiHoc/troGiang/bo',
       '/buoiHoc/troGiang/danhSach',
-      '/hoSoGv/thuLaoTroGiang',
     ]) {
       router.use(
         path,
@@ -339,46 +335,6 @@ export default [
             vaiTro: asText(row.vaiTro),
             nguon: asText(row.nguon),
           })),
-        });
-      },
-    );
-
-    router.post(
-      '/hoSoGv/thuLaoTroGiang',
-      declare('Set the pay of one session of an assistant', 'setAssistantPay'),
-      describeAudit({
-        resource: 'eduHoSoGv',
-        action: 'setAssistantPay',
-        resolveTargets: auditedTargets,
-      }),
-      needs('edu.hoSoGv', 'manage'),
-      apiValidator('json', PayInput),
-      async (c) => {
-        const input = c.req.valid('json');
-        const q = database.connection().query;
-        const profile = await q
-          .selectFrom('eduHoSoGv')
-          .select('id')
-          .where('userId', '=', input.userId)
-          .executeTakeFirst();
-        if (!profile) {
-          throw eduError(
-            'NOT_FOUND',
-            'EDU_COACH_PROFILE_NOT_FOUND',
-            'The coach has no profile.',
-          );
-        }
-        await q
-          .updateTable('eduHoSoGv')
-          .set({ thuLaoTroGiang: input.thuLaoTroGiang })
-          .where('id', '=', Number(profile.id))
-          .execute();
-        noteAudit(c, 'eduHoSoGv', Number(profile.id), 'thuLaoTroGiang');
-        return c.json({
-          data: {
-            userId: input.userId,
-            thuLaoTroGiang: input.thuLaoTroGiang,
-          },
         });
       },
     );

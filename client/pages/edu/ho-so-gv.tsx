@@ -33,6 +33,7 @@ import {
   text,
   todayVn,
   updateOne,
+  useErrorMessage,
   useListState,
   usePagedRows,
   useRequest,
@@ -143,39 +144,222 @@ function CoachSessionsDialog(props: {
   );
 }
 
-/** The pay of one session of an assistant (D3-01b). Not in the record API: its own route writes it. */
-function AssistantPayDialog(props: {
-  readonly row: PayRow;
+interface RateMilestone {
+  readonly id: number;
+  readonly vaiTro: 'chinh' | 'tro_giang';
+  readonly ngayApDung: string;
+  readonly soTien: number;
+  readonly nguoiGhi: string;
+}
+
+interface RateMilestones {
+  readonly hienHanh: { chinh: number | null; troGiang: number | null };
+  readonly moc: readonly RateMilestone[];
+}
+
+/**
+ * The pay rates of a coach (E-05): the rates in force today, every milestone, a new one with the day it applies from,
+ * and removing the latest of a role. The server decides what is allowed (not before the latest, not in a closed month,
+ * only the latest is removed); this screen only sends and shows the reason of a refusal.
+ */
+export function RateMilestonesDialog(props: {
+  readonly userId: string;
+  readonly name: string;
   readonly onClose: () => void;
-  readonly onSaved: () => void;
+  readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
-  const [amount, setAmount] = useState(
-    props.row.thuLaoTroGiang === null ? '' : String(props.row.thuLaoTroGiang),
+  const message = useErrorMessage();
+  const { can: canManage } = useCan({
+    resource: { type: 'composite', id: 'edu.hoSoGv' },
+    action: 'manage',
+  });
+  const { result, reload } = useRequest<RateMilestones>(
+    '/hoSoGv/mocThuLao/danhSach',
+    { userId: props.userId },
+  );
+  const [vaiTro, setVaiTro] = useState<'chinh' | 'tro_giang'>('chinh');
+  const [ngayApDung, setNgayApDung] = useState('');
+  const [soTien, setSoTien] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const roleLabel = (role: string) =>
+    role === 'tro_giang'
+      ? t('edu.hoSoGv.moc.roleAssistant')
+      : t('edu.hoSoGv.moc.roleMain');
+  const rate = (value: number | null) =>
+    value === null ? t('edu.hoSoGv.assistantPayUnset') : money(value);
+  const run = async (action: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await action();
+      reload();
+      props.onChanged();
+      return true;
+    } catch (cause) {
+      setError(message(cause));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const moc = result.state === 'ready' ? result.data.moc : [];
+  const removable = new Set(
+    (['chinh', 'tro_giang'] as const).flatMap((role) => {
+      const own = moc.filter((row) => row.vaiTro === role);
+      return own.length > 1 ? [own.at(-1)!.id] : [];
+    }),
   );
   return (
-    <FormDialog
-      open
-      title={t('edu.hoSoGv.assistantPayTitle', { name: props.row.ten })}
-      description={t('edu.hoSoGv.assistantPayHint')}
-      onClose={props.onClose}
-      onSubmit={async () => {
-        await post(api, '/hoSoGv/thuLaoTroGiang', {
-          userId: props.row.userId,
-          thuLaoTroGiang: amount.trim() === '' ? null : Number(amount),
-        });
-        props.onSaved();
-      }}
-    >
-      <TextField
-        id='thu-lao-tro-giang'
-        type='number'
-        label={t('edu.hoSoGv.assistantPay')}
-        value={amount}
-        onChange={setAmount}
-      />
-    </FormDialog>
+    <Dialog open onOpenChange={(open) => (open ? undefined : props.onClose())}>
+      <DialogContent className='max-w-2xl'>
+        <DialogHeader>
+          <DialogTitle>
+            {t('edu.hoSoGv.moc.title', { name: props.name })}
+          </DialogTitle>
+          <DialogDescription>{t('edu.hoSoGv.moc.hint')}</DialogDescription>
+        </DialogHeader>
+        {result.state === 'loading' ? (
+          <p role='status' className='text-sm text-muted-foreground'>
+            {t('edu.common.loading')}
+          </p>
+        ) : result.state === 'error' ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {t('edu.common.loadError')}
+          </p>
+        ) : (
+          <>
+            <p className='text-sm'>
+              {t('edu.hoSoGv.moc.current', {
+                main: rate(result.data.hienHanh.chinh),
+                assistant: rate(result.data.hienHanh.troGiang),
+              })}
+            </p>
+            {moc.length === 0 ? (
+              <p className='text-sm text-muted-foreground'>
+                {t('edu.hoSoGv.moc.empty')}
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('edu.hoSoGv.moc.role')}</TableHead>
+                    <TableHead>{t('edu.hoSoGv.moc.from')}</TableHead>
+                    <TableHead>{t('edu.hoSoGv.moc.amount')}</TableHead>
+                    <TableHead>{t('edu.hoSoGv.moc.writer')}</TableHead>
+                    {canManage ? (
+                      <TableHead>{t('edu.common.actions')}</TableHead>
+                    ) : null}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {moc.map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell>{roleLabel(row.vaiTro)}</TableCell>
+                      <TableCell>{row.ngayApDung}</TableCell>
+                      <TableCell>{money(row.soTien)}</TableCell>
+                      <TableCell>
+                        {row.nguoiGhi || t('edu.hoSoGv.moc.fromProfile')}
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell>
+                          {removable.has(row.id) ? (
+                            <Button
+                              size='sm'
+                              variant='outline'
+                              disabled={busy}
+                              onClick={() =>
+                                void run(() =>
+                                  post(api, '/hoSoGv/mocThuLao/go', {
+                                    id: row.id,
+                                  }),
+                                )
+                              }
+                            >
+                              {t('edu.hoSoGv.moc.remove')}
+                            </Button>
+                          ) : null}
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </>
+        )}
+        {canManage ? (
+          <form
+            className='grid gap-3 border-t pt-3'
+            onSubmit={(event) => {
+              event.preventDefault();
+              void run(() =>
+                post(api, '/hoSoGv/mocThuLao/them', {
+                  userId: props.userId,
+                  vaiTro,
+                  ngayApDung,
+                  soTien: Number(soTien.replace(/\D/gu, '')) || 0,
+                }),
+              ).then((done) => {
+                if (done) {
+                  setNgayApDung('');
+                  setSoTien('');
+                }
+              });
+            }}
+          >
+            <h3 className='text-sm font-semibold'>{t('edu.hoSoGv.moc.add')}</h3>
+            <SelectField
+              id='moc-vai-tro'
+              label={t('edu.hoSoGv.moc.role')}
+              value={vaiTro}
+              required
+              onChange={(value) =>
+                setVaiTro(value === 'tro_giang' ? 'tro_giang' : 'chinh')
+              }
+              options={[
+                { value: 'chinh', label: t('edu.hoSoGv.moc.roleMain') },
+                {
+                  value: 'tro_giang',
+                  label: t('edu.hoSoGv.moc.roleAssistant'),
+                },
+              ]}
+            />
+            <TextField
+              id='moc-ngay'
+              type='date'
+              label={t('edu.hoSoGv.moc.from')}
+              hint={t('edu.hoSoGv.moc.fromHint')}
+              value={ngayApDung}
+              required
+              onChange={setNgayApDung}
+            />
+            <TextField
+              id='moc-so-tien'
+              type='number'
+              min='0'
+              label={t('edu.hoSoGv.moc.amount')}
+              value={soTien}
+              required
+              onChange={setSoTien}
+            />
+            <div>
+              <Button type='submit' disabled={busy}>
+                {t('edu.hoSoGv.moc.save')}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+        {error ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {error}
+          </p>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -248,7 +432,7 @@ export function Pay(): ReactElement {
                       variant='ghost'
                       onClick={() => setRating(row)}
                     >
-                      {t('edu.hoSoGv.setAssistantPay')}
+                      {t('edu.hoSoGv.moc.open')}
                     </Button>
                   ) : null}
                   <Button
@@ -274,10 +458,11 @@ export function Pay(): ReactElement {
         </Table>
       ) : null}
       {rating ? (
-        <AssistantPayDialog
-          row={rating}
+        <RateMilestonesDialog
+          userId={rating.userId}
+          name={rating.ten}
           onClose={() => setRating(undefined)}
-          onSaved={reload}
+          onChanged={reload}
         />
       ) : null}
       {inspecting ? (
@@ -312,6 +497,7 @@ export default function HoSoGvPage(): ReactElement {
     action: 'manage',
   });
   const [form, setForm] = useState<Form>();
+  const [rates, setRates] = useState<{ userId: string; name: string }>();
 
   return (
     <>
@@ -348,28 +534,40 @@ export default function HoSoGvPage(): ReactElement {
             ) : null}
           </div>
         }
-        rowActions={
-          canManage
-            ? (row) => (
-                <Button
-                  size='sm'
-                  variant='outline'
-                  onClick={() =>
-                    setForm({
-                      id: row.id,
-                      userId: text(row.userId),
-                      tenVietTat: text(row.tenVietTat),
-                      viTri: text(row.viTri),
-                      tinhTrang: text(row.tinhTrang) || 'dang_lam',
-                      thuLaoMotBuoi: String(Number(row.thuLaoMotBuoi ?? 0)),
-                    })
-                  }
-                >
-                  {t('edu.hoSoGv.edit')}
-                </Button>
-              )
-            : undefined
-        }
+        rowActions={(row) => (
+          <div className='flex items-center gap-2'>
+            {canManage ? (
+              <Button
+                size='sm'
+                variant='outline'
+                onClick={() =>
+                  setForm({
+                    id: row.id,
+                    userId: text(row.userId),
+                    tenVietTat: text(row.tenVietTat),
+                    viTri: text(row.viTri),
+                    tinhTrang: text(row.tinhTrang) || 'dang_lam',
+                    thuLaoMotBuoi: String(Number(row.thuLaoMotBuoi ?? 0)),
+                  })
+                }
+              >
+                {t('edu.hoSoGv.edit')}
+              </Button>
+            ) : null}
+            <Button
+              size='sm'
+              variant='ghost'
+              onClick={() =>
+                setRates({
+                  userId: text(row.userId),
+                  name: text(row.tenVietTat) || nameOf(row.userId),
+                })
+              }
+            >
+              {t('edu.hoSoGv.moc.open')}
+            </Button>
+          </div>
+        )}
         columns={[
           {
             key: 'userId',
@@ -409,13 +607,14 @@ export default function HoSoGvPage(): ReactElement {
               tenVietTat: form.tenVietTat.trim() || null,
               viTri: form.viTri.trim() || null,
               tinhTrang: form.tinhTrang,
-              thuLaoMotBuoi:
-                Number(form.thuLaoMotBuoi.replace(/\D/gu, '')) || 0,
             };
+            // The rate is given once, with the profile; afterwards it changes only through a milestone (E-05).
             if (form.id) await updateOne(api, 'hoSoGv', form.id, values);
             else
               await createOne(api, 'hoSoGv', {
                 ...values,
+                thuLaoMotBuoi:
+                  Number(form.thuLaoMotBuoi.replace(/\D/gu, '')) || 0,
                 userId: form.userId,
               });
             reload();
@@ -459,14 +658,29 @@ export default function HoSoGvPage(): ReactElement {
               },
             ]}
           />
-          <TextField
-            id='ho-so-gv-thu-lao'
-            label={t('edu.hoSoGv.thuLaoMotBuoi')}
-            type='number'
-            value={form.thuLaoMotBuoi}
-            onChange={(thuLaoMotBuoi) => setForm({ ...form, thuLaoMotBuoi })}
-          />
+          {form.id ? (
+            <p className='text-sm text-muted-foreground'>
+              {t('edu.hoSoGv.moc.editHint')}
+            </p>
+          ) : (
+            <TextField
+              id='ho-so-gv-thu-lao'
+              label={t('edu.hoSoGv.thuLaoMotBuoi')}
+              hint={t('edu.hoSoGv.moc.createHint')}
+              type='number'
+              value={form.thuLaoMotBuoi}
+              onChange={(thuLaoMotBuoi) => setForm({ ...form, thuLaoMotBuoi })}
+            />
+          )}
         </FormDialog>
+      ) : null}
+      {rates ? (
+        <RateMilestonesDialog
+          userId={rates.userId}
+          name={rates.name}
+          onClose={() => setRates(undefined)}
+          onChanged={reload}
+        />
       ) : null}
     </>
   );

@@ -1604,10 +1604,11 @@ export const sachHoc = defineCompositeResource('edu.sachHoc', (r) =>
     .action('view', (a) => a.title('Xem').grant('data', sachHocRead)),
 );
 // Coach profile and pay per session (DS-61 phase F). Pay is the club's private matter: only the administrator holds
-// this resource; the account itself (`userId`) cannot be changed after the profile is made.
+// this resource; the account itself (`userId`) cannot be changed after the profile is made. The rate is written when the
+// profile is made and then only through a milestone (E-05, `/hoSoGv/mocThuLao/them`): not an updatable field.
 export const hoSoGv = simple('edu.hoSoGv', 'Hồ sơ giáo viên', 'hoSoGv', {
   create: true,
-  update: ['tenVietTat', 'viTri', 'tinhTrang', 'thuLaoMotBuoi'],
+  update: ['tenVietTat', 'viTri', 'tinhTrang'],
 });
 // Admissions (DS-61 phase D): a family that has not enrolled yet. Minimal data by design: the parent's name and phone,
 // the branch, the channel, a status, a reminder day and a short note; no address, no social profile, no child's data.
