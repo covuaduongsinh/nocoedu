@@ -1,6 +1,8 @@
 import { describeAudit } from '@nocobase/audit';
+import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
@@ -16,6 +18,7 @@ import { z } from 'zod';
 
 import {
   VIEC_FILTERS,
+  VIEC_HOME_LIMIT,
   VIEC_REASON_MAX,
   VIEC_TEXT_MAX,
   type ViecFilter,
@@ -23,6 +26,7 @@ import {
 import { staffIds } from '../edu/coach.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows } from '../edu/read-all.js';
+import { notifyTaskAssigned } from '../edu/reminders.js';
 import { todayVn } from '../edu/so-du.js';
 import {
   compareViec,
@@ -162,6 +166,7 @@ export default [
       '/viec/xong',
       '/viec/moLai',
       '/viec/nguoiNhan',
+      '/viec/cuaToi',
     ]) {
       router.use(
         path,
@@ -297,6 +302,29 @@ export default [
           .where('trangThai', '=', from)
           .execute();
       });
+    }
+
+    /** The task is saved either way: a notification that fails is logged with the id of the task only. */
+    async function tellAssignee(task: {
+      readonly id: number;
+      readonly to: string;
+      readonly hanXuLy: string | null;
+    }): Promise<void> {
+      if (!app.container.has(notificationServiceToken)) return;
+      try {
+        await notifyTaskAssigned(
+          app.container.resolve(notificationServiceToken),
+          task,
+        );
+      } catch {
+        if (app.container.has(loggingToken))
+          app.container
+            .resolve(loggingToken)
+            .getLogger('edu-viec')
+            .warn(
+              `Task ${task.id} was saved, but its assignee could not be notified.`,
+            );
+      }
     }
 
     /** `id` and `name` of staff accounts: nothing else of a user is read. */
@@ -459,6 +487,13 @@ export default [
           return newId;
         });
         noteAudit(c, 'eduViec', id);
+        // Only a task given to somebody else is news to its assignee (E-01 PR2).
+        if (forSomebodyElse)
+          await tellAssignee({
+            id,
+            to: assignee,
+            hanXuLy: input.hanXuLy ?? null,
+          });
         return c.json({ data: { id } }, 201);
       },
     );
@@ -520,6 +555,46 @@ export default [
               tat_ca: tasks.length,
               het_han: tasks.filter((task) => isExpired(task, today)).length,
             },
+          },
+        });
+      },
+    );
+
+    router.post(
+      '/viec/cuaToi',
+      describeRoute({
+        tags: ['NocoEdu'],
+        summary:
+          'The open tasks given to the caller, for the home page, with the late and expired counts',
+        operationId: 'myTasks',
+        responses: { '200': dataResponse(ResultSchema), ...apiErrorResponses },
+      }),
+      needs('edu.viec', 'use'),
+      async (c) => {
+        const userId = currentUserId(c);
+        const today = todayVn();
+        const rows = await query()
+          .selectFrom('eduViec')
+          .select([...COLUMNS])
+          .where('nguoiDuocGiaoId', '=', userId)
+          .where('trangThai', '=', 'mo')
+          .limit(MAX_TASKS + 1)
+          .execute();
+        const mine = rows.map(toTask);
+        const open = mine
+          .filter((task) => showsIn('chua_xong', task, today))
+          .sort(compareViec);
+        return c.json({
+          data: {
+            tong: open.length,
+            quaHan: open.filter((task) => isLate(task, today)).length,
+            hetHan: mine.filter((task) => isExpired(task, today)).length,
+            viec: open.slice(0, VIEC_HOME_LIMIT).map((task) => ({
+              id: task.id,
+              noiDung: task.noiDung,
+              hanXuLy: task.hanXuLy,
+              quaHan: isLate(task, today),
+            })),
           },
         });
       },

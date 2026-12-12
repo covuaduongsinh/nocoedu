@@ -34,6 +34,26 @@ export const EDU_VIEC_ROWS: readonly Row[] = [
     '由 {{name}} 于 {{day}} 创建',
   ],
   ['viec.han', 'Hạn {{day}}', 'Due {{day}}', '截止 {{day}}'],
+  ['viec.home.title', 'Việc của tôi', 'My tasks', '我的事项'],
+  [
+    'viec.home.count',
+    '{{count}} việc đang chờ',
+    '{{count}} open',
+    '{{count}} 项待处理',
+  ],
+  ['viec.home.late', '{{count}} quá hạn', '{{count}} late', '{{count}} 项逾期'],
+  [
+    'viec.home.expired',
+    '{{count}} hết hạn xử lý',
+    '{{count}} past handling',
+    '{{count}} 项已过处理期',
+  ],
+  [
+    'viec.home.open',
+    'Mở việc cần xử lý',
+    'Open the to-do list',
+    '打开待办事项',
+  ],
   [
     'viec.xongBoi',
     'Xong ngày {{day}} bởi {{name}}',

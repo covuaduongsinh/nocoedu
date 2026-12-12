@@ -82,6 +82,28 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
   if (path === 'soDu/canhBao')
     return { data: { nguong: 2, tong: 0, hocVien: [] } };
   if (path === 'hocVien/count' || path === 'lop/count') return { data: 3 };
+  if (path === 'viec/cuaToi')
+    return {
+      data: {
+        tong: 2,
+        quaHan: 1,
+        hetHan: 1,
+        viec: [
+          {
+            id: 1,
+            noiDung: 'Nhắc cô Mẫu gửi bảng thù lao',
+            hanXuLy: '2000-01-01',
+            quaHan: true,
+          },
+          {
+            id: 2,
+            noiDung: 'Gọi nhà Mẫu về sách',
+            hanXuLy: null,
+            quaHan: false,
+          },
+        ],
+      },
+    };
   if (path === 'lienHe/findMany' && many)
     return {
       // The server sorts by `ngayNhac`; 150 contacts are due and one is not yet.
@@ -209,6 +231,34 @@ describe('home page', () => {
     expect(
       api.mock.calls.some(([request]) => request.path === 'lienHe/findMany'),
     ).toBe(false);
+  });
+
+  it('lists my open tasks with the late and expired counts, and links to the to-do list', async () => {
+    await render(<EduHome />, '/', '/');
+    expect(await screen.findByText('Việc của tôi')).toBeInTheDocument();
+    expect(
+      screen.getByText('Nhắc cô Mẫu gửi bảng thù lao'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('2 việc đang chờ · 1 quá hạn · 1 hết hạn xử lý'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Mở việc cần xử lý →' }),
+    ).toHaveAttribute('href', '/viec');
+  });
+
+  it('leaves the task card out, and never asks, without the to-do list', async () => {
+    permissions = { unrestricted: false, permissions: [] };
+    await render(<EduHome />, '/', '/');
+    await waitFor(() =>
+      expect(
+        api.mock.calls.some(([request]) => request.path === 'trangChu/tomTat'),
+      ).toBe(true),
+    );
+    expect(
+      api.mock.calls.some(([request]) => request.path === 'viec/cuaToi'),
+    ).toBe(false);
+    expect(screen.queryByText('Việc của tôi')).toBeNull();
   });
 
   it('links the coach profiles shortcut to the page that exists', async () => {

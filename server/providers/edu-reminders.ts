@@ -13,6 +13,7 @@ import {
   COMPLAINT_REMINDER_KIND,
   FORGOTTEN_ATTENDANCE_KIND,
   FREEZE_UNTOLD_REMINDER_KIND,
+  TASK_ASSIGNED_KIND,
   TUITION_REMINDER_KIND,
   dispatchAdmissionsReminders,
   dispatchBirthdayReminders,
@@ -25,6 +26,7 @@ import {
   renderComplaintReminderContent,
   renderForgottenAttendanceContent,
   renderFreezeUntoldReminderContent,
+  renderTaskAssignedContent,
   renderTuitionReminderContent,
 } from '../edu/reminders.js';
 import { portalOn } from '../edu/cong-phu-huynh.js';
@@ -175,6 +177,26 @@ export default class EduRemindersProvider extends ServiceProvider<AppPluginAppli
         channels: { 'in-app': 'required', 'web-push': 'on' },
         content: renderFreezeUntoldReminderContent,
         sample: { branchName: 'Cơ sở Mẫu 1', count: 1 },
+      }),
+      registry.register({
+        id: TASK_ASSIGNED_KIND,
+        contributor: 'nocoedu',
+        contributorLabel: 'NocoEdu',
+        categoryKey: 'edu-reminders',
+        category: 'Nhắc việc NocoEdu',
+        name: 'Được giao việc cần xử lý',
+        trigger: 'Khi có người giao một việc cho mình ở trang Việc cần xử lý',
+        recipients: 'Người được giao việc',
+        businessRule:
+          'Gửi ngay khi việc được tạo cho người khác. Chỉ có hạn xử lý, không có nội dung việc.',
+        locales: ['vi-VN', 'en-US', 'zh-CN'],
+        languagePolicy: 'Gửi theo ngôn ngữ ưu tiên của từng người nhận',
+        variables: [
+          { name: 'hanXuLy', description: 'Hạn xử lý (có thể trống)' },
+        ],
+        channels: { 'in-app': 'required', 'web-push': 'on' },
+        content: renderTaskAssignedContent,
+        sample: { hanXuLy: '2027-01-15' },
       }),
       registry.register({
         id: FORGOTTEN_ATTENDANCE_KIND,
