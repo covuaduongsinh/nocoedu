@@ -41,6 +41,8 @@ interface AuditRow {
   tongConNoHocPhi: number;
   tongTienSachDaPhat: number;
   tienSachTon: number;
+  /** E-04: the packages of this student whose money looks wrong, each with its flags. */
+  goiCoCanhBao: { goiHocId: number; ngayMua: string; canhBao: string[] }[];
 }
 
 interface AuditStats {
@@ -51,6 +53,10 @@ interface AuditStats {
   soHocVienCanThu: number;
   tongCongNoHocPhi: number;
   tongCongNoSach: number;
+  soHocVienCoCanhBao: number;
+  soGoiCoCanhBao: number;
+  /** False when the caller may not read the balance ledger: the "refund or take-back" flag is then partial. */
+  canhBaoDayDu: boolean;
 }
 
 interface AuditAnswer {
@@ -66,6 +72,7 @@ const FILTERS = [
   'binh_thuong',
   'no_hoc_phi',
   'no_sach',
+  'co_canh_bao',
 ] as const;
 
 /**
@@ -165,6 +172,13 @@ function AuditTable(): ReactElement {
         ? t('edu.common.money', { amount: formatMoney(stats.tongCongNoSach) })
         : '–',
     },
+    {
+      key: 'co_canh_bao',
+      label: t('edu.doiSoat.kpi.coCanhBao'),
+      hint: t('edu.doiSoat.kpi.coCanhBaoHint'),
+      value: stats?.soHocVienCoCanhBao ?? '–',
+      warn: (stats?.soHocVienCoCanhBao ?? 0) > 0,
+    },
   ];
 
   return (
@@ -174,7 +188,7 @@ function AuditTable(): ReactElement {
         description={t('edu.doiSoat.description')}
       />
 
-      <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6'>
+      <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7'>
         {kpi.map((card) => {
           const active = url.values.trangThai === card.key;
           return (
@@ -212,6 +226,13 @@ function AuditTable(): ReactElement {
           );
         })}
       </div>
+
+      <p className='text-xs text-muted-foreground'>
+        {t('edu.doiSoat.canhBaoLimit')}
+        {stats && !stats.canhBaoDayDu
+          ? ` ${t('edu.doiSoat.canhBaoMotPhan')}`
+          : ''}
+      </p>
 
       <div className='flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3'>
         <div className='relative min-w-[220px] flex-1'>
@@ -321,6 +342,7 @@ function AuditTable(): ReactElement {
                 <TableHead className='text-right'>
                   {t('edu.doiSoat.col.tienSach')}
                 </TableHead>
+                <TableHead>{t('edu.doiSoat.col.canhBao')}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -389,6 +411,27 @@ function AuditTable(): ReactElement {
                         })}
                       </span>
                     ) : null}
+                  </TableCell>
+                  <TableCell>
+                    {row.goiCoCanhBao.length === 0 ? (
+                      <span className='text-muted-foreground'>—</span>
+                    ) : (
+                      <Link
+                        to={`/hoc-vien/${row.id}?tab=hoc-phi`}
+                        className='flex flex-col gap-0.5 text-[11px] text-destructive hover:underline'
+                      >
+                        {row.goiCoCanhBao.map((pack) => (
+                          <span key={pack.goiHocId}>
+                            {t('edu.doiSoat.canhBaoGoi', {
+                              ngay: pack.ngayMua,
+                              flags: pack.canhBao
+                                .map((flag) => t(`edu.hoSo.canhBao.${flag}`))
+                                .join(', '),
+                            })}
+                          </span>
+                        ))}
+                      </Link>
+                    )}
                   </TableCell>
                   <TableCell className='text-right'>
                     <Link

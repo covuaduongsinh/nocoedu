@@ -1,6 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AlertTriangle } from 'lucide-react';
 import { useCallback, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -162,6 +163,19 @@ export function Tuition(props: {
                                   : t('edu.hoSo.pay.none')}
                           </StatusBadge>
                         )}
+                        {/* E-04: the money of this term looks wrong; read only, nothing is fixed for you. */}
+                        {Object.keys(term.canhBao ?? {}).map((flag) => (
+                          <span
+                            key={flag}
+                            className='mt-1 flex items-center gap-1 text-[11px] text-destructive'
+                          >
+                            <AlertTriangle
+                              className='size-3 shrink-0'
+                              aria-hidden
+                            />
+                            {t(`edu.hoSo.canhBao.${flag}`)}
+                          </span>
+                        ))}
                       </TableCell>
                       {showActions ? (
                         <TableCell className='whitespace-nowrap text-right'>

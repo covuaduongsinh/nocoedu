@@ -69,6 +69,9 @@
           "daDung": 2,
           "conLai": 0,
           "soBuoiGanTay": 0,
+          "canhBao": {
+            "coHoanHoacHuy": true
+          },
           "tienDo": 100
         },
         {
@@ -86,6 +89,9 @@
           "daDung": 1,
           "conLai": 0,
           "soBuoiGanTay": 0,
+          "canhBao": {
+            "giaGoiBatThuong": true
+          },
           "tienDo": 100
         }
       ],

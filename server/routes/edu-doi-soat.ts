@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { lockSessionRule, saveAttendanceRow } from '../edu/balance.js';
 import { refreshTaughtKnowledge } from '../edu/kien-thuc-doc.js';
 import { balanceBand, isStudying } from '../edu/can-thu.js';
+import { flagPackages, type PackageFlag } from '../edu/co-canh-bao-goi.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, type Row } from '../edu/read-all.js';
 import { ATTENDANCE_STATUSES, asBoolean } from '../edu/so-du.js';
@@ -75,6 +76,7 @@ const TongQuanInput = z.object({
       'binh_thuong',
       'no_hoc_phi',
       'no_sach',
+      'co_canh_bao',
     ])
     .default('tat_ca'),
   trang: z.coerce.number().int().min(1).default(1),
@@ -183,6 +185,25 @@ export default [
       }
       return out;
     };
+    /** Ledger rows that took sessions back from a package: the only ledger rows the flags need. */
+    const ledgerTakeBacks = async (
+      studentIds: readonly number[],
+    ): Promise<Row[]> => {
+      const out: Row[] = [];
+      const q = database.connection().query;
+      for (const part of chunksOf(studentIds, 500)) {
+        out.push(
+          ...(await q
+            .selectFrom('eduSoDuNhatKy')
+            .select(['hocVienId', 'goiHocId', 'thayDoi', 'lyDo'])
+            .where('hocVienId', 'in', part)
+            .where('goiHocId', 'is not', null)
+            .where('thayDoi', '<', 0)
+            .execute()),
+        );
+      }
+      return out;
+    };
     const sumBy = async (
       table: 'eduDiemDanh' | 'eduNopSach',
       column: 'soBuoiDaTru' | 'soTien',
@@ -223,6 +244,8 @@ export default [
           'eduHocVienPhuHuynh',
         );
         const parentPolicy = await optional(c, 'edu.phuHuynh', 'eduPhuHuynh');
+        // The balance ledger only completes the "refund or take-back" flag: without `edu.soDu` that part is left out.
+        const ledgerPolicy = await optional(c, 'edu.soDu', 'eduSoDuNhatKy');
 
         const allStudents = await readAllRows(
           database,
@@ -240,10 +263,22 @@ export default [
             branchPolicy
               ? readAllRows(database, 'eduCoSo', branchPolicy, undefined, 1000)
               : Promise.resolve<Row[]>([]),
-            rowsForStudents('eduGoiHoc', ['soBuoi', 'thanhTien'], studentIds),
+            rowsForStudents(
+              'eduGoiHoc',
+              [
+                'id',
+                'soBuoi',
+                'donGia',
+                'thanhTien',
+                'trangThai',
+                'ngayMua',
+                'daThuTruoc',
+              ],
+              studentIds,
+            ),
             rowsForStudents(
               'eduThanhToan',
-              ['soTien', 'trangThai'],
+              ['soTien', 'trangThai', 'goiHocId', 'tienSach'],
               studentIds,
             ),
             // A cancelled handout takes nothing from the book money (V-23).
@@ -255,6 +290,59 @@ export default [
           ]);
         const deducted = await sumBy('eduDiemDanh', 'soBuoiDaTru', studentIds);
         const bookPaid = await sumBy('eduNopSach', 'soTien', studentIds);
+
+        // E-04: the warning flags of each package in effect. Only packages of students the caller sees are read, and
+        // the ledger only when the caller may read it; nothing is written.
+        const takeBacks: Row[] = ledgerPolicy
+          ? await ledgerTakeBacks(studentIds)
+          : [];
+        const flagged = flagPackages({
+          packages: allPacks.map((pack) => ({
+            id: Number(pack.id),
+            soBuoi: Number(pack.soBuoi || 0),
+            donGia: Number(pack.donGia || 0),
+            thanhTien: Number(pack.thanhTien || 0),
+            trangThai: asText(pack.trangThai),
+            daThuTruoc: Number(pack.daThuTruoc || 0),
+          })),
+          payments: allPayments.map((payment) => ({
+            goiHocId:
+              payment.goiHocId == null ? null : Number(payment.goiHocId),
+            soTien: Number(payment.soTien || 0),
+            tienSach: Number(payment.tienSach || 0),
+            trangThai: payment.trangThai,
+          })),
+          ledger: ledgerPolicy
+            ? takeBacks.map((row) => ({
+                goiHocId: row.goiHocId == null ? null : Number(row.goiHocId),
+                thayDoi: Number(row.thayDoi || 0),
+                lyDo: asText(row.lyDo),
+              }))
+            : undefined,
+        });
+        const flagsOfPackage = new Map(
+          flagged.map((entry) => [entry.goiHocId, entry.flags]),
+        );
+        const flaggedByStudent = new Map<
+          number,
+          {
+            goiHocId: number;
+            ngayMua: string;
+            canhBao: readonly PackageFlag[];
+          }[]
+        >();
+        for (const pack of allPacks) {
+          const flags = flagsOfPackage.get(Number(pack.id));
+          if (!flags) continue;
+          const hvId = Number(pack.hocVienId);
+          const list = flaggedByStudent.get(hvId) ?? [];
+          list.push({
+            goiHocId: Number(pack.id),
+            ngayMua: asText(pack.ngayMua),
+            canhBao: flags,
+          });
+          flaggedByStudent.set(hvId, list);
+        }
 
         // The first parent of each student the caller may see (the caller must hold both parent actions).
         const studentParentMap = new Map<number, Row>();
@@ -327,6 +415,8 @@ export default [
         let soHocVienBinhThuong = 0;
         let tongCongNoHocPhi = 0;
         let tongCongNoSach = 0;
+        let soHocVienCoCanhBao = 0;
+        let soGoiCoCanhBao = 0;
         const resultRows: Record<string, unknown>[] = [];
         const needle = search ? normalizeSearchText(search) : '';
 
@@ -370,6 +460,11 @@ export default [
           }
           tongCongNoHocPhi += tongConNoHocPhi;
           tongCongNoSach += congNoSach;
+          const goiCoCanhBao = flaggedByStudent.get(hvId) ?? [];
+          if (goiCoCanhBao.length > 0) {
+            soHocVienCoCanhBao++;
+            soGoiCoCanhBao += goiCoCanhBao.length;
+          }
 
           if (needle) {
             const matchName = normalizeSearchText(hv.hoTen).includes(needle);
@@ -388,6 +483,8 @@ export default [
             continue;
           if (trangThaiLoc === 'no_hoc_phi' && tongConNoHocPhi <= 0) continue;
           if (trangThaiLoc === 'no_sach' && congNoSach <= 0) continue;
+          if (trangThaiLoc === 'co_canh_bao' && goiCoCanhBao.length === 0)
+            continue;
 
           resultRows.push({
             id: hvId,
@@ -410,6 +507,7 @@ export default [
             tongTienSachDaNop,
             tienSachTon,
             congNoSach,
+            goiCoCanhBao,
             trangThai: asText(hv.trangThai) || 'dang_hoc',
           });
         }
@@ -424,6 +522,10 @@ export default [
               soHocVienCanThu: soHocVienVuotGoi + soHocVienSapHet,
               tongCongNoHocPhi,
               tongCongNoSach,
+              soHocVienCoCanhBao,
+              soGoiCoCanhBao,
+              // False when the caller may not read the balance ledger: the "take-back" part of a flag is then partial.
+              canhBaoDayDu: ledgerPolicy !== undefined,
             },
             tong: resultRows.length,
             trang,
