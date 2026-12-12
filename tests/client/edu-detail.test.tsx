@@ -169,6 +169,16 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
       },
     };
   if (path === 'doiSoat/capNhatBuoiHoc') return { data: { success: true } };
+  if (path === 'goiHoc/ganBuoiHoc')
+    return {
+      data: {
+        hocVienId: 7,
+        goiHocId: 41,
+        soBuoiGan: 1,
+        soBuoiBoGan: 0,
+        ky: { goiHocId: 41, soBuoi: 12, daDung: 9, conLai: 3 },
+      },
+    };
   // No bank account configured: the notice has no transfer code.
   if (path === 'phieuBao/vietQr')
     return {
@@ -636,6 +646,190 @@ describe('student file', () => {
       await screen.findByRole('tab', { name: 'Tổng quan' }),
     ).toHaveAttribute('aria-selected', 'true');
     expect(callsTo('soDuNhatKy/findMany')).toHaveLength(0);
+  });
+
+  it('lets authorized staff select sessions and assign them to any tuition term from both Sessions and Tuition tabs', async () => {
+    const baseTerm = profile.hocPhi.cacKy[0];
+    profileAnswer = {
+      ...profile,
+      hocPhi: {
+        cacKy: [
+          baseTerm,
+          {
+            ...baseTerm,
+            kySo: 2,
+            goiHocId: 42,
+            ngayMua: '2026-11-01',
+            soBuoi: 10,
+            daDung: 0,
+            conLai: 10,
+            soBuoiGanTay: 0,
+            tienDo: 0,
+          },
+        ],
+      },
+      buoiHoc: [
+        { ...profile.buoiHoc[0], goiHocId: 41, ganTayGoiHocId: null },
+        {
+          ...profile.buoiHoc[0],
+          diemDanhId: 23,
+          buoiHocId: 33,
+          stt: 3,
+          ngay: '2026-11-07',
+          goiHocId: 41,
+          ganTayGoiHocId: 41,
+        },
+        { ...profile.buoiHoc[1], goiHocId: null, ganTayGoiHocId: null },
+      ],
+    };
+    await render('/hoc-vien/7?tab=buoi-hoc');
+    const freeBox = await screen.findByRole('checkbox', {
+      name: 'Chọn buổi ngày 2026-11-05',
+    });
+    expect(freeBox).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: 'Chọn buổi ngày 2026-11-03' }),
+    );
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: 'Chọn buổi ngày 2026-11-07' }),
+    );
+    expect(screen.getByText('Đã chọn 2 buổi học')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Đưa vào kỳ học phí' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.selectOptions(
+      dialog.getByLabelText('Kỳ nộp học phí đích'),
+      '42',
+    );
+    expect(dialog.getByText('Đã học 2 / 10 · Buổi tồn: 8')).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Lưu gắn kỳ' }));
+    await waitFor(() => expect(callsTo('goiHoc/ganBuoiHoc')).toHaveLength(1));
+    expect(callsTo('goiHoc/ganBuoiHoc')[0]?.json).toEqual({
+      hocVienId: 7,
+      goiHocId: 42,
+      diemDanhIds: [21, 23],
+    });
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Học phí' }));
+    expect(await screen.findByText('Buổi tồn')).toBeInTheDocument();
+    const pickButtons = screen.getAllByRole('button', { name: 'Chọn buổi' });
+    await userEvent.click(pickButtons[0]!);
+    const pickDialog = within(await screen.findByRole('dialog'));
+    expect(
+      pickDialog.getByRole('heading', {
+        name: 'Chọn buổi học cho Kỳ 1 (12 buổi)',
+      }),
+    ).toBeInTheDocument();
+    const boxes = pickDialog.getAllByRole('checkbox');
+    await userEvent.click(boxes[0]!);
+    await userEvent.click(boxes[1]!);
+    await userEvent.click(pickDialog.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(callsTo('goiHoc/ganBuoiHoc')).toHaveLength(2));
+    expect(callsTo('goiHoc/ganBuoiHoc')[1]?.json).toEqual({
+      hocVienId: 7,
+      goiHocId: 41,
+      diemDanhIds: [21],
+      boGanIds: [23],
+    });
+  });
+
+  it('lists uncounted historical sessions in the term picker and projects their deduction before saving', async () => {
+    const baseTerm = profile.hocPhi.cacKy[0];
+    profileAnswer = {
+      ...profile,
+      hocPhi: {
+        cacKy: [
+          {
+            ...baseTerm,
+            kySo: 1,
+            goiHocId: 41,
+            soBuoi: 10,
+            daDung: 0,
+            conLai: 10,
+            soBuoiGanTay: 0,
+            tienDo: 0,
+          },
+        ],
+      },
+      buoiHoc: [
+        {
+          ...profile.buoiHoc[0],
+          diemDanhId: 51,
+          buoiHocId: 61,
+          stt: 1,
+          ngay: '2026-10-15',
+          soBuoiDaTru: 0,
+          kySo: null,
+          goiHocId: null,
+          ganTayGoiHocId: null,
+          chuaTinhSoDu: true,
+        },
+        {
+          ...profile.buoiHoc[1],
+          diemDanhId: 52,
+          buoiHocId: 62,
+          stt: 2,
+          ngay: '2026-10-20',
+          soBuoiDaTru: 0,
+          kySo: null,
+          goiHocId: null,
+          ganTayGoiHocId: null,
+        },
+      ],
+    };
+    await render('/hoc-vien/7?tab=hoc-phi');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Chọn buổi' }),
+    );
+    const pickDialog = within(await screen.findByRole('dialog'));
+    expect(pickDialog.getByText('2026-10-15')).toBeInTheDocument();
+    expect(pickDialog.getByText('Chưa trừ buổi')).toBeInTheDocument();
+    expect(pickDialog.queryByText('2026-10-20')).not.toBeInTheDocument();
+    await userEvent.click(pickDialog.getByRole('checkbox'));
+    expect(
+      pickDialog.getByText(
+        /1 buổi chưa trừ số dư sẽ được chuyển sang tính số dư/,
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(pickDialog.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(callsTo('goiHoc/ganBuoiHoc')).toHaveLength(1));
+    expect(callsTo('goiHoc/ganBuoiHoc')[0]?.json).toEqual({
+      hocVienId: 7,
+      goiHocId: 41,
+      diemDanhIds: [51],
+      boGanIds: [],
+    });
+  });
+
+  it('hides session-to-term assignment controls when the user lacks package manage permission', async () => {
+    permissions = {
+      unrestricted: false,
+      permissions: [
+        {
+          resource: { type: 'composite', id: 'edu.diemDanh' },
+          actions: ['view'],
+        },
+        {
+          resource: { type: 'composite', id: 'edu.goiHoc' },
+          actions: ['view'],
+        },
+        {
+          resource: { type: 'composite', id: 'edu.soDu' },
+          actions: ['view'],
+        },
+      ],
+    };
+    await render('/hoc-vien/7?tab=buoi-hoc');
+    await screen.findByText('2026-11-03', { selector: 'a' });
+    expect(
+      screen.queryByRole('checkbox', { name: 'Chọn buổi ngày 2026-11-03' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Học phí' }));
+    expect(await screen.findByText('Buổi tồn')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Chọn buổi' }),
+    ).not.toBeInTheDocument();
   });
 
   it('says "not found" for a student the person may not see, and keeps the other tabs closed', async () => {

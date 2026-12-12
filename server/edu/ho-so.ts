@@ -8,7 +8,12 @@ import { readStudentSummary } from './kien-thuc-doc.js';
 import { asText } from './names.js';
 import { loadAllocations, type StudentAllocation } from './phan-bo-doc.js';
 import { chunksOf, readAllRows, readRowsByIds, type Row } from './read-all.js';
-import { asBoolean } from './so-du.js';
+import {
+  ATTENDANCE_STATUSES,
+  asBoolean,
+  sessionsToDeduct,
+  type AttendanceStatus,
+} from './so-du.js';
 import { isActivePayment } from './thanh-toan.js';
 import { waitingSessions } from './thu-dot.js';
 
@@ -229,6 +234,8 @@ export async function buildStudentFile(
   // --- Tuition: terms, allocation, money --------------------------------------------------------------------
   let hocPhi: Profile['hocPhi'] = null;
   const termOfMark = new Map<number, number>();
+  const packageOfMark = new Map<number, number | null>();
+  const pinnedPackageOfMark = new Map<number, number>();
   const overBalance = new Set<number>();
   if (
     read.opens('eduGoiHoc') &&
@@ -327,9 +334,15 @@ export async function buildStudentFile(
           unallocated -= part;
         }
         const conNo = Math.max(0, thanhTien - daThanhToan);
+        let soBuoiGanTay = 0;
         for (const taken of entry.cacLanTru) {
-          if (taken.diemDanhId !== null && !termOfMark.has(taken.diemDanhId))
+          if (taken.ganTay === true) soBuoiGanTay += taken.soBuoi;
+          if (taken.diemDanhId !== null && !termOfMark.has(taken.diemDanhId)) {
             termOfMark.set(taken.diemDanhId, index + 1);
+            packageOfMark.set(taken.diemDanhId, entry.goiHocId);
+            if (taken.ganTay === true && entry.goiHocId !== null)
+              pinnedPackageOfMark.set(taken.diemDanhId, entry.goiHocId);
+          }
         }
         return {
           kySo: index + 1,
@@ -349,6 +362,7 @@ export async function buildStudentFile(
             fromLark.has(entry.goiHocId),
           daDung: entry.daDung,
           conLai: entry.conLai,
+          soBuoiGanTay,
           tienDo:
             entry.soBuoi > 0
               ? Math.round((entry.daDung / entry.soBuoi) * 100)
@@ -437,19 +451,67 @@ export async function buildStudentFile(
       'eduLop',
       [...sessions.values()].map((session) => Number(session.lopId)),
     );
-    // The awareness score is not a permission field: it is read for the attendance rows the policy returned.
+    // The awareness score and `tinhVaoSoDu` are not permission fields: they are read for the attendance rows the
+    // policy returned.
     const scores = new Map<number, number>();
+    const uncountedMarkIds = new Set<number>();
     for (const part of chunksOf(
       marks.map((mark) => Number(mark.id)),
       200,
     )) {
       for (const row of await query
         .selectFrom('eduDiemDanh')
-        .select(['id', 'yThucDiem'])
+        .select(['id', 'yThucDiem', 'tinhVaoSoDu'])
         .where('id', 'in', part)
         .execute()) {
         if (row.yThucDiem != null)
           scores.set(Number(row.id), Number(row.yThucDiem));
+        if (row.tinhVaoSoDu != null && !asBoolean(row.tinhVaoSoDu))
+          uncountedMarkIds.add(Number(row.id));
+      }
+    }
+    // Uncounted historical rows (`tinhVaoSoDu = false`, `soBuoiDaTru = 0`) whose status would deduct under the
+    // session's rule can still be assigned to a tuition term (which turns on counting and writes the ledger row).
+    const uncountedDeductible = new Set<number>();
+    if (hocPhi !== null && uncountedMarkIds.size > 0) {
+      const candidateMarks = marks.filter(
+        (mark) =>
+          uncountedMarkIds.has(Number(mark.id)) &&
+          Math.max(0, Number(mark.soBuoiDaTru || 0)) === 0,
+      );
+      const ruleSessionIds = [
+        ...new Set(candidateMarks.map((mark) => Number(mark.buoiHocId))),
+      ];
+      const sessionRules = new Map<
+        number,
+        { coPhep: boolean; khongPhep: boolean }
+      >();
+      for (const part of chunksOf(ruleSessionIds, 200)) {
+        for (const row of await query
+          .selectFrom('eduBuoiHoc')
+          .select(['id', 'truVangCoPhep', 'truVangKhongPhep'])
+          .where('id', 'in', part)
+          .execute()) {
+          sessionRules.set(Number(row.id), {
+            coPhep: asBoolean(row.truVangCoPhep),
+            khongPhep: asBoolean(row.truVangKhongPhep),
+          });
+        }
+      }
+      for (const mark of candidateMarks) {
+        const status = asText(mark.trangThai);
+        if (!(ATTENDANCE_STATUSES as readonly string[]).includes(status))
+          continue;
+        const rule = sessionRules.get(Number(mark.buoiHocId));
+        if (
+          sessionsToDeduct(
+            status as AttendanceStatus,
+            rule?.coPhep ?? false,
+            rule?.khongPhep ?? false,
+          ) > 0
+        ) {
+          uncountedDeductible.add(Number(mark.id));
+        }
       }
     }
     const rows = marks
@@ -487,6 +549,9 @@ export async function buildStudentFile(
         soBuoiDaTru: deducted,
         // `null` when the caller sees no tuition, or when the row deducted nothing (so it belongs to no term).
         kySo: termOfMark.get(markId) ?? null,
+        goiHocId: packageOfMark.get(markId) ?? null,
+        ganTayGoiHocId: pinnedPackageOfMark.get(markId) ?? null,
+        ...(uncountedDeductible.has(markId) ? { chuaTinhSoDu: true } : {}),
         vuotSoDu: overBalance.has(markId),
       };
     });

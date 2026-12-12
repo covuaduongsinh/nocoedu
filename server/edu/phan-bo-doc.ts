@@ -26,10 +26,24 @@ interface Queryable {
   };
 }
 
-interface PolicyReader {
-  repository(name: string): { withPolicy(policy: RepositoryPolicy): unknown };
-  connection(): Queryable;
-}
+type PolicyReader =
+  | {
+      repository(name: string): {
+        withPolicy(policy: RepositoryPolicy): unknown;
+      };
+      connection(): Queryable;
+    }
+  | {
+      repository(name: string): {
+        withPolicy(policy: RepositoryPolicy): unknown;
+      };
+      readonly query: Queryable['query'];
+    };
+
+const queryableOf = (database: PolicyReader): Queryable =>
+  'connection' in database && typeof database.connection === 'function'
+    ? database.connection()
+    : { query: (database as { query: Queryable['query'] }).query };
 
 export interface SessionInfo {
   readonly buoiHocId: number;
@@ -37,6 +51,8 @@ export interface SessionInfo {
   readonly ngay: string;
   readonly gioBatDau: string;
   readonly trangThai: string;
+  /** Explicit package chosen by staff (`eduDiemDanh.goiHocId`), or `null` for automatic FIFO. */
+  readonly goiHocId: number | null;
 }
 
 export interface StudentAllocation {
@@ -94,7 +110,7 @@ export async function sessionsOf(
     const chunk = attendanceIds.slice(i, i + 200);
     const marks = await q
       .selectFrom('eduDiemDanh')
-      .select(['id', 'buoiHocId', 'trangThai'])
+      .select(['id', 'buoiHocId', 'trangThai', 'goiHocId'])
       .where('id', 'in', chunk)
       .execute();
     const sessionIds = [...new Set(marks.map((row) => Number(row.buoiHocId)))];
@@ -113,6 +129,7 @@ export async function sessionsOf(
         ngay: asText(session?.ngay),
         gioBatDau: asText(session?.gioBatDau),
         trangThai: asText(mark.trangThai),
+        goiHocId: mark.goiHocId == null ? null : Number(mark.goiHocId),
       });
     }
   }
@@ -178,7 +195,7 @@ async function readOf(
     }
     return rows;
   }
-  const q = database.connection().query as unknown as RawSelect;
+  const q = queryableOf(database).query as unknown as RawSelect;
   const columns =
     table === 'eduGoiHoc'
       ? [
@@ -222,6 +239,9 @@ function allocationOf(
   const sessionTime = new Map(
     [...sessions].map(([id, info]) => [id, `${info.ngay} ${info.gioBatDau}`]),
   );
+  const pinnedPackage = new Map(
+    [...sessions].map(([id, info]) => [id, info.goiHocId]),
+  );
   const { deductions, adjustments } = fromLedger(
     ledger.map((row) => ({
       id: Number(row.id),
@@ -233,6 +253,7 @@ function allocationOf(
       ngay: toDay(row.createdAt),
     })),
     sessionTime,
+    pinnedPackage,
   );
   const inputs: PackageInput[] = [
     ...packages.map((row) => ({
@@ -287,7 +308,7 @@ export async function loadAllocations(
         .map((row) => Number(row.diemDanhId)),
     ),
   ];
-  const sessions = await sessionsOf(database.connection(), attendanceIds);
+  const sessions = await sessionsOf(queryableOf(database), attendanceIds);
   for (const id of ids) {
     const rows = ledger.get(id) ?? [];
     const own = new Map<number, SessionInfo>();

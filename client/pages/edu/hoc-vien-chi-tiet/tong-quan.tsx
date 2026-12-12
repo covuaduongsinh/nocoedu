@@ -220,7 +220,11 @@ export function Overview({
                         </span>
                       </>
                     ) : null}
-                    <span>
+                    <span
+                      className={
+                        term.conLai < 0 ? 'font-medium text-destructive' : ''
+                      }
+                    >
                       {t('edu.hoSo.conLaiKy', { count: term.conLai })}
                     </span>
                   </div>

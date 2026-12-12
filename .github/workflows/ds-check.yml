@@ -180,3 +180,4 @@ jobs:
           tests/client/edu-chung-nhan.test.tsx
           tests/server/edu-buoi-hom-nay.test.ts
           tests/server/edu-ho-so-dich-vu.test.ts
+          tests/server/edu-gan-buoi-ky.test.ts

@@ -94,6 +94,8 @@ export interface Term {
   readonly chuaRoTien?: boolean;
   readonly daDung: number;
   readonly conLai: number;
+  /** Sessions inside this term that were manually pinned (`eduDiemDanh.goiHocId`). */
+  readonly soBuoiGanTay?: number;
   readonly tienDo: number;
 }
 
@@ -113,6 +115,16 @@ export interface SessionRow {
   readonly soBuoiDaTru: number;
   /** The term the session was deducted from; `null` when it deducted nothing or the person sees no tuition. */
   readonly kySo: number | null;
+  /** The effective package id the session was allocated to (`null` for manual adjustments or non-deducted rows). */
+  readonly goiHocId?: number | null;
+  /** Non-null when this attendance row was manually pinned to a package (`eduDiemDanh.goiHocId`). */
+  readonly ganTayGoiHocId?: number | null;
+  /**
+   * `true` when this attendance row is uncounted historical attendance (`tinhVaoSoDu = false`, `soBuoiDaTru = 0`)
+   * whose status would deduct under the session's rule; assigning it to a tuition term activates deduction and records
+   * it in the balance ledger.
+   */
+  readonly chuaTinhSoDu?: boolean;
   readonly vuotSoDu: boolean;
 }
 
@@ -258,7 +270,7 @@ export function buildNotice(
   );
   const batDau = ofTerm[0]?.ngay ?? null;
   const ketThuc =
-    term.conLai === 0 ? (ofTerm[ofTerm.length - 1]?.ngay ?? null) : null;
+    term.conLai <= 0 ? (ofTerm[ofTerm.length - 1]?.ngay ?? null) : null;
 
   // An absence that deducted nothing belongs to no term; it is shown with the term whose period it falls in.
   const until = ketThuc ?? today;
@@ -284,7 +296,7 @@ export function buildNotice(
       )
     : [];
   const previousEnd =
-    previous && previous.conLai === 0
+    previous && previous.conLai <= 0
       ? (previousSessions[previousSessions.length - 1]?.ngay ?? null)
       : null;
   const freeUntil = last ? today : (ketThuc ?? today);
@@ -313,7 +325,7 @@ export function buildNotice(
   let status: NoticeStatus;
   if (!last) status = term.conLai > 0 ? 'dang_hoc' : 'da_sang_ky_moi';
   else if (soBuoiVuot > 0) status = 'vuot';
-  else if (term.conLai === 0 && balance <= 0) status = 'het';
+  else if (term.conLai <= 0 && balance <= 0) status = 'het';
   else if (profile.tongHop.dai === 'sap_het') status = 'sap_het';
   else status = 'dang_hoc';
 
