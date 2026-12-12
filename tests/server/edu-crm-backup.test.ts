@@ -1561,7 +1561,7 @@ async function everyTable(
     .execute();
 }
 
-test('a snapshot holds all 75 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 76 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1570,7 +1570,7 @@ test('a snapshot holds all 75 tables and restoring it brings every one of them b
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
   expect(before.data.phienBan).toBe('2.46');
-  expect(before.data.tongSoBang).toBe(75);
+  expect(before.data.tongSoBang).toBe(76);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,
