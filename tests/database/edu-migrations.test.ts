@@ -2478,3 +2478,31 @@ describeMigration('202612120070_create_edu_thu_lao_moc', {
     });
   },
 });
+
+describeMigration('202612120060_create_edu_lop_moc', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduLopMoc').toHaveField('ngayApDung', {
+      nullable: false,
+    });
+    await expectCollection('eduLopMoc').toHaveField('lichSau', {
+      nullable: true,
+    });
+    await expectCollection('eduLopMoc').toHaveIndex([
+      'lopId',
+      'loai',
+      'trangThai',
+    ]);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduLopMoc').not.toExist();
+  },
+});

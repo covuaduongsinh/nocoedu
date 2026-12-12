@@ -336,6 +336,70 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
       ],
     };
   if (path === 'lopLich/count') return { data: 1 };
+  // The dated log of the class (E-07): two coach changes, the older one already taken back, and a timetable change.
+  if (path.replace(/^\//u, '') === 'lop/moc/danhSach')
+    return {
+      data: {
+        moc: [
+          {
+            id: 3,
+            loai: 'lich',
+            ngayApDung: '2027-01-12',
+            hlvTruoc: null,
+            hlvSau: null,
+            lichTruoc: [{ thu: 3, gioBatDau: '17:30', gioKetThuc: '19:00' }],
+            lichSau: [{ thu: 3, gioBatDau: '18:00', gioKetThuc: '19:30' }],
+            trangThai: 'hieu_luc',
+            nguoiTaoId: 'u-admin',
+            createdAt: '2027-01-05T02:00:00.000Z',
+          },
+          {
+            id: 2,
+            loai: 'hlv',
+            ngayApDung: '2027-01-10',
+            hlvTruoc: 'u-a',
+            hlvSau: 'u-b',
+            trangThai: 'hieu_luc',
+            lichTruoc: [],
+            lichSau: [],
+            nguoiTaoId: 'u-admin',
+            createdAt: '2027-01-04T02:00:00.000Z',
+          },
+          {
+            id: 1,
+            loai: 'hlv',
+            ngayApDung: '2027-01-06',
+            hlvTruoc: 'u-a',
+            hlvSau: 'u-c',
+            trangThai: 'da_go',
+            lichTruoc: [],
+            lichSau: [],
+            nguoiTaoId: 'u-admin',
+            createdAt: '2027-01-03T02:00:00.000Z',
+          },
+        ],
+        moiNhat: { hlv: 2, lich: 3 },
+        ten: {
+          'u-a': 'HLV Mẫu A',
+          'u-b': 'HLV Mẫu B',
+          'u-c': 'HLV Mẫu C',
+          'u-admin': 'Quản trị Mẫu',
+        },
+      },
+    };
+  if (
+    path.replace(/^\//u, '') === 'lop/moc/go' ||
+    path.replace(/^\//u, '') === 'lop/moc/tao'
+  )
+    return { data: { sua: 1, bo: 0, vuong: [], tao: 0 } };
+  if (path.replace(/^\//u, '') === 'hlv/danhSach')
+    return {
+      data: [
+        { id: 'u-a', name: 'HLV Mẫu A' },
+        { id: 'u-b', name: 'HLV Mẫu B' },
+      ],
+    };
+  if (path === 'lop/updateOne') return { data: { id: 3 } };
   void json;
   return new Response(null, { status: 404 });
 });
@@ -878,5 +942,81 @@ describe('class page', () => {
         within(row as HTMLElement).getByText('Đã điểm danh'),
       ).toBeInTheDocument(),
     );
+  });
+
+  it('lists the dated changes of the class and takes back only the newest of each kind (E-07)', async () => {
+    permissions = { unrestricted: true, permissions: [] };
+    await render('/lop/3?tab=schedule');
+    const log = await screen.findByRole('region', {
+      name: 'Lịch sử đổi lịch và HLV chính',
+    });
+    const rows = (await within(log).findAllByRole('row')).slice(1);
+    expect(rows).toHaveLength(3);
+    expect(
+      within(rows[0] as HTMLElement).getByText('Lịch học'),
+    ).toBeInTheDocument();
+    expect(
+      within(rows[0] as HTMLElement).getByText('Thứ 3 17:30–19:00'),
+    ).toBeInTheDocument();
+    expect(
+      within(rows[1] as HTMLElement).getByText('HLV Mẫu B'),
+    ).toBeInTheDocument();
+    // The newest change of each kind has the button; the one taken back says so and has none.
+    expect(within(log).getAllByRole('button', { name: 'Gỡ' })).toHaveLength(2);
+    expect(
+      within(rows[2] as HTMLElement).getByText('Đã gỡ'),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      within(rows[1] as HTMLElement).getByRole('button', { name: 'Gỡ' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    // A preview first: the same request, not applied.
+    expect(
+      await within(dialog).findByText('Sẽ sửa 1 buổi, bỏ 0 buổi.'),
+    ).toBeInTheDocument();
+    const goCalls = () =>
+      api.mock.calls
+        .map(([call]) => call)
+        .filter((call) => call.path.replace(/^\//u, '') === 'lop/moc/go');
+    expect(goCalls()[0]?.json).toEqual({ mocId: 2, apDung: false });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Gỡ' }));
+    await waitFor(() =>
+      expect(goCalls().at(-1)?.json).toEqual({ mocId: 2, apDung: true }),
+    );
+  });
+
+  it('changes the main coach of a class from a day, never through the record API (E-07)', async () => {
+    permissions = { unrestricted: true, permissions: [] };
+    await render('/lop/3');
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.selectOptions(
+      await within(dialog).findByLabelText('Mã tài khoản HLV'),
+      'u-b',
+    );
+    expect(
+      await within(dialog).findByText('Sẽ sửa 1 buổi, bỏ 0 buổi.'),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(
+        api.mock.calls.some(([call]) => call.path === 'lop/updateOne'),
+      ).toBe(true),
+    );
+    const all = api.mock.calls.map(([call]) => call);
+    const saved = all.filter(
+      (call) =>
+        call.path.replace(/^\//u, '') === 'lop/moc/tao' &&
+        (call.json as { apDung?: boolean }).apDung === true,
+    );
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.json).toMatchObject({
+      lopId: 3,
+      loai: 'hlv',
+      hlvId: 'u-b',
+    });
+    const update = all.find((call) => call.path === 'lop/updateOne');
+    expect(JSON.stringify(update?.json)).not.toContain('hlvId');
   });
 });

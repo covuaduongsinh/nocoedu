@@ -16,7 +16,7 @@ import {
   NO_REASON,
   type StatusReason,
 } from './trang-thai/doi-trang-thai.js';
-import { SyncPreview } from './dong-bo-buoi.js';
+import { MilestonePreview } from './lop-moc.js';
 import { ReasonFields } from './trang-thai/ly-do.js';
 import {
   deleteOne,
@@ -279,10 +279,16 @@ function EditLop({ row, onChanged, onClose }: DialogProps): ReactElement {
     action: 'manage',
   });
   const [syncFrom, setSyncFrom] = useState(() => todayVn());
-  // A new coach also takes the lessons already created from the day chosen (V-07).
+  // A new coach applies from a day and is kept in the class's log (E-07); the lessons already created from that day
+  // follow it (V-07). The record API no longer takes the coach.
   const coachChange =
     canSync && form.hlvId !== text(row.hlvId)
-      ? { cu: text(row.hlvId) || null, moi: form.hlvId || null }
+      ? {
+          lopId: row.id,
+          loai: 'hlv',
+          ngayApDung: syncFrom,
+          hlvId: form.hlvId || null,
+        }
       : undefined;
   return (
     <FormDialog
@@ -290,21 +296,15 @@ function EditLop({ row, onChanged, onClose }: DialogProps): ReactElement {
       title={`${t('edu.edit.edit')}: ${text(row.ten)}`}
       onClose={onClose}
       onSubmit={async () => {
+        if (coachChange)
+          await post(api, '/lop/moc/tao', { ...coachChange, apDung: true });
         await updateOne(api, 'lop', row.id, {
           ten: form.ten.trim(),
-          hlvId: form.hlvId || null,
           levelKey: form.levelKey,
           levelOrder: LEVEL_ORDER[form.levelKey] ?? 1,
           trangThai: form.trangThai,
           siSoToiDa: Number(form.siSoToiDa) || null,
         });
-        if (coachChange && syncFrom)
-          await post(api, '/lop/dongBoBuoi', {
-            lopId: row.id,
-            tuNgay: syncFrom,
-            hlv: coachChange,
-            apDung: true,
-          });
         onChanged();
       }}
     >
@@ -350,13 +350,15 @@ function EditLop({ row, onChanged, onClose }: DialogProps): ReactElement {
           <TextField
             id='sua-lop-hlv-tu'
             type='date'
+            min={todayVn()}
             label={t('edu.dongBo.from')}
+            hint={t('edu.lopMoc.coachHint')}
             value={syncFrom}
             required
             onChange={setSyncFrom}
           />
           {syncFrom ? (
-            <SyncPreview lopId={row.id} tuNgay={syncFrom} hlv={coachChange} />
+            <MilestonePreview path='/lop/moc/tao' body={coachChange} />
           ) : null}
         </>
       ) : null}

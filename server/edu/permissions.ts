@@ -121,6 +121,16 @@ export const FIELDS = {
       'trangThai',
       'siSoToiDa',
     ],
+    // What an edit may change: the main coach changes only through `/lop/moc/tao` (E-07), with the day it applies from.
+    edit: [
+      'ma',
+      'ten',
+      'coSoId',
+      'levelKey',
+      'levelOrder',
+      'trangThai',
+      'siSoToiDa',
+    ],
   },
   lopLich: {
     read: ['id', 'lopId', 'thu', 'gioBatDau', 'gioKetThuc'],
@@ -1634,14 +1644,15 @@ export const coSoQuanLy = simple(
   },
 );
 // A class is closed by its status, never deleted (it owns students, timetable rows and sessions).
+// Its main coach is set when it is made and changed afterwards only through `/lop/moc/tao` (E-07).
 export const lop = simple('edu.lop', 'Lớp', 'lop', {
   create: true,
-  update: FIELDS.lop.write,
+  update: FIELDS.lop.edit,
 });
+// A timetable row is added while a class is set up (before it has a session); after that the timetable changes only
+// through `/lop/moc/tao` (E-07), with the day it applies from, so it is never edited or removed through a record API.
 export const lopLich = simple('edu.lopLich', 'Lịch học của lớp', 'lopLich', {
   create: true,
-  update: FIELDS.lopLich.write,
-  remove: true,
 });
 export const phuHuynh = simple('edu.phuHuynh', 'Phụ huynh', 'phuHuynh', {
   create: true,

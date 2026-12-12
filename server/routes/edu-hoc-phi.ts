@@ -40,6 +40,7 @@ import {
 import { priorPaidOf } from '../edu/cong-no.js';
 import { assertReceivedDay } from '../edu/ngay-thu.js';
 import { cleanText } from '../edu/kien-thuc.js';
+import { coachTimeline } from '../edu/moc-lop.js';
 import { asText } from '../edu/names.js';
 import { readNeedCollectionWithMarks } from '../edu/can-thu.js';
 import { withRunOutDay } from '../edu/du-bao-thu-doc.js';
@@ -311,12 +312,14 @@ export default [
             .repository('eduBuoiHoc')
             .withPolicy(sessionPolicy);
           let created = 0;
+          // The coach of each lesson is the main coach of the class on its day (E-07), not today's.
+          const coachOn = await coachTimeline(connection.query, [input.lopId]);
           for (const { lopLichId, ...lesson } of planned) {
             const row = await sessions.createOne({
               values: {
                 lopId: input.lopId,
                 ...lesson,
-                hlvId: lop.hlvId ?? null,
+                hlvId: coachOn(input.lopId, lesson.ngay, lop.hlvId),
                 loai: 'thuong',
                 trangThai: 'du_kien',
               },

@@ -70,6 +70,7 @@ import eduCaThem from './edu-ca-them.js';
 import eduDiemThuong from './edu-diem-thuong.js';
 import eduQuaTang from './edu-qua-tang.js';
 import eduDongBoBuoi from './edu-dong-bo-buoi.js';
+import eduMocLop from './edu-moc-lop.js';
 import eduBaiTapCo from './edu-bai-tap-co.js';
 import eduBtvn from './edu-btvn.js';
 import eduBtvnCongKhai from './edu-btvn-cong-khai.js';
@@ -125,6 +126,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   ...eduDiemThuong,
   ...eduQuaTang,
   ...eduDongBoBuoi,
+  ...eduMocLop,
   ...eduBuoiHomNay,
   ...eduTableViews,
   ...eduViec,

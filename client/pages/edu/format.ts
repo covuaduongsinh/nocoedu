@@ -55,3 +55,9 @@ export function scheduleChangesOpen(today: string): boolean {
     .VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM;
   return today >= (configured || '2027-01-01');
 }
+
+/** A weekday of a timetable: `thu` is 2 = Monday … 7 = Saturday, 8 = Sunday. */
+export function weekdayLabel(t: (key: string) => string, thu: unknown): string {
+  const n = Number(thu);
+  return n === 8 ? t('edu.lop.sunday') : `${t('edu.lop.weekday')} ${n}`;
+}

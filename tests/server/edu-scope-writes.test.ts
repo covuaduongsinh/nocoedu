@@ -1,5 +1,7 @@
 import { expect } from 'vitest';
 
+import { todayVn } from '../../server/edu/so-du.js';
+
 import {
   adminSession,
   post,
@@ -203,7 +205,7 @@ test('a class is closed by status, not deleted, and its coach must hold the coac
   testApp,
   connection,
 }) => {
-  const { admin, managerA, hlvA, ids } = await setup(testApp, connection);
+  const { admin, managerA, hlvA, hlvB, ids } = await setup(testApp, connection);
 
   const removed = await post(managerA.session, '/lop/deleteOne', {
     filter: { id: ids.lopA },
@@ -213,19 +215,50 @@ test('a class is closed by status, not deleted, and its coach must hold the coac
     (await post(admin, '/lop/deleteOne', { filter: { id: ids.lopA } })).status,
   ).toBe(404);
 
+  // The coach of a class changes only with the day it applies from (E-07), never through the record API.
+  const direct = await post(managerA.session, '/lop/updateOne', {
+    filter: { id: ids.lopA },
+    values: { hlvId: hlvB.id },
+  });
+  expect(direct.status).toBe(400);
+  expect(await direct.text()).toContain('EDU_USE_CLASS_MILESTONE');
   // Any account that does not hold the coach role is refused, including a manager and a made-up id.
   for (const hlvId of [managerA.id, 'khong-co-nguoi-nay']) {
-    const refused = await post(managerA.session, '/lop/updateOne', {
-      filter: { id: ids.lopA },
-      values: { hlvId },
+    const refused = await post(managerA.session, '/lop/moc/tao', {
+      lopId: ids.lopA,
+      loai: 'hlv',
+      ngayApDung: todayVn(),
+      hlvId,
+      apDung: true,
     });
     expect(refused.status).toBe(400);
+    expect(await refused.text()).toContain('EDU_NOT_A_COACH');
   }
-  const accepted = await post(managerA.session, '/lop/updateOne', {
-    filter: { id: ids.lopA },
-    values: { hlvId: hlvA.id },
+  const accepted = await post(managerA.session, '/lop/moc/tao', {
+    lopId: ids.lopA,
+    loai: 'hlv',
+    ngayApDung: todayVn(),
+    hlvId: hlvB.id,
+    apDung: true,
   });
   expect(accepted.status).toBe(200);
+  // A new class still names its first coach, and only a coach.
+  for (const [hlvId, status] of [
+    [managerA.id, 400],
+    [hlvA.id, 200],
+  ] as const) {
+    const created = await post(managerA.session, '/lop/createOne', {
+      values: {
+        ma: `L-MOI-${status}`,
+        ten: 'Lớp Mẫu Mới',
+        coSoId: ids.coSoA,
+        hlvId,
+        levelKey: 'tot',
+        levelOrder: 1,
+      },
+    });
+    expect(created.status).toBe(status);
+  }
 });
 
 test('a branch with more than a thousand students still lists its links and consents', async ({

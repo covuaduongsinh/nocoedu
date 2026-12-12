@@ -14,6 +14,7 @@ import {
   type PricedPackage,
 } from './doanh-thu-ghi-nhan.js';
 import { MAX_KPI_MONTHS, monthsFrom } from './kpi.js';
+import { coachTimeline } from './moc-lop.js';
 import { asText } from './names.js';
 import {
   loadAllocations,
@@ -83,6 +84,12 @@ interface Club {
   readonly reachable: ReadonlySet<number>;
   readonly allClasses: number;
   readonly hlvOfSession: ReadonlyMap<number, string>;
+  /** The main coach of a class on a day, from its dated log (E-07): a session with no teacher of its own is put on him. */
+  readonly coachOn: (
+    lopId: number,
+    ngay: string,
+    current: unknown,
+  ) => string | null;
   readonly branchOfStudent: ReadonlyMap<number, number>;
 }
 
@@ -268,6 +275,7 @@ async function readClub(
     reachable,
     allClasses: classes.size,
     hlvOfSession,
+    coachOn: await coachTimeline(q, [...classes.keys()]),
     branchOfStudent,
   };
 }
@@ -357,7 +365,9 @@ export async function recognisedRevenueReport(
           ? String(lop.coSoId)
           : nhom === 'lop'
             ? String(take.lopId)
-            : (club.hlvOfSession.get(take.buoiHocId) ?? lop.hlvId);
+            : (club.hlvOfSession.get(take.buoiHocId) ??
+              club.coachOn(take.lopId, take.ngay, lop.hlvId) ??
+              '');
       const id = `${thang}|${key}`;
       const cell = cells.get(id) ?? {
         thang,

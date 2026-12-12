@@ -82,15 +82,14 @@ const EXPOSURES: readonly Exposure[] = [
     key: 'lop',
     resource: lop,
     create: true,
-    update: FIELDS.lop.write,
+    update: FIELDS.lop.edit,
   },
+  // A timetable row is only added while the class has no session; a change afterwards is a milestone (E-07).
   {
     name: 'lopLich',
     key: 'lopLich',
     resource: lopLich,
     create: true,
-    update: FIELDS.lopLich.write,
-    remove: true,
   },
   // Groups of level inside a class: added, renamed and hidden here, never deleted; the class of a group never changes.
   {
@@ -245,7 +244,13 @@ export default [
     // A new class or timetable row must name a parent in scope; so must an edit that moves it to another parent
     // (a branch manager must not move a class into a branch they do not manage).
     for (const [name, parent] of Object.entries(PARENT_OF_CREATE)) {
-      for (const method of ['createOne', 'updateOne']) {
+      const exposure = EXPOSURES.find((e) => e.name === name);
+      // Only the methods the exposure has: a guard on a path no route owns would answer 500 instead of 404 (the
+      // timetable has no `updateOne` since E-07).
+      for (const method of [
+        ...(exposure?.create ? ['createOne'] : []),
+        ...(exposure?.update ? ['updateOne'] : []),
+      ]) {
         router.use(
           `/${name}/${method}`,
           authz.middleware(),
@@ -285,6 +290,33 @@ export default [
         );
       }
     }
+    // A timetable row is added through the record API only while the class is being set up, before it has a session;
+    // afterwards the timetable changes with a day it applies from, through `/lop/moc/tao` (E-07), which keeps the change
+    // in the class's log and brings the sessions already made in step.
+    router.use('/lopLich/createOne', authz.middleware(), async (c, next) => {
+      const body = (await c.req.raw
+        .clone()
+        .json()
+        .catch(() => null)) as { values?: Record<string, unknown> } | null;
+      const lopId = Number(body?.values?.lopId);
+      if (Number.isInteger(lopId) && lopId > 0) {
+        const session = await database
+          .connection()
+          .query.selectFrom('eduBuoiHoc')
+          .select('id')
+          .where('lopId', '=', lopId)
+          .limit(1)
+          .executeTakeFirst();
+        if (session)
+          throw eduError(
+            'FAILED_PRECONDITION',
+            'EDU_USE_CLASS_MILESTONE',
+            'Change the timetable of this class with the day it applies from.',
+            'lopId',
+          );
+      }
+      await next();
+    });
     // What an edit holds: a status from the allowed list, a phone number in its stored form, a level key that agrees
     // with its order. The field list of the generated route says which fields may change, not what they may become.
     for (const name of ['coSo', 'lop', 'hocVien', 'phuHuynh'] as const) {

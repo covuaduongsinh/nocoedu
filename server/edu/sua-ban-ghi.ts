@@ -11,7 +11,10 @@ import { isCalendarDay } from './so-du.js';
 export interface Problem {
   readonly field: string;
   readonly reason:
-    'EDU_INVALID_VALUE' | 'EDU_INVALID_STATUS' | 'EDU_INVALID_PHONE';
+    | 'EDU_INVALID_VALUE'
+    | 'EDU_INVALID_STATUS'
+    | 'EDU_INVALID_PHONE'
+    | 'EDU_USE_CLASS_MILESTONE';
 }
 
 /** The statuses a record may be set to by hand. "Delete" of a branch, a class or a student is one of these. */
@@ -80,6 +83,10 @@ export function checkUpdate(
     return status();
   }
   if (name === 'lop') {
+    // The main coach of a class changes only with a day it applies from, through `/lop/moc/tao` (E-07), which keeps the
+    // change in the class's log and brings the sessions already made in step. A new class names its first coach.
+    if (has('hlvId'))
+      return { field: 'hlvId', reason: 'EDU_USE_CLASS_MILESTONE' };
     if (has('ma') && !isText(values.ma, 32)) return invalid('ma');
     if (has('ten') && !isText(values.ten, 191)) return invalid('ten');
     if (has('levelKey') || has('levelOrder')) {
