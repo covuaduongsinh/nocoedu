@@ -426,10 +426,7 @@ describe('attendance tab', () => {
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toContain('Vắng có phép, không bù');
-    await userEvent.selectOptions(
-      status as HTMLElement,
-      'vang_co_phep_khong_bu',
-    );
+    await userEvent.selectOptions(status as HTMLElement, 'vang_phep_khong_bu');
     const [save] = screen.getAllByRole('button', { name: 'Lưu điểm danh' });
     await userEvent.click(save as HTMLElement);
     await waitFor(() =>
@@ -438,7 +435,7 @@ describe('attendance tab', () => {
           path: 'diemDanh/luu',
           json: expect.objectContaining({
             danhSach: [
-              expect.objectContaining({ trangThai: 'vang_co_phep_khong_bu' }),
+              expect.objectContaining({ trangThai: 'vang_phep_khong_bu' }),
             ],
           }),
         }),

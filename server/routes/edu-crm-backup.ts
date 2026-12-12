@@ -346,7 +346,7 @@ const STATUS_LABEL: Record<string, string> = {
   hoc_bu: 'Học bù',
   vang_co_phep: 'Vắng có phép',
   vang_khong_phep: 'Vắng không phép',
-  vang_co_phep_khong_bu: 'Vắng có phép, không bù',
+  vang_phep_khong_bu: 'Vắng có phép, không bù',
 };
 
 /**

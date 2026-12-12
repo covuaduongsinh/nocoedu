@@ -68,7 +68,7 @@ const FIELD_OF: Record<AttendanceStatus, keyof Counts> = {
   co_mat: 'coMat',
   vang_co_phep: 'vangCoPhep',
   vang_khong_phep: 'vangKhongPhep',
-  vang_co_phep_khong_bu: 'vangKhongBu',
+  vang_phep_khong_bu: 'vangKhongBu',
   hoc_bu: 'hocBu',
   hoc_thu: 'hocThu',
   tang: 'tang',

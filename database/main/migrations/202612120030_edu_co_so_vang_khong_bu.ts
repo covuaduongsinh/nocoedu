@@ -1,7 +1,7 @@
 import { defineMigration, type MigrationDefinition } from '@nocobase/db';
 
 /**
- * The day from which a branch may mark "excused, no make-up" (`vang_co_phep_khong_bu`, `YYYY-MM-DD`; `null` = never,
+ * The day from which a branch may mark "excused, no make-up" (`vang_phep_khong_bu`, `YYYY-MM-DD`; `null` = never,
  * the button is hidden and the server refuses the status). Chosen by the head coach in the branch dialog
  * (docs/plans/2026-12-12-ke-hoach-hoc-tu-edumanager.md, E-03). Left empty by this migration.
  */

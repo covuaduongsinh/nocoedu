@@ -6,13 +6,13 @@ type Row = readonly [key: string, vi: string, en: string, zh: string];
 
 export const EDU_VANG_KHONG_BU_ROWS: readonly Row[] = [
   [
-    'diemDanh.s.vang_co_phep_khong_bu',
+    'diemDanh.s.vang_phep_khong_bu',
     'Vắng có phép, không bù',
     'Excused, no make-up',
     '请假不补课',
   ],
   [
-    'ph.status.vang_co_phep_khong_bu',
+    'ph.status.vang_phep_khong_bu',
     'Vắng có phép, không học bù',
     'Absent, excused, no make-up',
     '请假，不补课',

@@ -40,7 +40,7 @@ describe('trial and free sessions', () => {
       'hoc_thu',
       'tang',
       // Excused, no make-up (E-03).
-      'vang_co_phep_khong_bu',
+      'vang_phep_khong_bu',
     ]);
     expect(isPresentStatus('hoc_thu')).toBe(true);
     expect(isPresentStatus('tang')).toBe(true);

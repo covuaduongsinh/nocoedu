@@ -2,6 +2,7 @@ import { expect } from 'vitest';
 
 import {
   ABSENT_STATUSES,
+  ATTENDANCE_STATUSES,
   isPresentStatus,
   noMakeupAllowedOn,
   sessionsToDeduct,
@@ -22,9 +23,14 @@ import {
   userWithRole,
 } from '../helpers/edu.js';
 
-const NO_MAKEUP = 'vang_co_phep_khong_bu';
+const NO_MAKEUP = 'vang_phep_khong_bu';
 
 test('excused, no make-up always uses one session and counts as an absence', () => {
+  // The history of attendance corrections keeps a status in 20 characters (`eduDiemDanhNhatKy.trangThaiCu/Moi`):
+  // PostgreSQL refuses a longer one, SQLite does not.
+  for (const status of ATTENDANCE_STATUSES) {
+    expect(status.length).toBeLessThanOrEqual(20);
+  }
   // Whatever the branch says about an excused or an unexcused absence.
   for (const excused of [false, true]) {
     for (const unexcused of [false, true]) {

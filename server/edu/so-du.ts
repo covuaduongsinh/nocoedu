@@ -11,7 +11,7 @@
  * - `hoc_bu` (make-up session): 1 when the branch does not deduct an excused absence, otherwise 0 — the pairing that
  *   keeps an excused absence followed by a make-up from costing nothing or twice (see `.nb-studio/memory/hoc-bu-tru-buoi.md`).
  *   A make-up after an absence without leave is deducted like any other (a make-up makes up an excused absence only).
- * - `vang_co_phep_khong_bu` (excused, no make-up; E-03): always 1, whatever `truBuoiVangCoPhep` says. The parent gave
+ * - `vang_phep_khong_bu` (excused, no make-up; E-03): always 1, whatever `truBuoiVangCoPhep` says. The parent gave
  *   notice but agreed there is no make-up, so the session is lost; a later make-up is not paired with it and is deducted
  *   by the rule of `hoc_bu` like any other. A branch may mark it only from `eduCoSo.vangKhongBuTuNgay`
  *   (`noMakeupAllowedOn`).
@@ -26,7 +26,7 @@ export const ATTENDANCE_STATUSES = [
   'hoc_bu',
   'hoc_thu',
   'tang',
-  'vang_co_phep_khong_bu',
+  'vang_phep_khong_bu',
 ] as const;
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 
@@ -41,10 +41,10 @@ export const PRESENT_STATUSES = [
 export const ABSENT_STATUSES = [
   'vang_co_phep',
   'vang_khong_phep',
-  'vang_co_phep_khong_bu',
+  'vang_phep_khong_bu',
 ] as const;
 /** Excused, no make-up (E-03): deducted, and marked only where the branch has turned it on. */
-export const NO_MAKEUP_STATUS = 'vang_co_phep_khong_bu';
+export const NO_MAKEUP_STATUS = 'vang_phep_khong_bu';
 /** Present, and never deducted: they are not part of any term. */
 export const FREE_STATUSES = ['hoc_thu', 'tang'] as const;
 
@@ -110,7 +110,7 @@ export function sessionsToDeduct(
       return unexcusedAbsenceDeduct ? 1 : 0;
     case 'vang_co_phep':
       return excusedAbsenceDeducts ? 1 : 0;
-    case 'vang_co_phep_khong_bu':
+    case 'vang_phep_khong_bu':
       return 1;
     case 'hoc_bu':
       return excusedAbsenceDeducts ? 0 : 1;

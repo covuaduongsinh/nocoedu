@@ -605,7 +605,7 @@ export async function generateEduReport(
           const status = asText(m.trangThai);
           if (PRESENT.includes(status)) t.coMat += 1;
           else if (status === 'vang_co_phep') t.vangCoPhep += 1;
-          else if (status === 'vang_co_phep_khong_bu') t.vangKhongBu += 1;
+          else if (status === 'vang_phep_khong_bu') t.vangKhongBu += 1;
           else t.vangKhongPhep += 1;
           tally.set(lopId, t);
         }

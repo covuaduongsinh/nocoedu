@@ -1230,8 +1230,7 @@ export function DiemDanhTab({
                                   mark.trangThai === 'co_mat'
                                     ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
                                     : mark.trangThai === 'vang_co_phep' ||
-                                        mark.trangThai ===
-                                          'vang_co_phep_khong_bu'
+                                        mark.trangThai === 'vang_phep_khong_bu'
                                       ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
                                       : mark.trangThai === 'vang_khong_phep'
                                         ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400'

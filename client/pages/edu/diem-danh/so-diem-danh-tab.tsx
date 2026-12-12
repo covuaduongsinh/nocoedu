@@ -81,7 +81,7 @@ const STATUSES = [
   'vang_co_phep',
   'vang_khong_phep',
   // Excused, no make-up (E-03): an absence that uses a session.
-  'vang_co_phep_khong_bu',
+  'vang_phep_khong_bu',
   'hoc_bu',
   // Present, nothing deducted (`server/edu/so-du.ts`).
   'hoc_thu',

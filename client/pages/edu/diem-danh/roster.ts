@@ -14,7 +14,7 @@ export const STATUSES = [
   'tang',
 ] as const;
 /** Excused, no make-up (E-03): offered only where the branch has turned it on for the day of the lesson. */
-export const NO_MAKEUP = 'vang_co_phep_khong_bu';
+export const NO_MAKEUP = 'vang_phep_khong_bu';
 export type Status = (typeof STATUSES)[number] | typeof NO_MAKEUP;
 /** `''` = nobody has marked this student: the line is not sent when the register is saved. */
 export type MarkStatus = Status | '';

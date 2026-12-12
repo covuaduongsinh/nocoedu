@@ -43,7 +43,7 @@ const STATUSES = [
   'tang',
 ] as const;
 /** Excused, no make-up (E-03): chosen on the register of a branch that took it on; listed here only to find it. */
-const NO_MAKEUP = 'vang_co_phep_khong_bu';
+const NO_MAKEUP = 'vang_phep_khong_bu';
 
 /** `ky` in the address: empty for every term, a term number, or `vuot` for the sessions beyond everything bought. */
 const BEYOND = 'vuot';
