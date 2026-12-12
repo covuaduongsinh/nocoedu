@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { assertCoachFree, assertStudentFree } from '../edu/ban-lich.js';
 import { asText } from '../edu/names.js';
 import { assertScheduleChangesOpen, isHoliday } from '../edu/ngay-nghi.js';
 import { todayVn } from '../edu/so-du.js';
@@ -211,6 +212,31 @@ export default [
                 'buoiBu',
               );
             }
+            // E-02: the make-up takes neither the coach nor a student of the class away from another lesson.
+            const teacher = await connection.query
+              .selectFrom('eduLop')
+              .select('hlvId')
+              .where('id', '=', lopId)
+              .executeTakeFirstOrThrow();
+            const coach =
+              (session.hlvId as string | null | undefined) ??
+              (teacher.hlvId == null ? null : asText(teacher.hlvId));
+            const target = { ...input.buoiBu, lopId };
+            if (coach)
+              await assertCoachFree(connection.query, coach, target, 'buoiBu');
+            const students = await connection.query
+              .selectFrom('eduHocVien')
+              .select('id')
+              .where('lopId', '=', lopId)
+              .where('trangThai', '=', 'dang_hoc')
+              .execute();
+            for (const student of students)
+              await assertStudentFree(
+                connection.query,
+                Number(student.id),
+                target,
+                'buoiBu',
+              );
             const created = await sessions.createOne({
               values: {
                 lopId,

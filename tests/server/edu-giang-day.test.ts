@@ -214,8 +214,30 @@ test('who may add an assistant: a branch manager inside the branch, a coach neve
       })
     ).status,
   ).toBe(404);
+  // The administrator adds anywhere, but never at the time of another lesson of the same coach (E-02): the session of
+  // branch B is at the same hour as the one of branch A the helper is given below, so it is a lesson of tomorrow.
+  await q
+    .insertInto('eduBuoiHoc')
+    .values({
+      lopId: ids.lopB,
+      ngay: addDays(todayVn(), 1),
+      gioBatDau: '17:30',
+      gioKetThuc: '19:00',
+    })
+    .execute();
+  const tomorrowB = Number(
+    (
+      await q
+        .selectFrom('eduBuoiHoc')
+        .select('id')
+        .where('lopId', '=', ids.lopB)
+        .where('ngay', '=', addDays(todayVn(), 1))
+        .executeTakeFirstOrThrow()
+    ).id,
+  );
   expect(
-    (await post(admin, ADD, { buoiHocId: sessionB, userId: helper.id })).status,
+    (await post(admin, ADD, { buoiHocId: tomorrowB, userId: helper.id }))
+      .status,
   ).toBe(200);
   for (const userId of [keToan.id, managerA.id, 'nobody']) {
     const response = await post(managerA.session, ADD, {

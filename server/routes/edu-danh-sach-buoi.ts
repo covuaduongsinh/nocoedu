@@ -14,6 +14,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
+import { assertStudentFree } from '../edu/ban-lich.js';
 import {
   BOOKING_ACTIVE,
   BOOKING_MAKEUP,
@@ -288,6 +289,19 @@ export default [
         const roster = await rosterOf(q, lesson);
         // Already on the list (a student of the class, or added before): nothing to write.
         if (!roster.has(input.hocVienId)) {
+          // E-02: never a make-up at the time of another lesson of the student (their own class first of all).
+          const times = await q
+            .selectFrom('eduBuoiHoc')
+            .select('gioKetThuc')
+            .where('id', '=', input.buoiHocId)
+            .executeTakeFirstOrThrow();
+          await assertStudentFree(q, input.hocVienId, {
+            ngay: lesson.ngay,
+            gioBatDau: lesson.gioBatDau,
+            gioKetThuc: asText(times.gioKetThuc),
+            lopId: lesson.lopId,
+            buoiHocId: input.buoiHocId,
+          });
           const existing = await bookingOf(lesson, input.hocVienId);
           if (existing)
             await q
