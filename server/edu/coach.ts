@@ -41,3 +41,31 @@ export async function coachIds(database: DatabaseManager): Promise<string[]> {
     .execute();
   return active.map((row) => asText(row.id));
 }
+
+/** The NocoEdu permission sets that make an account staff of the club (the API-document set is a service account). */
+export const STAFF_SETS = [
+  'edu_quan_tri',
+  'edu_quan_ly_co_so',
+  'edu_ke_toan',
+  COACH_SET,
+] as const;
+
+/** The ids of the active accounts that hold one of the staff permission sets (E-01: who a task can be given to). */
+export async function staffIds(database: DatabaseManager): Promise<string[]> {
+  const q = database.connection().query;
+  const rows = await q
+    .selectFrom('authorizationPermissionSetAssignments')
+    .select('subjectId')
+    .where('subjectType', '=', 'user')
+    .where('permissionSetKey', 'in', [...STAFF_SETS])
+    .execute();
+  const candidates = [...new Set(rows.map((row) => asText(row.subjectId)))];
+  if (candidates.length === 0) return [];
+  const active = await q
+    .selectFrom('user')
+    .select('id')
+    .where('id', 'in', candidates)
+    .where('disabledAt', 'is', null)
+    .execute();
+  return active.map((row) => asText(row.id));
+}

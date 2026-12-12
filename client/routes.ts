@@ -30,6 +30,7 @@ import {
   Megaphone,
   Puzzle,
   Sun,
+  ListTodo,
 } from 'lucide-react';
 import personalSettingsRoutes from './pages/me/routes.js';
 import eduSettingsRoutes from './pages/settings/edu-routes.js';
@@ -70,7 +71,8 @@ function eduPage(
     | 'suKien'
     | 'hocThu'
     | 'marketing'
-    | 'baiTapCo',
+    | 'baiTapCo'
+    | 'viec',
   path: string,
   icon: typeof Home,
   order: number,
@@ -232,6 +234,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       Megaphone,
       9,
       () => import('./pages/edu/marketing.js'),
+    ),
+    // The club's to-do list (E-01): every member of staff, for the tasks they made or were given.
+    ...eduPage(
+      'viec',
+      '/viec',
+      ListTodo,
+      10,
+      () => import('./pages/edu/viec.js'),
     ),
   ]),
   eduGroup('nhomHocVien', 20, [

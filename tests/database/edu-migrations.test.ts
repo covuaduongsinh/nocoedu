@@ -2332,3 +2332,26 @@ describeMigration('202612120001_edu_diem_danh_goi_hoc', {
     await expectCollection('eduDiemDanh').toHaveIndex(['hocVienId']);
   },
 });
+
+describeMigration('202612120010_create_edu_viec', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduViec').toHaveIndex([
+      'nguoiDuocGiaoId',
+      'trangThai',
+    ]);
+    await expectCollection('eduViec').toHaveIndex(['nguoiTaoId', 'trangThai']);
+    await expectCollection('eduViec').toHaveIndex(['coSoId', 'trangThai']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduViec').not.toExist();
+  },
+});

@@ -83,6 +83,7 @@ const SCOPED_COLLECTIONS = [
   'eduLinkPhuHuynh',
   'eduYeuCauGiaHan',
   'eduChungNhan',
+  'eduViec',
 ] as const;
 
 type Query = ReturnType<DatabaseManager['connection']>['query'];
@@ -280,8 +281,11 @@ export function registerEduRecordAccess(
       case 'eduPhanAnh':
       case 'eduTuongTac':
       case 'eduLienHe':
+      case 'eduViec':
         // Admissions and the care log belong to a branch (a column of the row itself, so a row made in this request is
-        // in scope); a coach (class scope) has no business with a family that has not enrolled.
+        // in scope); a coach (class scope) has no business with a family that has not enrolled. So does a task of the
+        // to-do list (E-01): a coach reads only their own tasks, by author or assignee, which the routes check without a
+        // scope, and a task of the whole club (no branch) is in no branch scope.
         return mode === 'branches' && scope.coSoIds.length
           ? anyOf('coSoId', scope.coSoIds)
           : false;

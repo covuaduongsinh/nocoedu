@@ -104,6 +104,8 @@ describe('app client routes', () => {
       { name: 'edu-hocThu', authorizedAs: 'edu.hocThu' },
       // The marketing campaigns (D2-09).
       { name: 'edu-marketing', authorizedAs: 'edu.marketing' },
+      // The club's to-do list (E-01).
+      { name: 'edu-viec', authorizedAs: 'edu.viec' },
       { name: 'edu-hocVien', authorizedAs: 'edu.hocVien' },
       // "Hồ sơ 360°" in the menu opens with the grant of the student list.
       { name: 'edu-hoSo360', authorizedAs: 'edu.hocVien' },

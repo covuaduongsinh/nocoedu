@@ -348,6 +348,7 @@ it('places database browsing and NocoEdu backup in System and keeps the working 
         'edu-suKien',
         'edu-hocThu',
         'edu-marketing',
+        'edu-viec',
       ],
     ],
     [

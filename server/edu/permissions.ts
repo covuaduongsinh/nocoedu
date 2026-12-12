@@ -65,6 +65,7 @@ export const COLLECTIONS = {
   linkPhuHuynh: { name: 'eduLinkPhuHuynh', title: 'Link cổng phụ huynh' },
   yeuCauGiaHan: { name: 'eduYeuCauGiaHan', title: 'Yêu cầu gia hạn' },
   chungNhan: { name: 'eduChungNhan', title: 'Chứng nhận lên cấp' },
+  viec: { name: 'eduViec', title: 'Việc cần xử lý' },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -492,6 +493,41 @@ export const FIELDS = {
       'createdAt',
     ],
     write: [],
+  },
+  // The club's to-do list (E-01): written only by `/viec/*`, which set the author, the state and the days on the server;
+  // no record API reads or writes it (the people who may see a task are its author, the person it is given to and, by
+  // the data scope of `view`, the managers of its branch).
+  viec: {
+    read: [
+      'id',
+      'noiDung',
+      'coSoId',
+      'nguoiTaoId',
+      'nguoiDuocGiaoId',
+      'trangThai',
+      'hanXuLy',
+      'hocVienId',
+      'lopId',
+      'ngayTao',
+      'createdAt',
+      'ngayXong',
+      'xongLuc',
+      'nguoiXongId',
+      'lyDoXong',
+    ],
+    // Written by `/viec/tao` only, through the policy of `use` or `assign`; the server sets every value.
+    write: [
+      'noiDung',
+      'coSoId',
+      'nguoiTaoId',
+      'nguoiDuocGiaoId',
+      'trangThai',
+      'hanXuLy',
+      'hocVienId',
+      'lopId',
+      'ngayTao',
+      'createdAt',
+    ],
   },
   // The status history of a student (D2-06): append only, written by the routes that change a status (never by a record
   // API). The reason of a pause or a stop is read by the administrator, the accountant and the branch manager only.
@@ -1532,6 +1568,29 @@ export const chungNhan = defineCompositeResource('edu.chungNhan', (r) =>
     )
     .action('revoke', (a) =>
       a.title('Thu hồi chứng nhận').grant('data', chungNhanRead),
+    ),
+);
+
+// The club's to-do list (E-01): `use` reads and writes the tasks a person made or was given (every NocoEdu set holds
+// it; the code never widens it by its data scope), `assign` gives a task to somebody else (the row must be in the scope
+// of `assign`: a branch manager only for their branches), `view` reads the tasks of other people in its data scope (the
+// administrator all of them, a branch manager those of their branches). Written by `server/routes/edu-viec.ts` only.
+const viecRead = perm('viec', FIELDS.viec);
+export const viec = defineCompositeResource('edu.viec', (r) =>
+  r
+    .title('Việc cần xử lý')
+    .action('use', (a) =>
+      a
+        .title('Ghi và xem việc của mình (người tạo hoặc người được giao)')
+        .grant('data', viecRead.create([...FIELDS.viec.write])),
+    )
+    .action('assign', (a) =>
+      a
+        .title('Giao việc cho người khác')
+        .grant('data', viecRead.create([...FIELDS.viec.write])),
+    )
+    .action('view', (a) =>
+      a.title('Xem việc của người khác').grant('data', viecRead),
     ),
 );
 
