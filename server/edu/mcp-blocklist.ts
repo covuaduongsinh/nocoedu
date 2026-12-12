@@ -81,6 +81,9 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   // Gifts and which child was given them (V-26), written only through `/quaTang/*`.
   'eduQua',
   'eduDoiQua',
+  // The club's to-do list (E-01): free text about families and staff, read only through `/viec/*`, which show a task to
+  // its author, the person it is given to and the managers of its branch.
+  'eduViec',
 ] as const;
 
 /**
@@ -100,4 +103,6 @@ export const EDU_MCP_BLOCKED_API_PREFIXES: readonly string[] = [
   '/api/giaHan',
   // The certificates (D4-06): the list names the children and gives their codes.
   '/api/chungNhan',
+  // The to-do list (E-01): free text about families and staff.
+  '/api/viec',
 ];

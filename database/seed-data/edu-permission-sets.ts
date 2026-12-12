@@ -51,6 +51,7 @@ import {
   congPhuHuynh,
   giaHan,
   chungNhan,
+  viec,
 } from '../../server/edu/permissions.js';
 import {
   MY_BRANCHES,
@@ -95,7 +96,8 @@ const everyPage = Object.entries(PAGES)
       key !== 'hocThu' &&
       key !== 'marketing' &&
       key !== 'gopTrung' &&
-      key !== 'baiTapCo',
+      key !== 'baiTapCo' &&
+      key !== 'viec',
   )
   .map(([, id]) => page(id));
 const sachPage = page(PAGES.sach);
@@ -132,6 +134,9 @@ const marketingPage = page(PAGES.marketing);
 const gopTrungPage = page(PAGES.gopTrung);
 // The exercise library is the last: `202612110024_edu_bai_tap_co_grant` (D3-05a). The accountant has neither.
 const baiTapCoPage = page(PAGES.baiTapCo);
+// The club's to-do list is the last: `202612120011_edu_viec_grant` (E-01), the page then `edu.viec`, in every set but the
+// API one.
+const viecPage = page(PAGES.viec);
 const baiTapCoGrant = baiTapCo.reference().grant({
   view: { bai: ALL, bo: ALL, muc: ALL },
   manage: { bai: ALL, bo: ALL, muc: ALL },
@@ -399,6 +404,15 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       revoke: { data: ALL },
     }),
   )
+  // The to-do list (E-01): every task: `202612120011_edu_viec_grant`.
+  .grant(viecPage)
+  .grant(
+    viec.reference().grant({
+      use: { data: ALL },
+      assign: { data: ALL },
+      view: { data: ALL },
+    }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -637,6 +651,15 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       },
     }),
   )
+  // The to-do list (E-01): the tasks of their branches: `202612120011_edu_viec_grant`.
+  .grant(viecPage)
+  .grant(
+    viec.reference().grant({
+      use: { data: ALL },
+      assign: { data: MY_BRANCHES },
+      view: { data: MY_BRANCHES },
+    }),
+  )
   .build();
 
 export const eduHlv = definePermissionSet('edu_hlv')
@@ -735,6 +758,13 @@ export const eduHlv = definePermissionSet('edu_hlv')
       view: { data: MY_CLASSES, levelUps: MY_CLASSES, students: MY_CLASSES },
     }),
   )
+  // The to-do list (E-01): only their own tasks, never given to somebody else: `202612120011_edu_viec_grant`.
+  .grant(viecPage)
+  .grant(
+    viec.reference().grant({
+      use: { data: ALL },
+    }),
+  )
   .build();
 
 export const eduKeToan = definePermissionSet('edu_ke_toan')
@@ -813,6 +843,14 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
   // Renewal requests of parents (D4-05): `202612110071_edu_gia_han_grant`.
   .grant(
     giaHan.reference().grant({ view: { data: ALL }, process: { data: ALL } }),
+  )
+  // The to-do list (E-01): their own tasks, may give one to somebody: `202612120011_edu_viec_grant`.
+  .grant(viecPage)
+  .grant(
+    viec.reference().grant({
+      use: { data: ALL },
+      assign: { data: ALL },
+    }),
   )
   .build();
 
