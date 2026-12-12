@@ -1,5 +1,6 @@
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
+import { coachTimeline } from './moc-lop.js';
 import { asText } from './names.js';
 import { addDays, isCalendarDay, weekdayOf } from './so-du.js';
 
@@ -84,20 +85,27 @@ export function upcomingDays(today: string, from: unknown): string[] {
   ).filter((day) => day >= from && day >= AUTOMATIC_FROM);
 }
 
-/** Creates the missing lessons of one class on `dates`, inside the caller's transaction. */
+/**
+ * Creates the missing lessons of one class on `dates`, inside the caller's transaction. The coach of each lesson is
+ * the main coach of the class on that day (E-07): a change that applies from a later day leaves the days before it
+ * with the coach before the change.
+ */
 export async function createMissing(
   query: DatabaseConnection['query'],
   lop: { readonly id: number; readonly hlvId: unknown },
   dates: readonly string[],
 ): Promise<number> {
   const planned = await missingSessions(query, lop.id, dates);
+  const coachOn = planned.length
+    ? await coachTimeline(query, [lop.id])
+    : () => null;
   for (const session of planned) {
     await query
       .insertInto('eduBuoiHoc')
       .values({
         lopId: lop.id,
         ...session,
-        hlvId: lop.hlvId ?? null,
+        hlvId: coachOn(lop.id, session.ngay, lop.hlvId),
         loai: 'thuong',
         trangThai: 'du_kien',
         nguonTao: 'may',

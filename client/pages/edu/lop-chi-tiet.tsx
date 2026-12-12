@@ -12,9 +12,11 @@ import { Button } from '#components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 
 import { SyncSchedule } from './dong-bo-buoi.js';
+import { weekdayLabel } from './format.js';
 import { text, usePagedRows, useRequest, useRows, type Row } from './kit.js';
 import { RowsTable } from './list-page.js';
 import { KnowledgePanel } from './kien-thuc/panel.js';
+import { ClassMilestones } from './lop-moc.js';
 import { GroupTab } from './lop-nhom.js';
 import { useGroupNames } from './nhom.js';
 import { RowManage } from './sua-xoa.js';
@@ -195,37 +197,47 @@ function ClassFile({
   );
 }
 
-/** `thu` is 2 = Monday … 7 = Saturday, 8 = Sunday. */
-function weekdayLabel(t: (key: string) => string, thu: unknown): string {
-  const n = Number(thu);
-  return n === 8 ? t('edu.lop.sunday') : `${t('edu.lop.weekday')} ${n}`;
-}
-
+/** The weekly timetable and, under it, its dated changes (E-07). */
 function Schedule({ classId }: { readonly classId: number }): ReactElement {
   const { t } = useTranslation();
   const slots = usePagedRows('lopLich', {
     page: 1,
     where: { lopId: classId },
   });
+  const current =
+    slots.loaded.state === 'ready'
+      ? slots.loaded.rows.map((row) => ({
+          thu: Number(row.thu),
+          gioBatDau: text(row.gioBatDau),
+          gioKetThuc: text(row.gioKetThuc),
+        }))
+      : undefined;
   return (
-    <RowsTable
-      loaded={slots.loaded}
-      onRetry={slots.reload}
-      emptyTitle={t('edu.lop.noSchedule')}
-      emptyHint={t('edu.lop.noScheduleHint')}
-      columns={[
-        {
-          key: 'thu',
-          label: t('edu.lop.thu'),
-          render: (row) => weekdayLabel(t, row.thu),
-        },
-        {
-          key: 'gio',
-          label: t('edu.lop.gio'),
-          render: (row) => `${text(row.gioBatDau)} – ${text(row.gioKetThuc)}`,
-        },
-      ]}
-    />
+    <>
+      <RowsTable
+        loaded={slots.loaded}
+        onRetry={slots.reload}
+        emptyTitle={t('edu.lop.noSchedule')}
+        emptyHint={t('edu.lop.noScheduleHint')}
+        columns={[
+          {
+            key: 'thu',
+            label: t('edu.lop.thu'),
+            render: (row) => weekdayLabel(t, row.thu),
+          },
+          {
+            key: 'gio',
+            label: t('edu.lop.gio'),
+            render: (row) => `${text(row.gioBatDau)} – ${text(row.gioKetThuc)}`,
+          },
+        ]}
+      />
+      <ClassMilestones
+        lopId={classId}
+        slots={current}
+        onChanged={slots.reload}
+      />
+    </>
   );
 }
 

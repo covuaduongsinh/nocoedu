@@ -185,6 +185,8 @@ export async function seedSchool(
     'eduViec',
     'eduHocVienLenCap',
     'eduHocVien',
+    // The dated log of a class's timetable and coach (E-07) names classes.
+    'eduLopMoc',
     'eduLopLich',
     'eduLopNhom',
     'eduLop',

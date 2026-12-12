@@ -179,6 +179,8 @@ export const BACKUP_TABLES = [
   'eduDoiQua',
   // The club's to-do list (E-01): ids of a branch, a student and a class, no foreign key.
   'eduViec',
+  // The dated changes of a class's timetable and main coach (E-07): ids of a class and of staff accounts, no foreign key.
+  'eduLopMoc',
 ] as const;
 
 /**
@@ -206,7 +208,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.45';
+export const BACKUP_VERSION = '2.46';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -255,6 +257,7 @@ const SUPPORTED_VERSIONS = [
   '2.43',
   '2.44',
   '2.45',
+  '2.46',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;

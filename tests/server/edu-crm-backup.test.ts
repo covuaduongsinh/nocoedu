@@ -1545,6 +1545,20 @@ async function everyTable(
       },
     ])
     .execute();
+  // A dated change of a class's main coach (E-07).
+  await q
+    .insertInto('eduLopMoc')
+    .values({
+      lopId: ids.lopA,
+      loai: 'hlv',
+      ngayApDung: '2027-02-10',
+      hlvTruoc: hlvId,
+      hlvSau: null,
+      trangThai: 'hieu_luc',
+      nguoiTaoId: 'u1',
+      createdAt: new Date('2027-02-03T01:00:00.000Z'),
+    })
+    .execute();
 }
 
 test('a snapshot holds all 75 tables and restoring it brings every one of them back', async ({
@@ -1555,7 +1569,7 @@ test('a snapshot holds all 75 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.45');
+  expect(before.data.phienBan).toBe('2.46');
   expect(before.data.tongSoBang).toBe(75);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(

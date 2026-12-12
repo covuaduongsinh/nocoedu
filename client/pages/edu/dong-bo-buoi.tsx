@@ -15,7 +15,7 @@ export interface CoachChange {
   readonly moi: string | null;
 }
 
-interface Preview {
+export interface Preview {
   readonly sua: number;
   readonly bo: number;
   readonly vuong: readonly {
@@ -40,7 +40,6 @@ export function SyncPreview(props: {
   readonly tuNgay: string;
   readonly hlv?: CoachChange;
 }): ReactElement | null {
-  const { t } = useTranslation();
   const { result } = useRequest<Preview>('/lop/dongBoBuoi', {
     lopId: props.lopId,
     tuNgay: props.tuNgay,
@@ -48,7 +47,17 @@ export function SyncPreview(props: {
     apDung: false,
   });
   if (result.state !== 'ready' || !result.data?.vuong) return null;
-  const { sua, bo, vuong } = result.data;
+  return <PreviewResult data={result.data} />;
+}
+
+/** The sessions a change touches, and those it leaves for a person (V-07); also the preview of a milestone (E-07). */
+export function PreviewResult({
+  data,
+}: {
+  readonly data: Preview;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { sua, bo, vuong } = data;
   return (
     <div role='status' className='flex flex-col gap-1 text-sm'>
       <p>{t('edu.dongBo.preview', { changed: sua, removed: bo })}</p>

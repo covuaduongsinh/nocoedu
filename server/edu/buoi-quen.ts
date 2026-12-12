@@ -1,5 +1,6 @@
 import type { DatabaseManager } from '@nocobase/db';
 
+import { coachTimeline } from './moc-lop.js';
 import { asText } from './names.js';
 import { isHoliday } from './ngay-nghi.js';
 import { todayVn } from './so-du.js';
@@ -69,6 +70,8 @@ export async function allForgotten(
       await q.selectFrom('eduLop').select(['id', 'coSoId', 'hlvId']).execute()
     ).map((row) => [Number(row.id), row]),
   );
+  // A session with no teacher of its own belongs to the main coach of its day (E-07), not to today's.
+  const coachOn = await coachTimeline(q, [...classes.keys()]);
   const helpers = await q
     .selectFrom('eduBuoiHocGiaoVien')
     .select(['buoiHocId', 'userId'])
@@ -78,7 +81,10 @@ export async function allForgotten(
     const lop = classes.get(Number(row.lopId));
     const coSoId = Number(lop?.coSoId);
     if (await isHoliday(q, asText(row.ngay).slice(0, 10), coSoId)) continue;
-    const teacher = asText(row.hlvId) || asText(lop?.hlvId);
+    const teacher =
+      asText(row.hlvId) ||
+      (coachOn(Number(row.lopId), asText(row.ngay).slice(0, 10), lop?.hlvId) ??
+        '');
     result.push({
       id: Number(row.id),
       coSoId,

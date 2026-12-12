@@ -28,6 +28,7 @@ import {
 import { parseCsv } from '../edu/import-csv.js';
 import { refreshTaughtKnowledge } from '../edu/kien-thuc-doc.js';
 import { LEVEL_KEYS, levelOrder } from '../edu/levels.js';
+import { coachTimeline } from '../edu/moc-lop.js';
 import { ATTENDANCE_STATUSES, todayVn } from '../edu/so-du.js';
 import type { AttendanceStatus } from '../edu/so-du.js';
 import { STATUSES } from '../edu/sua-ban-ghi.js';
@@ -804,7 +805,12 @@ async function handleRow(
         ngay: data.ngay,
         gioBatDau: data.gioBatDau,
         gioKetThuc,
-        hlvId: lop.hlvId ?? null,
+        // The main coach of the class on that day (E-07): an imported lesson of the past is not today's coach's.
+        hlvId: (await coachTimeline(conn.query, [Number(lop.id)]))(
+          Number(lop.id),
+          data.ngay,
+          lop.hlvId,
+        ),
         loai: 'thuong',
         trangThai: 'da_diem_danh',
       });
