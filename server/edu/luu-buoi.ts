@@ -8,7 +8,12 @@ import { refreshTaughtKnowledge } from './kien-thuc-doc.js';
 import { MAX_SKILLS_PER_SESSION } from './kien-thuc.js';
 import { asText } from './names.js';
 import { readAllRows } from './read-all.js';
-import { asBoolean, ATTENDANCE_STATUSES, isLowBalance } from './so-du.js';
+import {
+  asBoolean,
+  ATTENDANCE_STATUSES,
+  isLowBalance,
+  NO_MAKEUP_STATUS,
+} from './so-du.js';
 
 /**
  * The three writes of a lesson: the register, the content with the awareness scores, and the skills taught. Each is the
@@ -197,6 +202,16 @@ export async function writeRegister(
         'danhSach',
       );
     }
+    const trial = Boolean(onList?.trial) && student.trangThai === 'hoc_thu';
+    // A child who comes to try is never charged, so "excused, no make-up", which always deducts, is not for him.
+    if (trial && entry.trangThai === NO_MAKEUP_STATUS) {
+      throw eduError(
+        'FAILED_PRECONDITION',
+        'EDU_NO_MAKEUP_OFF',
+        'A trial child cannot be marked "excused, no make-up".',
+        'danhSach',
+      );
+    }
     const saved = await saveAttendanceRow(
       connection,
       policies.attendance,
@@ -208,7 +223,7 @@ export async function writeRegister(
         nhanXet: entry.nhanXet,
       },
       // A child who comes to try (D2-02a) is never charged for missing the lesson.
-      onList?.trial && student.trangThai === 'hoc_thu'
+      trial
         ? { excusedDeducts: false, unexcusedDeducts: false }
         : { excusedDeducts, unexcusedDeducts },
       userId,

@@ -25,7 +25,7 @@ import {
 import { anyOf } from '../edu/filters.js';
 import { asText } from '../edu/names.js';
 import { readAllRows } from '../edu/read-all.js';
-import { asBoolean } from '../edu/so-du.js';
+import { asBoolean, noMakeupAllowedOn } from '../edu/so-du.js';
 import {
   currentUserId,
   eduError,
@@ -129,7 +129,10 @@ export default [
       needs('edu.diemDanh', 'view'),
       apiValidator('json', LessonInput),
       async (c) => {
-        const { lesson } = await openLesson(c, c.req.valid('json').buoiHocId);
+        const { lesson, coSoId } = await openLesson(
+          c,
+          c.req.valid('json').buoiHocId,
+        );
         const studentPolicy = await requiredPolicy(
           c,
           'edu.hocVien',
@@ -164,8 +167,18 @@ export default [
           .select(['id', 'hocVienId', 'trangThai', 'daLamBtvn', 'nhanXet'])
           .where('buoiHocId', '=', lesson.id)
           .execute();
+        const branch = await q
+          .selectFrom('eduCoSo')
+          .select('vangKhongBuTuNgay')
+          .where('id', '=', coSoId)
+          .executeTakeFirst();
         return c.json({
           data: {
+            // Whether this lesson may be marked "excused, no make-up" (E-03); the button is hidden otherwise.
+            vangKhongBu: noMakeupAllowedOn(
+              lesson.ngay,
+              branch?.vangKhongBuTuNgay,
+            ),
             hocVien: ids.flatMap((id) => {
               const student = byId.get(id);
               const entry = roster.get(id);

@@ -163,6 +163,7 @@ test('reports show only the scope of the role, and a coach cannot read revenue',
       coMat: 1,
       vangCoPhep: 0,
       vangKhongPhep: 0,
+      vangKhongBu: 0,
       tyLe: 100,
     },
   ]);

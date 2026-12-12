@@ -185,6 +185,7 @@ function EditCoSo({ row, onChanged, onClose }: DialogProps): ReactElement {
     diaChi: text(row.diaChi),
     truBuoiVangCoPhep: row.truBuoiVangCoPhep === true,
     truVangKhongPhepTuNgay: text(row.truVangKhongPhepTuNgay),
+    vangKhongBuTuNgay: text(row.vangKhongBuTuNgay),
     trangThai: text(row.trangThai),
   }));
   return (
@@ -198,6 +199,7 @@ function EditCoSo({ row, onChanged, onClose }: DialogProps): ReactElement {
           diaChi: form.diaChi.trim() || null,
           truBuoiVangCoPhep: form.truBuoiVangCoPhep,
           truVangKhongPhepTuNgay: form.truVangKhongPhepTuNgay || null,
+          vangKhongBuTuNgay: form.vangKhongBuTuNgay || null,
           trangThai: form.trangThai,
         });
         onChanged();
@@ -234,6 +236,16 @@ function EditCoSo({ row, onChanged, onClose }: DialogProps): ReactElement {
         value={form.truVangKhongPhepTuNgay}
         onChange={(truVangKhongPhepTuNgay) =>
           setForm({ ...form, truVangKhongPhepTuNgay })
+        }
+      />
+      <TextField
+        id='sua-co-so-vang-khong-bu'
+        type='date'
+        label={t('edu.coSo.vangKhongBu')}
+        hint={t('edu.coSo.vangKhongBuHint')}
+        value={form.vangKhongBuTuNgay}
+        onChange={(vangKhongBuTuNgay) =>
+          setForm({ ...form, vangKhongBuTuNgay })
         }
       />
       {statusField(

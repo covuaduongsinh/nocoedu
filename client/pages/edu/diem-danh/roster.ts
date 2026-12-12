@@ -13,7 +13,9 @@ export const STATUSES = [
   'hoc_thu',
   'tang',
 ] as const;
-export type Status = (typeof STATUSES)[number];
+/** Excused, no make-up (E-03): offered only where the branch has turned it on for the day of the lesson. */
+export const NO_MAKEUP = 'vang_co_phep_khong_bu';
+export type Status = (typeof STATUSES)[number] | typeof NO_MAKEUP;
 /** `''` = nobody has marked this student: the line is not sent when the register is saved. */
 export type MarkStatus = Status | '';
 /** A child who only comes to try: marked "trial" or absent, never anything that takes a lesson off him (D2-02a). */
@@ -22,6 +24,21 @@ export const TRIAL_STATUSES = [
   'vang_co_phep',
   'vang_khong_phep',
 ] as const satisfies readonly Status[];
+
+/**
+ * The statuses offered on one line: a trial child's own short list; otherwise every status, with "excused, no make-up"
+ * only when the lesson takes it (`vangKhongBu`) or the line is already marked so.
+ */
+export function statusChoices(
+  isTrial: boolean,
+  noMakeup: boolean,
+  current: MarkStatus,
+): readonly Status[] {
+  if (isTrial) return TRIAL_STATUSES;
+  return noMakeup || current === NO_MAKEUP
+    ? [...STATUSES, NO_MAKEUP]
+    : STATUSES;
+}
 
 export const QUICK_TAGS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
@@ -47,6 +64,8 @@ export interface RosterStudent extends Row {
 export interface SessionRoster {
   readonly hocVien: readonly RosterStudent[];
   readonly diemDanh: readonly Row[];
+  /** Whether this lesson may be marked "excused, no make-up" (the branch turned it on for its day). */
+  readonly vangKhongBu?: boolean;
 }
 
 /**

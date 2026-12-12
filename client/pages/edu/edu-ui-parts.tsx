@@ -115,6 +115,7 @@ const ATTENDANCE_TONES = {
   hoc_bu: 'success',
   vang_co_phep: 'warning',
   vang_khong_phep: 'neutral',
+  vang_co_phep_khong_bu: 'warning',
   // Present on a trial or a free session: nothing is deducted.
   hoc_thu: 'info',
   tang: 'info',
