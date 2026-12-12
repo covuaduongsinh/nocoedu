@@ -151,6 +151,8 @@ test('nb_call_api never reaches the reports or the status history, however the p
     '/api/giaHan/danhSach',
     '/api/chungNhan/danhSach',
     '/api/viec/danhSach',
+    '/api/kyLuong/maQr',
+    '/api/kyLuong/maQr/danhSach',
   ])
     expect(await call(path)).toMatchObject({ ok: false, code: 'PATH_DENIED' });
 
