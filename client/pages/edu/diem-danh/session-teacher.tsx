@@ -3,7 +3,22 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
 import { FormDialog, SelectField, TextField } from '../form-parts.js';
-import { post, useRequest } from '../kit.js';
+import { post } from '../kit.js';
+import { useFreeCoaches } from './free-coaches.js';
+
+/** "N coaches are not shown because they teach at that time." */
+export function BusyCoachesNote({
+  busy,
+}: {
+  readonly busy: number;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  return busy > 0 ? (
+    <p role='note' className='text-xs text-muted-foreground'>
+      {t('edu.diemDanh.teacher.busyHidden', { n: busy })}
+    </p>
+  ) : null;
+}
 
 /**
  * Change the coach who teaches one session (D3-01a). The new coach then opens the register from yesterday to tomorrow.
@@ -19,10 +34,7 @@ export function ChangeTeacherDialog(props: {
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
-  const choices = useRequest<readonly { id: string; ten: string }[]>(
-    '/diemDanh/giaoVien?ungVien=1',
-    {},
-  ).result;
+  const choices = useFreeCoaches(props.sessionId);
   const [coach, setCoach] = useState(props.current);
   const [reason, setReason] = useState('');
 
@@ -49,11 +61,12 @@ export function ChangeTeacherDialog(props: {
         value={coach}
         required
         onChange={setCoach}
-        options={(choices.state === 'ready' ? choices.data : []).map((row) => ({
+        options={choices.coaches.map((row) => ({
           value: row.id,
           label: row.ten || row.id,
         }))}
       />
+      <BusyCoachesNote busy={choices.busy} />
       {props.marked ? (
         <TextField
           id='change-teacher-reason'

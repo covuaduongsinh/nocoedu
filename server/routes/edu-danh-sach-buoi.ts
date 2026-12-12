@@ -14,7 +14,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
-import { assertStudentFree } from '../edu/ban-lich.js';
+import { assertStudentFree, isStudentFree } from '../edu/ban-lich.js';
 import {
   BOOKING_ACTIVE,
   BOOKING_MAKEUP,
@@ -230,22 +230,37 @@ export default [
           .where('trangThai', '=', 'dang_hoc')
           .execute();
         const wanted = plain(input.tuKhoa);
-        return c.json({
-          data: {
-            hocVien: branch
-              .map((row) => ({
-                id: Number(row.id),
-                hoTen: asText(row.hoTen),
-                levelKey: asText(row.levelKey),
-              }))
-              .filter(
-                (row) =>
-                  !roster.has(row.id) && plain(row.hoTen).includes(wanted),
-              )
-              .sort((a, b) => a.hoTen.localeCompare(b.hoTen, 'vi'))
-              .slice(0, SEARCH_LIMIT),
-          },
-        });
+        const matches = branch
+          .map((row) => ({
+            id: Number(row.id),
+            hoTen: asText(row.hoTen),
+            levelKey: asText(row.levelKey),
+          }))
+          .filter(
+            (row) => !roster.has(row.id) && plain(row.hoTen).includes(wanted),
+          )
+          .sort((a, b) => a.hoTen.localeCompare(b.hoTen, 'vi'));
+        // E-02 PR2: a student with another lesson at that time is not offered; the count says how many were left out.
+        const times = await q
+          .selectFrom('eduBuoiHoc')
+          .select('gioKetThuc')
+          .where('id', '=', input.buoiHocId)
+          .executeTakeFirstOrThrow();
+        const target = {
+          ngay: lesson.ngay,
+          gioBatDau: lesson.gioBatDau,
+          gioKetThuc: asText(times.gioKetThuc),
+          lopId: lesson.lopId,
+          buoiHocId: input.buoiHocId,
+        };
+        const hocVien = [];
+        let soBan = 0;
+        for (const row of matches) {
+          if (hocVien.length >= SEARCH_LIMIT) break;
+          if (await isStudentFree(q, row.id, target)) hocVien.push(row);
+          else soBan += 1;
+        }
+        return c.json({ data: { hocVien, soBan } });
       },
     );
 

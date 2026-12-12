@@ -299,6 +299,37 @@ export async function assertStudentFree(
   if (clash) throw busyError('EDU_STUDENT_BUSY', clash, field);
 }
 
+/**
+ * The coaches among some who are free at a lesson (E-02 PR2): what "change the teacher" and "add an assistant" offer,
+ * so a busy coach is never a choice. The count of the others is shown, never who they are or where they teach.
+ */
+export async function freeCoaches(
+  query: Query,
+  userIds: readonly string[],
+  target: Target,
+): Promise<{ readonly free: string[]; readonly busy: number }> {
+  const free: string[] = [];
+  let busy = 0;
+  for (const userId of userIds) {
+    if (firstClash(await coachLessons(query, userId, target.ngay), target))
+      busy += 1;
+    else free.push(userId);
+  }
+  return { free, busy };
+}
+
+/** The student has no other lesson at that time. */
+export async function isStudentFree(
+  query: Query,
+  hocVienId: number,
+  target: Target,
+): Promise<boolean> {
+  return !firstClash(
+    await studentLessons(query, hocVienId, target.ngay),
+    target,
+  );
+}
+
 /** A slot of the weekly timetable (`thu` as in `eduLopLich`). */
 export interface WeeklySlot extends TimeRange {
   readonly id: number;

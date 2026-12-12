@@ -102,6 +102,7 @@ const api = vi.fn(({ method, path }: ApiCall) => {
     return {
       data: {
         hocVien: [{ id: 9, hoTen: 'Học viên Mẫu 09', levelKey: 'tot' }],
+        soBan: 2,
       },
     };
   if (path === 'buoiHoc/themHocVienBu') {
@@ -392,6 +393,10 @@ describe('the day of a coach on a phone', () => {
       'Mẫu 09',
     );
     await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
+    // E-02 PR2: students busy at that time are not offered, only counted.
+    expect(
+      await screen.findByText('2 em không hiện vì đang có buổi khác lúc đó.'),
+    ).toBeInTheDocument();
     await userEvent.click(
       await screen.findByRole('button', { name: /Học viên Mẫu 09/u }),
     );
