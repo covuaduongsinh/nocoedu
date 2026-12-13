@@ -626,7 +626,21 @@ export function NhapLarkBaseTab(props: {
                     id='lark-base-table-select'
                     className='h-9 w-full'
                   >
-                    <SelectValue />
+                    <SelectValue>
+                      {(() => {
+                        const selected = parsed.tables.find(
+                          (tb) => tb.id === selectedTableId,
+                        );
+                        if (!selected) return selectedTableId;
+                        return `${selected.name} (${
+                          selected.isAttendanceCandidate
+                            ? `${t('edu.diemDanh.larkImport.tableCandidateTag')} · `
+                            : ''
+                        }${t('edu.diemDanh.larkImport.tableRecords', {
+                          count: selected.recordCount,
+                        })})`;
+                      })()}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {parsed.tables.map((tb) => (
