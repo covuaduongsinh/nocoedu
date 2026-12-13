@@ -9,6 +9,7 @@ import eduHoSoGv from './edu-ho-so-gv.js';
 import eduTaiKhoanGv from './edu-tai-khoan-gv.js';
 import eduHocPhi from './edu-hoc-phi.js';
 import eduNhapCsv from './edu-nhap-csv.js';
+import eduNhapLarkBase from './edu-nhap-lark-base.js';
 import eduPhatSach from './edu-phat-sach.js';
 import eduNoiDungBuoi from './edu-noi-dung-buoi.js';
 import eduLienHe from './edu-lien-he.js';
@@ -99,6 +100,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   ...eduPhatSach,
   ...eduNoiDungBuoi,
   ...eduNhapCsv,
+  ...eduNhapLarkBase,
   ...eduXuatCsv,
   ...eduBaoCao,
   ...eduTraCuu,

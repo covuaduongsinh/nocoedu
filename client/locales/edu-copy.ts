@@ -23,6 +23,7 @@ import { EDU_LOP_MOC_ROWS } from './edu-copy-lop-moc.js';
 import { EDU_NOI_DUNG_ROWS } from './edu-copy-noi-dung.js';
 import { EDU_DOI_SOAT_ROWS } from './edu-copy-doi-soat.js';
 import { EDU_SO_DIEM_DANH_ROWS } from './edu-copy-so-diem-danh.js';
+import { EDU_NHAP_LARK_BASE_ROWS } from './edu-copy-nhap-lark-base.js';
 import { EDU_NHOM_ROWS } from './edu-copy-nhom.js';
 import { EDU_DU_BAO_THU_ROWS } from './edu-copy-du-bao-thu.js';
 import { EDU_GHI_NHAN_ROWS } from './edu-copy-ghi-nhan.js';
@@ -443,6 +444,7 @@ function build(index: 1 | 2 | 3): Tree {
     ...EDU_HO_SO_ROWS,
     ...EDU_SAO_LUU_ROWS,
     ...EDU_SO_DIEM_DANH_ROWS,
+    ...EDU_NHAP_LARK_BASE_ROWS,
     ...EDU_NHOM_ROWS,
     ...EDU_KPI_ROWS,
     ...EDU_KPI_CHAM_SOC_ROWS,
