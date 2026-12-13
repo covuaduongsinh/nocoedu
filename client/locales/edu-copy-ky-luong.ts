@@ -314,4 +314,45 @@ export const EDU_KY_LUONG_ROWS: readonly Row[] = [
   ],
   ['kyLuong.fund', 'Quỹ chi', 'Fund', '支出资金'],
   ['kyLuong.date', 'Ngày chi', 'Payment date', '支付日期'],
+  // E-09 PR2: the salary QR, for the administrator only.
+  [
+    'kyLuong.qr.button',
+    'Mã QR chuyển lương',
+    'Salary QR code',
+    '工资转账二维码',
+  ],
+  [
+    'kyLuong.qr.title',
+    'Chuyển lương cho {{name}}',
+    'Transfer the salary of {{name}}',
+    '向 {{name}} 转账工资',
+  ],
+  [
+    'kyLuong.qr.hint',
+    'Quét mã bằng ứng dụng ngân hàng của CLB. Phần mềm không tự biết tiền đã chuyển: chuyển xong mới bấm "Đã chuyển" để ghi phiếu chi vào sổ quỹ.',
+    'Scan the code with the club\'s banking app. The application cannot tell that the money left: press "Transferred" once it has, to write the payment entry to the cash book.',
+    '请用俱乐部的银行应用扫码。系统无法自动得知款项已转出：转账完成后再点击“已转账”，在现金账簿中记一笔支出。',
+  ],
+  [
+    'kyLuong.qr.alt',
+    'Mã VietQR chuyển lương',
+    'Salary VietQR code',
+    '工资 VietQR 二维码',
+  ],
+  ['kyLuong.qr.amount', 'Số tiền', 'Amount', '金额'],
+  [
+    'kyLuong.qr.content',
+    'Nội dung chuyển khoản',
+    'Transfer content',
+    '转账附言',
+  ],
+  ['kyLuong.qr.account', 'Tài khoản nhận', 'Payee account', '收款账户'],
+  ['kyLuong.qr.loading', 'Đang tạo mã…', 'Making the code…', '正在生成二维码…'],
+  ['kyLuong.qr.paid', 'Đã chuyển', 'Transferred', '已转账'],
+  [
+    'errors.EDU_PAYEE_ACCOUNT_MISSING',
+    'Giáo viên này chưa có tài khoản nhận lương.',
+    'This coach has no payee account.',
+    '该教师尚未登记收款账户。',
+  ],
 ];

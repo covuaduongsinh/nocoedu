@@ -1,7 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
 import {
@@ -17,6 +17,7 @@ import { formatMoney } from './format.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { CloseDialog } from './khoa-ky-dialog.js';
 import { ExtraPay, type ExtraRow } from './ky-luong-khoan-them.js';
+import { SalaryQrDialog } from './ky-luong-qr.js';
 import { Advances, type AdvanceRow } from './ky-luong-ung.js';
 import { post, todayVn, useRequest } from './kit.js';
 
@@ -74,6 +75,7 @@ export function PayPeriodSection(): ReactElement {
   const [closing, setClosing] = useState(false);
   const [reopening, setReopening] = useState(false);
   const [paying, setPaying] = useState<PayRow>();
+  const [transferring, setTransferring] = useState<PayRow>();
   const [cancelling, setCancelling] = useState<{ row: PayRow; paid: Payout }>();
   const [tiers, setTiers] = useState(false);
   const { can: canFinalize } = useCan({
@@ -88,6 +90,12 @@ export function PayPeriodSection(): ReactElement {
     resource: { type: 'composite', id: 'edu.soQuy' },
     action: 'manage',
   });
+  // The salary QR carries the whole account number: only whoever reads the accounts (the administrator) gets it (E-09).
+  const { can: canSeeAccounts } = useCan({
+    resource: { type: 'composite', id: 'edu.hoSoGv' },
+    action: 'manage',
+  });
+  const accounts = useCoachesWithAccount(canSeeAccounts && canPay);
   const { result, reload } = useRequest<PeriodView>('/kyLuong/xem', {
     thang: month,
   });
@@ -204,13 +212,24 @@ export function PayPeriodSection(): ReactElement {
                         ) : null}
                       </span>
                     ) : data.daKhoa && canPay && row.tong > 0 ? (
-                      <Button
-                        size='sm'
-                        variant='outline'
-                        onClick={() => setPaying(row)}
-                      >
-                        {t('edu.kyLuong.pay')}
-                      </Button>
+                      <span className='flex flex-wrap items-center gap-2'>
+                        <Button
+                          size='sm'
+                          variant='outline'
+                          onClick={() => setPaying(row)}
+                        >
+                          {t('edu.kyLuong.pay')}
+                        </Button>
+                        {accounts.has(row.userId) ? (
+                          <Button
+                            size='sm'
+                            variant='outline'
+                            onClick={() => setTransferring(row)}
+                          >
+                            {t('edu.kyLuong.qr.button')}
+                          </Button>
+                        ) : null}
+                      </span>
                     ) : null}
                   </TableCell>
                 </TableRow>
@@ -270,6 +289,15 @@ export function PayPeriodSection(): ReactElement {
           onSaved={reload}
         />
       ) : null}
+      {transferring ? (
+        <SalaryQrDialog
+          thang={month}
+          userId={transferring.userId}
+          name={transferring.ten}
+          onClose={() => setTransferring(undefined)}
+          onSaved={reload}
+        />
+      ) : null}
       {paying ? (
         <PayDialog
           thang={month}
@@ -284,6 +312,35 @@ export function PayPeriodSection(): ReactElement {
       ) : null}
     </section>
   );
+}
+
+/** The coaches who have a payee account; asked only when `enabled` (the administrator), else empty. */
+function useCoachesWithAccount(enabled: boolean): {
+  readonly has: (userId: string) => boolean;
+} {
+  const api = useApiClient();
+  const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    api
+      .request<{ data: { userIds: readonly string[] } }>({
+        path: '/kyLuong/maQr/danhSach',
+        method: 'POST',
+        json: {},
+      })
+      .then((response) => {
+        if (live) setIds(new Set(response.data.userIds));
+      })
+      .catch(() => {
+        // No list, no button: paying stays possible through the ordinary button.
+        if (live) setIds(new Set());
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, enabled]);
+  return { has: (userId) => enabled && ids.has(userId) };
 }
 
 /** `YYYY-MM` of the month before the day given. */

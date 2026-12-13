@@ -118,4 +118,6 @@ export const EDU_MCP_BLOCKED_API_PREFIXES: readonly string[] = [
   '/api/viec',
   // The bank accounts of the coaches (E-09): never for MCP, even masked.
   '/api/hoSoGv/taiKhoan',
+  // The salary QR (E-09 PR2): its answer holds the whole account number inside the image address.
+  '/api/kyLuong/maQr',
 ];
