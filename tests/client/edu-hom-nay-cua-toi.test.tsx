@@ -78,6 +78,29 @@ const api = vi.fn(({ method, path }: ApiCall) => {
             chinhTayChinh: 1,
             chinhTayTroGiang: 0,
             tong: 999999,
+            // E-08: the sentence; its money part must never reach this screen.
+            phepTinh: {
+              khop: true,
+              ve: [
+                { loai: 'lichLop', soBuoi: 8 },
+                { loai: 'hoanHuy', soBuoi: 1 },
+                { loai: 'troGiang', soBuoi: 2 },
+              ],
+              soBuoiTinhCong: 9,
+              tien: [
+                {
+                  vaiTro: 'chinh',
+                  soBuoi: 7,
+                  donGia: 777_000,
+                  bac: 'hoSo',
+                  thanhTien: 5_439_000,
+                },
+              ],
+              chinhTay: [],
+              thuong: 0,
+              khoanThem: 0,
+              tong: 999999,
+            },
           },
         ],
       },
@@ -290,6 +313,14 @@ describe('the day of a coach on a phone', () => {
     expect(work.getByText('8')).toBeInTheDocument();
     expect(work.getByText('2')).toBeInTheDocument();
     expect(screen.queryByText(/999/u)).not.toBeInTheDocument();
+    // E-08: how the sessions add up, without any amount.
+    expect(
+      work.getByText(
+        '8 buổi theo lịch các lớp phụ trách − 1 buổi hoãn hoặc hủy + 2 buổi trợ giảng = 9 buổi tính công',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/777/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/mức hồ sơ/u)).not.toBeInTheDocument();
   });
 
   it('keeps only the attendance on the device while it is unsaved, never a remark, and removes it once saved', async () => {

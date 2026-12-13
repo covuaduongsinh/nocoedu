@@ -29,6 +29,7 @@ import {
 } from '../edu/cham-cong.js';
 import { checkBeforeClosing, SKIP_REASON_MIN } from '../edu/kiem-khoa-ky.js';
 import { asText } from '../edu/names.js';
+import { withExplanations } from '../edu/phieu-luong.js';
 import {
   balanceOf,
   cancelPayoutEntry,
@@ -259,6 +260,8 @@ export default [
         return c.json({
           data: {
             ...work,
+            // Each line with its sentence and money breakdown (E-08).
+            rows: await withExplanations(q, work),
             batDauTu: WORK_START_MONTH,
             khoaLuc: closedRow
               ? closedRow.khoaLuc instanceof Date
