@@ -141,6 +141,9 @@ export const BACKUP_TABLES = [
   'eduKhoanLuong',
   // Pay rates from a day (E-05): ids of coaches, no foreign key.
   'eduThuLaoMoc',
+  // The bank account each coach is paid into (E-09): an id of a coach, no foreign key. Personal data of an adult; the
+  // snapshot is the administrator's, like the rest of the pay.
+  'eduTaiKhoanGv',
   // The advances on pay and what each payout took out of them (V-24).
   'eduUngLuong',
   'eduTruUng',
@@ -208,7 +211,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.46';
+export const BACKUP_VERSION = '2.47';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -258,6 +261,7 @@ const SUPPORTED_VERSIONS = [
   '2.44',
   '2.45',
   '2.46',
+  '2.47',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;

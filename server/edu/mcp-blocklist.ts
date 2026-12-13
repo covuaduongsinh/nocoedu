@@ -43,6 +43,9 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduKhoanLuong',
   // Pay rates from a day (E-05): what each coach is paid, private to the administrator and the accountant.
   'eduThuLaoMoc',
+  // The bank account each coach is paid into (E-09): personal data, read only through `/hoSoGv/taiKhoan/*` by the
+  // administrator.
+  'eduTaiKhoanGv',
   'eduUngLuong',
   'eduTruUng',
   'eduDemQuy',
@@ -113,4 +116,6 @@ export const EDU_MCP_BLOCKED_API_PREFIXES: readonly string[] = [
   '/api/chungNhan',
   // The to-do list (E-01): free text about families and staff.
   '/api/viec',
+  // The bank accounts of the coaches (E-09): never for MCP, even masked.
+  '/api/hoSoGv/taiKhoan',
 ];

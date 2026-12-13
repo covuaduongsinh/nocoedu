@@ -26,6 +26,7 @@ import { WorkSection } from './cham-cong.js';
 import { PayPeriodSection } from './ky-luong.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import { GenericImportDialog } from './generic-import-dialog.js';
+import { PayeeAccountDialog } from './ho-so-gv-tai-khoan.js';
 import { formatMoney } from './format.js';
 import {
   createOne,
@@ -498,6 +499,8 @@ export default function HoSoGvPage(): ReactElement {
   });
   const [form, setForm] = useState<Form>();
   const [rates, setRates] = useState<{ userId: string; name: string }>();
+  // The bank account a coach is paid into (E-09): the administrator only.
+  const [payee, setPayee] = useState<{ userId: string; name: string }>();
 
   return (
     <>
@@ -566,6 +569,20 @@ export default function HoSoGvPage(): ReactElement {
             >
               {t('edu.hoSoGv.moc.open')}
             </Button>
+            {canManage ? (
+              <Button
+                size='sm'
+                variant='ghost'
+                onClick={() =>
+                  setPayee({
+                    userId: text(row.userId),
+                    name: text(row.tenVietTat) || nameOf(row.userId),
+                  })
+                }
+              >
+                {t('edu.hoSoGv.taiKhoan.open')}
+              </Button>
+            ) : null}
           </div>
         )}
         columns={[
@@ -680,6 +697,13 @@ export default function HoSoGvPage(): ReactElement {
           name={rates.name}
           onClose={() => setRates(undefined)}
           onChanged={reload}
+        />
+      ) : null}
+      {payee && canManage ? (
+        <PayeeAccountDialog
+          userId={payee.userId}
+          name={payee.name}
+          onClose={() => setPayee(undefined)}
         />
       ) : null}
     </>
