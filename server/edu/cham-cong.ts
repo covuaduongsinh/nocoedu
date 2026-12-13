@@ -3,7 +3,12 @@ import type { DatabaseManager } from '@nocobase/db';
 import { eduError } from '../routes/edu-support.js';
 import { asText } from './names.js';
 import { PRESENT_STATUSES } from './so-du.js';
-import { tierBookFor, tierOf, type PayTier } from './thu-lao-ba-bac.js';
+import {
+  substitutesOf,
+  tierBookFor,
+  tierOf,
+  type PayTier,
+} from './thu-lao-ba-bac.js';
 import { lastDayOf, rateBookUpTo } from './thu-lao-moc.js';
 
 /**
@@ -126,6 +131,8 @@ export interface WorkLine {
   readonly thuong: number;
   /** The tier the rate came from (E-06): the session, the class or the profile. */
   readonly bac: PayTier;
+  /** Present only on a substitute's line paid at the main coach's class rate (the class's switch is on, E-06 PR2). */
+  readonly dayThay?: true;
 }
 
 export interface BonusStep {
@@ -272,6 +279,16 @@ export async function liveLinesOf(
   const rateOf = new Map(profiles.map((p) => [p.userId, p]));
   // The session, else the class, else the profile in force on the day (E-06 over E-05).
   const book = await tierBookFor(q, ids, lastDayOf(thang));
+  // A substitute in a class whose switch is on may be paid the class rate of its main coach (E-06 PR2).
+  const substitutes = await substitutesOf(
+    q,
+    sessions.map((row) => ({
+      id: Number(row.id),
+      lopId: row.lopId == null ? null : Number(row.lopId),
+      hlvId: row.hlvId == null ? null : asText(row.hlvId),
+      ngay: asText(row.ngay),
+    })),
+  );
   const dayOf = new Map(
     sessions.map((row) => [Number(row.id), asText(row.ngay).slice(0, 10)]),
   );
@@ -286,7 +303,8 @@ export async function liveLinesOf(
     vaiTro: WorkRole,
     buoiHocId: number,
     profile: Profile,
-  ): { donGia: number; bac: PayTier } => {
+    hlvLop?: string,
+  ): { donGia: number; bac: PayTier; dayThay?: true } => {
     const priced = book.priceOf(
       {
         userId,
@@ -294,10 +312,15 @@ export async function liveLinesOf(
         buoiHocId,
         lopId: classOf.get(buoiHocId) ?? null,
         ngay: dayOf.get(buoiHocId) ?? '',
+        hlvLop,
       },
       profile,
     );
-    return { donGia: priced.donGia ?? 0, bac: priced.bac };
+    return {
+      donGia: priced.donGia ?? 0,
+      bac: priced.bac,
+      ...(priced.dayThay ? { dayThay: true as const } : {}),
+    };
   };
   const lines: WorkLine[] = [];
   const teacherOf = new Map<number, string>();
@@ -314,7 +337,7 @@ export async function liveLinesOf(
       userId,
       vaiTro: 'chinh',
       soCoMat,
-      ...rate(userId, 'chinh', buoiHocId, profile),
+      ...rate(userId, 'chinh', buoiHocId, profile, substitutes.get(buoiHocId)),
       thuong: bonusFor(steps, soCoMat),
     });
   }
@@ -369,6 +392,7 @@ async function frozenLinesOf(
       'soCoMat',
       'thuong',
       'bac',
+      'dayThay',
     ])
     .where('thang', '=', thang)
     .where('nguon', '=', 'tu_dong')
@@ -381,6 +405,9 @@ async function frozenLinesOf(
     donGia: Number(row.donGia),
     thuong: Number(row.thuong ?? 0),
     bac: tierOf(row.bac),
+    ...(row.dayThay === true || Number(row.dayThay) === 1
+      ? { dayThay: true as const }
+      : {}),
   }));
 }
 
@@ -456,6 +483,8 @@ export interface PayLine extends MyLesson {
   readonly lopId: number | null;
   readonly donGia: number;
   readonly bac: PayTier;
+  /** True when a substitute was paid the main coach's class rate (the class's switch is on, E-06 PR2). */
+  readonly dayThay: boolean;
   /** The rate of this session written for the coach and role (E-06), with its reason; `null` when none. */
   readonly mucBuoi: { readonly soTien: number; readonly lyDo: string } | null;
 }
@@ -523,6 +552,7 @@ export async function payLinesOfMonth(
           vaiTro: line.vaiTro,
           donGia: line.donGia,
           bac: line.bac,
+          dayThay: line.dayThay === true,
           mucBuoi: ownOf.get(`${line.buoiHocId}|${line.vaiTro}`) ?? null,
         };
       })

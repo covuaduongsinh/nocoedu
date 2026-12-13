@@ -335,3 +335,51 @@ export async function clearSessionRate(
     .execute();
   return { id: Number(existing.id) };
 }
+
+/** Whether a class pays its substitute at the class rate (E-06 PR2); `null` when the class does not exist. */
+export async function substituteSwitchOf(
+  q: Query,
+  lopId: number,
+): Promise<{ bat: boolean; hlvId: string | null } | null> {
+  const row = await q
+    .selectFrom('eduLop')
+    .select(['thuLaoDayThayTheoLop', 'hlvId'])
+    .where('id', '=', lopId)
+    .executeTakeFirst();
+  if (!row) return null;
+  return {
+    bat:
+      row.thuLaoDayThayTheoLop === true ||
+      Number(row.thuLaoDayThayTheoLop) === 1,
+    hlvId: row.hlvId == null ? null : asText(row.hlvId),
+  };
+}
+
+/**
+ * Turns the substitute switch of a class on or off, inside the caller's transaction (E-06 PR2). It is not dated: it
+ * moves the pay of every month not closed yet; a closed month reads its frozen lines and never moves.
+ */
+export async function setSubstituteSwitch(
+  q: Query,
+  lopId: number,
+  bat: boolean,
+): Promise<{ lopId: number; bat: boolean }> {
+  const found = await q
+    .selectFrom('eduLop')
+    .select(['id'])
+    .where('id', '=', lopId)
+    .executeTakeFirst();
+  if (!found)
+    throw eduError(
+      'NOT_FOUND',
+      'EDU_CLASS_NOT_FOUND',
+      'Class not found.',
+      'lopId',
+    );
+  await q
+    .updateTable('eduLop')
+    .set({ thuLaoDayThayTheoLop: bat })
+    .where('id', '=', lopId)
+    .execute();
+  return { lopId, bat };
+}

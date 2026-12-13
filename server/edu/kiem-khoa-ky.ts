@@ -2,7 +2,7 @@ import type { DatabaseManager } from '@nocobase/db';
 
 import { asText } from './names.js';
 import { PRESENT_STATUSES } from './so-du.js';
-import { tierBookFor } from './thu-lao-ba-bac.js';
+import { substitutesOf, tierBookFor } from './thu-lao-ba-bac.js';
 import { lastDayOf, type RateRole } from './thu-lao-moc.js';
 
 /**
@@ -179,7 +179,12 @@ export async function checkBeforeClosing(
         .execute()
     : [];
   const profileOf = new Map(profiles.map((p) => [asText(p.userId), p]));
-  const book = await tierBookFor(q, [...takenIds], last, ids);
+  // A substitute of a class whose switch is on may be paid its main coach's class rate (E-06 PR2), so that coach's
+  // class milestones are read too.
+  const substitutes = await substitutesOf(q, taken);
+  const book = await tierBookFor(q, [...takenIds], last, [
+    ...new Set([...ids, ...substitutes.values()]),
+  ]);
   const sessionOf = new Map(taken.map((row) => [row.id, row]));
   // The rates of the sessions of a coach in a role, each on its own day; only for a coach with a profile.
   const ratesOf = (
@@ -202,6 +207,11 @@ export async function checkBeforeClosing(
           buoiHocId: id,
           lopId: sessionOf.get(id)?.lopId ?? null,
           ngay: sessionOf.get(id)?.ngay ?? '',
+          // Only the teacher of the session can be its substitute.
+          hlvLop:
+            vaiTro === 'chinh' && sessionOf.get(id)?.hlvId === userId
+              ? substitutes.get(id)
+              : undefined,
         },
         rates,
       ),

@@ -484,6 +484,8 @@ export default [
                   donGia: line.donGia,
                   // The tier of the rate (E-06) is frozen with it, so a later class or session rate moves nothing.
                   bac: line.bac,
+                  // A substitute paid the main coach's class rate (E-06 PR2) keeps that mark, frozen with the rate.
+                  dayThay: line.dayThay === true ? true : null,
                   nguon: 'tu_dong',
                   soCoMat: line.soCoMat,
                   thuong: line.thuong,
