@@ -11,6 +11,8 @@ import { Button, buttonVariants } from '#components/ui/button';
 
 import { formatDayVn, formatTime } from '../format.js';
 import { todayVn, useRequest } from '../kit.js';
+import type { PayExplanation } from '../phieu-luong-cau.js';
+import { PaySentence } from '../phieu-luong.js';
 import { Forgotten, Upcoming, type ListedSession } from './lich.js';
 import { SessionRegister, type TodaySession } from './register.js';
 
@@ -38,6 +40,8 @@ interface MyWork {
     readonly soBuoiTroGiang: number;
     readonly chinhTayChinh: number;
     readonly chinhTayTroGiang: number;
+    /** How the sessions add up (E-08). */
+    readonly phepTinh?: PayExplanation;
   }[];
 }
 
@@ -80,6 +84,10 @@ function MonthWork({ month }: { readonly month: string }): ReactElement | null {
           </dd>
         </div>
       </dl>
+      {/* Sessions only, no money: this screen never showed the coach an amount (E-08 keeps it so). */}
+      <div className='mt-2'>
+        <PaySentence line={row.phepTinh} withMoney={false} showFlag={false} />
+      </div>
       {result.data.buoi?.length ? (
         <details className='mt-2 text-sm'>
           <summary className='min-h-[44px] cursor-pointer content-center font-medium'>

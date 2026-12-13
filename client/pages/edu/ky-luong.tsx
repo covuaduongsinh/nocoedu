@@ -20,6 +20,8 @@ import { ExtraPay, type ExtraRow } from './ky-luong-khoan-them.js';
 import { SalaryQrDialog } from './ky-luong-qr.js';
 import { Advances, type AdvanceRow } from './ky-luong-ung.js';
 import { post, todayVn, useRequest } from './kit.js';
+import { PaySentence, PayslipDialog } from './phieu-luong.js';
+import type { PayExplanation } from './phieu-luong-cau.js';
 
 interface PayRow {
   readonly userId: string;
@@ -27,6 +29,8 @@ interface PayRow {
   readonly thuong: number;
   readonly khoanThem?: number;
   readonly tong: number;
+  /** The line as a sentence (E-08). */
+  readonly phepTinh?: PayExplanation;
 }
 
 interface PeriodView {
@@ -76,6 +80,7 @@ export function PayPeriodSection(): ReactElement {
   const [reopening, setReopening] = useState(false);
   const [paying, setPaying] = useState<PayRow>();
   const [transferring, setTransferring] = useState<PayRow>();
+  const [slipOf, setSlipOf] = useState<PayRow>();
   const [cancelling, setCancelling] = useState<{ row: PayRow; paid: Payout }>();
   const [tiers, setTiers] = useState(false);
   const { can: canFinalize } = useCan({
@@ -186,7 +191,24 @@ export function PayPeriodSection(): ReactElement {
               const paid = paidBy(row.userId);
               return (
                 <TableRow key={row.userId}>
-                  <TableCell>{row.ten}</TableCell>
+                  <TableCell className='max-w-md whitespace-normal'>
+                    <div className='flex flex-wrap items-center gap-2'>
+                      <span>{row.ten}</span>
+                      <Button
+                        size='sm'
+                        variant='ghost'
+                        onClick={() => setSlipOf(row)}
+                      >
+                        {t('edu.phieuLuong.slip.button')}
+                      </Button>
+                    </div>
+                    {/* The flag is for who can act on it: the administrator. */}
+                    <PaySentence
+                      line={row.phepTinh}
+                      withMoney
+                      showFlag={canFinalize}
+                    />
+                  </TableCell>
                   <TableCell>{formatMoney(row.thuong)}</TableCell>
                   <TableCell>{formatMoney(row.khoanThem ?? 0)}</TableCell>
                   <TableCell>{formatMoney(row.tong)}</TableCell>
@@ -296,6 +318,14 @@ export function PayPeriodSection(): ReactElement {
           name={transferring.ten}
           onClose={() => setTransferring(undefined)}
           onSaved={reload}
+        />
+      ) : null}
+      {slipOf ? (
+        <PayslipDialog
+          thang={month}
+          userId={slipOf.userId}
+          showFlag={canFinalize}
+          onClose={() => setSlipOf(undefined)}
         />
       ) : null}
       {paying ? (

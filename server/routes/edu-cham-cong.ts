@@ -26,6 +26,7 @@ import {
   workOfMonth,
 } from '../edu/cham-cong.js';
 import { cleanText } from '../edu/kien-thuc.js';
+import { withExplanations } from '../edu/phieu-luong.js';
 import { lastDayOf, rateBookUpTo } from '../edu/thu-lao-moc.js';
 import {
   auditedTargets,
@@ -133,7 +134,8 @@ export default [
           data: {
             thang,
             truocKyLuong: work.truocKyLuong,
-            rows: work.rows,
+            // Each line with its sentence (E-08), from the coach's own numbers only.
+            rows: await withExplanations(database.connection().query, work),
             buoi: await myLessonsOfMonth(
               database.connection().query,
               thang,
