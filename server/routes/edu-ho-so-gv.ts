@@ -17,7 +17,7 @@ import { z } from 'zod';
 
 import { asText } from '../edu/names.js';
 import { isCalendarDay, todayVn } from '../edu/so-du.js';
-import { tierBookFor } from '../edu/thu-lao-ba-bac.js';
+import { substitutesOf, tierBookFor } from '../edu/thu-lao-ba-bac.js';
 import { addMilestone, removeLatestMilestone } from '../edu/thu-lao-moc-ghi.js';
 import {
   lastDayOf,
@@ -114,6 +114,16 @@ export default [
             row.lopId == null ? null : Number(row.lopId),
           ]),
         );
+        // A substitute of a class whose switch is on (E-06 PR2) is priced as the work record prices it.
+        const substitutes = await substitutesOf(
+          q,
+          sessions.map((row) => ({
+            id: Number(row.id),
+            lopId: row.lopId == null ? null : Number(row.lopId),
+            hlvId: asText(row.hlvId),
+            ngay: asText(row.ngay),
+          })),
+        );
         const profileOf = new Map(
           profiles.map((p) => [
             asText(p.userId),
@@ -145,6 +155,7 @@ export default [
                   buoiHocId: Number(row.id),
                   lopId: classOf.get(Number(row.id)) ?? null,
                   ngay: dayOf.get(Number(row.id)) ?? '',
+                  hlvLop: substitutes.get(Number(row.id)),
                 },
                 profileOf.get(userId),
               ).donGia ?? 0),

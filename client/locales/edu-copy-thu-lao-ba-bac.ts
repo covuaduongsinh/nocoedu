@@ -41,6 +41,32 @@ export const EDU_THU_LAO_BA_BAC_ROWS: readonly Row[] = [
   ['thuLaoBac.buoi', 'Mức riêng buổi', 'Session rate', '单节课标准'],
   ['thuLaoBac.lop', 'Mức riêng lớp', 'Class rate', '班级标准'],
   ['thuLaoBac.hoSo', 'Mức hồ sơ', 'Profile rate', '档案标准'],
+  [
+    'thuLaoBac.dayThay',
+    'dạy thay, theo mức HLV chính của lớp',
+    'substitute, at the main coach’s class rate',
+    '代课，按本班主教练标准',
+  ],
+  [
+    'thuLaoLop.dayThay.label',
+    'Người dạy thay ăn mức riêng của lớp',
+    'Pay a substitute the class rate',
+    '代课教练按班级标准计酬',
+  ],
+  ['thuLaoLop.dayThay.on', 'Đang bật', 'On', '已开启'],
+  ['thuLaoLop.dayThay.off', 'Đang tắt', 'Off', '已关闭'],
+  [
+    'thuLaoLop.dayThay.offHint',
+    'Người dạy thay một buổi của lớp này ăn mức của chính họ: mức riêng buổi, mức riêng lớp đặt cho họ, rồi mức hồ sơ.',
+    'A substitute teaching a session of this class is paid at their own rates: the session rate, a class rate set for them, then their profile rate.',
+    '代课教练按其本人标准计酬：单节课标准、为其设定的班级标准，然后是档案标准。',
+  ],
+  [
+    'thuLaoLop.dayThay.onHint',
+    'Người dạy thay một buổi của lớp này ăn mức riêng của lớp: mức đặt cho họ, không có thì mức của HLV chính lớp; không có cả hai thì mức hồ sơ của họ. Mức riêng buổi vẫn đứng trước. Tháng đã khóa không đổi.',
+    'A substitute teaching a session of this class is paid the class rate: the one set for them, else the main coach’s class rate; with neither, their profile rate. A session rate still comes first. Closed months do not change.',
+    '代课教练按班级标准计酬：为其设定的标准，否则按本班主教练的班级标准；两者都没有则按其档案标准。单节课标准仍优先。已锁定月份不变。',
+  ],
   ['thuLaoBuoi.open', 'Từng buổi', 'Sessions', '逐节课'],
   [
     'thuLaoBuoi.title',

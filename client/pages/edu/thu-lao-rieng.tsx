@@ -5,6 +5,7 @@ import { useState, type ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import { Switch } from '#components/ui/switch';
 import {
   Dialog,
   DialogContent,
@@ -35,11 +36,29 @@ type Tier = 'buoi' | 'lop' | 'hoSo';
 
 const TIER_TONE = { buoi: 'warning', lop: 'info', hoSo: 'neutral' } as const;
 
-/** The tier a line was paid at. */
-export function TierBadge({ bac }: { readonly bac: Tier }): ReactElement {
+/**
+ * The tier a line was paid at; `dayThay` marks a substitute paid the class rate of the main coach because the class's
+ * substitute switch is on (E-06 PR2).
+ */
+export function TierBadge({
+  bac,
+  dayThay = false,
+}: {
+  readonly bac: Tier;
+  readonly dayThay?: boolean;
+}): ReactElement {
   const { t } = useTranslation();
   return (
-    <StatusBadge tone={TIER_TONE[bac]}>{t(`edu.thuLaoBac.${bac}`)}</StatusBadge>
+    <span className='inline-flex flex-wrap items-center gap-1'>
+      <StatusBadge tone={TIER_TONE[bac]}>
+        {t(`edu.thuLaoBac.${bac}`)}
+      </StatusBadge>
+      {dayThay ? (
+        <span className='text-xs text-muted-foreground'>
+          {t('edu.thuLaoBac.dayThay')}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -52,6 +71,8 @@ function useRoleLabel(): (role: string) => string {
 }
 
 interface ClassRates {
+  /** The substitute switch of the class (E-06 PR2): off unless the owner turned it on. */
+  readonly dayThayTheoLop: boolean;
   readonly hlv: readonly { userId: string; ten: string }[];
   readonly moc: readonly {
     id: number;
@@ -111,6 +132,8 @@ export function ClassRatesPanel({
     ].map(Number),
   );
   const coaches = result.state === 'ready' ? result.data.hlv : [];
+  const substituteOn =
+    result.state === 'ready' ? result.data.dayThayTheoLop : false;
   return (
     <section className='flex flex-col gap-3'>
       <div>
@@ -119,6 +142,39 @@ export function ClassRatesPanel({
           {t('edu.thuLaoLop.hint')}
         </p>
       </div>
+      {result.state === 'ready' ? (
+        <div className='flex items-start gap-3 rounded-md border p-3'>
+          <Switch
+            id='lop-thu-lao-day-thay'
+            aria-label={t('edu.thuLaoLop.dayThay.label')}
+            checked={substituteOn}
+            disabled={!canManage || busy}
+            onCheckedChange={(bat) =>
+              void run(() =>
+                post(api, '/thuLaoRieng/lop/dayThay', { lopId, bat }),
+              )
+            }
+          />
+          <div className='flex flex-col gap-1'>
+            <label
+              htmlFor='lop-thu-lao-day-thay'
+              className='text-sm font-medium'
+            >
+              {t('edu.thuLaoLop.dayThay.label')}{' '}
+              <StatusBadge tone={substituteOn ? 'info' : 'neutral'}>
+                {substituteOn
+                  ? t('edu.thuLaoLop.dayThay.on')
+                  : t('edu.thuLaoLop.dayThay.off')}
+              </StatusBadge>
+            </label>
+            <p className='text-sm text-muted-foreground'>
+              {substituteOn
+                ? t('edu.thuLaoLop.dayThay.onHint')
+                : t('edu.thuLaoLop.dayThay.offHint')}
+            </p>
+          </div>
+        </div>
+      ) : null}
       {result.state === 'loading' ? (
         <p role='status' className='text-sm text-muted-foreground'>
           {t('edu.common.loading')}
@@ -270,6 +326,7 @@ interface PayLine {
   readonly vaiTro: Role;
   readonly donGia: number;
   readonly bac: Tier;
+  readonly dayThay: boolean;
   readonly mucBuoi: { soTien: number; lyDo: string } | null;
 }
 
@@ -360,7 +417,7 @@ export function PayLinesDialog(props: {
                     <TableCell>{roleLabel(line.vaiTro)}</TableCell>
                     <TableCell>{formatMoney(line.donGia)}</TableCell>
                     <TableCell>
-                      <TierBadge bac={line.bac} />
+                      <TierBadge bac={line.bac} dayThay={line.dayThay} />
                     </TableCell>
                     {canManage && open ? (
                       <TableCell className='flex gap-2'>

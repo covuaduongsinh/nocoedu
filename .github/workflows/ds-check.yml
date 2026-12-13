@@ -194,3 +194,4 @@ jobs:
           tests/server/edu-qr-luong.test.ts
           tests/server/edu-thu-lao-ba-bac.test.ts
           tests/server/edu-phieu-luong.test.ts
+          tests/server/edu-cong-tac-day-thay.test.ts

@@ -2583,3 +2583,67 @@ describeMigration('202612120080_create_edu_thu_lao_ba_bac', {
     await expectCollection('eduThuLaoMoc').toExist();
   },
 });
+
+describeMigration('202612120100_edu_lop_thu_lao_day_thay', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ connection, expectCollection }) => {
+    // The substitute switch of E-06 PR2: never empty, off for every class.
+    await expectCollection('eduLop').toHaveField('thuLaoDayThayTheoLop', {
+      nullable: false,
+    });
+    await expectCollection('eduChamCong').toHaveField('dayThay', {
+      nullable: true,
+    });
+    // `up` runs twice (apply, roll back, apply again): the second time the class below already exists and gets the
+    // column from the migration, so a class made before the switch existed is off too.
+    const q = connection.query;
+    const existing = await q
+      .selectFrom('eduCoSo')
+      .select('id')
+      .where('ma', '=', 'CS-DT')
+      .executeTakeFirst();
+    if (!existing) {
+      await q
+        .insertInto('eduCoSo')
+        .values({ ma: 'CS-DT', ten: 'Cơ sở Mẫu' })
+        .execute();
+      const coSo = await q
+        .selectFrom('eduCoSo')
+        .select('id')
+        .where('ma', '=', 'CS-DT')
+        .executeTakeFirstOrThrow();
+      await q
+        .insertInto('eduLop')
+        .values({
+          ma: 'L-DT1',
+          ten: 'Lớp Mẫu',
+          coSoId: coSo.id,
+          levelKey: 'tot',
+          levelOrder: 1,
+        })
+        .execute();
+    }
+    const rows = await q
+      .selectFrom('eduLop')
+      .select(['thuLaoDayThayTheoLop'])
+      .execute();
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows)
+      expect(Boolean(row.thuLaoDayThayTheoLop)).toBe(false);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduLop').not.toHaveField('thuLaoDayThayTheoLop');
+    await expectCollection('eduChamCong').not.toHaveField('dayThay');
+    await expectCollection('eduChamCong').toHaveField('bac', {
+      nullable: true,
+    });
+  },
+});

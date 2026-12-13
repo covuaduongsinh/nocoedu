@@ -1,5 +1,6 @@
 import type { DatabaseManager } from '@nocobase/db';
 
+import { coachTimeline } from './moc-lop.js';
 import { asText } from './names.js';
 import {
   rateBookUpTo,
@@ -21,6 +22,15 @@ import {
  * Empty means not set and falls to the next tier; 0 is a rate and pays 0. With no class or session rate every line is
  * the profile tier, so the pay is exactly what E-05 worked out. A closed month never reads these tables: it reads the
  * rate and the tier frozen into `eduChamCong`.
+ *
+ * The substitute switch (E-06 PR2, `eduLop.thuLaoDayThayTheoLop`, off for every class unless the owner turns it on): a
+ * substitute is the teacher of a session (`eduBuoiHoc.hlvId`) who is not the main coach of its class on that day
+ * (`coachTimeline`, E-07). Switch off, the substitute is priced by their own three tiers, exactly as above. Switch on,
+ * one more step comes between the class tier and the profile: when the substitute has no rate of their own for the
+ * session or the class, the class milestone of the class's main coach in the main role (`chinh`) in force on that day
+ * pays the session, at the `lop` tier with `dayThay`. So "the class has a rate for them or for the main role" reads:
+ * their own class rate first (as with the switch off), else the main coach's class rate; neither set, their profile.
+ * Assistants and second main teachers are never substitutes.
  */
 type Query = ReturnType<DatabaseManager['connection']>['query'];
 
@@ -54,12 +64,19 @@ export interface LineKey {
   readonly buoiHocId: number;
   readonly lopId: number | null;
   readonly ngay: string;
+  /**
+   * The main coach of the class on that day, given only for the teacher line of a substitute in a class whose
+   * substitute switch is on (`substitutesOf`): their class rate in the main role pays the substitute (E-06 PR2).
+   */
+  readonly hlvLop?: string | null;
 }
 
 export interface PricedLine {
   /** `null` only at the profile tier, for an assistant with no rate. */
   readonly donGia: number | null;
   readonly bac: PayTier;
+  /** Present (true) only when the class paid a substitute at its main coach's class rate (the switch is on). */
+  readonly dayThay?: true;
 }
 
 export interface TierBook {
@@ -90,6 +107,20 @@ export function tierBookOf(
   }
   for (const list of classes.values())
     list.sort((a, b) => a.ngayApDung.localeCompare(b.ngayApDung));
+  // The class rate of a coach, class and role on a day: the latest milestone not after it, when its amount is set.
+  const classRateOn = (
+    userId: string,
+    lopId: number,
+    vaiTro: RateRole,
+    ngay: string,
+  ): number | null => {
+    let found: ClassRate | undefined;
+    for (const rate of classes.get(classKey(userId, lopId, vaiTro)) ?? []) {
+      if (rate.ngayApDung > ngay) break;
+      found = rate;
+    }
+    return found?.soTien ?? null;
+  };
   return {
     priceOf(line, profile) {
       const own = sessions.get(
@@ -97,15 +128,22 @@ export function tierBookOf(
       );
       if (own !== undefined) return { donGia: own, bac: 'buoi' };
       if (line.lopId !== null) {
-        let found: ClassRate | undefined;
-        for (const rate of classes.get(
-          classKey(line.userId, line.lopId, line.vaiTro),
-        ) ?? []) {
-          if (rate.ngayApDung > line.ngay) break;
-          found = rate;
+        const mine = classRateOn(
+          line.userId,
+          line.lopId,
+          line.vaiTro,
+          line.ngay,
+        );
+        if (mine !== null) return { donGia: mine, bac: 'lop' };
+        // The substitute switch is on: the class pays the substitute what it pays its main coach (E-06 PR2).
+        if (
+          line.vaiTro === 'chinh' &&
+          line.hlvLop &&
+          line.hlvLop !== line.userId
+        ) {
+          const main = classRateOn(line.hlvLop, line.lopId, 'chinh', line.ngay);
+          if (main !== null) return { donGia: main, bac: 'lop', dayThay: true };
         }
-        if (found && found.soTien !== null)
-          return { donGia: found.soTien, bac: 'lop' };
       }
       return {
         donGia: profileBook.rateOn(
@@ -123,9 +161,56 @@ export function tierBookOf(
 const roleOf = (value: unknown): RateRole =>
   value === 'tro_giang' ? 'tro_giang' : 'chinh';
 
+export interface SessionOfClass {
+  readonly id: number;
+  readonly lopId: number | null;
+  readonly hlvId: string | null;
+  readonly ngay: string;
+}
+
+/**
+ * The substitutes paid at the class rate (E-06 PR2): for each session given whose class has the substitute switch on
+ * and whose teacher is not the main coach of the class on that day (E-07 `coachTimeline`), that main coach, by session
+ * id. A session with no teacher, or of a class with no main coach on that day, has no substitute. Every class has the
+ * switch off unless the owner turned it on, so this is usually empty and the pay is exactly PR1's.
+ */
+export async function substitutesOf(
+  q: Query,
+  sessions: readonly SessionOfClass[],
+): Promise<Map<number, string>> {
+  const result = new Map<number, string>();
+  const lopIds = [
+    ...new Set(
+      sessions.flatMap((row) => (row.lopId === null ? [] : [row.lopId])),
+    ),
+  ];
+  if (lopIds.length === 0) return result;
+  const switched = await q
+    .selectFrom('eduLop')
+    .select(['id', 'hlvId'])
+    .where('id', 'in', lopIds)
+    .where('thuLaoDayThayTheoLop', '=', true)
+    .execute();
+  if (switched.length === 0) return result;
+  const currentOf = new Map(switched.map((row) => [Number(row.id), row.hlvId]));
+  const timeline = await coachTimeline(q, [...currentOf.keys()]);
+  for (const row of sessions) {
+    if (row.lopId === null || row.hlvId === null) continue;
+    if (!currentOf.has(row.lopId)) continue;
+    const main = timeline(
+      row.lopId,
+      row.ngay.slice(0, 10),
+      currentOf.get(row.lopId),
+    );
+    if (main && main !== row.hlvId) result.set(row.id, main);
+  }
+  return result;
+}
+
 /**
  * The tier book for the sessions given (their ids), up to and including `denNgay`: the session rates of those
  * sessions, the class milestones up to that day, and the profile milestones (E-05), of every coach or of the ones given.
+ * A caller that limits the coaches and prices substitutes adds the main coaches of `substitutesOf` to `userIds`.
  */
 export async function tierBookFor(
   q: Query,

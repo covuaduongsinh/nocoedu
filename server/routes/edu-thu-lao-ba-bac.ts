@@ -24,6 +24,8 @@ import {
   clearSessionRate,
   removeLatestClassRate,
   setSessionRate,
+  setSubstituteSwitch,
+  substituteSwitchOf,
 } from '../edu/thu-lao-ba-bac-ghi.js';
 import {
   auditedTargets,
@@ -47,6 +49,8 @@ import {
  * - `POST /thuLaoRieng/buoi/dat {userId, buoiHocId, vaiTro, soTien, lyDo}` sets the rate of one session for a coach in a
  *   role (the reason, at least five characters, is free text: kept on the row, never in the audit trail or a log);
  *   `/thuLaoRieng/buoi/bo {userId, buoiHocId, vaiTro}` clears it.
+ * - `POST /thuLaoRieng/lop/dayThay {lopId, bat}` turns the substitute switch of a class on or off (E-06 PR2, off for
+ *   every class until the owner says otherwise); `/thuLaoRieng/lop` answers it as `dayThayTheoLop`.
  *
  * Every write needs an `Idempotency-Key`; the rules (open month, latest only) are in `server/edu/thu-lao-ba-bac-ghi.ts`.
  */
@@ -61,6 +65,10 @@ const AddClassInput = z.object({
   soTien: Amount.nullable(),
 });
 const RemoveInput = z.object({ id: z.number().int().positive() });
+const SwitchInput = z.object({
+  lopId: z.number().int().positive(),
+  bat: z.boolean(),
+});
 const LinesInput = z.object({
   thang: z.string().regex(MONTH_PATTERN),
   userId: z.string().trim().min(1).max(64),
@@ -146,9 +154,13 @@ export default [
           ten: asText(p.tenVietTat) || (names.get(asText(p.userId)) ?? ''),
         }));
         const coachName = new Map(coaches.map((p) => [p.userId, p.ten]));
+        const substitute = await substituteSwitchOf(q, lopId);
         return c.json({
           data: {
             lopId,
+            // The substitute switch (E-06 PR2) and the class's main coach now, whose class rate it would pay.
+            dayThayTheoLop: substitute?.bat ?? false,
+            hlvLop: substitute?.hlvId ?? null,
             hlv: coaches,
             moc: rates.map((rate) => ({
               id: rate.id,
@@ -211,6 +223,44 @@ export default [
           },
         });
         noteAudit(c, 'eduThuLaoLop', result.data.id);
+        return c.json({ data: result.data });
+      },
+    );
+
+    router.post(
+      '/thuLaoRieng/lop/dayThay',
+      declare(
+        'Turn on or off the class rate for a substitute of a class',
+        'setClassSubstituteSwitch',
+      ),
+      describeAudit({
+        resource: 'eduLop',
+        action: 'substitutePay',
+        resolveTargets: auditedTargets,
+      }),
+      needs('edu.luong', 'manage'),
+      apiValidator('json', SwitchInput),
+      async (c) => {
+        const input = c.req.valid('json');
+        const result = await executeIdempotentMutation<{
+          lopId: number;
+          bat: boolean;
+        }>({
+          connection: database.connection(),
+          key: idempotencyKey(c),
+          principal: currentUserId(c),
+          operation: 'thuLaoRieng/lop/dayThay',
+          input,
+          authorize: async () => {
+            await requiredPolicy(c, 'edu.luong', 'manage', 'eduChamCong');
+          },
+          authorizeReplay: async () => {
+            await requiredPolicy(c, 'edu.luong', 'manage', 'eduChamCong');
+          },
+          execute: async (transaction) =>
+            setSubstituteSwitch(transaction.query, input.lopId, input.bat),
+        });
+        noteAudit(c, 'eduLop', result.data.lopId);
         return c.json({ data: result.data });
       },
     );
