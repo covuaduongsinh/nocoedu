@@ -24,6 +24,7 @@ import {
   ATTENDANCE_STATUSES,
   isCalendarDay,
   sessionsToDeduct,
+  todayVn,
   unexcusedAbsenceDeductsOn,
   weekdayOf,
   type AttendanceStatus,
@@ -193,6 +194,12 @@ interface ScopedSchedule {
   readonly gioKetThuc: string;
 }
 
+interface ScopedHoliday {
+  readonly coSoId: number | null;
+  readonly tuNgay: string;
+  readonly denNgay: string;
+}
+
 interface ScopedSnapshot {
   readonly branchesById: ReadonlyMap<number, ScopedBranch>;
   readonly classesById: ReadonlyMap<number, ScopedClass>;
@@ -210,6 +217,8 @@ interface ScopedSnapshot {
   readonly sessionsByClassDay: ReadonlyMap<string, ScopedSession>;
   readonly attendanceByPair: ReadonlyMap<string, ScopedAttendance>;
   readonly attendanceByExternalId: ReadonlyMap<string, ScopedAttendance>;
+  readonly holidays: readonly ScopedHoliday[];
+  readonly lockedMonths: ReadonlySet<string>;
 }
 
 const pairKey = (a: number, b: string | number): string => `${a}|${b}`;
@@ -321,12 +330,28 @@ async function loadScopedSnapshot(
 ): Promise<ScopedSnapshot> {
   const q = queryOf(db);
 
-  // 1. Read visible branches, classes, and students strictly through the caller's policies.
-  const [branchRows, classRows, studentRows] = await Promise.all([
-    readAllRows(db, 'eduCoSo', policies.coSo, undefined, 2_000),
-    readAllRows(db, 'eduLop', policies.lop, undefined, 2_000),
-    readAllRows(db, 'eduHocVien', policies.hocVien, undefined, 10_000),
-  ]);
+  // 1. Read visible branches, classes, and students sequentially so a PostgreSQL transaction connection is never shared concurrently.
+  const branchRows = await readAllRows(
+    db,
+    'eduCoSo',
+    policies.coSo,
+    undefined,
+    2_000,
+  );
+  const classRows = await readAllRows(
+    db,
+    'eduLop',
+    policies.lop,
+    undefined,
+    2_000,
+  );
+  const studentRows = await readAllRows(
+    db,
+    'eduHocVien',
+    policies.hocVien,
+    undefined,
+    10_000,
+  );
 
   const branchesById = new Map<number, ScopedBranch>();
   for (const row of branchRows) {
@@ -344,9 +369,10 @@ async function loadScopedSnapshot(
   const studentIds = studentRows.map((r) => Number(r.id));
 
   // Fetch non-permission external identifiers ONLY for visible IDs.
-  const [classExtras, studentExtras] = await Promise.all([
-    selectByIds(q, 'eduLop', classIds, ['externalId']),
-    selectByIds(q, 'eduHocVien', studentIds, ['externalId', 'externalCode']),
+  const classExtras = await selectByIds(q, 'eduLop', classIds, ['externalId']);
+  const studentExtras = await selectByIds(q, 'eduHocVien', studentIds, [
+    'externalId',
+    'externalCode',
   ]);
 
   const classesById = new Map<number, ScopedClass>();
@@ -598,6 +624,30 @@ async function loadScopedSnapshot(
     }
   }
 
+  // Load active holidays and locked payroll periods so preview flags every row `lockSessionRule` would refuse.
+  const holidayRows = await q
+    .selectFrom('eduNgayNghi')
+    .select(['coSoId', 'tuNgay', 'denNgay'])
+    .where('trangThai', '=', 'hieu_luc')
+    .execute();
+  const holidays: ScopedHoliday[] = holidayRows.map((row) => ({
+    coSoId:
+      row.coSoId === null || row.coSoId === undefined
+        ? null
+        : Number(row.coSoId),
+    tuNgay: asText(row.tuNgay).slice(0, 10),
+    denNgay: asText(row.denNgay).slice(0, 10),
+  }));
+
+  const lockedPeriodRows = await q
+    .selectFrom('eduKyLuong')
+    .select(['thang'])
+    .where('moLuc', 'is', null)
+    .execute();
+  const lockedMonths = new Set<string>(
+    lockedPeriodRows.map((row) => asText(row.thang).slice(0, 7)),
+  );
+
   return {
     branchesById,
     classesById,
@@ -612,6 +662,8 @@ async function loadScopedSnapshot(
     sessionsByClassDay,
     attendanceByPair,
     attendanceByExternalId,
+    holidays,
+    lockedMonths,
   };
 }
 
@@ -854,6 +906,34 @@ export async function previewLarkBaseAttendance(
       (!existingByPair || existingByRec.id !== existingByPair.id)
     ) {
       cacDong.push(makeError('LARK_ID_CONFLICT', lop, student));
+      continue;
+    }
+
+    // Check `lockSessionRule` preconditions during preview so commit never fails on a blocked day/session.
+    if (ngay > todayVn()) {
+      cacDong.push(makeError('SESSION_IN_FUTURE', lop, student));
+      continue;
+    }
+    if (
+      session &&
+      (session.trangThai === 'hoan' || session.trangThai === 'huy')
+    ) {
+      cacDong.push(makeError('SESSION_CALLED_OFF', lop, student));
+      continue;
+    }
+    if (
+      snapshot.holidays.some(
+        (h) =>
+          (h.coSoId === null || h.coSoId === lop.coSoId) &&
+          ngay >= h.tuNgay &&
+          ngay <= h.denNgay,
+      )
+    ) {
+      cacDong.push(makeError('SESSION_ON_HOLIDAY', lop, student));
+      continue;
+    }
+    if (snapshot.lockedMonths.has(ngay.slice(0, 7))) {
+      cacDong.push(makeError('PAY_PERIOD_LOCKED', lop, student));
       continue;
     }
 
@@ -1255,10 +1335,23 @@ export async function commitLarkBaseAttendance(
         }
       }
 
+      if (!lop) continue;
+
       let rule = ruleBySessionId.get(buoiHocId);
       if (!rule) {
-        rule = await lockSessionRule(tx, buoiHocId, row.lopId);
+        rule = await lockSessionRule(tx, buoiHocId, lop.coSoId);
         ruleBySessionId.set(buoiHocId, rule);
+      }
+
+      // Mark an existing planned session (`du_kien`) as taken (`da_diem_danh`) once attendance is imported into it.
+      const existingSession = snapshot.sessionsByClassDay.get(key);
+      if (existingSession && existingSession.trangThai === 'du_kien') {
+        await tx.query
+          .updateTable('eduBuoiHoc')
+          .set({ trangThai: 'da_diem_danh' })
+          .where('id', '=', buoiHocId)
+          .where('trangThai', '=', 'du_kien')
+          .execute();
       }
 
       const saved = await saveAttendanceRow(

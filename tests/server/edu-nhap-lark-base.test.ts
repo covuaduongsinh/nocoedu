@@ -425,3 +425,87 @@ test('protects manual coach attendance and updates Lark-imported rows only when 
   expect(manualAtt.nhanXet).toBe('HLV chấm trực tiếp');
   expect(manualAtt.externalId).toBeNull();
 });
+
+test('commits cleanly when class id differs from branch id and flags holidays/future dates in preview', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+
+  // Add a 3rd class inside coSoA so its lopId > max(eduCoSo.id) — catches passing lopId instead of coSoId to lockSessionRule.
+  await connection.query
+    .insertInto('eduLop')
+    .values({
+      ma: 'L-EXTRA',
+      ten: 'Lop Extra',
+      coSoId: ids.coSoA,
+      levelKey: 'tot',
+      levelOrder: 1,
+      trangThai: 'dang_hoc',
+      externalId: 'recLopExtra',
+    })
+    .execute();
+
+  // Add an active holiday on 2026-12-08 for coSoA
+  await connection.query
+    .insertInto('eduNgayNghi')
+    .values({
+      coSoId: ids.coSoA,
+      tuNgay: '2026-12-08',
+      denNgay: '2026-12-08',
+      lyDo: 'Nghỉ lễ mẫu',
+      trangThai: 'hieu_luc',
+      nguoiTaoId: admin.user.id,
+      taoLuc: '2026-12-01T00:00:00Z',
+    })
+    .execute();
+
+  const rows = [
+    sampleRow({
+      recordId: 'recExtraOk',
+      ngay: '2026-12-09',
+      lopRecId: 'recLopExtra',
+      lopTen: 'Lop Extra',
+    }),
+    sampleRow({
+      recordId: 'recHoliday',
+      ngay: '2026-12-08',
+      lopRecId: 'recLopExtra',
+      lopTen: 'Lop Extra',
+    }),
+    sampleRow({
+      recordId: 'recFuture',
+      ngay: '2099-01-01',
+      lopRecId: 'recLopExtra',
+      lopTen: 'Lop Extra',
+    }),
+  ];
+
+  const prevRes = await post(admin, PREVIEW, {
+    baseTen: 'CLB Mẫu',
+    bangTen: '2026 Nhận xét mỗi buổi',
+    dong: rows,
+  });
+  expect(prevRes.status).toBe(200);
+  const prevData = (await body(prevRes)).data;
+  expect(prevData.tongKet).toMatchObject({ moi: 1, loi: 2 });
+  expect(
+    prevData.cacDong.find((r: any) => r.recordId === 'recHoliday').maLoi,
+  ).toBe('SESSION_ON_HOLIDAY');
+  expect(
+    prevData.cacDong.find((r: any) => r.recordId === 'recFuture').maLoi,
+  ).toBe('SESSION_IN_FUTURE');
+
+  const commitRes = await post(admin, CONFIRM, {
+    baseTen: 'CLB Mẫu',
+    bangTen: '2026 Nhận xét mỗi buổi',
+    dong: rows,
+    selectedRecordIds: ['recExtraOk'],
+  });
+  expect(commitRes.status).toBe(200);
+  expect((await body(commitRes)).data).toMatchObject({
+    buoiDaTao: 1,
+    diemDanhMoi: 1,
+    hocVienDoiSoDu: 1,
+  });
+});

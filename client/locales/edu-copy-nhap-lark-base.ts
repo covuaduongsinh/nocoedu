@@ -418,6 +418,30 @@ export const EDU_NHAP_LARK_BASE_ROWS: readonly (readonly [
     '此 Lark 记录 ID 已关联到其他课次或学员。',
   ],
   [
+    'diemDanh.larkImport.err.SESSION_IN_FUTURE',
+    'Ngày học ở tương lai — chưa thể nhập điểm danh trước ngày học.',
+    'Lesson date is in the future — attendance cannot be recorded before the lesson day.',
+    '上课日期在未来，不能提前录入考勤。',
+  ],
+  [
+    'diemDanh.larkImport.err.SESSION_CALLED_OFF',
+    'Buổi học này đã bị hoãn hoặc hủy trên NocoEdu nên không nhận điểm danh.',
+    'This lesson was postponed or cancelled in NocoEdu and does not accept attendance.',
+    '该课次在 NocoEdu 中已延期或取消，无法录入考勤。',
+  ],
+  [
+    'diemDanh.larkImport.err.SESSION_ON_HOLIDAY',
+    'Ngày này thuộc lịch nghỉ lễ của cơ sở/CLB — không nhận điểm danh.',
+    'This date falls on a configured holiday — attendance cannot be imported.',
+    '该日期属于节假日，无法录入考勤。',
+  ],
+  [
+    'diemDanh.larkImport.err.PAY_PERIOD_LOCKED',
+    'Tháng này đã chốt kỳ lương giáo viên nên không thể sửa đổi điểm danh.',
+    'The payroll period for this month is already locked.',
+    '该月薪资周期已锁定，无法修改考勤。',
+  ],
+  [
     'diemDanh.larkImport.skip.MANUAL_ATTENDANCE_PROTECTED',
     'HLV đã chấm trực tiếp trên NocoEdu — luôn giữ nguyên, không ghi đè.',
     'Recorded directly by a coach in NocoEdu — protected from overwrite.',
