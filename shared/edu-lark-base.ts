@@ -282,12 +282,15 @@ function isCandidateAttendanceTable(
  * Parse the JSON object obtained by gunzipping `outer.gzipSnapshot` from a `.base` file.
  */
 export function parseLarkBaseSnapshot(snapshot: unknown): ParsedLarkBase {
-  if (!isRecord(snapshot)) {
+  if (!Array.isArray(snapshot) && !isRecord(snapshot)) {
     throw new LarkBaseParseError(
       'INVALID_SNAPSHOT',
-      'Snapshot content inside .base file is not a valid object.',
+      'Snapshot content inside .base file is not a valid array or object.',
     );
   }
+  const chunks: readonly unknown[] = Array.isArray(snapshot)
+    ? snapshot
+    : Object.values(snapshot);
 
   let baseName = '';
   let baseToken = '';
@@ -303,7 +306,7 @@ export function parseLarkBaseSnapshot(snapshot: unknown): ParsedLarkBase {
     }
   >();
 
-  for (const chunk of Object.values(snapshot)) {
+  for (const chunk of chunks) {
     if (!isRecord(chunk) || !isRecord(chunk.schema)) continue;
     const schema = chunk.schema;
 
