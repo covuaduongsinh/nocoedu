@@ -1571,9 +1571,45 @@ async function everyTable(
       ghiLuc: new Date('2027-02-03T01:00:00.000Z'),
     })
     .execute();
+  // The rate of a class and of a session (E-06): a class rate and its end, and one session paid apart.
+  await q
+    .insertInto('eduThuLaoLop')
+    .values([
+      {
+        userId: hlvId,
+        lopId: ids.lopA,
+        vaiTro: 'chinh',
+        ngayApDung: '2027-02-01',
+        soTien: 250_000,
+        nguoiGhiId: 'u1',
+        ghiLuc: new Date('2027-02-03T01:00:00.000Z'),
+      },
+      {
+        userId: hlvId,
+        lopId: ids.lopA,
+        vaiTro: 'chinh',
+        ngayApDung: '2027-03-01',
+        soTien: null,
+        nguoiGhiId: 'u1',
+        ghiLuc: new Date('2027-02-03T01:00:00.000Z'),
+      },
+    ])
+    .execute();
+  await q
+    .insertInto('eduThuLaoBuoi')
+    .values({
+      userId: hlvId,
+      buoiHocId: await one('eduBuoiHoc', ['lopId', ids.lopA]),
+      vaiTro: 'chinh',
+      soTien: 0,
+      lyDo: 'Buổi dạy thử miễn phí',
+      nguoiGhiId: 'u1',
+      ghiLuc: new Date('2027-02-03T01:00:00.000Z'),
+    })
+    .execute();
 }
 
-test('a snapshot holds all 77 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 79 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1581,8 +1617,8 @@ test('a snapshot holds all 77 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.47');
-  expect(before.data.tongSoBang).toBe(77);
+  expect(before.data.phienBan).toBe('2.48');
+  expect(before.data.tongSoBang).toBe(79);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,

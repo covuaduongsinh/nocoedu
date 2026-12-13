@@ -17,6 +17,7 @@ import { z } from 'zod';
 
 import { asText } from '../edu/names.js';
 import { isCalendarDay, todayVn } from '../edu/so-du.js';
+import { tierBookFor } from '../edu/thu-lao-ba-bac.js';
 import { addMilestone, removeLatestMilestone } from '../edu/thu-lao-moc-ghi.js';
 import {
   lastDayOf,
@@ -93,14 +94,26 @@ export default [
           .execute();
         const sessions = await q
           .selectFrom('eduBuoiHoc')
-          .select(['id', 'hlvId', 'ngay'])
+          .select(['id', 'lopId', 'hlvId', 'ngay'])
           .where('ngay', 'like', `${thang}-%`)
           .where('trangThai', '=', 'da_diem_danh')
           .where('hlvId', 'is not', null)
           .execute();
-        // Each session at the rate in force on its day (E-05): a milestone, else the profile.
+        // Each session at the rate in force on its day (E-05: a milestone, else the profile), after the rate of the
+        // session and of its class (E-06), as the work record prices it.
         const monthEnd = lastDayOf(thang);
         const book = await rateBookUpTo(q, monthEnd);
+        const tiers = await tierBookFor(
+          q,
+          sessions.map((row) => Number(row.id)),
+          monthEnd,
+        );
+        const classOf = new Map(
+          sessions.map((row) => [
+            Number(row.id),
+            row.lopId == null ? null : Number(row.lopId),
+          ]),
+        );
         const profileOf = new Map(
           profiles.map((p) => [
             asText(p.userId),
@@ -125,12 +138,16 @@ export default [
           taughtMoney.set(
             userId,
             (taughtMoney.get(userId) ?? 0) +
-              (book.rateOn(
-                userId,
-                'chinh',
-                dayOf.get(Number(row.id)) ?? '',
+              (tiers.priceOf(
+                {
+                  userId,
+                  vaiTro: 'chinh',
+                  buoiHocId: Number(row.id),
+                  lopId: classOf.get(Number(row.id)) ?? null,
+                  ngay: dayOf.get(Number(row.id)) ?? '',
+                },
                 profileOf.get(userId),
-              ) ?? 0),
+              ).donGia ?? 0),
           );
         }
         // Assistants and co-teachers (D3-01b) of the sessions whose register was taken: counted apart, paid at their own rate.
@@ -150,12 +167,16 @@ export default [
           assistingMoney.set(
             userId,
             (assistingMoney.get(userId) ?? 0) +
-              (book.rateOn(
-                userId,
-                'tro_giang',
-                asText(row.ngay).slice(0, 10),
+              (tiers.priceOf(
+                {
+                  userId,
+                  vaiTro: 'tro_giang',
+                  buoiHocId: Number(row.buoiHocId),
+                  lopId: classOf.get(Number(row.buoiHocId)) ?? null,
+                  ngay: asText(row.ngay).slice(0, 10),
+                },
                 profileOf.get(userId),
-              ) ?? 0),
+              ).donGia ?? 0),
           );
         }
         const ids = profiles.map((p) => asText(p.userId));

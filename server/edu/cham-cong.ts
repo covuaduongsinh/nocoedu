@@ -3,6 +3,7 @@ import type { DatabaseManager } from '@nocobase/db';
 import { eduError } from '../routes/edu-support.js';
 import { asText } from './names.js';
 import { PRESENT_STATUSES } from './so-du.js';
+import { tierBookFor, tierOf, type PayTier } from './thu-lao-ba-bac.js';
 import { lastDayOf, rateBookUpTo } from './thu-lao-moc.js';
 
 /**
@@ -19,6 +20,9 @@ import { lastDayOf, rateBookUpTo } from './thu-lao-moc.js';
  * `eduThuLaoMoc` not after the day, else the profile number. Every session is a line of its own, so a month whose rate
  * changed on the 16th pays the 1st to the 15th at the old rate and the rest at the new one, and closing it freezes each
  * line with its own rate.
+ *
+ * Before the profile come two tiers of its own (E-06, `server/edu/thu-lao-ba-bac.ts`): the rate of the session, else the
+ * rate of its class, else the profile rate. Each line keeps the tier it was paid at (`bac`), frozen with its rate.
  *
  * The bonus (L5-2) belongs to the teacher of the session only: "from N students present, add X dong for that session",
  * the highest step reached, from the table in force for the month. An assistant and a second main teacher get none.
@@ -120,6 +124,8 @@ export interface WorkLine {
   readonly soCoMat: number | null;
   readonly donGia: number;
   readonly thuong: number;
+  /** The tier the rate came from (E-06): the session, the class or the profile. */
+  readonly bac: PayTier;
 }
 
 export interface BonusStep {
@@ -240,7 +246,7 @@ export async function liveLinesOf(
 ): Promise<readonly WorkLine[]> {
   const sessions = await q
     .selectFrom('eduBuoiHoc')
-    .select(['id', 'hlvId', 'ngay'])
+    .select(['id', 'lopId', 'hlvId', 'ngay'])
     .where('ngay', 'like', `${thang}-%`)
     .where('trangThai', '=', 'da_diem_danh')
     .execute();
@@ -264,17 +270,35 @@ export async function liveLinesOf(
   }
   const steps = await bonusStepsOf(q, thang);
   const rateOf = new Map(profiles.map((p) => [p.userId, p]));
-  const book = await rateBookUpTo(q, lastDayOf(thang));
+  // The session, else the class, else the profile in force on the day (E-06 over E-05).
+  const book = await tierBookFor(q, ids, lastDayOf(thang));
   const dayOf = new Map(
     sessions.map((row) => [Number(row.id), asText(row.ngay).slice(0, 10)]),
+  );
+  const classOf = new Map(
+    sessions.map((row) => [
+      Number(row.id),
+      row.lopId == null ? null : Number(row.lopId),
+    ]),
   );
   const rate = (
     userId: string,
     vaiTro: WorkRole,
     buoiHocId: number,
     profile: Profile,
-  ): number =>
-    book.rateOn(userId, vaiTro, dayOf.get(buoiHocId) ?? '', profile) ?? 0;
+  ): { donGia: number; bac: PayTier } => {
+    const priced = book.priceOf(
+      {
+        userId,
+        vaiTro,
+        buoiHocId,
+        lopId: classOf.get(buoiHocId) ?? null,
+        ngay: dayOf.get(buoiHocId) ?? '',
+      },
+      profile,
+    );
+    return { donGia: priced.donGia ?? 0, bac: priced.bac };
+  };
   const lines: WorkLine[] = [];
   const teacherOf = new Map<number, string>();
   for (const row of sessions) {
@@ -290,7 +314,7 @@ export async function liveLinesOf(
       userId,
       vaiTro: 'chinh',
       soCoMat,
-      donGia: rate(userId, 'chinh', buoiHocId, profile),
+      ...rate(userId, 'chinh', buoiHocId, profile),
       thuong: bonusFor(steps, soCoMat),
     });
   }
@@ -312,7 +336,7 @@ export async function liveLinesOf(
         userId,
         vaiTro: 'tro_giang',
         soCoMat: null,
-        donGia: rate(userId, 'tro_giang', buoiHocId, profile),
+        ...rate(userId, 'tro_giang', buoiHocId, profile),
         thuong: 0,
       });
       // A second main teacher of the same session is paid as a main teacher (once, never the teacher twice), no bonus.
@@ -322,7 +346,7 @@ export async function liveLinesOf(
         userId,
         vaiTro: 'chinh',
         soCoMat: null,
-        donGia: rate(userId, 'chinh', buoiHocId, profile),
+        ...rate(userId, 'chinh', buoiHocId, profile),
         thuong: 0,
       });
     }
@@ -337,7 +361,15 @@ async function frozenLinesOf(
 ): Promise<readonly WorkLine[]> {
   const rows = await q
     .selectFrom('eduChamCong')
-    .select(['buoiHocId', 'userId', 'vaiTro', 'donGia', 'soCoMat', 'thuong'])
+    .select([
+      'buoiHocId',
+      'userId',
+      'vaiTro',
+      'donGia',
+      'soCoMat',
+      'thuong',
+      'bac',
+    ])
     .where('thang', '=', thang)
     .where('nguon', '=', 'tu_dong')
     .execute();
@@ -348,6 +380,7 @@ async function frozenLinesOf(
     soCoMat: row.soCoMat == null ? null : Number(row.soCoMat),
     donGia: Number(row.donGia),
     thuong: Number(row.thuong ?? 0),
+    bac: tierOf(row.bac),
   }));
 }
 
@@ -417,6 +450,86 @@ export async function myLessonsOfMonth(
     .sort((a, b) =>
       `${a.ngay} ${a.gioBatDau}`.localeCompare(`${b.ngay} ${b.gioBatDau}`),
     );
+}
+
+export interface PayLine extends MyLesson {
+  readonly lopId: number | null;
+  readonly donGia: number;
+  readonly bac: PayTier;
+  /** The rate of this session written for the coach and role (E-06), with its reason; `null` when none. */
+  readonly mucBuoi: { readonly soTien: number; readonly lyDo: string } | null;
+}
+
+/**
+ * The lines of one coach in a month with the rate and the tier each is paid at (E-06): the frozen ones once the month
+ * is closed, the sessions taken so far before. Only for who may read the pay (`edu.luong`), never for a coach.
+ */
+export async function payLinesOfMonth(
+  q: Query,
+  thang: string,
+  userId: string,
+): Promise<{ daKhoa: boolean; lines: readonly PayLine[] }> {
+  const closed = await closedPeriodOf(q, thang);
+  const lines = (await linesOfMonth(q, thang, closed !== undefined)).filter(
+    (line) => line.userId === userId,
+  );
+  if (lines.length === 0) return { daKhoa: closed !== undefined, lines: [] };
+  const ids = [...new Set(lines.map((line) => line.buoiHocId))];
+  const sessions = await q
+    .selectFrom('eduBuoiHoc')
+    .select(['id', 'lopId', 'ngay', 'gioBatDau'])
+    .where('id', 'in', ids)
+    .execute();
+  const lopIds = [
+    ...new Set(
+      sessions.flatMap((row) => (row.lopId == null ? [] : [Number(row.lopId)])),
+    ),
+  ];
+  const classes = lopIds.length
+    ? await q
+        .selectFrom('eduLop')
+        .select(['id', 'ten'])
+        .where('id', 'in', lopIds)
+        .execute()
+    : [];
+  const own = await q
+    .selectFrom('eduThuLaoBuoi')
+    .select(['buoiHocId', 'vaiTro', 'soTien', 'lyDo'])
+    .where('userId', '=', userId)
+    .where('buoiHocId', 'in', ids)
+    .execute();
+  const ownOf = new Map(
+    own.map((row) => [
+      `${Number(row.buoiHocId)}|${asText(row.vaiTro)}`,
+      { soTien: Number(row.soTien), lyDo: asText(row.lyDo) },
+    ]),
+  );
+  const nameOf = new Map(
+    classes.map((row) => [Number(row.id), asText(row.ten)]),
+  );
+  const sessionOf = new Map(sessions.map((row) => [Number(row.id), row]));
+  return {
+    daKhoa: closed !== undefined,
+    lines: lines
+      .map((line) => {
+        const session = sessionOf.get(line.buoiHocId);
+        const lopId = session?.lopId == null ? null : Number(session.lopId);
+        return {
+          buoiHocId: line.buoiHocId,
+          ngay: asText(session?.ngay).slice(0, 10),
+          gioBatDau: asText(session?.gioBatDau),
+          lopId,
+          lop: lopId === null ? '' : (nameOf.get(lopId) ?? ''),
+          vaiTro: line.vaiTro,
+          donGia: line.donGia,
+          bac: line.bac,
+          mucBuoi: ownOf.get(`${line.buoiHocId}|${line.vaiTro}`) ?? null,
+        };
+      })
+      .sort((a, b) =>
+        `${a.ngay} ${a.gioBatDau}`.localeCompare(`${b.ngay} ${b.gioBatDau}`),
+      ),
+  };
 }
 
 /** The work of a month for every coach with a profile, or for one coach (`onlyUserId`). */

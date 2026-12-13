@@ -479,6 +479,8 @@ export default [
                   soBuoi: 1,
                   vaiTro: line.vaiTro,
                   donGia: line.donGia,
+                  // The tier of the rate (E-06) is frozen with it, so a later class or session rate moves nothing.
+                  bac: line.bac,
                   nguon: 'tu_dong',
                   soCoMat: line.soCoMat,
                   thuong: line.thuong,
