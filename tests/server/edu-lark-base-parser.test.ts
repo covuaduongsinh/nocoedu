@@ -269,6 +269,15 @@ describe('shared/edu-lark-base parser', () => {
     expect(filtered.rows[0]?.recordId).toBe('recAtt2');
   });
 
+  it('parses real Lark Base array-shaped gzipSnapshot payloads', () => {
+    const asArray = Object.values(makeSnapshot());
+    const parsed = parseLarkBaseSnapshot(asArray);
+    expect(parsed.baseName).toBe('CLB Mẫu');
+    expect(parsed.tables[0]?.id).toBe('tblNx2026');
+    const extracted = extractAttendanceFromTable(parsed, 'tblNx2026');
+    expect(extracted.rows).toHaveLength(2);
+  });
+
   it('rejects invalid or empty snapshots with stable error codes', () => {
     expect(() => parseLarkBaseSnapshot(null)).toThrowError(LarkBaseParseError);
     expect(() => parseLarkBaseSnapshot({})).toThrowError(/No tables/);
