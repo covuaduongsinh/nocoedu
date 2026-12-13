@@ -354,6 +354,44 @@ test('an open month counts the sessions not taken yet and a session with nobody 
   });
 });
 
+test('the coach of the class changes mid-month through a milestone: each coach is in charge of the sessions of their own days', async ({
+  testApp,
+  connection,
+}) => {
+  const s = await setup(testApp, connection);
+  await s.session(s.ids.lopA, '2027-02-01', s.hlvA.id);
+  await s.session(s.ids.lopA, '2027-02-02', s.hlvA.id);
+  await s.session(s.ids.lopA, '2027-02-04', s.hlvA.id);
+  // From the 10th class A belongs to B (E-07); class A's coach of today is now B.
+  expect(
+    (
+      await post(s.admin, '/lop/moc/tao', {
+        lopId: s.ids.lopA,
+        loai: 'hlv',
+        ngayApDung: '2027-02-10',
+        hlvId: s.hlvB.id,
+        apDung: true,
+      })
+    ).status,
+  ).toBe(200);
+  await s.session(s.ids.lopA, '2027-02-10', s.hlvB.id);
+  await s.session(s.ids.lopA, '2027-02-11', s.hlvB.id);
+  const month = await s.view('2027-02');
+  const a = s.rowOf(month, s.hlvA.id);
+  const b = s.rowOf(month, s.hlvB.id);
+  // Not "taught for B": the first three days were A's own class.
+  expect(a.phepTinh).toMatchObject({
+    khop: true,
+    ve: [{ loai: 'lichLop', soBuoi: 3 }],
+    soBuoiTinhCong: 3,
+  });
+  expect(b.phepTinh).toMatchObject({
+    khop: true,
+    ve: [{ loai: 'lichLop', soBuoi: 2 }],
+    soBuoiTinhCong: 2,
+  });
+});
+
 test('the payslip gives the total of the pay table of the same period, tiers, manual rows and extras included, and the sentence goes when it no longer adds up', async ({
   testApp,
   connection,

@@ -9,6 +9,7 @@ import {
   type WorkRole,
 } from './cham-cong.js';
 import { docSo, docSoTien } from './doc-so-tien.js';
+import { coachTimeline } from './moc-lop.js';
 import { asText } from './names.js';
 import { tierOf, type PayTier } from './thu-lao-ba-bac.js';
 
@@ -19,7 +20,7 @@ import { tierOf, type PayTier } from './thu-lao-ba-bac.js';
  *
  * The sentence of the sessions reads, term by term, from the session data and not from the pay lines:
  *
- *   sessions of the classes the coach is in charge of (`eduLop.hlvId`, as it is now)
+ *   sessions of the classes the coach is in charge of on the day of each session (E-07 milestones, `coachTimeline`)
  *   − postponed or cancelled − not taken yet − taken by somebody else − taken with nobody written down
  *   + taken by the coach in a class of somebody else (a substitute) + second main teacher + assistant
  *   = sessions counted (the pay lines of the coach: live for an open month, frozen for a closed one).
@@ -233,7 +234,7 @@ export async function termsOfMonth(
   };
   const sessions = await q
     .selectFrom('eduBuoiHoc')
-    .select(['id', 'lopId', 'hlvId', 'trangThai'])
+    .select(['id', 'lopId', 'hlvId', 'ngay', 'trangThai'])
     .where('ngay', 'like', `${thang}-%`)
     .execute();
   const lopIds = [...new Set(sessions.map((row) => Number(row.lopId)))];
@@ -244,17 +245,21 @@ export async function termsOfMonth(
         .where('id', 'in', lopIds)
         .execute()
     : [];
-  const coachOf = new Map(
-    classes.map((row) => [
-      Number(row.id),
-      row.hlvId == null ? null : asText(row.hlvId),
-    ]),
+  const currentCoach = new Map(
+    classes.map((row) => [Number(row.id), row.hlvId]),
   );
+  // The main coach of the class on the day of the session (E-07), never simply the coach of today.
+  const coachOn = await coachTimeline(q, lopIds);
   const taken = new Map<number, string | null>();
   for (const row of sessions) {
     const status = asText(row.trangThai);
     const teacher = row.hlvId == null ? null : asText(row.hlvId);
-    const coach = coachOf.get(Number(row.lopId)) ?? null;
+    const lopId = Number(row.lopId);
+    const coach = coachOn(
+      lopId,
+      asText(row.ngay).slice(0, 10),
+      currentCoach.get(lopId),
+    );
     const isTaken = status === 'da_diem_danh';
     if (isTaken) taken.set(Number(row.id), teacher);
     if (coach !== null) {
