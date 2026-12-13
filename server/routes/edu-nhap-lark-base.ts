@@ -57,6 +57,7 @@ const AttendanceRowInput = z.object({
     .nullable()
     .default(null),
   nhanXet: z.string().max(2000).nullable().default(null),
+  ghiChu: z.string().max(2000).nullable().default(null),
   keHoachDay: z.string().max(4000).nullable().default(null),
   kienThucMoi: z.string().max(4000).nullable().default(null),
   giaoBtvn: z.string().max(4000).nullable().default(null),

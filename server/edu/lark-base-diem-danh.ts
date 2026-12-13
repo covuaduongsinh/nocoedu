@@ -80,6 +80,8 @@ export interface LarkBasePreviewRow {
   /** Positive increases student's balance; negative deducts from student's balance. */
   readonly thayDoiSoBuoi: number;
   readonly khacBiet: readonly LarkBaseDiffItem[];
+  /** True when the stored comment is the Lark "Ghi chú" an earlier import put there by mistake: the commit clears it. */
+  readonly suaGhiChuNham?: boolean;
 }
 
 export interface LarkBaseBalanceImpact {
@@ -745,6 +747,7 @@ function buildDiff(
     giaoBtvn: string | null;
     keHoachBuoiSau: string | null;
   },
+  suaGhiChuNham: boolean,
 ): LarkBaseDiffItem[] {
   const diffs: LarkBaseDiffItem[] = [];
   if (existing.trangThai !== incoming.trangThai) {
@@ -771,7 +774,10 @@ function buildDiff(
       sau: String(incoming.yThucDiem),
     });
   }
-  if (incoming.nhanXet !== null && existing.nhanXet !== incoming.nhanXet) {
+  if (
+    suaGhiChuNham ||
+    (incoming.nhanXet !== null && existing.nhanXet !== incoming.nhanXet)
+  ) {
     diffs.push({
       truong: 'nhanXet',
       truoc: existing.nhanXet,
@@ -823,6 +829,7 @@ export async function previewLarkBaseAttendance(
         ? mindfulnessScore(raw.yThucRaw)
         : null;
     const nhanXet = cleanText(raw.nhanXet, MAX_NOTE_LEN);
+    const ghiChu = cleanText(raw.ghiChu, MAX_NOTE_LEN);
     const keHoachDay = cleanText(raw.keHoachDay, MAX_CONTENT_LEN);
     const kienThucMoi = cleanText(raw.kienThucMoi, MAX_CONTENT_LEN);
     const giaoBtvn = cleanText(raw.giaoBtvn, MAX_CONTENT_LEN);
@@ -976,17 +983,26 @@ export async function previewLarkBaseAttendance(
         continue;
       }
 
-      const khacBiet = buildDiff(existingByPair, session, {
-        trangThai,
-        daLamBtvn: hw.value,
-        daLamBtvnTrong: hw.empty,
-        yThucDiem,
-        nhanXet,
-        keHoachDay,
-        kienThucMoi,
-        giaoBtvn,
-        keHoachBuoiSau,
-      });
+      const suaGhiChuNham =
+        ghiChu !== null &&
+        existingByPair.nhanXet === ghiChu &&
+        nhanXet !== ghiChu;
+      const khacBiet = buildDiff(
+        existingByPair,
+        session,
+        {
+          trangThai,
+          daLamBtvn: hw.value,
+          daLamBtvnTrong: hw.empty,
+          yThucDiem,
+          nhanXet,
+          keHoachDay,
+          kienThucMoi,
+          giaoBtvn,
+          keHoachBuoiSau,
+        },
+        suaGhiChuNham,
+      );
 
       if (khacBiet.length === 0) {
         cacDong.push({
@@ -1095,6 +1111,7 @@ export async function previewLarkBaseAttendance(
         soBuoiTruMoi: targetDeduct,
         thayDoiSoBuoi: existingByPair.soBuoiDaTru - targetDeduct,
         khacBiet,
+        suaGhiChuNham,
       });
       continue;
     }
@@ -1363,7 +1380,7 @@ export async function commitLarkBaseAttendance(
           trangThai: row.trangThai,
           daLamBtvn: row.daLamBtvn,
           nhanXet: row.nhanXet,
-          keepNote: true,
+          keepNote: !row.suaGhiChuNham,
         },
         rule,
         userId,

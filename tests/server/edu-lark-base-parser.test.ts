@@ -269,6 +269,57 @@ describe('shared/edu-lark-base parser', () => {
     expect(filtered.rows[0]?.recordId).toBe('recAtt2');
   });
 
+  it('reads the comment from "Nhận xét" and keeps "Ghi chú" apart, whatever the column order', () => {
+    const snapshot = [
+      {
+        schema: {
+          base: { name: 'CLB Mẫu', token: 'B1' },
+          tableMap: { tblNx: { id: 'tblNx', name: '2026 Nhận xét mỗi buổi' } },
+          data: {
+            table: {
+              meta: { id: 'tblNx', name: '' },
+              fieldMap: {
+                fldGhiChu: { name: 'Ghi chú', type: 1 },
+                fldNhanXet: { name: 'Nhận xét', type: 1 },
+                fldNgay: { name: 'Ngày học', type: 1 },
+                fldCoMat: { name: 'có mặt', type: 2 },
+                fldHs: { name: 'Tên HS', type: 1 },
+              },
+            },
+            recordMap: {
+              recA: {
+                fldGhiChu: { value: [{ type: 'text', text: 'ghi chú riêng' }] },
+                fldNhanXet: {
+                  value: [{ type: 'text', text: 'nhận xét cho PH' }],
+                },
+                fldNgay: { value: [{ type: 'text', text: '07/12/2026' }] },
+                fldCoMat: { value: 1 },
+                fldHs: { value: [{ type: 'text', text: 'Học viên Mẫu' }] },
+              },
+              recB: {
+                fldGhiChu: {
+                  value: [{ type: 'text', text: 'chỉ có ghi chú' }],
+                },
+                fldNgay: { value: [{ type: 'text', text: '07/12/2026' }] },
+                fldCoMat: { value: 1 },
+                fldHs: { value: [{ type: 'text', text: 'Học viên Mẫu 2' }] },
+              },
+            },
+          },
+        },
+      },
+    ];
+    const parsed = parseLarkBaseSnapshot(snapshot);
+    const rows = extractAttendanceFromTable(parsed, 'tblNx').rows;
+    const a = rows.find((r) => r.recordId === 'recA');
+    const b = rows.find((r) => r.recordId === 'recB');
+    expect(a).toMatchObject({
+      nhanXet: 'nhận xét cho PH',
+      ghiChu: 'ghi chú riêng',
+    });
+    expect(b).toMatchObject({ nhanXet: null, ghiChu: 'chỉ có ghi chú' });
+  });
+
   it('parses real Lark Base array-shaped gzipSnapshot payloads', () => {
     const asArray = Object.values(makeSnapshot());
     const parsed = parseLarkBaseSnapshot(asArray);
