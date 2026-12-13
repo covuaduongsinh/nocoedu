@@ -509,3 +509,58 @@ test('commits cleanly when class id differs from branch id and flags holidays/fu
     hocVienDoiSoDu: 1,
   });
 });
+
+test('repairs a comment that an earlier import filled from the Ghi chú column', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+
+  // Earlier (buggy) import: the private note landed in the teacher's comment.
+  const wrong = sampleRow({
+    recordId: 'recWrongNote',
+    ngay: '2026-12-10',
+    nhanXet: 'ghi chú riêng của phòng đào tạo',
+  });
+  const first = await post(admin, CONFIRM, {
+    baseTen: 'CLB Mẫu',
+    bangTen: '2026 Nhận xét mỗi buổi',
+    dong: [wrong],
+    selectedRecordIds: ['recWrongNote'],
+  });
+  expect(first.status).toBe(200);
+
+  // Fixed reader: the comment column is empty, the note travels apart.
+  const fixed = sampleRow({
+    recordId: 'recWrongNote',
+    ngay: '2026-12-10',
+    nhanXet: null,
+    ghiChu: 'ghi chú riêng của phòng đào tạo',
+  });
+  const preview = await post(admin, PREVIEW, {
+    baseTen: 'CLB Mẫu',
+    bangTen: '2026 Nhận xét mỗi buổi',
+    capNhatDongLark: true,
+    dong: [fixed],
+  });
+  const row = (await body(preview)).data.cacDong[0];
+  expect(row.phanLoai).toBe('cap_nhat');
+  expect(row.khacBiet).toEqual([
+    { truong: 'nhanXet', truoc: 'ghi chú riêng của phòng đào tạo', sau: null },
+  ]);
+
+  const commit = await post(admin, CONFIRM, {
+    baseTen: 'CLB Mẫu',
+    bangTen: '2026 Nhận xét mỗi buổi',
+    capNhatDongLark: true,
+    dong: [fixed],
+    selectedRecordIds: ['recWrongNote'],
+  });
+  expect(commit.status).toBe(200);
+  const stored = await connection.query
+    .selectFrom('eduDiemDanh')
+    .select(['nhanXet'])
+    .where('hocVienId', '=', ids.hocVienA)
+    .executeTakeFirstOrThrow();
+  expect(stored.nhanXet).toBeNull();
+});

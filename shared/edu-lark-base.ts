@@ -64,6 +64,8 @@ export interface LarkBaseAttendanceRow {
   readonly lamBtvnRaw: string | number | boolean | null;
   readonly yThucRaw: string | number | null;
   readonly nhanXet: string | null;
+  /** The "Ghi chú" column (private note). Never imported as the teacher's comment; only used to repair rows an earlier import filled by mistake. */
+  readonly ghiChu: string | null;
   readonly keHoachDay: string | null;
   readonly kienThucMoi: string | null;
   readonly giaoBtvn: string | null;
@@ -517,7 +519,8 @@ export function extractAttendanceFromTable(
     'Ý thức',
     'Điểm ý thức',
   ]);
-  const fComment = findFieldByAliases(table.fields, ['Nhận xét', 'Ghi chú']);
+  const fComment = findFieldByAliases(table.fields, ['Nhận xét']);
+  const fNote = findFieldByAliases(table.fields, ['Ghi chú']);
   const fPlan = findFieldByAliases(table.fields, ['Kế hoạch dạy']);
   const fNewKnowledge = findFieldByAliases(table.fields, [
     'Kiến thức / lý thuyết mới',
@@ -639,6 +642,7 @@ export function extractAttendanceFromTable(
       lamBtvnRaw,
       yThucRaw,
       nhanXet: readText(fComment),
+      ghiChu: readText(fNote),
       keHoachDay: readText(fPlan),
       kienThucMoi: readText(fNewKnowledge),
       giaoBtvn: readText(fAssignHw),
