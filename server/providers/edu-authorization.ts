@@ -41,6 +41,7 @@ import {
   bangGia,
   thanhToan,
   thanhToanHuy,
+  thanhToanSuaNgay,
   goiHocChuyen,
   soDuDieuChinh,
   luong,
@@ -104,6 +105,7 @@ export default class EduAuthorizationProvider extends ServiceProvider<AppPluginA
     authz.ui.place(authz.compositeResources.define(goiHoc), section);
     authz.ui.place(authz.compositeResources.define(thanhToan), section);
     authz.ui.place(authz.compositeResources.define(thanhToanHuy), section);
+    authz.ui.place(authz.compositeResources.define(thanhToanSuaNgay), section);
     authz.ui.place(authz.compositeResources.define(goiHocChuyen), section);
     authz.ui.place(authz.compositeResources.define(soDuDieuChinh), section);
     authz.ui.place(authz.compositeResources.define(luong), section);

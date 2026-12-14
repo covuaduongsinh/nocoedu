@@ -169,6 +169,22 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
       },
     };
   if (path === 'doiSoat/capNhatBuoiHoc') return { data: { success: true } };
+  if (path === 'thanhToan/lichSuDoiNgay')
+    return {
+      data: [
+        {
+          id: 1,
+          ngayCu: '2026-11-04',
+          ngayMoi: '2026-11-02',
+          nguoiThucHien: 'Kế toán Mẫu',
+          luc: '2026-11-05T03:00:00.000Z',
+        },
+      ],
+    };
+  if (path === 'thanhToan/doiNgay')
+    return {
+      data: { id: 9, ngay: '2026-11-01', ngayCu: '2026-11-02', daDoi: true },
+    };
   if (path === 'goiHoc/ganBuoiHoc')
     return {
       data: {
@@ -692,6 +708,50 @@ describe('student file', () => {
     expect(screen.getByText('Chưa gắn kỳ')).toBeInTheDocument();
     expect(screen.getByText('Không rõ')).toBeInTheDocument();
     expect(screen.getByText('Kỳ 1')).toBeInTheDocument();
+  });
+
+  it('lets who may correct the day move a payment to the day the parent really paid, and shows the earlier corrections', async () => {
+    const term = profile.hocPhi.cacKy[0];
+    profileAnswer = {
+      ...profile,
+      hocPhi: {
+        cacKy: [term],
+        cacLanNop: [
+          {
+            id: 9,
+            ngay: '2026-11-02',
+            soTien: 480000,
+            hinhThuc: 'chuyen_khoan',
+            kySo: 1,
+            soPhieu: 'BL-000009',
+          },
+        ],
+      },
+    };
+    await render('/hoc-vien/7?tab=hoc-phi');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Thao tác cho phiếu thu BL-000009',
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Sửa ngày nộp' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    // The corrections made before are listed, with who made them.
+    expect(await dialog.findByText(/Kế toán Mẫu/u)).toBeInTheDocument();
+    const field = dialog.getByLabelText(/Ngày nộp thực tế/u);
+    const save = dialog.getByRole('button', { name: 'Lưu ngày' });
+    // The day it already has is not a change.
+    expect(save).toBeDisabled();
+    await userEvent.clear(field);
+    await userEvent.type(field, '2026-11-01');
+    await userEvent.click(save);
+    await waitFor(() => expect(callsTo('thanhToan/doiNgay')).toHaveLength(1));
+    expect(callsTo('thanhToan/doiNgay')[0]?.json).toEqual({
+      id: 9,
+      ngay: '2026-11-01',
+    });
   });
 
   it('falls back to the overview when the address names a tab the person may not open', async () => {

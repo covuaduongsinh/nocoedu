@@ -89,6 +89,8 @@ export const BACKUP_TABLES = [
   'eduNgayNghi',
   'eduGoiHoc',
   'eduThanhToan',
+  // Each correction of the day of a payment: it points at the payment and the student, so it comes after both.
+  'eduThanhToanDoiNgay',
   'eduSoDuNhatKy',
   'eduNhanXetThang',
   'eduSach',

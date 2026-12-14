@@ -1873,6 +1873,21 @@ export const thanhToanHuy = defineCompositeResource('edu.thanhToanHuy', (r) =>
     ),
 );
 
+/**
+ * Correcting the day money was received (`POST /thanhToan/doiNgay`): the right of the administrator and the accountant,
+ * never of a branch manager (who holds `edu.thanhToan` `manage` and so could not be told apart by it). The write is that
+ * route, never a record API; the correction history is read through it too.
+ */
+export const thanhToanSuaNgay = defineCompositeResource(
+  'edu.thanhToanSuaNgay',
+  (r) =>
+    r
+      .title('Sửa ngày nộp tiền')
+      .action('editDate', (a) =>
+        a.title('Sửa ngày nộp của phiếu thu').grant('data', thanhToanRead),
+      ),
+);
+
 const phatSachRead = perm('phatSach', FIELDS.phatSach);
 
 /** Books handed out: view, and manage (hand a book out; a handout is never edited or deleted here). */

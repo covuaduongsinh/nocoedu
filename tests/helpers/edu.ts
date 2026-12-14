@@ -152,6 +152,8 @@ export async function seedSchool(
     'eduSoDuNhatKy',
     // The instalments of a package point at packages and payments.
     'eduDotThu',
+    // The corrections of a payment's day name the payment.
+    'eduThanhToanDoiNgay',
     'eduThanhToan',
     'eduGoiHoc',
     'eduDiemDanh',
