@@ -130,6 +130,71 @@ test('the administrator corrects the day, and the correction is recorded with wh
   expect(listed.data[0].nguoiThucHien).toBeTruthy();
 });
 
+const buyDayOf = async (connection: Q, goiHocId: number): Promise<string> =>
+  String(
+    (
+      await connection.query
+        .selectFrom('eduGoiHoc')
+        .select('ngayMua')
+        .where('id', '=', goiHocId)
+        .executeTakeFirstOrThrow()
+    ).ngayMua,
+  );
+
+test('the package follows the payment when its buying day was the payment day, and not otherwise', async ({
+  testApp,
+  connection,
+}) => {
+  const { admin, ids } = await setup(testApp, connection);
+
+  // Sold and paid on the same day: the buying day follows the correction, and the history says so.
+  const sold = await post(admin, SELL, {
+    hocVienId: ids.hocVienA,
+    soBuoi: 10,
+    ngayMua: '2027-01-19',
+  });
+  const goiHocId = (await json(sold)).data.id as number;
+  const paid = await post(admin, PAY, {
+    goiHocId,
+    soTien: 500_000,
+    hinhThuc: 'chuyen_khoan',
+    ngay: '2027-01-19',
+  });
+  const id = (await json(paid)).data.id as number;
+  const changed = await post(admin, CHANGE, { id, ngay: '2027-01-10' });
+  expect(changed.status).toBe(200);
+  expect((await json(changed)).data.ngayMuaMoi).toBe('2027-01-10');
+  expect(await buyDayOf(connection, goiHocId)).toBe('2027-01-10');
+  const rows = await historyRows(connection, id);
+  expect(rows[0]).toMatchObject({
+    goiHocId,
+    ngayMuaCu: '2027-01-19',
+    ngayMuaMoi: '2027-01-10',
+  });
+
+  // A package bought on another day than it was paid is left alone.
+  const other = await post(admin, SELL, {
+    hocVienId: ids.hocVienA,
+    soBuoi: 10,
+    ngayMua: '2027-01-20',
+  });
+  const otherId = (await json(other)).data.id as number;
+  const otherPay = (
+    await json(
+      await post(admin, PAY, {
+        goiHocId: otherId,
+        soTien: 500_000,
+        hinhThuc: 'chuyen_khoan',
+        ngay: '2027-01-19',
+      }),
+    )
+  ).data.id as number;
+  const kept = await post(admin, CHANGE, { id: otherPay, ngay: '2027-01-05' });
+  expect(kept.status).toBe(200);
+  expect((await json(kept)).data.ngayMuaMoi).toBeNull();
+  expect(await buyDayOf(connection, otherId)).toBe('2027-01-20');
+});
+
 test('the same day again writes nothing', async ({ testApp, connection }) => {
   const { admin, ids } = await setup(testApp, connection);
   const id = await newPayment(admin, ids.hocVienA, '2027-01-19');

@@ -38,6 +38,9 @@ import {
  *   any day up to today: it is **not** held to the seven-day rule of a new payment (`assertReceivedDay`), and a closed
  *   month does not stop it (the club asked for this on 14/12/2026). Every real change appends one row to
  *   `eduThanhToanDoiNgay` (the day before, the day after, who, when); the same day again writes nothing.
+ * - The package the payment belongs to follows it when the package's buying day (`eduGoiHoc.ngayMua`) was this
+ *   payment's day: it moves to the earliest day of the package's payments in force, so the term table and the notice
+ *   read the day the parent paid. The move is kept on the history row (`goiHocId`, `ngayMuaCu`, `ngayMuaMoi`).
  * - The cash-book receipt of the payment (`eduSoQuy`) is **not** touched: the ledger never edits an entry, and the receipt
  *   keeps the day it was written. Only the reports that read the payment's own day (revenue, the tuition tab) follow it.
  * - `POST /thanhToan/lichSuDoiNgay` lists the corrections of one payment, newest first.
@@ -120,6 +123,7 @@ export default [
           ngay: string;
           ngayCu: string;
           daDoi: boolean;
+          ngayMuaMoi: string | null;
         }>({
           connection: database.connection(),
           key,
@@ -155,7 +159,7 @@ export default [
               .execute();
             const current = await transaction.query
               .selectFrom('eduThanhToan')
-              .select(['ngay', 'trangThai', 'hocVienId'])
+              .select(['ngay', 'trangThai', 'hocVienId', 'goiHocId'])
               .where('id', '=', input.id)
               .executeTakeFirstOrThrow();
             if (asText(current.trangThai) !== ACTIVE_PAYMENT)
@@ -171,7 +175,47 @@ export default [
                 ngay: input.ngay,
                 ngayCu: before,
                 daDoi: false,
+                ngayMuaMoi: null,
               };
+            await transaction.query
+              .updateTable('eduThanhToan')
+              .set({ ngay: input.ngay })
+              .where('id', '=', input.id)
+              .execute();
+            // The package follows the payment only when its buying day was this payment's day (the usual case: the
+            // sale was typed and paid at once). It then takes the earliest day of its payments in force, so a package
+            // whose day was set on purpose to something else is left alone.
+            const goiHocId =
+              current.goiHocId === null || current.goiHocId === undefined
+                ? null
+                : Number(current.goiHocId);
+            let ngayMuaCu: string | null = null;
+            let ngayMuaMoi: string | null = null;
+            if (goiHocId !== null) {
+              const pack = await transaction.query
+                .selectFrom('eduGoiHoc')
+                .select(['ngayMua'])
+                .where('id', '=', goiHocId)
+                .executeTakeFirst();
+              if (pack && asText(pack.ngayMua) === before) {
+                const days = await transaction.query
+                  .selectFrom('eduThanhToan')
+                  .select(['ngay'])
+                  .where('goiHocId', '=', goiHocId)
+                  .where('trangThai', '=', ACTIVE_PAYMENT)
+                  .execute();
+                const earliest = days.map((row) => asText(row.ngay)).sort()[0];
+                if (earliest && earliest !== before) {
+                  await transaction.query
+                    .updateTable('eduGoiHoc')
+                    .set({ ngayMua: earliest })
+                    .where('id', '=', goiHocId)
+                    .execute();
+                  ngayMuaCu = before;
+                  ngayMuaMoi = earliest;
+                }
+              }
+            }
             await transaction.query
               .insertInto('eduThanhToanDoiNgay')
               .values({
@@ -179,20 +223,19 @@ export default [
                 hocVienId: Number(current.hocVienId),
                 ngayCu: before,
                 ngayMoi: input.ngay,
+                goiHocId: ngayMuaMoi ? goiHocId : null,
+                ngayMuaCu,
+                ngayMuaMoi,
                 nguoiThucHienId: userId,
                 luc: new Date(),
               })
-              .execute();
-            await transaction.query
-              .updateTable('eduThanhToan')
-              .set({ ngay: input.ngay })
-              .where('id', '=', input.id)
               .execute();
             return {
               id: input.id,
               ngay: input.ngay,
               ngayCu: before,
               daDoi: true,
+              ngayMuaMoi,
             };
           },
         });
