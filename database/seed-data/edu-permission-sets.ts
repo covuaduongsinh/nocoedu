@@ -28,6 +28,7 @@ import {
   bangGia,
   thanhToan,
   thanhToanHuy,
+  thanhToanSuaNgay,
   goiHocChuyen,
   soDuDieuChinh,
   goiHocHuy,
@@ -413,6 +414,8 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
       view: { data: ALL },
     }),
   )
+  // Correcting the day money was received: administrator and accountant, `202612140002_edu_thanh_toan_sua_ngay_grant`.
+  .grant(thanhToanSuaNgay.reference().grant({ editDate: { data: ALL } }))
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -852,6 +855,8 @@ export const eduKeToan = definePermissionSet('edu_ke_toan')
       assign: { data: ALL },
     }),
   )
+  // Correcting the day money was received: administrator and accountant, `202612140002_edu_thanh_toan_sua_ngay_grant`.
+  .grant(thanhToanSuaNgay.reference().grant({ editDate: { data: ALL } }))
   .build();
 
 export const eduApiDoc = definePermissionSet('edu_api_doc')

@@ -27,6 +27,7 @@ import type { Payment, SessionRow, Term } from './types.js';
 import { termLabel } from './terms.js';
 import { AdjustButton, ReverseDialog } from './dieu-chinh.js';
 import { VoidPackageButton } from './huy-goi.js';
+import { ChangeDayDialog } from './sua-ngay-nop.js';
 
 const signed = (value: unknown): string =>
   Number(value) > 0 ? `+${Number(value)}` : String(Number(value));
@@ -251,7 +252,13 @@ function Payments({
     resource: { type: 'composite', id: 'edu.thanhToanHuy' },
     action: 'void',
   });
+  // The administrator and the accountant correct the day money was received (`edu.thanhToanSuaNgay` `editDate`).
+  const { can: canChangeDay } = useCan({
+    resource: { type: 'composite', id: 'edu.thanhToanSuaNgay' },
+    action: 'editDate',
+  });
   const [voiding, setVoiding] = useState<Payment>();
+  const [changingDay, setChangingDay] = useState<Payment>();
   // The receipt of a payment printed on 80 mm or A5 (L3-5).
   const [printing, setPrinting] = useState<{
     readonly id: number;
@@ -340,6 +347,13 @@ function Payments({
                           onClick: () =>
                             setPrinting({ id: payment.id, format: 'a5' }),
                         },
+                        canChangeDay && !payment.daHuy
+                          ? {
+                              key: 'changeDay',
+                              label: t('edu.thanhToan.doiNgay.action'),
+                              onClick: () => setChangingDay(payment),
+                            }
+                          : null,
                         canVoid && !payment.daHuy
                           ? {
                               key: 'void',
@@ -362,6 +376,16 @@ function Payments({
           paymentId={printing.id}
           format={printing.format}
           onDone={donePrinting}
+        />
+      ) : null}
+      {changingDay ? (
+        <ChangeDayDialog
+          payment={changingDay}
+          onClose={() => setChangingDay(undefined)}
+          onSaved={() => {
+            setChangingDay(undefined);
+            onChanged();
+          }}
         />
       ) : null}
       {voiding ? (
