@@ -1002,6 +1002,8 @@ export default [
     router.get(
       '/edu/import/mau/:entity',
       describeRoute({
+        'x-agent-read-opt-out':
+          'A CSV template download for the import screen; not business data for the Agent.',
         tags: ['NocoEdu Universal Import'],
         summary: 'Tải nội dung CSV mẫu theo entity',
         operationId: 'getImportCsvTemplate',

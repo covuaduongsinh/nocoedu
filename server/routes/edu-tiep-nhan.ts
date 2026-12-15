@@ -176,6 +176,8 @@ export default [
     router.get(
       '/tiepNhan/congKhai',
       describeRoute({
+        'x-agent-read-opt-out':
+          'Public registration page settings for the website, reached without a signed-in user.',
         tags: ['NocoEdu'],
         summary:
           'Whether the public registration page is open, and its branches',

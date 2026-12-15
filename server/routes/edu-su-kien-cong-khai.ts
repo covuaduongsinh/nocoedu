@@ -126,6 +126,8 @@ export default [
     router.get(
       '/suKien/congKhai',
       describeRoute({
+        'x-agent-read-opt-out':
+          'Public page feed for the website, reached without a signed-in user.',
         tags: ['NocoEdu'],
         summary: 'The events open to the public, when the page is on',
         operationId: 'listPublicEvents',

@@ -147,6 +147,8 @@ export default [
     router.get(
       '/hocVien/bang',
       describeRoute({
+        'x-agent-read-opt-out':
+          'Saved table views belong to the signed-in person and are reserved for the table UI.',
         tags: ['NocoEdu'],
         summary:
           'List students with server-side Table Views filter, sort and paging',
@@ -247,6 +249,8 @@ export default [
     router.get(
       '/thanhToan/bang',
       describeRoute({
+        'x-agent-read-opt-out':
+          'Saved table views belong to the signed-in person and are reserved for the table UI.',
         tags: ['NocoEdu'],
         summary:
           'List payments with server-side Table Views filter, sort and paging',
@@ -351,6 +355,8 @@ export default [
     router.get(
       '/lop/bang',
       describeRoute({
+        'x-agent-read-opt-out':
+          'Saved table views belong to the signed-in person and are reserved for the table UI.',
         tags: ['NocoEdu'],
         summary:
           'List classes with server-side Table Views filter, sort and paging',
@@ -425,6 +431,8 @@ export default [
     router.get(
       '/soDu/canThu/bang',
       describeRoute({
+        'x-agent-read-opt-out':
+          'Saved table views belong to the signed-in person and are reserved for the table UI.',
         tags: ['NocoEdu'],
         summary:
           'Students who need to pay, with server-side Table Views filter, sort and paging',
