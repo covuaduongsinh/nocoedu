@@ -2,6 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
@@ -142,7 +143,11 @@ export function MarkGrid(props: {
 
   const pending = changes().length;
   return (
-    <div className='flex flex-col gap-3'>
+    <FeedbackForm
+      className='flex flex-col gap-3'
+      onSubmit={save}
+      submitting={busy}
+    >
       <p className='text-xs text-muted-foreground'>
         {editable ? t('edu.kiemTra.grid.hint') : t('edu.kiemTra.grid.readOnly')}
       </p>
@@ -194,8 +199,6 @@ export function MarkGrid(props: {
                         <Input
                           type='number'
                           inputMode='numeric'
-                          min={0}
-                          max={skill.diemToiDa}
                           className='w-20'
                           aria-label={t('edu.kiemTra.grid.cell', {
                             student: student.hoTen,
@@ -235,7 +238,7 @@ export function MarkGrid(props: {
       </div>
       {editable ? (
         <div className='flex flex-wrap items-center gap-3'>
-          <Button disabled={busy || pending === 0} onClick={() => void save()}>
+          <Button type='submit' disabled={busy || pending === 0}>
             {busy ? t('edu.common.saving') : t('edu.kiemTra.grid.save')}
           </Button>
           <span role='status' className='text-sm text-muted-foreground'>
@@ -245,6 +248,6 @@ export function MarkGrid(props: {
           </span>
         </div>
       ) : null}
-    </div>
+    </FeedbackForm>
   );
 }

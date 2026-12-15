@@ -4,7 +4,6 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { StatusBadge } from '#components/status-badge';
-import { Badge } from '#components/ui/badge';
 import { buttonVariants } from '#components/ui/button';
 import {
   Card,
@@ -51,21 +50,22 @@ function Waiting(): ReactElement | null {
   if (result.state !== 'ready' || result.data.tong === 0) return null;
   const { tong, buoi } = result.data;
   return (
-    <Card className='border-amber-500/20 shadow-xs'>
+    <Card className='border-(--status-warning)/20 shadow-xs'>
       <CardHeader className='pb-3'>
         <div className='flex items-center justify-between'>
           <CardTitle className='text-base font-semibold sm:text-lg'>
             {t('edu.home.choBu.title')}
           </CardTitle>
-          <Badge variant='outline' className='text-xs'>
+          <StatusBadge>
             {t('edu.home.choBu.count', { count: tong })}
-          </Badge>
+          </StatusBadge>
         </div>
         <CardDescription>{t('edu.home.choBu.hint')}</CardDescription>
       </CardHeader>
       <CardContent className='space-y-2 text-sm'>
         <ul className='divide-y'>
           {buoi.map((row) => (
+            // ui-component-exception: a short home-page reminder list inside a card, no paging, sorting or selection to give a DataTable
             <li
               key={row.id}
               className='flex items-center justify-between gap-3 py-2'

@@ -8,6 +8,11 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
 import { Button, buttonVariants } from '#components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
 
 import { formatDayVn, formatTime } from '../format.js';
 import { todayVn, useRequest } from '../kit.js';
@@ -89,25 +94,27 @@ function MonthWork({ month }: { readonly month: string }): ReactElement | null {
         <PaySentence line={row.phepTinh} withMoney={false} showFlag={false} />
       </div>
       {result.data.buoi?.length ? (
-        <details className='mt-2 text-sm'>
-          <summary className='min-h-[44px] cursor-pointer content-center font-medium'>
+        <Collapsible className='mt-2 text-sm'>
+          <CollapsibleTrigger className='min-h-[44px] cursor-pointer content-center text-left font-medium'>
             {t('edu.homNayCuaToi.work.lessons')}
-          </summary>
-          <ul className='divide-y'>
-            {result.data.buoi.map((lesson) => (
-              <li
-                key={`${lesson.buoiHocId}:${lesson.vaiTro}`}
-                className='py-1.5'
-              >
-                {formatDayVn(lesson.ngay)} · {formatTime(lesson.gioBatDau)} ·{' '}
-                {lesson.lop}
-                {lesson.vaiTro === 'tro_giang'
-                  ? ` · ${t('edu.homNayCuaToi.assistant')}`
-                  : ''}
-              </li>
-            ))}
-          </ul>
-        </details>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <ul className='divide-y'>
+              {result.data.buoi.map((lesson) => (
+                <li
+                  key={`${lesson.buoiHocId}:${lesson.vaiTro}`}
+                  className='py-1.5'
+                >
+                  {formatDayVn(lesson.ngay)} · {formatTime(lesson.gioBatDau)} ·{' '}
+                  {lesson.lop}
+                  {lesson.vaiTro === 'tro_giang'
+                    ? ` · ${t('edu.homNayCuaToi.assistant')}`
+                    : ''}
+                </li>
+              ))}
+            </ul>
+          </CollapsibleContent>
+        </Collapsible>
       ) : null}
       {result.data.truocKyLuong ? (
         <p className='mt-1 text-xs text-muted-foreground'>
@@ -207,6 +214,7 @@ export default function HomNayCuaToiPage(): ReactElement {
               </>
             );
             return (
+              // ui-component-exception: Phone list of today's sessions where each row is a selection button that opens its register, not record browsing
               <li key={session.id}>
                 {off ? (
                   // Postponed, cancelled or a holiday: shown so the coach knows, with no register to open.
@@ -214,18 +222,19 @@ export default function HomNayCuaToiPage(): ReactElement {
                     {body}
                   </div>
                 ) : (
-                  <button
+                  <Button
                     type='button'
+                    variant='outline'
                     aria-pressed={selected?.id === session.id}
                     onClick={() => setParams({ buoi: String(session.id) })}
-                    className={`flex min-h-14 w-full items-center justify-between gap-2 rounded-xl border p-3 text-left ${
+                    className={`h-auto min-h-14 w-full justify-between gap-2 rounded-xl p-3 text-left font-normal whitespace-normal ${
                       selected?.id === session.id
-                        ? 'border-primary bg-primary/10'
-                        : 'bg-card'
+                        ? 'border-primary bg-primary/10 hover:bg-primary/10 dark:bg-primary/10'
+                        : 'bg-card hover:bg-card dark:bg-card'
                     }`}
                   >
                     {body}
-                  </button>
+                  </Button>
                 )}
               </li>
             );

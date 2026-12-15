@@ -268,6 +268,7 @@ export function PendingTab({
                 </div>
                 <ul className='flex flex-col gap-3'>
                   {group.map((row) => (
+                    // ui-component-exception: Selectable comments grouped under per-class sections with a checkbox per row for bulk publish, not one flat record table
                     <li key={row.id} className='flex items-start gap-3'>
                       <Checkbox
                         className='mt-1'

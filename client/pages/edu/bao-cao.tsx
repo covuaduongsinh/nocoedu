@@ -66,30 +66,21 @@ function BarChart(props: {
       <div className='mb-3 flex items-center justify-between'>
         <figcaption className='text-sm font-medium'>{props.title}</figcaption>
         {props.selected ? (
-          <button
+          <Button
             type='button'
+            variant='link'
+            size='xs'
             onClick={() => props.onSelect?.(null)}
-            className='text-xs text-primary underline'
           >
             ✕
-          </button>
+          </Button>
         ) : null}
       </div>
       <ul className='flex h-40 items-end gap-2'>
         {props.bars.map((bar) => {
           const isSelected = props.selected === bar.label;
-          return (
-            <li
-              key={bar.label}
-              className={`flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 ${
-                props.onSelect ? 'cursor-pointer hover:opacity-80' : ''
-              }`}
-              onClick={() => {
-                if (props.onSelect) {
-                  props.onSelect(isSelected ? null : bar.label);
-                }
-              }}
-            >
+          const content = (
+            <>
               <span className='text-xs text-muted-foreground'>{bar.shown}</span>
               <div
                 role='img'
@@ -108,6 +99,27 @@ function BarChart(props: {
               <span className='w-full truncate text-center text-xs'>
                 {bar.label}
               </span>
+            </>
+          );
+          return (
+            <li key={bar.label} className='flex h-full min-w-0 flex-1'>
+              {props.onSelect ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  aria-pressed={isSelected}
+                  className='h-full w-full min-w-0 flex-col items-center justify-end gap-1 rounded-none p-0 font-normal hover:bg-transparent hover:opacity-80 dark:hover:bg-transparent'
+                  onClick={() =>
+                    props.onSelect?.(isSelected ? null : bar.label)
+                  }
+                >
+                  {content}
+                </Button>
+              ) : (
+                <div className='flex h-full w-full min-w-0 flex-col items-center justify-end gap-1'>
+                  {content}
+                </div>
+              )}
             </li>
           );
         })}
@@ -457,9 +469,10 @@ export default function BaoCaoPage(): ReactElement {
     // A figure of the comparison opens the report it comes from, on the same two months.
     if (kind === 'soSanhCoSo' && key === 'chiSo') {
       return (
-        <button
+        <Button
           type='button'
-          className='text-left text-primary hover:underline'
+          variant='link'
+          className='h-auto p-0 text-left'
           onClick={() => {
             const month = text(row.thang);
             handleKindChange(text(row.nguon));
@@ -468,7 +481,7 @@ export default function BaoCaoPage(): ReactElement {
           }}
         >
           {t(`edu.baoCao.soSanh.${text(row.ma)}`)}
-        </button>
+        </Button>
       );
     }
     if (kind === 'viecNhayCam' && key === 'viec') {

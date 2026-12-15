@@ -2,6 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -140,7 +141,7 @@ export function PayeeAccountDialog(props: {
             {t('edu.hoSoGv.taiKhoan.empty')}
           </p>
         )}
-        <form
+        <FeedbackForm
           className='grid gap-3 border-t pt-3'
           onSubmit={(event) => {
             event.preventDefault();
@@ -191,7 +192,7 @@ export function PayeeAccountDialog(props: {
               {t('edu.hoSoGv.taiKhoan.save')}
             </Button>
           </div>
-        </form>
+        </FeedbackForm>
         {error ? (
           <p role='alert' className='text-sm text-destructive'>
             {error}

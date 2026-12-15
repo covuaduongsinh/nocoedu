@@ -15,6 +15,7 @@ import {
 import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -153,15 +154,17 @@ export default function KhoaTichHopPage(): ReactElement {
           <span className='sr-only'>{t('edu.common.actions')}</span>
         ),
         cell: ({ row }) => (
-          <Button
-            variant='ghost'
-            size='sm'
-            className='text-destructive hover:text-destructive'
-            aria-label={`${t('edu.khoaTichHop.revoke')}: ${row.original.name ?? ''}`}
-            onClick={() => setRevoking(row.original)}
-          >
-            {t('edu.khoaTichHop.revoke')}
-          </Button>
+          <RowActions
+            label={`${t('edu.khoaTichHop.revoke')}: ${row.original.name ?? ''}`}
+            actions={[
+              {
+                key: 'revoke',
+                label: t('edu.khoaTichHop.revoke'),
+                destructive: true,
+                onClick: () => setRevoking(row.original),
+              },
+            ]}
+          />
         ),
       },
     ];

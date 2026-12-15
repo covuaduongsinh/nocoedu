@@ -1,20 +1,15 @@
 import { useAuthenticationErrorResolver } from '@nocobase/app-plugin-authentication/client/actions';
 import {
   getAvatarInitials,
-  useApiClient,
   useClientApplication,
   usePersonalSettingsNavigation,
   useToaster,
 } from '@nocobase/app-client';
-import {
-  pushBase,
-  unsubscribeDevice,
-} from '@nocobase/app-plugin-notification-web-push/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { KeyRound, LogOut, UserCog, UserRound } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
-import { useHref, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 
 import {
   DropdownMenu,
@@ -23,6 +18,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
+
+import { useForgetPushDevice } from '#hooks/use-forget-push-device';
 
 import { ThemeSettings } from '../../theme/index.js';
 import { LanguageSwitcher } from './language-switcher.js';
@@ -47,13 +44,12 @@ export function UserMenu(): ReactElement {
   const toaster = useToaster();
   const resolveError = useAuthenticationErrorResolver();
   const { open } = usePersonalSettingsNavigation();
+  const navigate = useNavigate();
+  const forgetPushDevice = useForgetPushDevice();
   const { config, runtime } = useClientApplication();
   const hasPersonalSettings = runtime.routes.some(
     (route) => route.surface === 'personalSettings',
   );
-  const api = useApiClient();
-  const pushBasePath = pushBase(useHref('/'));
-  const navigate = useNavigate();
 
   const name =
     identity?.fullName ||
@@ -132,9 +128,7 @@ export function UserMenu(): ReactElement {
             void (async () => {
               setIsLoggingOut(true);
               try {
-                if (identity?.id) {
-                  await unsubscribeDevice(api, pushBasePath, identity.id);
-                }
+                await forgetPushDevice();
                 // Better Auth returns API failures as data rather than throwing.
                 const result = await client.signOut();
                 if (result.error) {

@@ -30,6 +30,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
+import { RowActions } from '#components/row-actions';
 import { Button, buttonVariants } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
@@ -465,10 +466,11 @@ function Suggestions(props: {
     <ul className='absolute left-0 right-0 z-20 mt-1 divide-y overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg'>
       {rows.map((row) => (
         <li key={row.id}>
-          <button
+          <Button
             type='button'
+            variant='ghost'
             onClick={() => props.onPick(String(row.id))}
-            className='flex w-full items-center justify-between p-3 text-left transition-colors hover:bg-muted/50'
+            className='h-auto w-full justify-between rounded-none p-3 text-left font-normal hover:bg-muted/50'
           >
             <span>
               <span className='text-sm font-bold'>{text(row.hoTen)}</span>
@@ -488,7 +490,7 @@ function Suggestions(props: {
               />
               <ArrowRight className='h-4 w-4 text-muted-foreground' />
             </span>
-          </button>
+          </Button>
         </li>
       ))}
     </ul>
@@ -1311,30 +1313,34 @@ function NeedToPay(props: {
       id: 'actions',
       enableSorting: false,
       enableHiding: false,
-      header: () => null,
+      header: () => <span className='sr-only'>{t('edu.common.actions')}</span>,
       cell: ({ row }) => (
-        <div className='flex items-center justify-end gap-2'>
-          <Button
-            size='sm'
-            onClick={() => props.onServe(String(row.original.id))}
-          >
-            <DollarSign className='h-3 w-3' />
-            {t('edu.hocPhi.collectNow')}
-          </Button>
-          {/* The notice of the term in use, ready to send to the parent (the student file opens it). */}
-          <Link
-            to={`/hoc-vien/${row.original.id}?tab=hoc-phi&phieu=hien-tai`}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            {t('edu.phieuBao.link')}
-          </Link>
-          <Link
-            to={`/hoc-vien/${row.original.id}?tab=hoc-phi`}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            {t('edu.hocPhi.openFile')}
-          </Link>
-        </div>
+        <RowActions
+          label={`${t('edu.common.actions')}: ${text(row.original.hoTen)}`}
+          exposed={['collect']}
+          actions={[
+            {
+              key: 'collect',
+              label: t('edu.hocPhi.collectNow'),
+              onClick: () => props.onServe(String(row.original.id)),
+            },
+            // The notice of the term in use, ready to send to the parent (the student file opens it).
+            {
+              key: 'notice',
+              label: t('edu.phieuBao.link'),
+              render: (
+                <Link
+                  to={`/hoc-vien/${row.original.id}?tab=hoc-phi&phieu=hien-tai`}
+                />
+              ),
+            },
+            {
+              key: 'file',
+              label: t('edu.hocPhi.openFile'),
+              render: <Link to={`/hoc-vien/${row.original.id}?tab=hoc-phi`} />,
+            },
+          ]}
+        />
       ),
     },
   ];

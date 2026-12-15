@@ -58,6 +58,8 @@ export default [
     router.get(
       '/ext/hocVien',
       describeRoute({
+        'x-agent-read-opt-out':
+          'Read by other NocoEdu-connected applications through their own integration key, not by the Agent.',
         tags: ['NocoEdu API'],
         summary: 'List students for other applications',
         operationId: 'extListStudents',
@@ -120,6 +122,8 @@ export default [
     router.get(
       '/ext/phuHuynh',
       describeRoute({
+        'x-agent-read-opt-out':
+          'Read by other NocoEdu-connected applications through their own integration key, not by the Agent.',
         tags: ['NocoEdu API'],
         summary: 'List parent codes for other applications',
         operationId: 'extListParents',
@@ -180,6 +184,8 @@ export default [
     router.get(
       '/ext/phuHuynh/maGiu',
       describeRoute({
+        'x-agent-read-opt-out':
+          'Read by other NocoEdu-connected applications through their own integration key, not by the Agent.',
         tags: ['NocoEdu API'],
         summary: 'The code a parent code stands for after a merge',
         operationId: 'extResolveParentCode',

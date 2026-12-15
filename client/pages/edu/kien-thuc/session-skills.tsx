@@ -204,6 +204,7 @@ function PickDialog(props: {
               {props.skills
                 .filter((skill) => skill.chuDeId === topic.id)
                 .map((skill) => (
+                  // ui-component-exception: a checkbox choice row inside a grouped picker of skills, a form control and not a record list
                   <div key={skill.id} className='flex items-center gap-2'>
                     <Checkbox
                       id={`kt-pick-${skill.id}`}

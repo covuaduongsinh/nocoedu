@@ -55,6 +55,7 @@ export function TestResults({
         </p>
       ) : (
         result.data.baiKiemTra.map((test) => (
+          // ui-component-exception: each test card nests the per-skill results of that test, a grouped read-only summary inside the student file tab rather than one flat table row
           <Card key={test.id}>
             <CardContent className='flex flex-col gap-3 p-4'>
               <div className='flex flex-wrap items-center justify-between gap-2'>

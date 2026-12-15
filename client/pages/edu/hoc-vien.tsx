@@ -24,6 +24,7 @@ import { EditableCell, useRowGroups } from '#components/data-table-plus/index';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
+import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
 import { Button, buttonVariants } from '#components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
@@ -44,6 +45,7 @@ import { hocVienTableSource } from '../../../shared/edu-table-sources.js';
 import { InitialsAvatar, LevelBadge, MetricCard } from './edu-ui-parts.js';
 import { ClassFullWarning } from './si-so-canh-bao.js';
 import { useClassSizes } from './si-so.js';
+import { FilterSelect } from './filter-select.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
 import {
   LEVEL_KEYS,
@@ -425,45 +427,42 @@ export default function HocVienPage(): ReactElement {
       id: 'actions',
       enableSorting: false,
       enableHiding: false,
-      header: () => null,
+      header: () => <span className='sr-only'>{t('edu.common.actions')}</span>,
       cell: ({ row }) => (
         <div className='flex flex-wrap items-center justify-end gap-1.5'>
-          {canLevelUp ? (
-            <Button
-              size='sm'
-              variant='outline'
-              disabled={Number(row.original.levelOrder) >= 6}
-              onClick={() =>
-                setLevelUp({
-                  row: row.original,
-                  levelKey:
-                    LEVEL_KEYS[Math.min(Number(row.original.levelOrder), 5)] ??
-                    'ma',
-                })
-              }
-            >
-              {t('edu.hocVien.levelUp')}
-            </Button>
-          ) : null}
-          {canAddParent ? (
-            <Button
-              size='sm'
-              variant='outline'
-              onClick={() => setParent({ row: row.original, form: NEW_PARENT })}
-            >
-              {t('edu.hocVien.addParent')}
-            </Button>
-          ) : null}
-          <Link
-            to={`/hoc-vien/${row.original.id}?tab=buoi-hoc`}
-            className={buttonVariants({
-              variant: 'outline',
-              size: 'sm',
-              className: 'h-8 px-2 text-xs font-medium text-primary',
+          <RowActions
+            label={t('edu.hocVien.rowActions', {
+              name: text(row.original.hoTen),
             })}
-          >
-            {t('edu.hoSo.tab.buoi-hoc')}
-          </Link>
+            actions={[
+              canLevelUp && {
+                key: 'levelUp',
+                label: t('edu.hocVien.levelUp'),
+                disabled: Number(row.original.levelOrder) >= 6,
+                onClick: () =>
+                  setLevelUp({
+                    row: row.original,
+                    levelKey:
+                      LEVEL_KEYS[
+                        Math.min(Number(row.original.levelOrder), 5)
+                      ] ?? 'ma',
+                  }),
+              },
+              canAddParent && {
+                key: 'addParent',
+                label: t('edu.hocVien.addParent'),
+                onClick: () =>
+                  setParent({ row: row.original, form: NEW_PARENT }),
+              },
+              {
+                key: 'sessions',
+                label: t('edu.hoSo.tab.buoi-hoc'),
+                render: (
+                  <Link to={`/hoc-vien/${row.original.id}?tab=buoi-hoc`} />
+                ),
+              },
+            ]}
+          />
           <RowManage kind='hocVien' row={row.original} onChanged={reload} />
         </div>
       ),
@@ -538,27 +537,29 @@ export default function HocVienPage(): ReactElement {
             {tabs.map((tab) => {
               const active = activeTab === tab.key;
               return (
-                <button
+                <Button
                   key={tab.key}
                   type='button'
+                  variant={active ? 'default' : 'ghost'}
+                  aria-pressed={active}
                   onClick={() => setActiveTab(tab.key)}
                   className={
                     active
-                      ? 'flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground shadow-sm transition-all'
-                      : 'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-all hover:bg-muted/80 hover:text-foreground'
+                      ? 'gap-1.5 font-semibold shadow-sm'
+                      : 'gap-1.5 font-medium text-muted-foreground'
                   }
                 >
                   <span>{tab.label}</span>
                   <span
                     className={
                       active
-                        ? 'ml-1 rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-[11px] font-bold text-primary-foreground'
-                        : 'ml-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground'
+                        ? 'ml-1 rounded-full bg-primary-foreground/20 px-1.5 py-0.5 text-xs font-bold text-primary-foreground'
+                        : 'ml-1 rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground'
                     }
                   >
                     {tab.count}
                   </span>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -766,29 +767,27 @@ export default function HocVienPage(): ReactElement {
           )
         ) : (
           <>
-            <label className='flex items-center gap-2 self-end text-sm'>
+            <div className='flex items-center gap-2 self-end text-sm'>
               <span className='text-muted-foreground'>
                 {t('edu.bang.groupBy')}
               </span>
-              <select
-                className='h-8 rounded-md border border-input bg-background px-2'
+              <FilterSelect
+                label={t('edu.bang.groupBy')}
                 value={groupBy}
-                onChange={(event) => {
-                  setGroupBy(event.target.value);
+                allLabel={t('edu.bang.noGroup')}
+                options={STUDENT_GROUP_FIELDS.map((field) => ({
+                  value: field,
+                  label: t(`edu.bang.group.${field}`),
+                }))}
+                onChange={(value) => {
+                  setGroupBy(value);
                   views.tableProps.onPaginationChange((previous) => ({
                     ...previous,
                     pageIndex: 0,
                   }));
                 }}
-              >
-                <option value=''>{t('edu.bang.noGroup')}</option>
-                {STUDENT_GROUP_FIELDS.map((field) => (
-                  <option key={field} value={field}>
-                    {t(`edu.bang.group.${field}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
             <DataTable
               rowGroups={rowGroups}
               stickyHeader

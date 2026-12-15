@@ -50,6 +50,7 @@ export function ExtraPay(props: {
       {shown.length > 0 ? (
         <ul className='w-full divide-y rounded-lg border text-sm'>
           {shown.map((row) => (
+            // ui-component-exception: Few extra pay lines embedded in the payroll period detail, each with an inline undo action, not a standalone record list
             <li
               key={row.id}
               className='flex flex-wrap items-center justify-between gap-2 p-2'

@@ -2,7 +2,10 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
+import { Input } from '#components/ui/input';
 
 import { AuthPage } from './auth/shared.js';
 import { formatDayVn } from './edu/format.js';
@@ -112,7 +115,7 @@ export default function EventRegistrationPage(): ReactElement {
       ) : joinable.length === 0 || !event ? (
         <p role='status'>{t('edu.suKienCongKhai.none')}</p>
       ) : (
-        <form
+        <FeedbackForm
           className='flex flex-col gap-4'
           onSubmit={(submitted) => {
             submitted.preventDefault();
@@ -179,7 +182,7 @@ export default function EventRegistrationPage(): ReactElement {
             aria-hidden='true'
             style={{ position: 'absolute', left: '-10000px' }}
           >
-            <input
+            <Input
               autoComplete='off'
               name='website'
               tabIndex={-1}
@@ -188,11 +191,10 @@ export default function EventRegistrationPage(): ReactElement {
             />
           </div>
           <label className='flex items-start gap-2 text-sm'>
-            <input
+            <Checkbox
               checked={agree}
               className='mt-1'
-              onChange={(changed) => setAgree(changed.target.checked)}
-              type='checkbox'
+              onCheckedChange={(checked) => setAgree(checked === true)}
             />
             <span>
               {t('edu.suKien.consent')}{' '}
@@ -202,11 +204,10 @@ export default function EventRegistrationPage(): ReactElement {
             </span>
           </label>
           <label className='flex items-start gap-2 text-sm'>
-            <input
+            <Checkbox
               checked={showName}
               className='mt-1'
-              onChange={(changed) => setShowName(changed.target.checked)}
-              type='checkbox'
+              onCheckedChange={(checked) => setShowName(checked === true)}
             />
             <span>{t('edu.suKien.publicName')}</span>
           </label>
@@ -214,7 +215,7 @@ export default function EventRegistrationPage(): ReactElement {
           <Button disabled={busy || !agree} type='submit'>
             {t('edu.suKien.register')}
           </Button>
-        </form>
+        </FeedbackForm>
       )}
     </AuthPage>
   );

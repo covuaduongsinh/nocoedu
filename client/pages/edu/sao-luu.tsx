@@ -184,7 +184,7 @@ export default function SaoLuuPage(): ReactElement {
         <div
           className={`mb-6 rounded-lg border p-4 text-sm font-medium ${
             statusMessage.type === 'success'
-              ? 'border-emerald-500/20 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300'
+              ? 'border-(--status-success)/20 bg-(--status-success-background) text-(--status-success)'
               : 'border-destructive/20 bg-destructive/10 text-destructive'
           }`}
         >

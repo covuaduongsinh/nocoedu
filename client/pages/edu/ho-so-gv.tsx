@@ -3,6 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -293,11 +294,11 @@ export function RateMilestonesDialog(props: {
           </>
         )}
         {canManage ? (
-          <form
+          <FeedbackForm
             className='grid gap-3 border-t pt-3'
-            onSubmit={(event) => {
-              event.preventDefault();
-              void run(() =>
+            submitting={busy}
+            onSubmit={() =>
+              run(() =>
                 post(api, '/hoSoGv/mocThuLao/them', {
                   userId: props.userId,
                   vaiTro,
@@ -309,8 +310,8 @@ export function RateMilestonesDialog(props: {
                   setNgayApDung('');
                   setSoTien('');
                 }
-              });
-            }}
+              })
+            }
           >
             <h3 className='text-sm font-semibold'>{t('edu.hoSoGv.moc.add')}</h3>
             <SelectField
@@ -352,7 +353,7 @@ export function RateMilestonesDialog(props: {
                 {t('edu.hoSoGv.moc.save')}
               </Button>
             </div>
-          </form>
+          </FeedbackForm>
         ) : null}
         {error ? (
           <p role='alert' className='text-sm text-destructive'>

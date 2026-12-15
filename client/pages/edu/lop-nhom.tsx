@@ -214,7 +214,7 @@ export function GroupTab({ lop }: { readonly lop: Row }): ReactElement {
           {t('edu.nhom.studentsTitle')}
         </h2>
         {moved ? (
-          <p role='status' className='text-sm text-emerald-600'>
+          <p role='status' className='text-sm text-(--status-success)'>
             {t('edu.nhom.moved')}
           </p>
         ) : null}

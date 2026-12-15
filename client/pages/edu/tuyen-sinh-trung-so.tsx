@@ -22,7 +22,7 @@ function Found(props: {
     ...(result.data.phuHuynh ?? []),
   ].map((row) => row.hoTen);
   return names.length > 0 ? (
-    <p role='status' className='text-sm text-amber-700 dark:text-amber-300'>
+    <p role='status' className='text-sm text-(--status-warning)'>
       {t('edu.tuyenSinh.samePhone', { names: [...new Set(names)].join(', ') })}
     </p>
   ) : null;

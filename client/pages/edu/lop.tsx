@@ -22,6 +22,7 @@ import { DataTable, DataTableColumnHeader } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
+import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
 import { Badge } from '#components/ui/badge';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -229,15 +230,19 @@ export default function LopPage(): ReactElement {
       id: 'actions',
       enableSorting: false,
       enableHiding: false,
-      header: () => null,
+      header: () => <span className='sr-only'>{t('edu.common.actions')}</span>,
       cell: ({ row }) => (
         <div className='flex items-center justify-end gap-1.5'>
-          <Link
-            to={`/diem-danh?lopId=${row.original.id}`}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            Điểm danh
-          </Link>
+          <RowActions
+            label={t('edu.lop.rowActions', { name: text(row.original.ten) })}
+            actions={[
+              {
+                key: 'attendance',
+                label: 'Điểm danh',
+                render: <Link to={`/diem-danh?lopId=${row.original.id}`} />,
+              },
+            ]}
+          />
           <RowManage kind='lop' row={row.original} onChanged={reload} />
         </div>
       ),
@@ -259,6 +264,7 @@ export default function LopPage(): ReactElement {
         <div className='flex items-start justify-between gap-2'>
           <div className='space-y-1'>
             <div className='flex items-center gap-2'>
+              {/* ui-component-exception: shows the class code, an identifier, not a status or other enumerated value */}
               <Badge variant='outline' className='font-mono text-xs'>
                 {text(row.ma)}
               </Badge>

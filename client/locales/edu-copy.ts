@@ -297,6 +297,12 @@ const ROWS: readonly Row[] = [
   ['lop.hlv', 'Mã tài khoản HLV', 'Coach account id', '教练账号 ID'],
   ['lop.trangThai', 'Trạng thái', 'Status', '状态'],
   [
+    'lop.rowActions',
+    'Thao tác cho lớp {{name}}',
+    'Actions for class {{name}}',
+    '班级 {{name}} 的操作',
+  ],
+  [
     'lop.empty',
     'Chưa có lớp nào.',
     'There are no classes yet.',
@@ -371,6 +377,12 @@ const ROWS: readonly Row[] = [
   ],
   ['hocVien.newLevel', 'Cấp mới', 'New level', '新级别'],
   ['hocVien.addParent', 'Thêm phụ huynh', 'Add a parent', '添加家长'],
+  [
+    'hocVien.rowActions',
+    'Thao tác cho học viên {{name}}',
+    'Actions for student {{name}}',
+    '学员 {{name}} 的操作',
+  ],
   ['hocVien.parentName', 'Họ tên phụ huynh', 'Parent name', '家长姓名'],
   ['hocVien.parentPhone', 'Số điện thoại', 'Phone number', '电话'],
   [

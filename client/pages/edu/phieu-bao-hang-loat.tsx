@@ -245,6 +245,7 @@ export function BulkNoticeDialog(props: {
       </Dialog>
       {printing ? (
         <BodyPortal>
+          {/* ui-component-exception: printed report cards are white paper regardless of theme; theme tokens would invert in dark mode */}
           <div data-print-sheet className='hidden bg-white print:block'>
             <style>{'@page { size: A4; margin: 10mm; }'}</style>
             {ready.map(({ student, item }) => (

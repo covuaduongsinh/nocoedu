@@ -9,6 +9,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import type { ReactElement } from 'react';
 
+import { Button } from '#components/ui/button';
+
 import { pieceAt } from './model.js';
 
 /** The squares in the order a board shows them, top-left first. */
@@ -67,9 +69,10 @@ export function ChessBoard(props: {
             const piece = pieceAt(props.fen, square);
             const isTarget = props.targets?.includes(square) ?? false;
             return (
-              <button
+              <Button
                 key={square}
                 type='button'
+                variant='ghost'
                 aria-label={
                   piece
                     ? t('edu.baiTapCo.board.squareWith', {
@@ -95,7 +98,7 @@ export function ChessBoard(props: {
                     props.onDrop?.(from as Square, square);
                 }}
                 className={cn(
-                  'relative outline-none focus-visible:ring-3 focus-visible:ring-ring/70 focus-visible:ring-inset',
+                  'relative h-full w-full rounded-none p-0 outline-none hover:bg-transparent focus-visible:ring-3 focus-visible:ring-ring/70 focus-visible:ring-inset dark:hover:bg-transparent',
                   props.selected === square && 'bg-primary/35',
                   isTarget &&
                     'after:absolute after:inset-[38%] after:rounded-full after:bg-primary/45',

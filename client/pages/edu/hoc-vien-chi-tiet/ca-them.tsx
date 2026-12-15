@@ -92,6 +92,7 @@ function Extra({ studentId }: { readonly studentId: number }): ReactElement {
           {result.data.dangHoc.length > 0 ? (
             <ul className='flex flex-col gap-2'>
               {result.data.dangHoc.map((row) => (
+                // ui-component-exception: a short list of the extra slots with an end action, not a record table
                 <li
                   key={row.id}
                   className='flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm'
@@ -140,9 +141,11 @@ function Extra({ studentId }: { readonly studentId: number }): ReactElement {
               }))}
             />
             <Field id='ca-them-tu' label={t('edu.caThem.from')}>
+              {/* ui-component-exception: date input kept: the application has no DatePicker yet (needs the calendar primitive with react-day-picker and date-fns, not installed); swap to DatePicker once added */}
               <Input
                 id='ca-them-tu'
                 type='date'
+                // ui-component-exception: the earliest start is today; the date input cannot show it as a rule in the interface language until DatePicker replaces it
                 min={todayVn()}
                 value={from}
                 onChange={(event) => setFrom(event.target.value)}

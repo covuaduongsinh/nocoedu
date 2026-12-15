@@ -10,6 +10,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import {
@@ -242,7 +243,8 @@ export function ExerciseEditor(props: {
               : t('edu.baiTapCo.editor.recordHint')}
           </DialogDescription>
         </DialogHeader>
-        <form
+        <FeedbackForm
+          submitting={busy}
           className='grid gap-6 md:grid-cols-[minmax(0,480px)_1fr]'
           onSubmit={(event) => {
             event.preventDefault();
@@ -553,7 +555,7 @@ export function ExerciseEditor(props: {
               </Button>
             )}
           </DialogFooter>
-        </form>
+        </FeedbackForm>
       </DialogContent>
     </Dialog>
   );

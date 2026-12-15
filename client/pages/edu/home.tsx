@@ -9,7 +9,6 @@ import { Link, useNavigate } from 'react-router';
 import { PageContainer } from '#components/page-container';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
-import { Badge } from '#components/ui/badge';
 import { Button, buttonVariants } from '#components/ui/button';
 import {
   Card,
@@ -141,23 +140,20 @@ export default function EduHome(): ReactElement {
               {/* Unmarked Sessions Requiring Attention */}
               {summary.result.state === 'ready' &&
               unmarkedSessions.length > 0 ? (
-                <Card className='border-amber-500/20 shadow-xs'>
+                <Card className='border-(--status-warning) shadow-xs'>
                   <CardHeader className='pb-3'>
                     <div className='flex items-center justify-between'>
                       <div>
-                        <CardTitle className='text-base font-semibold text-amber-700 dark:text-amber-400 sm:text-lg'>
+                        <CardTitle className='text-base font-semibold text-(--status-warning) sm:text-lg'>
                           {t('edu.home.unmarked')}
                         </CardTitle>
                         <CardDescription>
                           {t('edu.home.unmarkedHint')}
                         </CardDescription>
                       </div>
-                      <Badge
-                        variant='outline'
-                        className='border-amber-500/30 bg-amber-500/10 text-amber-600'
-                      >
+                      <StatusBadge tone='warning'>
                         {t('edu.home.unmarkedCount', { count: unmarkedTotal })}
-                      </Badge>
+                      </StatusBadge>
                     </div>
                   </CardHeader>
                   <CardContent>
@@ -197,12 +193,13 @@ export default function EduHome(): ReactElement {
                   <CardContent>
                     {lowStudents.length === 0 ? (
                       <div className='flex items-center gap-2 py-4 text-sm text-muted-foreground'>
-                        <CheckCircle2 className='h-4 w-4 text-emerald-500' />
+                        <CheckCircle2 className='h-4 w-4 text-(--status-success)' />
                         <span>{t('edu.home.lowEmpty')}</span>
                       </div>
                     ) : (
                       <div className='divide-y'>
                         {lowStudents.map((student) => (
+                          // ui-component-exception: compact dashboard list of the few students running low, each a record link with an action, not a table
                           <div
                             key={student.id}
                             className='flex items-center justify-between gap-3 py-2.5 text-sm'
@@ -378,21 +375,20 @@ function CallBacks(): ReactElement | null {
           <CardTitle className='text-base font-semibold sm:text-lg'>
             {t('edu.home.callBack')}
           </CardTitle>
-          <Badge variant='outline' className='text-xs'>
-            {due.length} liên hệ
-          </Badge>
+          <StatusBadge>{due.length} liên hệ</StatusBadge>
         </div>
         <CardDescription>{t('edu.home.callBackHint')}</CardDescription>
       </CardHeader>
       <CardContent className='space-y-3'>
         {due.length === 0 ? (
           <div className='flex items-center gap-2 py-3 text-sm text-muted-foreground'>
-            <CheckCircle2 className='h-4 w-4 text-emerald-500' />
+            <CheckCircle2 className='h-4 w-4 text-(--status-success)' />
             <span>{t('edu.home.callBackEmpty')}</span>
           </div>
         ) : (
           <div className='divide-y'>
             {due.map((row) => (
+              // ui-component-exception: compact dashboard list of the few contacts to call back, not a table
               <div
                 key={row.id}
                 className='flex items-center justify-between gap-3 py-2 text-sm'
@@ -431,7 +427,7 @@ function SessionList(props: {
   if (props.sessions.length === 0) {
     return (
       <div className='flex items-center gap-2 py-4 text-sm text-muted-foreground'>
-        <CheckCircle2 className='h-4 w-4 text-emerald-500' />
+        <CheckCircle2 className='h-4 w-4 text-(--status-success)' />
         <span>{props.empty}</span>
       </div>
     );
@@ -440,6 +436,7 @@ function SessionList(props: {
   return (
     <div className='divide-y'>
       {props.sessions.map((session) => (
+        // ui-component-exception: compact dashboard list of the sessions to attend to, each a link with an action, not a table
         <div
           key={session.id}
           className='flex items-center justify-between gap-3 py-3 text-sm'

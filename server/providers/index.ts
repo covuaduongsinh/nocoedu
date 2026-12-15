@@ -1,4 +1,3 @@
-import CliActionGateProvider from './cli-action-gate.js';
 import ConversationSharingProvider from './conversation-sharing.js';
 import EduAgentProvider from './edu-agent.js';
 import EduAuthorizationProvider from './edu-authorization.js';
@@ -17,7 +16,6 @@ import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server
 const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SubmissionProvider,
   ConversationSharingProvider,
-  CliActionGateProvider,
   EduAuthorizationProvider,
   EduSampleDataProvider,
   EduLarkMappingProvider,

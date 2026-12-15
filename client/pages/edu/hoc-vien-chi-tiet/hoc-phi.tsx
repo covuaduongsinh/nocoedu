@@ -168,7 +168,7 @@ export function Tuition(props: {
                         {Object.keys(term.canhBao ?? {}).map((flag) => (
                           <span
                             key={flag}
-                            className='mt-1 flex items-center gap-1 text-[11px] text-destructive'
+                            className='mt-1 flex items-center gap-1 text-xs text-destructive'
                           >
                             <AlertTriangle
                               className='size-3 shrink-0'

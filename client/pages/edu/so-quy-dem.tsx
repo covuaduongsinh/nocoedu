@@ -59,7 +59,7 @@ export function CashCounts(props: {
               {fund.lanCuoi?.lyDo ? ` · ${fund.lanCuoi.lyDo}` : ''}
             </span>
             {fund.quaHan ? (
-              <span className='text-amber-700 dark:text-amber-400'>
+              <span className='text-(--status-warning)'>
                 {t('edu.soQuy.count.overdue')}
               </span>
             ) : null}

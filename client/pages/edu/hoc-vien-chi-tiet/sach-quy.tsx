@@ -49,6 +49,7 @@ export function BooksAndFund(props: {
             ) : (
               <ul className='divide-y rounded-lg border text-sm'>
                 {sach.cacLanPhat.map((handout) => (
+                  // ui-component-exception: Short read-only handout history inside the student detail panel, not a standalone record list
                   <li
                     key={handout.id}
                     className='flex flex-wrap items-center justify-between gap-2 p-3'

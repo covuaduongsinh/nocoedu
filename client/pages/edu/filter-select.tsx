@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
+import { NativeSelect } from '#components/ui/native-select';
 
 /**
- * A compact dropdown for a list filter (branch, class, status): the same native select the forms use, with its label
- * for assistive technology and the choice that means "no filter" first.
+ * A compact dropdown for a list filter (branch, class, status): a native select, which the phone's own picker opens,
+ * with its label for assistive technology and the choice that means "no filter" first.
  */
 export function FilterSelect(props: {
   readonly label: string;
@@ -14,11 +15,10 @@ export function FilterSelect(props: {
   readonly allValue?: string;
 }): ReactElement {
   return (
-    <select
+    <NativeSelect
       aria-label={props.label}
       value={props.value}
       onChange={(event) => props.onChange(event.target.value)}
-      className='h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
     >
       <option value={props.allValue ?? ''}>{props.allLabel}</option>
       {props.options.map((option) => (
@@ -26,6 +26,6 @@ export function FilterSelect(props: {
           {option.label}
         </option>
       ))}
-    </select>
+    </NativeSelect>
   );
 }

@@ -9,6 +9,7 @@ import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
 import {
   Table,
   TableBody,
@@ -246,10 +247,9 @@ function PendingTab(): ReactElement {
           }}
         >
           <label className='flex items-center gap-2 text-sm'>
-            <input
-              type='checkbox'
+            <Checkbox
               checked={requireTest}
-              onChange={(event) => setRequireTest(event.target.checked)}
+              onCheckedChange={(checked) => setRequireTest(checked === true)}
             />
             {t('edu.chungNhan.issue.requireTest')}
           </label>

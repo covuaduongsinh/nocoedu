@@ -236,14 +236,16 @@ function StudentFilter(props: {
         <span className='truncate'>
           {chosenRow ? text(chosenRow.hoTen) : `#${props.value}`}
         </span>
-        <button
+        <Button
           type='button'
+          variant='ghost'
+          size='icon-xs'
           aria-label={t('edu.diemDanh.so.f.clearStudent')}
           className='text-muted-foreground hover:text-foreground'
           onClick={() => props.onChange(undefined)}
         >
           ×
-        </button>
+        </Button>
       </div>
     );
   }
@@ -264,10 +266,12 @@ function StudentFilter(props: {
             </li>
           ) : (
             suggestions.map((row) => (
+              // ui-component-exception: autocomplete suggestions, a choice list of one pick action each, not a record table
               <li key={row.id}>
-                <button
+                <Button
                   type='button'
-                  className='flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-accent'
+                  variant='ghost'
+                  className='h-auto w-full justify-between gap-2 rounded-sm px-2 py-1.5 text-left font-normal'
                   onClick={() => {
                     props.onChange(row.id);
                     setSearch('');
@@ -278,7 +282,7 @@ function StudentFilter(props: {
                   <span className='font-mono text-xs text-muted-foreground'>
                     {text(row.ma)}
                   </span>
-                </button>
+                </Button>
               </li>
             ))
           )}
@@ -487,6 +491,7 @@ export function SoDiemDanhTab({
         </div>
         {kind === 'tuyChon' ? (
           <div className='flex items-center gap-2'>
+            {/* ui-component-exception: date input kept: the application has no DatePicker yet (needs the calendar primitive with react-day-picker and date-fns, not installed); swap to DatePicker once added */}
             <Input
               type='date'
               aria-label={t('edu.diemDanh.from')}
@@ -498,6 +503,7 @@ export function SoDiemDanhTab({
               }}
             />
             <span aria-hidden='true'>–</span>
+            {/* ui-component-exception: date input kept: the application has no DatePicker yet (needs the calendar primitive with react-day-picker and date-fns, not installed); swap to DatePicker once added */}
             <Input
               type='date'
               aria-label={t('edu.diemDanh.to')}

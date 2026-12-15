@@ -127,6 +127,7 @@ describe('integration keys page', () => {
         name: 'Revoke: nocofin đọc gói buổi',
       }),
     );
+    await user.click(await screen.findByRole('menuitem', { name: 'Revoke' }));
     const confirm = await screen.findByRole('alertdialog', {
       name: 'Revoke the key “nocofin đọc gói buổi”?',
     });

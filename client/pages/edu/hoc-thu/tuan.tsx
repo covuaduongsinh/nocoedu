@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 
 import {
@@ -150,6 +150,7 @@ export default function HocThuTuanPage(): ReactElement {
                 </h2>
                 <ul className='flex flex-col gap-2'>
                   {rows.map((row) => (
+                    // ui-component-exception: Trials grouped under per-day headings, each row with its own record action; a day-sectioned agenda, not one flat record table
                     <li
                       key={row.id}
                       className='flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm'
@@ -177,11 +178,13 @@ export default function HocThuTuanPage(): ReactElement {
                         ) : null}
                       </div>
                       <div className='flex flex-wrap items-center gap-2'>
-                        <Badge variant='outline'>
+                        <StatusBadge>
                           {t(`edu.hocThu.den.${row.den}`)}
-                        </Badge>
+                        </StatusBadge>
                         {row.ketQua ? (
-                          <Badge>{t(`edu.hocThu.ketQua.${row.ketQua}`)}</Badge>
+                          <StatusBadge tone='info'>
+                            {t(`edu.hocThu.ketQua.${row.ketQua}`)}
+                          </StatusBadge>
                         ) : null}
                         {row.ngay <= today &&
                         (week.coGhiKetQua || week.coGhiNhanXet) ? (

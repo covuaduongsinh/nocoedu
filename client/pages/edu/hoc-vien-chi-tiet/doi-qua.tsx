@@ -104,6 +104,7 @@ export function StudentGifts({
       {daDoi.length > 0 ? (
         <ul className='flex flex-col gap-2'>
           {daDoi.map((row) => (
+            // ui-component-exception: Short redeemed-gift history inside the student detail panel; each row has an inline cancel form, so it is not a standalone record list
             <li
               key={row.id}
               className='flex flex-col gap-2 rounded-lg border p-2 text-sm'

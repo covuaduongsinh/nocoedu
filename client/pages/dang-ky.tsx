@@ -2,7 +2,11 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
+import { Input } from '#components/ui/input';
+import { Label } from '#components/ui/label';
 
 import { AuthPage } from './auth/shared.js';
 import { SelectField, TextField } from './edu/form-parts.js';
@@ -92,12 +96,10 @@ export default function RegistrationPage(): ReactElement {
       ) : state === 'done' ? (
         <p role='status'>{t('edu.dangKy.done')}</p>
       ) : (
-        <form
+        <FeedbackForm
           className='flex flex-col gap-4'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit();
-          }}
+          onSubmit={submit}
+          submitting={busy}
         >
           <TextField
             id='dang-ky-ho-ten'
@@ -128,7 +130,7 @@ export default function RegistrationPage(): ReactElement {
             aria-hidden='true'
             style={{ position: 'absolute', left: '-10000px' }}
           >
-            <input
+            <Input
               autoComplete='off'
               name='website'
               tabIndex={-1}
@@ -136,25 +138,30 @@ export default function RegistrationPage(): ReactElement {
               onChange={(event) => setTrap(event.target.value)}
             />
           </div>
-          <label className='flex items-start gap-2 text-sm'>
-            <input
+          <div className='flex items-start gap-2 text-sm'>
+            <Checkbox
               checked={agree}
               className='mt-1'
-              onChange={(event) => setAgree(event.target.checked)}
-              type='checkbox'
+              id='dang-ky-dong-y'
+              onCheckedChange={(checked) => setAgree(checked === true)}
             />
-            <span>
-              {t('edu.dangKy.dongY')}{' '}
-              <span className='text-muted-foreground'>
-                ({t('edu.dangKy.phienBan')} {open.phienBanDieuKhoan})
+            <Label
+              className='font-normal leading-normal'
+              htmlFor='dang-ky-dong-y'
+            >
+              <span>
+                {t('edu.dangKy.dongY')}{' '}
+                <span className='text-muted-foreground'>
+                  ({t('edu.dangKy.phienBan')} {open.phienBanDieuKhoan})
+                </span>
               </span>
-            </span>
-          </label>
+            </Label>
+          </div>
           {error ? <p role='alert'>{error}</p> : null}
           <Button disabled={busy || !agree} type='submit'>
             {t('edu.dangKy.gui')}
           </Button>
-        </form>
+        </FeedbackForm>
       )}
     </AuthPage>
   );

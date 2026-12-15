@@ -393,6 +393,9 @@ describe('the day of a coach on a phone', () => {
     sessions = [today({ chonKyNang: true })];
     await render();
     await userEvent.click(
+      await screen.findByRole('button', { name: 'Nội dung buổi học' }),
+    );
+    await userEvent.click(
       await screen.findByRole('checkbox', { name: /Kỹ năng còn dạy/u }),
     );
     await userEvent.click(screen.getByRole('button', { name: 'Lưu buổi' }));

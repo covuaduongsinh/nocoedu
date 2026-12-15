@@ -95,6 +95,8 @@ export function SyncSchedule({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   if (!can) return null;
+  // An earlier day is refused here, in the interface language, instead of by the browser's own `min`.
+  const pastDay = Boolean(from) && from < todayVn();
 
   const apply = async (): Promise<void> => {
     setBusy(true);
@@ -129,10 +131,11 @@ export function SyncSchedule({
       <p className='text-xs text-muted-foreground'>{t('edu.dongBo.hint')}</p>
       <div className='flex flex-wrap items-end gap-2'>
         <Field id='dong-bo-tu' label={t('edu.dongBo.from')}>
+          {/* ui-component-exception: the application has no DatePicker yet (react-day-picker is not a dependency); replace with #components/date-picker once added */}
           <Input
             id='dong-bo-tu'
             type='date'
-            min={todayVn()}
+            aria-invalid={pastDay}
             value={from}
             onChange={(event) => {
               setFrom(event.target.value);
@@ -142,7 +145,7 @@ export function SyncSchedule({
         </Field>
         <Button
           variant='outline'
-          disabled={!from}
+          disabled={!from || pastDay}
           onClick={() => {
             setDone(undefined);
             setShown((value) => value + 1);
@@ -151,11 +154,16 @@ export function SyncSchedule({
           {t('edu.dongBo.show')}
         </Button>
         {shown > 0 ? (
-          <Button disabled={busy} onClick={() => void apply()}>
+          <Button disabled={busy || pastDay} onClick={() => void apply()}>
             {t('edu.dongBo.apply')}
           </Button>
         ) : null}
       </div>
+      {pastDay ? (
+        <p role='alert' className='text-sm text-destructive'>
+          {t('edu.dongBo.pastDay')}
+        </p>
+      ) : null}
       {shown > 0 ? (
         <SyncPreview key={shown} lopId={lopId} tuNgay={from} />
       ) : null}

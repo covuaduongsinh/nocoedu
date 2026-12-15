@@ -3,6 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Switch } from '#components/ui/switch';
@@ -237,12 +238,12 @@ export function ClassRatesPanel({
         </Table>
       )}
       {canManage && coaches.length > 0 ? (
-        <form
+        <FeedbackForm
           className='grid max-w-md gap-3 border-t pt-3'
-          onSubmit={(event) => {
-            event.preventDefault();
+          submitting={busy}
+          onSubmit={() => {
             const amount = soTien.replace(/\D/gu, '');
-            void run(() =>
+            return run(() =>
               post(api, '/thuLaoRieng/lop/them', {
                 userId,
                 lopId,
@@ -307,7 +308,7 @@ export function ClassRatesPanel({
               {t('edu.hoSoGv.moc.save')}
             </Button>
           </div>
-        </form>
+        </FeedbackForm>
       ) : null}
       {error ? (
         <p role='alert' className='text-sm text-destructive'>

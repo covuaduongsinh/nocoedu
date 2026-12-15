@@ -507,7 +507,9 @@ function EditSession(props: {
         <Input
           id='edit-score'
           type='number'
+          // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
           min={0}
+          // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
           max={10}
           step={1}
           value={score}

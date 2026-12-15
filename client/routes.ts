@@ -556,6 +556,7 @@ export function createApplicationRoutes(): readonly AppClientRouteContribution[]
     appRoutes,
     settingsShellRoutes,
     personalSettingsRoutes,
+    // NocoEdu keeps the Workflow management pages the template dropped in 3.0.0-beta.3 (docs/plans/2026-12-15).
     workflowSettingsRoutes,
     databaseExplorerRoutes,
     eduSettingsRoutes,

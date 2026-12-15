@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -187,7 +188,7 @@ export function GenericImportDialog({
         <DialogContent className='max-w-3xl max-h-[90vh] flex flex-col p-6'>
           <DialogHeader>
             <DialogTitle className='flex items-center gap-2 text-xl font-bold'>
-              <FileSpreadsheet className='h-5 w-5 text-emerald-600' />
+              <FileSpreadsheet className='h-5 w-5 text-(--status-success)' />
               {title}
             </DialogTitle>
             <DialogDescription>
@@ -270,7 +271,7 @@ export function GenericImportDialog({
 
             {/* Báo thành công */}
             {successMessage && (
-              <div className='p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 rounded-md flex items-center gap-3'>
+              <div className='p-4 bg-(--status-success-background) border border-(--status-success)/20 text-(--status-success) rounded-md flex items-center gap-3'>
                 <CheckCircle2 className='h-5 w-5 shrink-0' />
                 <div className='space-y-1'>
                   <p className='font-semibold'>{successMessage}</p>
@@ -292,19 +293,20 @@ export function GenericImportDialog({
                     <span className='px-2 py-0.5 rounded bg-muted font-medium'>
                       Tổng: {preview.totalRows} dòng
                     </span>
-                    <span className='px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold'>
+                    <StatusBadge tone='success' className='font-semibold'>
                       Hợp lệ: {preview.validCount}
-                    </span>
+                    </StatusBadge>
                     {preview.errorCount > 0 && (
-                      <span className='px-2 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-400 font-semibold'>
+                      <StatusBadge className='bg-destructive/10 font-semibold text-destructive'>
                         Lỗi: {preview.errorCount}
-                      </span>
+                      </StatusBadge>
                     )}
                   </div>
                 </div>
 
                 <div className='max-h-60 overflow-y-auto border rounded divide-y text-xs'>
                   {preview.rows.map((r) => (
+                    // ui-component-exception: a one-off validation preview of uploaded CSV rows (not saved records) inside an import dialog, with per-row error text and no columns, sorting or paging
                     <div
                       key={r.line}
                       className={`p-2.5 flex items-start gap-2.5 ${
@@ -315,7 +317,7 @@ export function GenericImportDialog({
                     >
                       <div className='pt-0.5'>
                         {r.isValid ? (
-                          <CheckCircle2 className='h-4 w-4 text-emerald-600 shrink-0' />
+                          <CheckCircle2 className='h-4 w-4 text-(--status-success) shrink-0' />
                         ) : (
                           <AlertCircle className='h-4 w-4 text-destructive shrink-0' />
                         )}
@@ -353,7 +355,7 @@ export function GenericImportDialog({
               <Button
                 onClick={() => void handleCommit()}
                 disabled={busy === 'commit'}
-                className='gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold'
+                className='gap-2 font-semibold'
               >
                 {busy === 'commit' && (
                   <Loader2 className='h-4 w-4 animate-spin' />

@@ -212,7 +212,7 @@ export function StockNotice(props: {
       role='status'
       className={
         row.ton <= 0
-          ? 'text-sm text-amber-700 dark:text-amber-400'
+          ? 'text-sm text-(--status-warning)'
           : 'text-sm text-muted-foreground'
       }
     >

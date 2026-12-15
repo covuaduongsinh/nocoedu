@@ -126,6 +126,7 @@ export default function ChamSocHangDoiPage(): ReactElement {
         <CardContent className='flex flex-col gap-3'>
           <ul className='flex flex-col gap-2'>
             {items.map((work) => (
+              // ui-component-exception: the few queued tasks of one person inside that person's care card, each a signal line with badges rather than a table row
               <li key={work.khoa} className='flex flex-col gap-1'>
                 <div className='flex flex-wrap items-center gap-2'>
                   <StatusBadge

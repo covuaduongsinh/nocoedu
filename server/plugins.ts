@@ -1,4 +1,5 @@
 import concurrency from '@nocobase/app-plugin-concurrency/server';
+import config from '@nocobase/app-plugin-config/server';
 import messageBroker from '@nocobase/app-plugin-message-broker/server';
 import agents from '@nocobase/app-plugin-agents/server';
 import foundation from '@nocobase/app-plugin-foundation/server';
@@ -14,6 +15,7 @@ import i18n from '@nocobase/app-plugin-i18n/server';
 import notification from '@nocobase/app-plugin-notification/server';
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/server';
 import notificationProviders from '@nocobase/app-plugin-notification-providers/server';
+import webPush from '@nocobase/app-plugin-notification-web-push/server';
 import {
   defineServerPlugins,
   type AppServerPlugins,
@@ -22,11 +24,11 @@ import scheduler from '@nocobase/app-plugin-scheduler/server';
 import file from '@nocobase/app-plugin-file/server';
 import mail from '@nocobase/app-plugin-mail/server';
 import tableViews from '@nocobase/app-plugin-table-views/server';
-import notificationWebPush from '@nocobase/app-plugin-notification-web-push/server';
 import mcpServer from '@nocobase/app-plugin-mcp-server/server';
 
 const serverPlugins: AppServerPlugins = defineServerPlugins([
   concurrency,
+  config,
   messageBroker,
   authentication,
   authorization,
@@ -40,13 +42,13 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   notification,
   notificationInApp,
   notificationProviders,
+  webPush,
   file,
   scheduler,
   mail,
   agents,
   foundation,
   tableViews,
-  notificationWebPush,
   mcpServer,
 ]);
 

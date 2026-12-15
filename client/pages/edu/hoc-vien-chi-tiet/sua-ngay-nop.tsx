@@ -73,6 +73,7 @@ export function ChangeDayDialog(props: {
           <strong>{t('edu.thanhToan.doiNgay.history')}</strong>
           <ul className='flex flex-col gap-1 text-muted-foreground'>
             {history.map((change) => (
+              // ui-component-exception: a read-only timeline of earlier date changes inside a dialog, each a single line with no paging, sorting or selection
               <li key={change.id}>
                 {t('edu.thanhToan.doiNgay.line', {
                   from: formatDay(change.ngayCu),

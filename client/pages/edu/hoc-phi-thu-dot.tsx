@@ -4,6 +4,7 @@ import { QrCode } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
 
 import { formatMoney } from './format.js';
 import { FormDialog, SelectField, TextField } from './form-parts.js';
@@ -194,12 +195,15 @@ export function InstalmentCheckbox(props: {
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <label className='flex items-start gap-2 text-sm'>
-      <input
-        type='checkbox'
+    <label
+      htmlFor='thu-dot-sell-checkbox'
+      className='flex items-start gap-2 text-sm'
+    >
+      <Checkbox
+        id='thu-dot-sell-checkbox'
         className='mt-1'
         checked={props.checked}
-        onChange={(event) => props.onChange(event.target.checked)}
+        onCheckedChange={(checked) => props.onChange(checked === true)}
       />
       <span>
         {t('edu.thuDot.sell.label')}

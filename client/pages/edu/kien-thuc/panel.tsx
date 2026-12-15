@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '#components/ui/table';
+import { NativeSelect } from '#components/ui/native-select';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 
 import { FilterSelect } from '../filter-select.js';
@@ -35,6 +36,8 @@ import {
 
 /** What a grading request may carry; the server refuses more than this. */
 const GRADE_STATES: readonly (MucDo | '')[] = ['', ...MUC_DO];
+/** The select value of the ungraded state. */
+const UNGRADED = '';
 
 /**
  * The knowledge of one class (GĐ 4): the matrix students × skills of one topic, and the list of gaps to make up. The
@@ -237,18 +240,17 @@ function MatrixView(props: {
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <select
+        <NativeSelect
           aria-label={t('edu.kt.topic')}
-          value={String(data.chuDeId ?? '')}
+          value={String(data.chuDeId)}
           onChange={(event) => props.onTopic(event.target.value)}
-          className='h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
         >
           {data.chuDe.map((topic) => (
             <option key={topic.id} value={String(topic.id)}>
               {topic.ma} · {topic.ten}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <Legend />
       </div>
       <p className='text-xs text-muted-foreground'>
@@ -339,9 +341,11 @@ function MatrixView(props: {
                         className={CELL_TONE[cell?.mucDo ?? 'none']}
                       >
                         {props.canRecord ? (
-                          <select
+                          <NativeSelect
                             aria-label={label}
-                            value={cell?.mucDo ?? ''}
+                            size='sm'
+                            className='w-full'
+                            value={cell?.mucDo ?? UNGRADED}
                             disabled={busy}
                             onChange={(event) =>
                               void grade([
@@ -354,14 +358,16 @@ function MatrixView(props: {
                                 },
                               ])
                             }
-                            className='h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
                           >
                             {GRADE_STATES.map((state) => (
-                              <option key={state || 'none'} value={state}>
+                              <option
+                                key={state || UNGRADED}
+                                value={state || UNGRADED}
+                              >
                                 {t(`edu.kt.state.${state || 'chua_hoc'}`)}
                               </option>
                             ))}
-                          </select>
+                          </NativeSelect>
                         ) : (
                           <MucDoBadge mucDo={cell?.mucDo ?? null} size='sm' />
                         )}
@@ -398,12 +404,13 @@ function BulkSelect(props: {
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <select
+    <NativeSelect
       aria-label={props.label}
+      size='sm'
+      className='w-full [&_select]:text-xs [&_select]:font-normal'
       value=''
       disabled={props.disabled}
       onChange={(event) => props.onPick(event.target.value)}
-      className='h-7 w-full rounded-md border border-input bg-transparent px-1.5 text-xs font-normal outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
     >
       <option value=''>{props.placeholder}</option>
       {MUC_DO.map((state) => (
@@ -411,7 +418,7 @@ function BulkSelect(props: {
           {t(`edu.kt.state.${state}`)}
         </option>
       ))}
-    </select>
+    </NativeSelect>
   );
 }
 

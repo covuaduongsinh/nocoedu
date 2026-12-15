@@ -58,3 +58,7 @@ describe('bootstrap loading in index.html', () => {
     );
   });
 });
+
+// NocoEdu (V-22) leaves the web app manifest out of `index.html` on purpose: the signed-in shell adds it
+// (`client/layouts/use-install-manifest.ts`), so public pages never offer to install. The template's 3.0.0-beta.3 test
+// that required a manifest link here is replaced by `tests/project/install-shell.test.ts`, which asserts the opposite.

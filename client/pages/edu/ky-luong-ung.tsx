@@ -53,6 +53,7 @@ export function Advances(props: {
           className='w-full divide-y rounded-lg border text-sm'
         >
           {props.rows.map((row) => (
+            // ui-component-exception: a short list of a period's salary advances with one cancel action, inside the payroll panel; no paging, sorting or selection to give a DataTable
             <li
               key={row.id}
               className='flex flex-wrap items-center justify-between gap-2 p-2'

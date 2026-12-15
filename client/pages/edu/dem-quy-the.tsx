@@ -33,7 +33,7 @@ function Overdue(): ReactElement | null {
       : [];
   if (overdue.length === 0) return null;
   return (
-    <Card className='border-amber-500/20 shadow-xs'>
+    <Card className='border-(--status-warning)/20 shadow-xs'>
       <CardHeader className='pb-3'>
         <CardTitle className='text-base font-semibold sm:text-lg'>
           {t('edu.soQuy.count.homeTitle')}
