@@ -97,3 +97,13 @@ Tổng 149 tệp khác nhau giữa hai bản template:
 
 - Cookie phiên đổi tên theo đường dẫn công khai: người dùng có thể phải đăng nhập lại.
 - Id quyền Database Explorer đổi `database-explorer` → `settings.databaseExplorer`.
+
+### Triển khai production (2026-12-15)
+
+- PR #225 gộp vào `main` khi CI xanh. Lượt CI đầu đỏ ở job `check` do `pnpm nocobase openapi check`: 10 route GET thiếu `x-agent-read-opt-out`; đã khai báo lý do trong từng `describeRoute` rồi CI lượt hai xanh.
+- Sao lưu trên VPS 217.15.160.118: `pg_dump -Fc` (191 bảng dữ liệu) và `storage.tgz` (~14 MB) trong `/root/backups/nocoedu-<ngày>/` (đường dẫn ghi ở `/root/backups/LAST`); image đang chạy gắn tag `nocoedu-app:rollback-20261215`.
+- Build `nocoedu-app:main` từ `main` trên VPS (~10 phút, app cũ vẫn phục vụ), rồi `docker compose up -d app`; container healthy sau ~60 giây, log không có dòng lỗi.
+- Kiểm tra: `GET /main/api/healthz` → 200, trang chủ → 200, 189 học viên còn nguyên, migration cuối vẫn `202612140010_edu_thanh_toan_doi_ngay_goi` (không có migration mới).
+- **Chưa kiểm:** đăng nhập thật bằng tài khoản Quản trị và tài khoản thường (cookie phiên mới, id quyền `settings.databaseExplorer`).
+- Quay lui: `docker tag nocoedu-app:rollback-20261215 nocoedu-app:main` rồi `up -d app`; chỉ `pg_restore` khi dữ liệu hỏng.
+- Việc còn lại: tạo khóa API Dokploy mới và đổi khóa SSH vì khóa cũ đã gửi qua hội thoại.
