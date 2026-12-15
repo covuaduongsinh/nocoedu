@@ -3,6 +3,11 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
 
 import type { RosterStudent } from '../diem-danh/roster.js';
 import { SelectField } from '../form-parts.js';
@@ -63,11 +68,11 @@ export function Praise({
   };
 
   return (
-    <details className='rounded-xl border bg-card p-3'>
-      <summary className='flex min-h-8 cursor-pointer items-center text-sm font-semibold'>
+    <Collapsible className='rounded-xl border bg-card p-3'>
+      <CollapsibleTrigger className='flex min-h-8 w-full cursor-pointer items-center text-left text-sm font-semibold'>
         {t('edu.diemThuong.praiseTitle')}
-      </summary>
-      <div className='mt-2 flex flex-col gap-3'>
+      </CollapsibleTrigger>
+      <CollapsibleContent className='mt-2 flex flex-col gap-3'>
         <SelectField
           id='khen-hoc-vien'
           label={t('edu.diemThuong.student')}
@@ -116,7 +121,7 @@ export function Praise({
         >
           {t('edu.diemThuong.praise')}
         </Button>
-      </div>
-    </details>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

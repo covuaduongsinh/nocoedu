@@ -1,4 +1,4 @@
-import { PLUGINS_ACCESS } from '@nocobase/app-plugin-foundation/client';
+import { pageAccess } from '@nocobase/app-client/plugins';
 import { resolveAppRuntime } from '@nocobase/app-client/runtime';
 import { describe, expect, it } from 'vitest';
 
@@ -30,7 +30,7 @@ describe('plugins page integration', () => {
     expect(plugins?.route).toMatchObject({
       id: '@nocobase/app-plugin-foundation:plugins',
       auth: 'required',
-      authz: PLUGINS_ACCESS,
+      authz: pageAccess('settings.plugins'),
     });
     const backup = system?.modules.find(
       ({ route }) => route.name === 'edu-sao-luu',

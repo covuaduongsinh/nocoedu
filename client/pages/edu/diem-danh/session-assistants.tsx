@@ -78,6 +78,7 @@ export function SessionAssistantsDialog(props: {
       ) : (
         <ul className='flex flex-col gap-2'>
           {assistants.map((row) => (
+            // ui-component-exception: the few assistants of one session inside a dialog, each with a remove button, no paging, sorting or selection to give a DataTable
             <li
               key={row.id}
               className='flex items-center justify-between gap-2 text-sm'

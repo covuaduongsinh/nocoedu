@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -12,6 +13,7 @@ import {
 } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
+import { NativeSelect, NativeSelectOption } from '#components/ui/native-select';
 
 import { useErrorMessage } from './kit.js';
 
@@ -55,9 +57,12 @@ export function TextField(props: {
       <Input
         id={props.id}
         type={props.type ?? 'text'}
+        // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
         min={props.min}
+        // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
         max={props.max}
         value={props.value}
+        // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
         required={props.required ?? false}
         onChange={(event) => props.onChange(event.target.value)}
       />
@@ -77,22 +82,25 @@ export function SelectField(props: {
   const { t } = useTranslation();
   return (
     <Field id={props.id} label={props.label}>
-      <select
+      <NativeSelect
         id={props.id}
         value={props.value}
+        // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
         required={props.required ?? false}
         onChange={(event) => props.onChange(event.target.value)}
-        className='h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm'
+        className='w-full'
       >
         {props.allowEmpty || props.value === '' ? (
-          <option value=''>{t('edu.common.choose')}</option>
+          <NativeSelectOption value=''>
+            {t('edu.common.choose')}
+          </NativeSelectOption>
         ) : null}
         {props.options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <NativeSelectOption key={option.value} value={option.value}>
             {option.label}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </Field>
   );
 }
@@ -139,12 +147,10 @@ export function FormDialog(props: {
             <DialogDescription>{props.description}</DialogDescription>
           ) : null}
         </DialogHeader>
-        <form
+        <FeedbackForm
           className='flex flex-col gap-4'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit();
-          }}
+          submitting={busy}
+          onSubmit={submit}
         >
           {props.children}
           {error ? (
@@ -162,7 +168,7 @@ export function FormDialog(props: {
                 : (props.submitLabel ?? t('edu.common.save'))}
             </Button>
           </DialogFooter>
-        </form>
+        </FeedbackForm>
       </DialogContent>
     </Dialog>
   );

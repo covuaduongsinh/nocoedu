@@ -3,10 +3,16 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useRef, useState, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { StatusBadge } from '#components/status-badge';
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
+import { NativeSelect } from '#components/ui/native-select';
 import { Switch } from '#components/ui/switch';
 import { Textarea } from '#components/ui/textarea';
 
@@ -470,78 +476,94 @@ function RegisterForm({
       {canRecord ? <AddMakeUp buoiHocId={session.id} onAdded={added} /> : null}
       {canRecord ? <Praise buoiHocId={session.id} students={students} /> : null}
 
-      <details className='rounded-xl border bg-card p-3'>
-        <summary className='flex min-h-8 cursor-pointer items-center text-sm font-semibold'>
-          {t('edu.diemDanh.content.title')}
-        </summary>
-        <div className='mt-2 flex flex-col gap-3'>
-          {CONTENT_FIELDS.map((field) => (
-            <label key={field} className='flex flex-col gap-1 text-sm'>
-              {t(`edu.diemDanh.content.${field}`)}
-              <Textarea
-                value={fieldOf(field)}
-                maxLength={2000}
-                rows={3}
-                disabled={!canRecord}
-                onChange={(event) => {
-                  touched();
-                  setEdited((current) => ({
-                    ...current,
-                    [field]: event.target.value,
-                  }));
-                }}
-              />
-            </label>
-          ))}
-          {session.chonKyNang && session.levelKey ? (
-            <Skills
-              buoiHocId={session.id}
-              levelKey={session.levelKey}
-              value={skills}
-              disabled={!canRecord}
-              onChange={(next) => {
-                touched();
-                setSkills(next);
-              }}
-            />
-          ) : null}
-        </div>
-      </details>
+      {/* `contents`: the form adds no box, so the save bar below still sticks to the page's scroll. */}
+      <FeedbackForm
+        className='contents'
+        submitting={state === 'busy'}
+        onSubmit={() => {
+          void save();
+        }}
+      >
+        <Collapsible className='rounded-xl border bg-card p-3'>
+          <CollapsibleTrigger className='flex min-h-8 w-full cursor-pointer items-center text-left text-sm font-semibold'>
+            {t('edu.diemDanh.content.title')}
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className='mt-2 flex flex-col gap-3'>
+              {CONTENT_FIELDS.map((field) => (
+                <label key={field} className='flex flex-col gap-1 text-sm'>
+                  {t(`edu.diemDanh.content.${field}`)}
+                  <Textarea
+                    value={fieldOf(field)}
+                    maxLength={2000}
+                    rows={3}
+                    disabled={!canRecord}
+                    onChange={(event) => {
+                      touched();
+                      setEdited((current) => ({
+                        ...current,
+                        [field]: event.target.value,
+                      }));
+                    }}
+                  />
+                </label>
+              ))}
+              {session.chonKyNang && session.levelKey ? (
+                <Skills
+                  buoiHocId={session.id}
+                  levelKey={session.levelKey}
+                  value={skills}
+                  disabled={!canRecord}
+                  onChange={(next) => {
+                    touched();
+                    setSkills(next);
+                  }}
+                />
+              ) : null}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
 
-      {canRecord ? (
-        <div className='sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0'>
-          {error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
+        {canRecord ? (
+          <div
+            className='sticky bottom-0 z-10 -mx-4 flex flex-col gap-2 border-t bg-background px-4 py-3 sm:mx-0 sm:px-0'
+            style={{
+              paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            }}
+          >
+            {error ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {error}
+              </p>
+            ) : null}
+            <p className='text-xs text-muted-foreground'>
+              {t('edu.diemDanh.markedCount', {
+                marked: markedCount,
+                total: students.length,
+              })}
             </p>
-          ) : null}
-          <p className='text-xs text-muted-foreground'>
-            {t('edu.diemDanh.markedCount', {
-              marked: markedCount,
-              total: students.length,
-            })}
-          </p>
-          <div className='flex items-center justify-between gap-3'>
-            <p role='status' className='text-sm text-muted-foreground'>
-              {state === 'saved'
-                ? t('edu.homNayCuaToi.saved')
-                : t('edu.homNayCuaToi.presentCount', {
-                    present,
-                    total: students.length,
-                  })}
-            </p>
-            <Button
-              className='min-h-[48px] px-8 text-base font-semibold'
-              disabled={state === 'busy'}
-              onClick={() => void save()}
-            >
-              {state === 'busy'
-                ? t('edu.common.saving')
-                : t('edu.homNayCuaToi.save')}
-            </Button>
+            <div className='flex items-center justify-between gap-3'>
+              <p role='status' className='text-sm text-muted-foreground'>
+                {state === 'saved'
+                  ? t('edu.homNayCuaToi.saved')
+                  : t('edu.homNayCuaToi.presentCount', {
+                      present,
+                      total: students.length,
+                    })}
+              </p>
+              <Button
+                type='submit'
+                className='min-h-[48px] px-8 text-base font-semibold'
+                disabled={state === 'busy'}
+              >
+                {state === 'busy'
+                  ? t('edu.common.saving')
+                  : t('edu.homNayCuaToi.save')}
+              </Button>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </FeedbackForm>
     </section>
   );
 }
@@ -603,11 +625,11 @@ function StudentCard(props: {
         {props.isTrial ? (
           <StatusBadge tone='info'>{t('edu.hocThu.tag')}</StatusBadge>
         ) : band === 'vuot_goi' ? (
-          <Badge variant='destructive'>
+          <StatusBadge className='bg-destructive/10 text-destructive dark:bg-destructive/20'>
             {t('edu.diemDanh.take.balanceOwe', {
               count: Math.abs(balance),
             })}
-          </Badge>
+          </StatusBadge>
         ) : band === 'sap_het' ? (
           <StatusBadge tone='warning'>
             {t('edu.diemDanh.take.balanceLeft', { count: balance })}
@@ -663,11 +685,12 @@ function StudentCard(props: {
         </label>
         <label className='flex items-center gap-2 text-sm'>
           {t('edu.diemDanh.awareness')}
-          <select
+          <NativeSelect
+            aria-label={t('edu.diemDanh.awareness')}
+            className='w-16 [&_select]:h-[44px] [&_select]:px-2 [&_select]:text-base'
             value={props.score}
             disabled={props.disabled}
             onChange={(event) => props.onScore(event.target.value)}
-            className='h-[44px] w-16 rounded-md border border-input bg-background px-2 text-base'
           >
             <option value=''>-</option>
             {Array.from({ length: 11 }, (_, score) => (
@@ -675,7 +698,7 @@ function StudentCard(props: {
                 {score}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       </div>
 

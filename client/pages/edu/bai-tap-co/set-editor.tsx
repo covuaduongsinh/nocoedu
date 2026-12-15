@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import {
@@ -128,12 +129,9 @@ export function SetEditor(props: {
           </DialogTitle>
           <DialogDescription>{t('edu.baiTapCo.set.hint')}</DialogDescription>
         </DialogHeader>
-        <form
+        <FeedbackForm
           className='grid gap-6 md:grid-cols-2'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
+          onSubmit={() => save()}
         >
           <div className='flex flex-col gap-4'>
             <TextField
@@ -320,7 +318,7 @@ export function SetEditor(props: {
               {busy ? t('edu.common.saving') : t('edu.common.save')}
             </Button>
           </DialogFooter>
-        </form>
+        </FeedbackForm>
       </DialogContent>
     </Dialog>
   );

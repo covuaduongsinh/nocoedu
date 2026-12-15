@@ -80,6 +80,7 @@ export function MissingDataReport(props: {
           {group.mau.length > 0 ? (
             <ul className='mt-3 flex flex-col gap-1 text-sm'>
               {group.mau.map((row) => (
+                // ui-component-exception: a short sample of record links under a summary count, navigation, not a record table
                 <li key={`${row.loai}-${row.id}-${row.nhan}`}>
                   <RecordLink
                     to={

@@ -21,6 +21,12 @@ export const EDU_DONG_BO_ROWS: readonly (readonly [
     '课表变更后使用。仅修改系统自动生成且无任何记录的课次。',
   ],
   ['dongBo.from', 'Áp dụng từ ngày', 'Apply from', '生效日期'],
+  [
+    'dongBo.pastDay',
+    'Chọn ngày từ hôm nay trở đi.',
+    'Pick today or a later day.',
+    '请选择今天或之后的日期。',
+  ],
   ['dongBo.show', 'Xem trước', 'Preview', '预览'],
   ['dongBo.apply', 'Cập nhật', 'Update', '更新'],
   [

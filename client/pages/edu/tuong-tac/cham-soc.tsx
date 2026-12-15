@@ -4,7 +4,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { HeartHandshake } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
-import { Badge } from '#components/ui/badge';
+import { FeedbackForm } from '#components/feedback-form';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import {
@@ -118,6 +119,7 @@ export function CareTimeline({
     <div className='flex flex-col gap-2'>
       <ul className='flex flex-col gap-2' data-testid='cham-soc-timeline'>
         {rows.map((row) => (
+          // ui-component-exception: Care log timeline: chronological events of one contact inside a dialog, not a record table
           <li
             key={text(row.id)}
             className='rounded-md border bg-card p-2.5 text-sm'
@@ -127,19 +129,19 @@ export function CareTimeline({
                 {text(row.ngay)}
                 {text(row.gio) ? ` ${text(row.gio)}` : ''}
               </span>
-              <Badge variant='outline'>
+              <StatusBadge>
                 {t(`edu.chamSoc.kenh.${text(row.kenh)}`)}
-              </Badge>
-              <Badge variant='secondary'>
+              </StatusBadge>
+              <StatusBadge tone='info'>
                 {t(`edu.chamSoc.ketQua.${text(row.ketQua)}`)}
-              </Badge>
+              </StatusBadge>
               {text(row.loai) !== 'cham_soc' ? (
-                <Badge variant='outline'>
+                <StatusBadge>
                   {t(`edu.chamSoc.loai.${text(row.loai)}`)}
-                </Badge>
+                </StatusBadge>
               ) : null}
               {row.diemHaiLong != null ? (
-                <Badge variant='outline'>{text(row.diemHaiLong)}/5</Badge>
+                <StatusBadge>{text(row.diemHaiLong)}/5</StatusBadge>
               ) : null}
             </div>
             {text(row.noiDung) ? (
@@ -148,7 +150,7 @@ export function CareTimeline({
               </p>
             ) : null}
             {text(row.henLai) ? (
-              <p className='mt-1 text-xs text-amber-600 dark:text-amber-400'>
+              <p className='mt-1 text-xs text-(--status-warning)'>
                 {t('edu.chamSoc.henLai')}: {text(row.henLai)}
               </p>
             ) : null}
@@ -249,7 +251,7 @@ export function QuickLog({
   };
 
   return (
-    <form
+    <FeedbackForm
       className='flex flex-col gap-3 rounded-md border bg-muted/30 p-3'
       onSubmit={(event) => {
         event.preventDefault();
@@ -394,7 +396,7 @@ export function QuickLog({
       <Button type='submit' disabled={busy}>
         {t('edu.chamSoc.save')}
       </Button>
-    </form>
+    </FeedbackForm>
   );
 }
 
@@ -462,7 +464,7 @@ export function CareLogButton({
         type='button'
         size='sm'
         variant='ghost'
-        className='h-6 px-1.5 text-[11px]'
+        className='h-6 px-1.5 text-xs'
         onClick={() => setOpen(true)}
       >
         <HeartHandshake className='mr-1 h-3.5 w-3.5' />

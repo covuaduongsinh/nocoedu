@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import {
@@ -37,9 +38,7 @@ import {
   daysToSeconds,
   DEFAULT_DAYS,
   errorCode,
-  MAX_DAYS,
   MAX_NAME_LENGTH,
-  MIN_DAYS,
   parseDays,
   type KeyRow,
 } from './api-keys.js';
@@ -134,7 +133,7 @@ export function CreateKeyDialog(props: {
             {t('edu.khoaTichHop.createDescription')}
           </DialogDescription>
         </DialogHeader>
-        <form
+        <FeedbackForm
           noValidate
           className='flex flex-col gap-4'
           onSubmit={(event) => {
@@ -167,8 +166,6 @@ export function CreateKeyDialog(props: {
               id={`${id}-days`}
               type='number'
               inputMode='numeric'
-              min={MIN_DAYS}
-              max={MAX_DAYS}
               step={1}
               value={days}
               disabled={never}
@@ -210,7 +207,7 @@ export function CreateKeyDialog(props: {
                 : t('edu.khoaTichHop.create')}
             </Button>
           </DialogFooter>
-        </form>
+        </FeedbackForm>
       </DialogContent>
     </Dialog>
   );

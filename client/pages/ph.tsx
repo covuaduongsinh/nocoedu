@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
@@ -128,6 +129,7 @@ export default function ParentPortalPage(): ReactElement {
                 </h2>
                 <ul className='flex flex-col gap-2'>
                   {loaded.data.con.map((child) => (
+                    // ui-component-exception: Public parent portal: the parent's children as navigation links, not a record table
                     <li key={child.id}>
                       <Link
                         to={`/ph/hoc-vien/${child.id}`}
@@ -172,7 +174,7 @@ export default function ParentPortalPage(): ReactElement {
         ) : loaded.state === 'digits' ||
           loaded.state === 'digitsWrong' ||
           loaded.state === 'digitsLocked' ? (
-          <form
+          <FeedbackForm
             className='flex flex-col gap-3'
             onSubmit={(event) => {
               event.preventDefault();
@@ -203,7 +205,7 @@ export default function ParentPortalPage(): ReactElement {
             <Button type='submit' size='lg' disabled={typed.length !== 4}>
               {t('edu.ph.digitsSubmit')}
             </Button>
-          </form>
+          </FeedbackForm>
         ) : (
           <>
             <p role='alert'>{t(PORTAL_MESSAGE_KEYS[loaded.state])}</p>

@@ -517,6 +517,10 @@ describe('attendance tab', () => {
 });
 
 describe('called-off, holiday and future sessions', () => {
+  // Postponing opens on 2027-01-01 (E-03); open it earlier so these tests do not depend on the day they run.
+  beforeEach(() => {
+    vi.stubEnv('VITE_EDU_SCHEDULE_CHANGES_OPEN_FROM', '2000-01-01');
+  });
   const grant = (...extra: [string, string][]) => {
     permissions = {
       unrestricted: false,
@@ -602,11 +606,13 @@ describe('called-off, holiday and future sessions', () => {
     const confirm = dialog.getByRole('button', { name: 'Xác nhận' });
     // E-03: nothing is chosen at first, and a postponement must also choose how it is made up.
     expect(confirm).toBeDisabled();
-    await userEvent.click(dialog.getByLabelText(/^Có bù/u));
+    await userEvent.click(dialog.getByRole('radio', { name: /^Có bù/u }));
     expect(
       dialog.getByRole('button', { name: 'Xác nhận hoãn buổi' }),
     ).toBeDisabled();
-    await userEvent.click(dialog.getByLabelText('Đặt buổi bù ngay'));
+    await userEvent.click(
+      dialog.getByRole('radio', { name: 'Đặt buổi bù ngay' }),
+    );
     await userEvent.selectOptions(dialog.getByLabelText('Lý do'), 'HLV ốm');
     await userEvent.type(dialog.getByLabelText('Ngày bù'), '2999-01-02');
     await userEvent.type(dialog.getByLabelText('Giờ bắt đầu'), '18:00');
@@ -635,8 +641,10 @@ describe('called-off, holiday and future sessions', () => {
       await screen.findByRole('button', { name: 'Hoãn / hủy buổi' }),
     );
     const dialog = within(await screen.findByRole('dialog'));
-    await userEvent.click(dialog.getByLabelText(/^Có bù/u));
-    await userEvent.click(dialog.getByLabelText('Bù sau, ghi hạn'));
+    await userEvent.click(dialog.getByRole('radio', { name: /^Có bù/u }));
+    await userEvent.click(
+      dialog.getByRole('radio', { name: 'Bù sau, ghi hạn' }),
+    );
     expect(dialog.queryByLabelText('Ngày bù')).not.toBeInTheDocument();
     await userEvent.selectOptions(dialog.getByLabelText('Lý do'), 'HLV ốm');
     await userEvent.type(dialog.getByLabelText('Hạn bù'), '2999-01-20');
@@ -660,7 +668,7 @@ describe('called-off, holiday and future sessions', () => {
       await screen.findByRole('button', { name: 'Hoãn / hủy buổi' }),
     );
     const dialog = within(await screen.findByRole('dialog'));
-    await userEvent.click(dialog.getByLabelText(/^Không bù/u));
+    await userEvent.click(dialog.getByRole('radio', { name: /^Không bù/u }));
     expect(dialog.queryByText('Dạy bù khi nào?')).not.toBeInTheDocument();
     await userEvent.selectOptions(dialog.getByLabelText('Lý do'), 'HLV ốm');
     await userEvent.click(

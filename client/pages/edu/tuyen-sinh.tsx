@@ -16,7 +16,6 @@ import { useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router';
 
 import { StatusBadge } from '#components/status-badge';
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Card, CardContent } from '#components/ui/card';
 import {
@@ -67,28 +66,24 @@ interface Form {
   ghiChu: string;
 }
 
-const CHANNEL_COLORS: Record<string, string> = {
-  facebook:
-    'border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300',
-  fb: 'border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300',
-  zalo: 'border-cyan-500/20 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
-  gioi_thieu:
-    'border-purple-500/20 bg-purple-500/10 text-purple-700 dark:text-purple-300',
-  vang_lai:
-    'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  website:
-    'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+const CHANNEL_TONES: Record<
+  string,
+  'neutral' | 'info' | 'warning' | 'success'
+> = {
+  facebook: 'info',
+  fb: 'info',
+  zalo: 'info',
+  gioi_thieu: 'success',
+  vang_lai: 'warning',
+  website: 'success',
 };
 
 function channelBadge(channel: string): ReactElement {
   const normalized = channel.toLowerCase().trim();
-  const style =
-    CHANNEL_COLORS[normalized] ??
-    'border-border bg-muted text-muted-foreground';
   return (
-    <Badge variant='outline' className={style}>
+    <StatusBadge tone={CHANNEL_TONES[normalized] ?? 'neutral'}>
       {channel}
-    </Badge>
+    </StatusBadge>
   );
 }
 
@@ -190,27 +185,27 @@ export default function TuyenSinhPage(): ReactElement {
 
   const COLUMN_TONES: Record<
     (typeof STATUSES)[number],
-    { tone: string; badgeTone: string }
+    { tone: string; badgeTone: 'neutral' | 'info' | 'warning' | 'success' }
   > = {
     moi: {
       tone: 'border-blue-500/30 bg-blue-500/5',
-      badgeTone: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
+      badgeTone: 'info',
     },
     dang_cham_soc: {
       tone: 'border-amber-500/30 bg-amber-500/5',
-      badgeTone: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+      badgeTone: 'warning',
     },
     hen_hoc_thu: {
       tone: 'border-violet-500/30 bg-violet-500/5',
-      badgeTone: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+      badgeTone: 'info',
     },
     da_chot: {
       tone: 'border-emerald-500/30 bg-emerald-500/5',
-      badgeTone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+      badgeTone: 'success',
     },
     khong_chot: {
       tone: 'border-muted bg-muted/20',
-      badgeTone: 'bg-muted text-muted-foreground',
+      badgeTone: 'neutral',
     },
   };
   const rowsOf: Record<(typeof STATUSES)[number], typeof rows> = {
@@ -306,7 +301,7 @@ export default function TuyenSinhPage(): ReactElement {
                   variant='outline'
                   size='sm'
                   onClick={() => setCrmOpen(true)}
-                  className='gap-1.5 border-violet-500/30 text-violet-700 hover:bg-violet-50 dark:text-violet-300'
+                  className='gap-1.5'
                 >
                   🔗 {t('edu.tuyenSinh.crmButton')}
                 </Button>
@@ -454,16 +449,16 @@ export default function TuyenSinhPage(): ReactElement {
                   <span className='text-xs font-semibold uppercase tracking-wider text-foreground'>
                     {col.title}
                   </span>
-                  <Badge
-                    variant='outline'
-                    className={`px-2 py-0 text-xs font-bold ${col.badgeTone}`}
+                  <StatusBadge
+                    tone={col.badgeTone}
+                    className='px-2 py-0 text-xs font-bold'
                   >
                     {col.count}
-                  </Badge>
+                  </StatusBadge>
                 </div>
 
                 {col.count > col.rows.length && col.rows.length > 0 ? (
-                  <p className='mb-2 text-[11px] text-muted-foreground'>
+                  <p className='mb-2 text-xs text-muted-foreground'>
                     {t('edu.tuyenSinh.board.partial', {
                       shown: col.rows.length,
                       total: col.count,
@@ -485,6 +480,7 @@ export default function TuyenSinhPage(): ReactElement {
                         text(row.ngayNhac) <= today;
 
                       return (
+                        // ui-component-exception: Kanban pipeline card inside status columns; DataTable renders one flat record list and cannot lay out cards grouped into per-status columns
                         <Card
                           key={row.id}
                           className='group relative bg-card shadow-2xs transition-all hover:border-primary/50 hover:shadow-xs'
@@ -522,7 +518,7 @@ export default function TuyenSinhPage(): ReactElement {
                                       href={`https://zalo.me/${cleanPhone}`}
                                       target='_blank'
                                       rel='noopener noreferrer'
-                                      className='rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-cyan-600'
+                                      className='rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-primary'
                                       title={t('edu.tuyenSinh.zalo')}
                                     >
                                       <MessageCircle className='h-3.5 w-3.5' />
@@ -542,7 +538,7 @@ export default function TuyenSinhPage(): ReactElement {
                                 <span
                                   className={
                                     isReminderDue
-                                      ? 'font-medium text-amber-600 dark:text-amber-400'
+                                      ? 'font-medium text-(--status-warning)'
                                       : ''
                                   }
                                 >
@@ -581,7 +577,7 @@ export default function TuyenSinhPage(): ReactElement {
                                 <Button
                                   size='sm'
                                   variant='ghost'
-                                  className='h-6 px-1.5 text-[11px] text-primary'
+                                  className='h-6 px-1.5 text-xs text-primary'
                                   onClick={() => enrol(row)}
                                 >
                                   {t('edu.tuyenSinh.board.enroll')}
@@ -593,7 +589,7 @@ export default function TuyenSinhPage(): ReactElement {
                                       <Button
                                         size='sm'
                                         variant='ghost'
-                                        className='h-6 px-1.5 text-[11px] text-muted-foreground'
+                                        className='h-6 px-1.5 text-xs text-muted-foreground'
                                         onClick={() =>
                                           setPutOff({
                                             row,
@@ -606,7 +602,7 @@ export default function TuyenSinhPage(): ReactElement {
                                       <Button
                                         size='sm'
                                         variant='ghost'
-                                        className='h-6 px-1.5 text-[11px] text-muted-foreground'
+                                        className='h-6 px-1.5 text-xs text-muted-foreground'
                                         onClick={() =>
                                           setLost({ row, lyDo: '' })
                                         }
@@ -619,7 +615,7 @@ export default function TuyenSinhPage(): ReactElement {
                                     <Button
                                       size='sm'
                                       variant='outline'
-                                      className='h-6 px-2 text-[11px]'
+                                      className='h-6 px-2 text-xs'
                                       onClick={() =>
                                         void updateLeadStatus(
                                           row.id,
@@ -634,7 +630,7 @@ export default function TuyenSinhPage(): ReactElement {
                                     <Button
                                       size='sm'
                                       variant='outline'
-                                      className='h-6 px-2 text-[11px] text-emerald-600'
+                                      className='h-6 px-2 text-xs text-(--status-success)'
                                       onClick={() =>
                                         void updateLeadStatus(row.id, 'da_chot')
                                       }
@@ -645,7 +641,7 @@ export default function TuyenSinhPage(): ReactElement {
                                     <Button
                                       size='sm'
                                       variant='ghost'
-                                      className='h-6 px-1.5 text-[11px]'
+                                      className='h-6 px-1.5 text-xs'
                                       onClick={() =>
                                         void updateLeadStatus(
                                           row.id,

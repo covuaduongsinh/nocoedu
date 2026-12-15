@@ -20,6 +20,7 @@ function Heading(props: {
 }): ReactElement {
   const { t } = useTranslation();
   return (
+    // ui-component-exception: printed worksheet is paper; its rule line stays black in every theme because paper has no dark mode
     <header className='mb-3 flex flex-col gap-2 border-b border-black pb-2'>
       <div className='flex items-baseline justify-between gap-4'>
         <h1 className='text-lg font-bold'>{props.title}</h1>
@@ -54,12 +55,14 @@ export function WorksheetSheet(props: {
   const { columns, rows } = GRID[props.perPage];
   const total = props.sheet.pages.length + props.sheet.answerPages.length;
   return (
-    <div className='bg-white text-black'>
+    // ui-component-exception: printed worksheet is paper; the sheet ground stays white in every theme because paper has no dark mode
+    <div className='bg-white'>
       {props.sheet.pages.map((boards, index) => (
+        // ui-component-exception: printed worksheet is paper; its ink stays black in every theme because paper has no dark mode
         <section
           key={boards[0]?.so ?? index}
           data-sheet-page='boards'
-          className='flex flex-col'
+          className='flex flex-col text-black'
           style={PAGE_STYLE}
         >
           <Heading title={props.title} page={index + 1} pages={total} />
@@ -102,10 +105,11 @@ export function WorksheetSheet(props: {
         </section>
       ))}
       {props.sheet.answerPages.map((boards, index) => (
+        // ui-component-exception: printed worksheet is paper; its ink stays black in every theme because paper has no dark mode
         <section
           key={`dap-an-${boards[0]?.so ?? index}`}
           data-sheet-page='answers'
-          className='flex flex-col'
+          className='flex flex-col text-black'
           style={PAGE_STYLE}
         >
           <Heading

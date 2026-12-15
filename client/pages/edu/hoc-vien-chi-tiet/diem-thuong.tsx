@@ -85,6 +85,7 @@ export function RewardPoints({
       ) : (
         <ul className='flex max-h-80 flex-col gap-2 overflow-y-auto'>
           {dong.map((row) => (
+            // ui-component-exception: a point-ledger line with an inline reverse form inside the student file tab, expanded in place rather than as a table row
             <li
               key={row.id}
               className='flex flex-col gap-2 rounded-lg border p-2 text-sm'

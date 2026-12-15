@@ -36,7 +36,7 @@ function resolve(...extra: AppClientRouteContribution[]) {
       routes: [shell, ...extra],
     },
     users,
-    authorizationPages(),
+    ...authorizationPages(),
   ]).routes;
 }
 
@@ -90,22 +90,19 @@ describe('System settings navigation', () => {
       [
         'settingsUsers',
         '/settings/users',
-        { resource: { type: 'user', id: '*' }, action: 'read' },
+        { resource: { type: 'page', id: 'settings.users' }, action: 'access' },
       ],
       [
         'settingsRoles',
         '/settings/roles',
-        {
-          resource: { type: 'settings', id: 'authorization.permission-sets' },
-          action: 'read',
-        },
+        { resource: { type: 'page', id: 'settings.roles' }, action: 'access' },
       ],
       [
         'settingsDefaultAccess',
         '/settings/default-access',
         {
-          resource: { type: 'settings', id: 'authorization.default-access' },
-          action: 'read',
+          resource: { type: 'page', id: 'settings.defaultAccess' },
+          action: 'access',
         },
       ],
     ]);
@@ -287,13 +284,13 @@ it('places database browsing and NocoEdu backup in System and keeps the working 
       routes: createApplicationRoutes(),
     },
     users,
-    authorizationPages(),
+    ...authorizationPages(),
   ]).routes;
   const page = find(routes, 'databaseExplorer');
   expect(page.path).toBe('/settings/database-explorer');
   expect(page.auth).toBe('required');
   expect(page.authz).toEqual({
-    resource: { type: 'page', id: 'database-explorer' },
+    resource: { type: 'page', id: 'settings.databaseExplorer' },
     action: 'access',
   });
   const account = [

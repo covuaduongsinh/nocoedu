@@ -135,6 +135,7 @@ function FamilyBody({
           <h3 className='mb-1 font-medium'>{t('edu.giaDinh.children')}</h3>
           <ul className='flex flex-col gap-1'>
             {family.con.map((c) => (
+              // ui-component-exception: a one-line summary of each child inside the 360 dialog, plain text with no columns, sorting or paging
               <li key={c.id}>
                 {t('edu.giaDinh.child', {
                   name: c.hoTen,
@@ -172,7 +173,7 @@ export function FamilyRiskButton({
         type='button'
         size='sm'
         variant='ghost'
-        className='h-6 px-1.5 text-[11px]'
+        className='h-6 px-1.5 text-xs'
         onClick={() => setOpen(true)}
       >
         <Gauge className='mr-1 h-3.5 w-3.5' />

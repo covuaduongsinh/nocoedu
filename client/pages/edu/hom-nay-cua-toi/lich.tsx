@@ -3,6 +3,11 @@ import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { buttonVariants } from '#components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
 
 import { formatDayVn, formatTime } from '../format.js';
 
@@ -45,13 +50,14 @@ export function Forgotten({
   return (
     <section
       aria-label={t('edu.homNayCuaToi.forgotten.title')}
-      className='rounded-xl border border-amber-500/40 bg-card p-3'
+      className='rounded-xl border border-(--status-warning) bg-card p-3'
     >
       <h2 className='text-sm font-semibold'>
         {t('edu.homNayCuaToi.forgotten.title')} ({total})
       </h2>
       <ul className='mt-2 divide-y'>
         {sessions.map((session) => (
+          // ui-component-exception: a short list of sessions to mark, each with one link, not a record table
           <li
             key={session.id}
             className='flex items-center justify-between gap-2 py-2 text-sm'
@@ -88,31 +94,34 @@ export function Upcoming({
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <details className='rounded-xl border bg-card p-3'>
-      <summary className='min-h-[44px] cursor-pointer content-center text-sm font-semibold'>
+    <Collapsible className='rounded-xl border bg-card p-3'>
+      <CollapsibleTrigger className='flex min-h-[44px] w-full cursor-pointer items-center text-left text-sm font-semibold'>
         {t('edu.homNayCuaToi.upcoming.title', { count: sessions.length })}
-      </summary>
-      {sessions.length === 0 ? (
-        <p className='text-sm text-muted-foreground'>
-          {t('edu.homNayCuaToi.upcoming.none')}
-        </p>
-      ) : (
-        <ul className='divide-y'>
-          {sessions.map((session) => (
-            <li
-              key={session.id}
-              className='flex items-center justify-between gap-2 py-2 text-sm'
-            >
-              <When session={session} />
-              {['hoan', 'huy', 'nghi_le'].includes(session.trangThai) ? (
-                <span className='shrink-0 text-xs text-muted-foreground'>
-                  {t(`edu.diemDanh.off.status.${session.trangThai}`)}
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-    </details>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        {sessions.length === 0 ? (
+          <p className='text-sm text-muted-foreground'>
+            {t('edu.homNayCuaToi.upcoming.none')}
+          </p>
+        ) : (
+          <ul className='divide-y'>
+            {sessions.map((session) => (
+              // ui-component-exception: a short read-only list of upcoming sessions, not a record table
+              <li
+                key={session.id}
+                className='flex items-center justify-between gap-2 py-2 text-sm'
+              >
+                <When session={session} />
+                {['hoan', 'huy', 'nghi_le'].includes(session.trangThai) ? (
+                  <span className='shrink-0 text-xs text-muted-foreground'>
+                    {t(`edu.diemDanh.off.status.${session.trangThai}`)}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

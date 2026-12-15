@@ -22,14 +22,15 @@ import {
 } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { Input } from '#components/ui/input';
+import { NativeSelect } from '#components/ui/native-select';
 import { Textarea } from '#components/ui/textarea';
 import {
   Table,
@@ -104,11 +105,60 @@ const EMPTY_CONTENT: Content = {
 type TimeFilter = 'today' | 'yesterday' | 'this_week' | 'all';
 type StatusFilter = 'all' | 'chua_diem_danh' | 'da_diem_danh' | 'hoan' | 'huy';
 
+const statusFilterLabels: Record<StatusFilter, string> = {
+  all: 'edu.diemDanh.take.allStatus',
+  chua_diem_danh: 'edu.diemDanh.take.notMarked',
+  da_diem_danh: 'edu.diemDanh.take.marked',
+  hoan: 'edu.diemDanh.off.status.hoan',
+  huy: 'edu.diemDanh.off.status.huy',
+};
+
 interface LocalMarks {
   readonly id: number;
   readonly marks: Record<number, Mark>;
   readonly saved: readonly number[];
 }
+
+/** The status of one line of the register, tinted by what it says; choosing applies at once (saving is separate). */
+function MarkStatusSelect(props: {
+  readonly value: MarkStatus;
+  readonly disabled: boolean;
+  readonly choices: readonly Status[];
+  readonly onChange: (value: Status) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { value } = props;
+  // A native select: the phone's own picker opens, and the tint is set on the select inside the wrapper.
+  const tint =
+    value === 'co_mat'
+      ? '[&_select]:border-(--status-success) [&_select]:bg-(--status-success-background) [&_select]:text-(--status-success)'
+      : value === 'vang_co_phep' || value === 'vang_phep_khong_bu'
+        ? '[&_select]:border-(--status-warning) [&_select]:bg-(--status-warning-background) [&_select]:text-(--status-warning)'
+        : value === 'vang_khong_phep'
+          ? '[&_select]:border-destructive/30 [&_select]:bg-destructive/10 [&_select]:text-destructive'
+          : '[&_select]:border-primary/30 [&_select]:bg-primary/10 [&_select]:text-primary';
+  return (
+    <NativeSelect
+      aria-label={t('edu.diemDanh.status')}
+      size='sm'
+      value={value}
+      disabled={props.disabled}
+      onChange={(event) => props.onChange(event.target.value as Status)}
+      className={`w-full ${tint} [&_select]:text-xs [&_select]:font-semibold`}
+    >
+      {value ? null : <option value=''>{t('edu.diemDanh.unmarked')}</option>}
+      {props.choices.map((status) => (
+        <option key={status} value={status}>
+          {t(`edu.diemDanh.s.${status}`)}
+        </option>
+      ))}
+    </NativeSelect>
+  );
+}
+
+/** An awareness score is a whole number from 0 to 10; what is typed outside that range is pulled back into it. */
+const clampScore = (raw: string): string =>
+  raw === '' ? '' : String(Math.min(10, Math.max(0, Math.trunc(Number(raw)))));
 
 const emptyMarks = (id: number): LocalMarks => ({ id, marks: {}, saved: [] });
 
@@ -658,11 +708,12 @@ export function DiemDanhTab({
                   const isSelected = row.id === selectedId;
                   const isDone = row.trangThai === 'da_diem_danh';
                   return (
-                    <button
+                    <Button
                       type='button'
+                      variant='outline'
                       key={row.id}
                       onClick={() => pick(row)}
-                      className={`group relative cursor-pointer overflow-hidden rounded-xl border p-3 text-left transition-all ${
+                      className={`group relative h-auto flex-col items-stretch justify-start overflow-hidden rounded-xl p-3 text-left whitespace-normal transition-all ${
                         isSelected
                           ? 'border-primary bg-primary/15 shadow-sm ring-2 ring-primary'
                           : 'border-border bg-card hover:border-primary/50 hover:shadow-sm'
@@ -691,7 +742,7 @@ export function DiemDanhTab({
                             : t('edu.diemDanh.take.enter')}
                         </span>
                       </div>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -798,27 +849,32 @@ export function DiemDanhTab({
                 </div>
                 <div className='flex items-center gap-1 rounded-lg bg-muted p-1'>
                   {timeOptions.map(([value, label]) => (
-                    <button
+                    <Button
                       key={value}
                       type='button'
+                      variant='ghost'
+                      size='sm'
                       aria-pressed={timeFilter === value}
                       onClick={() => {
                         setTimeFilter(value);
                         list.setPage(1);
                       }}
-                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
+                      className={`h-auto rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
                         timeFilter === value
                           ? 'bg-background text-primary shadow'
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
                       {t(label)}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
 
-              <div className='grid grid-cols-1 gap-2.5 sm:grid-cols-3'>
+              <div
+                role='search'
+                className='grid grid-cols-1 gap-2.5 sm:grid-cols-3'
+              >
                 <div>
                   <label
                     htmlFor='dd-pick-lop'
@@ -826,14 +882,14 @@ export function DiemDanhTab({
                   >
                     {t('edu.diemDanh.take.lop')}
                   </label>
-                  <select
+                  <NativeSelect
                     id='dd-pick-lop'
                     value={filterLop}
-                    onChange={(e) => {
-                      setFilterLop(e.target.value);
+                    onChange={(event) => {
+                      setFilterLop(event.target.value);
                       list.setPage(1);
                     }}
-                    className='h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm'
+                    className='w-full [&_select]:h-9'
                   >
                     <option value='all'>
                       {t('edu.diemDanh.take.allClasses')} ({classRows.length})
@@ -843,7 +899,7 @@ export function DiemDanhTab({
                         {text(c.ten)}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
 
                 <div>
@@ -853,31 +909,26 @@ export function DiemDanhTab({
                   >
                     {t('edu.diemDanh.take.statusLabel')}
                   </label>
-                  <select
+                  <NativeSelect
                     id='dd-pick-status'
                     value={filterStatus}
-                    onChange={(e) => {
-                      setFilterStatus(e.target.value as StatusFilter);
+                    onChange={(event) => {
+                      setFilterStatus(event.target.value as StatusFilter);
                       list.setPage(1);
                     }}
-                    className='h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm'
+                    className='w-full [&_select]:h-9'
                   >
-                    <option value='all'>
-                      {t('edu.diemDanh.take.allStatus')}
-                    </option>
-                    <option value='chua_diem_danh'>
-                      {t('edu.diemDanh.take.notMarked')}
-                    </option>
-                    <option value='da_diem_danh'>
-                      {t('edu.diemDanh.take.marked')}
-                    </option>
-                    <option value='hoan'>
-                      {t('edu.diemDanh.off.status.hoan')}
-                    </option>
-                    <option value='huy'>
-                      {t('edu.diemDanh.off.status.huy')}
-                    </option>
-                  </select>
+                    {(
+                      Object.entries(statusFilterLabels) as [
+                        StatusFilter,
+                        string,
+                      ][]
+                    ).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {t(label)}
+                      </option>
+                    ))}
+                  </NativeSelect>
                 </div>
 
                 <div>
@@ -927,11 +978,12 @@ export function DiemDanhTab({
                       const isSelected = row.id === selectedId;
                       const isDone = row.trangThai === 'da_diem_danh';
                       return (
-                        <button
+                        <Button
                           type='button'
+                          variant='outline'
                           key={row.id}
                           onClick={() => pick(row)}
-                          className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all ${
+                          className={`h-auto flex-col items-stretch justify-start rounded-lg p-2.5 text-left whitespace-normal transition-all ${
                             isSelected
                               ? 'border-primary bg-primary/10 shadow-sm ring-2 ring-primary/20'
                               : 'border-border bg-card hover:border-primary/50 hover:bg-muted/40'
@@ -952,7 +1004,7 @@ export function DiemDanhTab({
                             <span>📅 {text(row.ngay)}</span>
                             <span>⏰ {timeOf(row)}</span>
                           </div>
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -971,7 +1023,7 @@ export function DiemDanhTab({
           {lock ? (
             <p
               role='status'
-              className='rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm'
+              className='rounded-xl border border-(--status-warning) bg-(--status-warning-background) p-3 text-sm text-(--status-warning)'
             >
               {lock.kind === 'future'
                 ? t('edu.diemDanh.off.future')
@@ -1035,331 +1087,320 @@ export function DiemDanhTab({
           {/* 3. Bảng điểm danh */}
           {session ? (
             <div className='overflow-x-auto rounded-xl border bg-card shadow-sm'>
-              <div className='flex flex-wrap items-center justify-between gap-2 border-b bg-muted/30 px-4 py-3'>
-                <div className='flex items-center gap-2'>
-                  <span className='text-sm font-bold text-foreground'>
-                    {t('edu.diemDanh.take.rosterTitle', {
-                      count: roster.length,
-                    })}
-                  </span>
-                  <span className='text-xs text-muted-foreground'>
-                    · {t('edu.diemDanh.take.quickHint')}
-                  </span>
-                </div>
-                {canRecord && roster.length > 0 ? (
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      onClick={markTheRest}
-                      className='h-8 border-emerald-500/40 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/20'
-                    >
-                      {t('edu.diemDanh.take.allPresent')}
-                    </Button>
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      onClick={markAllHomework}
-                      className='h-8 border-blue-500/40 text-xs font-semibold text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/20'
-                    >
-                      {t('edu.diemDanh.take.allHomework')}
-                    </Button>
-                    <Button
-                      size='sm'
-                      onClick={() => void save()}
-                      disabled={busy}
-                      className='h-8 gap-1 bg-primary text-xs font-bold shadow-sm'
-                    >
-                      <Save className='h-3.5 w-3.5' />
-                      {busy ? t('edu.common.saving') : t('edu.diemDanh.save')}
-                    </Button>
+              <FeedbackForm
+                submitting={busy}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void save();
+                }}
+              >
+                <div className='flex flex-wrap items-center justify-between gap-2 border-b bg-muted/30 px-4 py-3'>
+                  <div className='flex items-center gap-2'>
+                    <span className='text-sm font-bold text-foreground'>
+                      {t('edu.diemDanh.take.rosterTitle', {
+                        count: roster.length,
+                      })}
+                    </span>
+                    <span className='text-xs text-muted-foreground'>
+                      · {t('edu.diemDanh.take.quickHint')}
+                    </span>
                   </div>
-                ) : null}
-              </div>
+                  {canRecord && roster.length > 0 ? (
+                    <div className='flex flex-wrap items-center gap-2'>
+                      <Button
+                        type='button'
+                        size='sm'
+                        variant='outline'
+                        onClick={markTheRest}
+                        className='h-8 border-(--status-success) text-xs font-semibold text-(--status-success) hover:bg-(--status-success-background)'
+                      >
+                        {t('edu.diemDanh.take.allPresent')}
+                      </Button>
+                      <Button
+                        type='button'
+                        size='sm'
+                        variant='outline'
+                        onClick={markAllHomework}
+                        className='h-8 border-primary/40 text-xs font-semibold text-primary hover:bg-primary/10'
+                      >
+                        {t('edu.diemDanh.take.allHomework')}
+                      </Button>
+                      <Button
+                        type='submit'
+                        size='sm'
+                        disabled={busy}
+                        className='h-8 gap-1 bg-primary text-xs font-bold shadow-sm'
+                      >
+                        <Save className='h-3.5 w-3.5' />
+                        {busy ? t('edu.common.saving') : t('edu.diemDanh.save')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
 
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className='w-48'>
-                      {t('edu.diemDanh.take.colStudent')}
-                    </TableHead>
-                    <TableHead className='w-36'>
-                      {t('edu.diemDanh.status')}
-                    </TableHead>
-                    <TableHead className='w-24 text-center'>
-                      {t('edu.diemDanh.take.colHomework')}
-                    </TableHead>
-                    <TableHead className='min-w-[280px]'>
-                      {t('edu.diemDanh.take.colComment')}
-                    </TableHead>
-                    <TableHead className='w-20 text-center'>
-                      {t('edu.diemDanh.awareness')}
-                    </TableHead>
-                    <TableHead className='w-32 text-center'>
-                      {t('edu.diemDanh.balance')}
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {blocks.map((block) => (
-                    <Fragment key={block.key}>
-                      {block.title ? (
-                        <TableRow className='bg-muted/50 hover:bg-muted/50'>
-                          <TableCell
-                            colSpan={6}
-                            className='py-1.5 text-xs font-semibold text-foreground'
-                          >
-                            {block.title}
-                            <span className='ml-2 font-normal text-muted-foreground'>
-                              {t('edu.nhom.blockCount', {
-                                count: block.students.length,
-                              })}
-                            </span>
-                          </TableCell>
-                        </TableRow>
-                      ) : null}
-                      {block.students.map((student) => {
-                        const mark = markOf(student.id);
-                        const result = saved[student.id];
-                        const isTrial = student.hocThu === true;
-                        const locked = !canRecord || student.chiDoc === true;
-                        const balance = result
-                          ? result.soBuoiConLai
-                          : student.soBuoiConLai;
-                        const num = balance ?? 0;
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className='w-48'>
+                        {t('edu.diemDanh.take.colStudent')}
+                      </TableHead>
+                      <TableHead className='w-36'>
+                        {t('edu.diemDanh.status')}
+                      </TableHead>
+                      <TableHead className='w-24 text-center'>
+                        {t('edu.diemDanh.take.colHomework')}
+                      </TableHead>
+                      <TableHead className='min-w-[280px]'>
+                        {t('edu.diemDanh.take.colComment')}
+                      </TableHead>
+                      <TableHead className='w-20 text-center'>
+                        {t('edu.diemDanh.awareness')}
+                      </TableHead>
+                      <TableHead className='w-32 text-center'>
+                        {t('edu.diemDanh.balance')}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {blocks.map((block) => (
+                      <Fragment key={block.key}>
+                        {block.title ? (
+                          <TableRow className='bg-muted/50 hover:bg-muted/50'>
+                            <TableCell
+                              colSpan={6}
+                              className='py-1.5 text-xs font-semibold text-foreground'
+                            >
+                              {block.title}
+                              <span className='ml-2 font-normal text-muted-foreground'>
+                                {t('edu.nhom.blockCount', {
+                                  count: block.students.length,
+                                })}
+                              </span>
+                            </TableCell>
+                          </TableRow>
+                        ) : null}
+                        {block.students.map((student) => {
+                          const mark = markOf(student.id);
+                          const result = saved[student.id];
+                          const isTrial = student.hocThu === true;
+                          const locked = !canRecord || student.chiDoc === true;
+                          const balance = result
+                            ? result.soBuoiConLai
+                            : student.soBuoiConLai;
+                          const num = balance ?? 0;
 
-                        return (
-                          <TableRow
-                            key={student.id}
-                            className='hover:bg-muted/30'
-                          >
-                            <TableCell>
-                              <div className='flex flex-col gap-0.5'>
-                                <RecordLink
-                                  to={`/hoc-vien/${student.id}`}
-                                  target='_blank'
-                                  className='text-sm font-bold text-foreground hover:underline'
-                                >
-                                  {text(student.hoTen)}
-                                </RecordLink>
-                                <span className='font-mono text-[11px] text-muted-foreground'>
-                                  {t('edu.diemDanh.take.code', {
-                                    code:
-                                      text(student.ma) || `HV-${student.id}`,
-                                  })}
-                                </span>
-                                {student.baoNghi ? (
-                                  <Badge
-                                    variant='secondary'
-                                    className='w-fit text-[11px]'
+                          return (
+                            <TableRow
+                              key={student.id}
+                              className='hover:bg-muted/30'
+                            >
+                              <TableCell>
+                                <div className='flex flex-col gap-0.5'>
+                                  <RecordLink
+                                    to={`/hoc-vien/${student.id}`}
+                                    target='_blank'
+                                    className='text-sm font-bold text-foreground hover:underline'
                                   >
-                                    {t(
-                                      `edu.diemDanh.notice.${student.baoNghi}`,
-                                    )}
-                                  </Badge>
-                                ) : null}
-                                {student.chiDoc ? (
-                                  <Badge
-                                    variant='secondary'
-                                    className='w-fit text-[11px]'
-                                  >
-                                    {t('edu.diemDanh.frozenLine')}
-                                  </Badge>
-                                ) : null}
-                                {student.hocBu ? (
-                                  <Badge
-                                    variant='secondary'
-                                    className='w-fit text-[11px]'
-                                  >
-                                    {t('edu.diemDanh.makeUp.tag')}
-                                  </Badge>
-                                ) : null}
-                                {canRecord &&
-                                student.hocBu &&
-                                !registered.has(student.id) ? (
-                                  <button
-                                    type='button'
-                                    className='w-fit text-[11px] text-muted-foreground underline'
-                                    onClick={() =>
-                                      void removeMakeUp(student.id)
-                                    }
-                                  >
-                                    {t('edu.diemDanh.makeUp.remove')}
-                                  </button>
-                                ) : null}
-                                {isTrial ? (
-                                  <Badge
-                                    variant='secondary'
-                                    className='w-fit text-[11px]'
-                                  >
-                                    {t('edu.hocThu.tag')}
-                                  </Badge>
-                                ) : null}
-                                {num < 0 && (
-                                  <span className='inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400'>
-                                    <AlertCircle className='h-3 w-3' />{' '}
-                                    {t('edu.diemDanh.take.owes', {
-                                      count: Math.abs(num),
+                                    {text(student.hoTen)}
+                                  </RecordLink>
+                                  <span className='font-mono text-xs text-muted-foreground'>
+                                    {t('edu.diemDanh.take.code', {
+                                      code:
+                                        text(student.ma) || `HV-${student.id}`,
                                     })}
                                   </span>
-                                )}
-                                {!isTrial &&
-                                  balance !== null &&
-                                  balanceBand(num) === 'sap_het' && (
-                                    <span className='inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400'>
-                                      ⚠️{' '}
-                                      {t('edu.diemDanh.take.lowWarn', {
-                                        count: num,
+                                  {student.baoNghi ? (
+                                    <StatusBadge className='w-fit'>
+                                      {t(
+                                        `edu.diemDanh.notice.${student.baoNghi}`,
+                                      )}
+                                    </StatusBadge>
+                                  ) : null}
+                                  {student.chiDoc ? (
+                                    <StatusBadge className='w-fit'>
+                                      {t('edu.diemDanh.frozenLine')}
+                                    </StatusBadge>
+                                  ) : null}
+                                  {student.hocBu ? (
+                                    <StatusBadge className='w-fit'>
+                                      {t('edu.diemDanh.makeUp.tag')}
+                                    </StatusBadge>
+                                  ) : null}
+                                  {canRecord &&
+                                  student.hocBu &&
+                                  !registered.has(student.id) ? (
+                                    <Button
+                                      type='button'
+                                      variant='link'
+                                      size='xs'
+                                      className='h-auto w-fit p-0 text-xs text-muted-foreground underline'
+                                      onClick={() =>
+                                        void removeMakeUp(student.id)
+                                      }
+                                    >
+                                      {t('edu.diemDanh.makeUp.remove')}
+                                    </Button>
+                                  ) : null}
+                                  {isTrial ? (
+                                    <StatusBadge className='w-fit'>
+                                      {t('edu.hocThu.tag')}
+                                    </StatusBadge>
+                                  ) : null}
+                                  {num < 0 && (
+                                    <span className='inline-flex items-center gap-1 text-xs font-semibold text-destructive'>
+                                      <AlertCircle className='h-3 w-3' />{' '}
+                                      {t('edu.diemDanh.take.owes', {
+                                        count: Math.abs(num),
                                       })}
                                     </span>
                                   )}
-                              </div>
-                            </TableCell>
-
-                            <TableCell>
-                              <select
-                                aria-label={t('edu.diemDanh.status')}
-                                value={mark.trangThai}
-                                disabled={locked}
-                                onChange={(event) =>
-                                  change(student.id, {
-                                    trangThai: event.target.value as Status,
-                                  })
-                                }
-                                className={`h-8 w-full rounded-md border px-2 text-xs font-semibold ${
-                                  mark.trangThai === 'co_mat'
-                                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                    : mark.trangThai === 'vang_co_phep' ||
-                                        mark.trangThai === 'vang_phep_khong_bu'
-                                      ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                                      : mark.trangThai === 'vang_khong_phep'
-                                        ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400'
-                                        : 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400'
-                                }`}
-                              >
-                                {mark.trangThai ? null : (
-                                  <option value='' disabled>
-                                    {t('edu.diemDanh.unmarked')}
-                                  </option>
-                                )}
-                                {statusChoices(
-                                  isTrial,
-                                  noMakeup,
-                                  mark.trangThai,
-                                ).map((status) => (
-                                  <option key={status} value={status}>
-                                    {t(`edu.diemDanh.s.${status}`)}
-                                  </option>
-                                ))}
-                              </select>
-                            </TableCell>
-
-                            <TableCell className='text-center'>
-                              <Checkbox
-                                aria-label={t('edu.diemDanh.homework')}
-                                checked={mark.daLamBtvn}
-                                disabled={locked || !mark.trangThai}
-                                onCheckedChange={(checked) =>
-                                  change(student.id, {
-                                    daLamBtvn: checked === true,
-                                  })
-                                }
-                                className='h-5 w-5'
-                              />
-                            </TableCell>
-
-                            <TableCell className='min-w-[280px]'>
-                              <Input
-                                aria-label={t('edu.diemDanh.comment')}
-                                value={mark.nhanXet}
-                                maxLength={500}
-                                placeholder={t(
-                                  'edu.diemDanh.take.commentPlaceholder',
-                                )}
-                                disabled={locked}
-                                onChange={(event) =>
-                                  change(student.id, {
-                                    nhanXet: event.target.value,
-                                  })
-                                }
-                                className='h-8 text-xs'
-                              />
-                              {!locked ? (
-                                <div className='mt-1.5 flex flex-wrap gap-1'>
-                                  {QUICK_TAGS.map((n) => {
-                                    const tag = t(`edu.diemDanh.take.tag.${n}`);
-                                    return (
-                                      <button
-                                        key={n}
-                                        type='button'
-                                        onClick={() =>
-                                          appendTag(student.id, tag)
-                                        }
-                                        className='rounded-md border border-muted bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary'
-                                      >
-                                        +{tag}
-                                      </button>
-                                    );
-                                  })}
+                                  {!isTrial &&
+                                    balance !== null &&
+                                    balanceBand(num) === 'sap_het' && (
+                                      <span className='inline-flex items-center gap-1 text-xs font-medium text-(--status-warning)'>
+                                        ⚠️{' '}
+                                        {t('edu.diemDanh.take.lowWarn', {
+                                          count: num,
+                                        })}
+                                      </span>
+                                    )}
                                 </div>
-                              ) : null}
-                            </TableCell>
+                              </TableCell>
 
-                            <TableCell className='text-center'>
-                              <Input
-                                aria-label={t('edu.diemDanh.awareness')}
-                                title={t('edu.diemDanh.awarenessHint')}
-                                type='number'
-                                min={0}
-                                max={10}
-                                step={1}
-                                className='mx-auto h-8 w-14 text-center text-sm font-bold'
-                                value={scores[student.id] ?? ''}
-                                disabled={locked || !registered.has(student.id)}
-                                onChange={(event) =>
-                                  setScores((current) => ({
-                                    ...current,
-                                    [student.id]: event.target.value,
-                                  }))
-                                }
-                              />
-                            </TableCell>
+                              <TableCell>
+                                <MarkStatusSelect
+                                  value={mark.trangThai}
+                                  disabled={locked}
+                                  choices={statusChoices(
+                                    isTrial,
+                                    noMakeup,
+                                    mark.trangThai,
+                                  )}
+                                  onChange={(trangThai) =>
+                                    change(student.id, { trangThai })
+                                  }
+                                />
+                              </TableCell>
 
-                            <TableCell className='text-center'>
-                              {balance === null ? (
-                                <span className='text-xs text-muted-foreground'>
-                                  —
-                                </span>
-                              ) : num < 0 ? (
-                                <span className='inline-block rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-xs font-bold text-rose-700 dark:text-rose-400'>
-                                  🔴{' '}
-                                  {t('edu.diemDanh.take.balanceOwe', {
-                                    count: Math.abs(num),
-                                  })}
-                                </span>
-                              ) : balanceBand(num) === 'sap_het' ? (
-                                <span className='inline-block rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-400'>
-                                  🟡{' '}
-                                  {t('edu.diemDanh.take.balanceLeft', {
-                                    count: num,
-                                  })}
-                                </span>
-                              ) : (
-                                <span className='inline-block rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400'>
-                                  🟢{' '}
-                                  {t('edu.diemDanh.take.balanceLeft', {
-                                    count: num,
-                                  })}
-                                </span>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </Fragment>
-                  ))}
-                </TableBody>
-              </Table>
+                              <TableCell className='text-center'>
+                                <Checkbox
+                                  aria-label={t('edu.diemDanh.homework')}
+                                  checked={mark.daLamBtvn}
+                                  disabled={locked || !mark.trangThai}
+                                  onCheckedChange={(checked) =>
+                                    change(student.id, {
+                                      daLamBtvn: checked === true,
+                                    })
+                                  }
+                                  className='h-5 w-5'
+                                />
+                              </TableCell>
+
+                              <TableCell className='min-w-[280px]'>
+                                <Input
+                                  aria-label={t('edu.diemDanh.comment')}
+                                  value={mark.nhanXet}
+                                  maxLength={500}
+                                  placeholder={t(
+                                    'edu.diemDanh.take.commentPlaceholder',
+                                  )}
+                                  disabled={locked}
+                                  onChange={(event) =>
+                                    change(student.id, {
+                                      nhanXet: event.target.value,
+                                    })
+                                  }
+                                  className='h-8 text-xs'
+                                />
+                                {!locked ? (
+                                  <div className='mt-1.5 flex flex-wrap gap-1'>
+                                    {QUICK_TAGS.map((n) => {
+                                      const tag = t(
+                                        `edu.diemDanh.take.tag.${n}`,
+                                      );
+                                      return (
+                                        <Button
+                                          key={n}
+                                          type='button'
+                                          variant='ghost'
+                                          size='xs'
+                                          onClick={() =>
+                                            appendTag(student.id, tag)
+                                          }
+                                          className='h-auto rounded-md border-muted bg-muted/60 px-1.5 py-0.5 text-xs font-normal text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary'
+                                        >
+                                          +{tag}
+                                        </Button>
+                                      );
+                                    })}
+                                  </div>
+                                ) : null}
+                              </TableCell>
+
+                              <TableCell className='text-center'>
+                                <Input
+                                  aria-label={t('edu.diemDanh.awareness')}
+                                  title={t('edu.diemDanh.awarenessHint')}
+                                  type='number'
+                                  step={1}
+                                  className='mx-auto h-8 w-14 text-center text-sm font-bold'
+                                  value={scores[student.id] ?? ''}
+                                  disabled={
+                                    locked || !registered.has(student.id)
+                                  }
+                                  onChange={(event) =>
+                                    setScores((current) => ({
+                                      ...current,
+                                      [student.id]: clampScore(
+                                        event.target.value,
+                                      ),
+                                    }))
+                                  }
+                                />
+                              </TableCell>
+
+                              <TableCell className='text-center'>
+                                {balance === null ? (
+                                  <span className='text-xs text-muted-foreground'>
+                                    —
+                                  </span>
+                                ) : num < 0 ? (
+                                  <StatusBadge className='bg-destructive/10 font-bold text-destructive'>
+                                    🔴{' '}
+                                    {t('edu.diemDanh.take.balanceOwe', {
+                                      count: Math.abs(num),
+                                    })}
+                                  </StatusBadge>
+                                ) : balanceBand(num) === 'sap_het' ? (
+                                  <StatusBadge
+                                    tone='warning'
+                                    className='font-bold'
+                                  >
+                                    🟡{' '}
+                                    {t('edu.diemDanh.take.balanceLeft', {
+                                      count: num,
+                                    })}
+                                  </StatusBadge>
+                                ) : (
+                                  <StatusBadge
+                                    tone='success'
+                                    className='font-semibold'
+                                  >
+                                    🟢{' '}
+                                    {t('edu.diemDanh.take.balanceLeft', {
+                                      count: num,
+                                    })}
+                                  </StatusBadge>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </Fragment>
+                    ))}
+                  </TableBody>
+                </Table>
+              </FeedbackForm>
 
               {canRecord && rosterState.state === 'ready' ? (
                 <div className='flex flex-col border-t p-3'>
@@ -1405,67 +1446,78 @@ export function DiemDanhTab({
                   📖 {t('edu.diemDanh.content.title')}
                 </h2>
                 {contentSaved && (
-                  <span className='flex items-center gap-1 text-xs font-semibold text-emerald-600'>
+                  <span className='flex items-center gap-1 text-xs font-semibold text-(--status-success)'>
                     <CheckCircle2 className='h-3.5 w-3.5' />{' '}
                     {t('edu.diemDanh.content.saved')}
                   </span>
                 )}
               </div>
-              <div className='grid gap-3 sm:grid-cols-2'>
-                {CONTENT_FIELDS.map((field) => (
-                  <Field
-                    key={field}
-                    id={`dd-nd-${field}`}
-                    label={t(`edu.diemDanh.content.${field}`)}
-                  >
-                    <Textarea
+              <FeedbackForm
+                className='flex flex-col gap-3'
+                submitting={contentBusy}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void saveContent();
+                }}
+              >
+                <div className='grid gap-3 sm:grid-cols-2'>
+                  {CONTENT_FIELDS.map((field) => (
+                    <Field
+                      key={field}
                       id={`dd-nd-${field}`}
-                      value={content[field]}
-                      maxLength={2000}
-                      disabled={!canRecord}
-                      rows={3}
-                      placeholder={t('edu.diemDanh.take.contentPlaceholder', {
-                        field: t(`edu.diemDanh.content.${field}`).toLowerCase(),
-                      })}
-                      onChange={(event) =>
-                        setContent((current) => ({
-                          ...current,
-                          [field]: event.target.value,
-                        }))
-                      }
-                      className='text-xs'
-                    />
-                  </Field>
-                ))}
-              </div>
-              <SessionSkills
-                buoiHocId={Number(session.id)}
-                levelKey={text(
-                  classRows.find((row) => row.id === session.lopId)?.levelKey,
-                )}
-                groups={
-                  classGroups.loaded.state === 'ready'
-                    ? classGroups.loaded.rows.filter(
-                        (group) => group.trangThai === 'hoat_dong',
-                      )
-                    : []
-                }
-              />
-              {canRecord ? (
-                <div className='flex items-center gap-3 pt-2'>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    onClick={() => void saveContent()}
-                    disabled={contentBusy}
-                    className='text-xs font-semibold'
-                  >
-                    {contentBusy
-                      ? t('edu.common.saving')
-                      : t('edu.diemDanh.content.save')}
-                  </Button>
+                      label={t(`edu.diemDanh.content.${field}`)}
+                    >
+                      <Textarea
+                        id={`dd-nd-${field}`}
+                        value={content[field]}
+                        maxLength={2000}
+                        disabled={!canRecord}
+                        rows={3}
+                        placeholder={t('edu.diemDanh.take.contentPlaceholder', {
+                          field: t(
+                            `edu.diemDanh.content.${field}`,
+                          ).toLowerCase(),
+                        })}
+                        onChange={(event) =>
+                          setContent((current) => ({
+                            ...current,
+                            [field]: event.target.value,
+                          }))
+                        }
+                        className='text-xs'
+                      />
+                    </Field>
+                  ))}
                 </div>
-              ) : null}
+                <SessionSkills
+                  buoiHocId={Number(session.id)}
+                  levelKey={text(
+                    classRows.find((row) => row.id === session.lopId)?.levelKey,
+                  )}
+                  groups={
+                    classGroups.loaded.state === 'ready'
+                      ? classGroups.loaded.rows.filter(
+                          (group) => group.trangThai === 'hoat_dong',
+                        )
+                      : []
+                  }
+                />
+                {canRecord ? (
+                  <div className='flex items-center gap-3 pt-2'>
+                    <Button
+                      type='submit'
+                      variant='outline'
+                      size='sm'
+                      disabled={contentBusy}
+                      className='text-xs font-semibold'
+                    >
+                      {contentBusy
+                        ? t('edu.common.saving')
+                        : t('edu.diemDanh.content.save')}
+                    </Button>
+                  </div>
+                ) : null}
+              </FeedbackForm>
             </section>
           ) : null}
 

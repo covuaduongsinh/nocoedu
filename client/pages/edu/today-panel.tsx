@@ -18,6 +18,7 @@ import { buttonVariants } from '#components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
 
 import { MetricCard } from './edu-ui-parts.js';
+import { FilterSelect } from './filter-select.js';
 import { formatTime } from './format.js';
 import { useRequest } from './kit.js';
 
@@ -96,19 +97,16 @@ export function TodayPanel(): ReactElement | null {
         </h2>
         <div className='flex items-center gap-3'>
           {data.coSo.length > 1 ? (
-            <select
-              aria-label={t('edu.homNay.branch')}
+            <FilterSelect
+              label={t('edu.homNay.branch')}
               value={branch}
-              onChange={(event) => setBranch(event.target.value)}
-              className='h-8 rounded-lg border border-input bg-background px-2 text-sm'
-            >
-              <option value=''>{t('edu.homNay.allBranches')}</option>
-              {data.coSo.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.ten}
-                </option>
-              ))}
-            </select>
+              onChange={setBranch}
+              allLabel={t('edu.homNay.allBranches')}
+              options={data.coSo.map((item) => ({
+                value: String(item.id),
+                label: item.ten,
+              }))}
+            />
           ) : null}
           {canSeeHolidays ? (
             <Link
@@ -227,6 +225,7 @@ export function TodayPanel(): ReactElement | null {
         <Card>
           <CardContent className='divide-y'>
             {data.nghiNhieu.hocVien.map((student) => (
+              // ui-component-exception: a short drill-down of linked students inside a metric card, no paging, sorting or selection to give a DataTable
               <div
                 key={student.id}
                 className='flex justify-between gap-3 py-2 text-sm'
@@ -260,7 +259,7 @@ export function TodayPanel(): ReactElement | null {
                 {item.buoc[step] ? (
                   <CheckCircle2
                     aria-label={t('edu.homNay.done')}
-                    className='h-4 w-4 text-emerald-600'
+                    className='h-4 w-4 text-(--status-success)'
                   />
                 ) : (
                   <Circle

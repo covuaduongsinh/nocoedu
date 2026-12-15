@@ -290,6 +290,7 @@ function AddTask(props: {
           id='viec-noi-dung'
           value={content}
           maxLength={VIEC_TEXT_MAX}
+          // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
           required
           onChange={(event) => setContent(event.target.value)}
         />

@@ -157,6 +157,7 @@ export function ClassMilestones(props: {
                 row.trangThai === 'hieu_luc' &&
                 list.moiNhat[row.loai] === row.id;
               return (
+                // ui-component-exception: the short dated change log of one class inside its tab, no paging, sorting or selection to give a DataTable
                 <TableRow key={row.id}>
                   <TableCell>{formatDayVn(row.ngayApDung)}</TableCell>
                   <TableCell>{t(`edu.lopMoc.loai.${row.loai}`)}</TableCell>

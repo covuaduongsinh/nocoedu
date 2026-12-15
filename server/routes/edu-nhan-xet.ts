@@ -273,13 +273,19 @@ export default [
     // text is written by `/nhanXet/luu` and the status by the publish routes. The generic MCP tools, which write
     // through the repository, are shut out by `mcp-blocklist.ts`.
     for (const method of ['createOne', 'updateOne', 'deleteOne']) {
-      router.use(`/nhanXetThang/${method}`, auth.required(), () => {
-        throw eduError(
-          'PERMISSION_DENIED',
-          'EDU_PERMISSION_DENIED',
-          'This action is not allowed.',
-        );
-      });
+      // Hidden from the API document: these answer a write attempt with 403, they are not a contract to call.
+      router.use(
+        `/nhanXetThang/${method}`,
+        describeRoute({ hide: true }),
+        auth.required(),
+        () => {
+          throw eduError(
+            'PERMISSION_DENIED',
+            'EDU_PERMISSION_DENIED',
+            'This action is not allowed.',
+          );
+        },
+      );
     }
 
     for (const path of [

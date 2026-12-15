@@ -33,6 +33,7 @@ function BirthdayList(): ReactElement | null {
       <CardContent>
         <ul className='flex flex-col gap-1 text-sm'>
           {rows.map((row) => (
+            // ui-component-exception: Compact birthday list inside a home dashboard card, not a standalone record list
             <li key={row.id} className='flex flex-wrap justify-between gap-2'>
               <span>
                 <RecordLink

@@ -5,6 +5,7 @@ import { useState, type ReactElement } from 'react';
 
 import { RecordLink } from '#components/record-link';
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
 import {
   Table,
   TableBody,
@@ -316,13 +317,16 @@ export default function PhatSachPage(): ReactElement {
               { value: 'tien_mat', label: t('edu.hocPhi.cash') },
             ]}
           />
-          <label className='flex items-start gap-2 text-sm'>
-            <input
-              type='checkbox'
+          <label
+            htmlFor='nop-sach-mua-them'
+            className='flex items-start gap-2 text-sm'
+          >
+            <Checkbox
+              id='nop-sach-mua-them'
               className='mt-1'
               checked={paying.muaThem}
-              onChange={(event) =>
-                setPaying({ ...paying, muaThem: event.target.checked })
+              onCheckedChange={(checked) =>
+                setPaying({ ...paying, muaThem: checked === true })
               }
             />
             <span>{t('edu.nopSach.extra')}</span>

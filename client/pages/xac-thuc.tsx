@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Navigate, useLocation } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
 
 import type { PublicCertificate } from '../../shared/edu-chung-nhan.js';
@@ -106,7 +107,7 @@ export default function CertificateLookupPage(): ReactElement {
       <div className='mx-auto flex w-full max-w-md flex-col gap-4 px-4 py-6'>
         <h1 className='text-xl font-semibold'>{t('edu.xacThuc.title')}</h1>
         <p className='text-sm text-muted-foreground'>{t('edu.xacThuc.hint')}</p>
-        <form
+        <FeedbackForm
           className='flex flex-col gap-3'
           onSubmit={(event) => {
             event.preventDefault();
@@ -124,7 +125,7 @@ export default function CertificateLookupPage(): ReactElement {
           <Button type='submit' disabled={answer.state === 'asking'}>
             {t('edu.xacThuc.check')}
           </Button>
-        </form>
+        </FeedbackForm>
 
         {answer.state === 'asking' ? (
           <p role='status' className='text-muted-foreground'>

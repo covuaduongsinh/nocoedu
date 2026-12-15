@@ -141,7 +141,10 @@ describe('students page', () => {
     };
     await render();
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Lên cấp' }),
+      await screen.findByRole('button', { name: /^Thao tác/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Lên cấp' }),
     );
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));

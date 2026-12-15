@@ -46,7 +46,9 @@ function MyTasks(): ReactElement | null {
   if (tong === 0 && hetHan === 0) return null;
   return (
     <Card
-      className={quaHan > 0 ? 'border-amber-500/20 shadow-xs' : 'shadow-xs'}
+      className={
+        quaHan > 0 ? 'border-(--status-warning)/20 shadow-xs' : 'shadow-xs'
+      }
     >
       <CardHeader className='pb-3'>
         <CardTitle className='text-base font-semibold sm:text-lg'>
@@ -64,6 +66,7 @@ function MyTasks(): ReactElement | null {
         {viec.length > 0 ? (
           <ul className='divide-y'>
             {viec.map((task) => (
+              // ui-component-exception: Compact task list inside a home dashboard card, not a standalone record list
               <li
                 key={task.id}
                 className='flex items-start justify-between gap-2 py-1.5'

@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
 import { Checkbox } from '#components/ui/checkbox';
@@ -484,7 +484,7 @@ function EventDetail({
                   <TableCell>
                     <span className='font-medium'>{row.hoTen}</span>{' '}
                     {row.laKhach ? (
-                      <Badge variant='secondary'>{t('edu.suKien.guest')}</Badge>
+                      <StatusBadge>{t('edu.suKien.guest')}</StatusBadge>
                     ) : null}
                     {row.soDienThoai ? (
                       <span className='block text-xs text-muted-foreground print:hidden'>
@@ -604,12 +604,14 @@ export default function EventsPage(): ReactElement {
       ) : null}
       <ul className='grid gap-2 sm:grid-cols-2 print:hidden'>
         {events?.map((event) => (
+          // ui-component-exception: selectable event cards that open the detail panel below, a choice list with a pressed state, not a record table
           <li key={event.id}>
-            <button
+            <Button
               type='button'
+              variant='outline'
               onClick={() => open(event.id)}
               aria-pressed={selected === event.id}
-              className='w-full rounded-lg border p-3 text-left hover:bg-muted/50 aria-pressed:border-primary'
+              className='h-auto w-full flex-col items-start justify-start p-3 text-left font-normal whitespace-normal aria-pressed:border-primary'
             >
               <span className='block font-semibold'>{event.ten}</span>
               <span className='block text-xs text-muted-foreground'>
@@ -623,7 +625,7 @@ export default function EventsPage(): ReactElement {
                   waiting: event.choSuat ?? 0,
                 })}
               </span>
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

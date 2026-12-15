@@ -187,6 +187,7 @@ export function TestFormDialog(props: {
             </p>
           ) : (
             activeTopics.map((topic) => (
+              // ui-component-exception: a group of skill checkboxes under a topic, a choice list inside the dialog, not a record table
               <div key={topic.id} className='flex flex-col gap-1.5'>
                 <span className='text-xs font-medium text-muted-foreground'>
                   {topic.ma} · {topic.ten}
@@ -200,6 +201,7 @@ export function TestFormDialog(props: {
                   .map((skill) => {
                     const on = picked.has(skill.id);
                     return (
+                      // ui-component-exception: one checkbox choice with its editable top mark, not a record row
                       <div
                         key={skill.id}
                         className='flex items-center justify-between gap-2'
@@ -219,6 +221,7 @@ export function TestFormDialog(props: {
                         {on ? (
                           <Input
                             type='number'
+                            // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
                             min={1}
                             className='w-20'
                             aria-label={t('edu.kiemTra.form.topMarkOf', {

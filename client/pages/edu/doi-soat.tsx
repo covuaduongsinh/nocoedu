@@ -192,13 +192,14 @@ function AuditTable(): ReactElement {
         {kpi.map((card) => {
           const active = url.values.trangThai === card.key;
           return (
-            <button
+            <Button
               key={card.key}
               type='button'
+              variant='outline'
               aria-pressed={active}
               onClick={() => url.set({ trangThai: card.key })}
               className={cn(
-                'rounded-xl border bg-card p-3.5 text-left shadow-xs transition-colors hover:border-primary',
+                'h-auto flex-col items-start justify-start gap-0 rounded-xl bg-card p-3.5 text-left font-normal whitespace-normal shadow-xs transition-colors hover:border-primary hover:bg-card dark:bg-card',
                 active ? 'border-primary ring-2 ring-primary/30' : '',
               )}
             >
@@ -219,10 +220,8 @@ function AuditTable(): ReactElement {
               >
                 {card.value}
               </span>
-              <span className='text-[11px] text-muted-foreground'>
-                {card.hint}
-              </span>
-            </button>
+              <span className='text-xs text-muted-foreground'>{card.hint}</span>
+            </Button>
           );
         })}
       </div>
@@ -366,7 +365,7 @@ function AuditTable(): ReactElement {
                       <span className='text-muted-foreground'>—</span>
                     )}
                     {row.coSoTen ? (
-                      <span className='block text-[11px] text-muted-foreground'>
+                      <span className='block text-xs text-muted-foreground'>
                         {row.coSoTen}
                       </span>
                     ) : null}
@@ -375,7 +374,7 @@ function AuditTable(): ReactElement {
                     {row.phuHuynhTen ? (
                       <>
                         <span className='block'>{row.phuHuynhTen}</span>
-                        <span className='block font-mono text-[11px] text-muted-foreground'>
+                        <span className='block font-mono text-xs text-muted-foreground'>
                           {row.phuHuynhSdt}
                         </span>
                       </>
@@ -395,7 +394,7 @@ function AuditTable(): ReactElement {
                   <TableCell className='text-right'>
                     {formatMoney(row.tongDaThanhToan)}
                     {row.tongConNoHocPhi > 0 ? (
-                      <span className='block text-[11px] text-destructive'>
+                      <span className='block text-xs text-destructive'>
                         {t('edu.doiSoat.owes', {
                           amount: formatMoney(row.tongConNoHocPhi),
                         })}
@@ -405,7 +404,7 @@ function AuditTable(): ReactElement {
                   <TableCell className='text-right'>
                     {formatMoney(row.tongTienSachDaPhat)}
                     {row.tienSachTon < 0 ? (
-                      <span className='block text-[11px] text-destructive'>
+                      <span className='block text-xs text-destructive'>
                         {t('edu.doiSoat.owesBook', {
                           amount: formatMoney(Math.abs(row.tienSachTon)),
                         })}
@@ -418,7 +417,7 @@ function AuditTable(): ReactElement {
                     ) : (
                       <Link
                         to={`/hoc-vien/${row.id}?tab=hoc-phi`}
-                        className='flex flex-col gap-0.5 text-[11px] text-destructive hover:underline'
+                        className='flex flex-col gap-0.5 text-xs text-destructive hover:underline'
                       >
                         {row.goiCoCanhBao.map((pack) => (
                           <span key={pack.goiHocId}>

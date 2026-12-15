@@ -42,7 +42,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '#components/ui/card';
 import { Checkbox } from '#components/ui/checkbox';
@@ -577,7 +576,7 @@ export function NhapLarkBaseTab(props: {
               <div className='space-y-1'>
                 <div className='flex flex-wrap items-center gap-2'>
                   <span className='font-semibold'>{parsed.baseName}</span>
-                  <Badge variant='secondary'>{fileInfo?.name}</Badge>
+                  <StatusBadge>{fileInfo?.name}</StatusBadge>
                 </div>
                 <p className='text-xs text-muted-foreground'>
                   {t('edu.diemDanh.larkImport.fileMeta', {
@@ -664,6 +663,7 @@ export function NhapLarkBaseTab(props: {
                 <Label htmlFor='lark-base-from'>
                   {t('edu.diemDanh.larkImport.fromDate')}
                 </Label>
+                {/* ui-component-exception: date input kept: the application has no DatePicker yet (needs the calendar primitive with react-day-picker and date-fns, not installed); swap to DatePicker once added */}
                 <Input
                   id='lark-base-from'
                   type='date'
@@ -679,6 +679,7 @@ export function NhapLarkBaseTab(props: {
                 <Label htmlFor='lark-base-to'>
                   {t('edu.diemDanh.larkImport.toDate')}
                 </Label>
+                {/* ui-component-exception: date input kept: the application has no DatePicker yet (needs the calendar primitive with react-day-picker and date-fns, not installed); swap to DatePicker once added */}
                 <Input
                   id='lark-base-to'
                   type='date'
@@ -1071,6 +1072,7 @@ function ActionableRowsView(props: {
         {props.rows.map((row) => {
           const checked = props.selectedIds.has(row.recordId);
           return (
+            // ui-component-exception: phone card of the same preview row the desktop Table below shows, with a selection checkbox; the table is the record list
             <div
               key={row.recordId}
               className={cn(
@@ -1107,9 +1109,9 @@ function ActionableRowsView(props: {
                     <span>·</span>
                     <span>{row.lopTen ?? '–'}</span>
                     {row.buoiMoi ? (
-                      <Badge variant='secondary' className='text-[10px]'>
+                      <StatusBadge>
                         {t('edu.diemDanh.larkImport.newSessionBadge')}
-                      </Badge>
+                      </StatusBadge>
                     ) : null}
                   </div>
                   {props.mode === 'cap_nhat' ? (
@@ -1168,9 +1170,9 @@ function ActionableRowsView(props: {
                     <div className='flex items-center gap-1.5'>
                       <span className='font-medium'>{row.lopTen ?? '–'}</span>
                       {row.buoiMoi ? (
-                        <Badge variant='secondary' className='text-[10px]'>
+                        <StatusBadge>
                           {t('edu.diemDanh.larkImport.newSessionBadge')}
-                        </Badge>
+                        </StatusBadge>
                       ) : null}
                     </div>
                   </TableCell>
@@ -1215,16 +1217,16 @@ function RowDetails(props: { readonly row: PreviewRow }): ReactElement {
     <div className='space-y-1 text-xs'>
       <div className='flex flex-wrap gap-1.5'>
         {props.row.daLamBtvn ? (
-          <Badge variant='outline' className='text-[11px]'>
+          <StatusBadge tone='success'>
             {t('edu.diemDanh.larkImport.btvnDone')}
-          </Badge>
+          </StatusBadge>
         ) : null}
         {props.row.yThucDiem !== null ? (
-          <Badge variant='outline' className='text-[11px]'>
+          <StatusBadge>
             {t('edu.diemDanh.larkImport.awareness', {
               score: props.row.yThucDiem,
             })}
-          </Badge>
+          </StatusBadge>
         ) : null}
       </div>
       {props.row.nhanXet ? (
@@ -1285,6 +1287,7 @@ function BalanceImpactView(props: {
     <>
       <div className='space-y-3 md:hidden'>
         {props.items.map((item) => (
+          // ui-component-exception: phone card of the same row the desktop Table below shows; the table is the record list
           <div
             key={item.hocVienId}
             className='flex flex-col gap-2 rounded-xl border bg-card p-3.5'
@@ -1297,12 +1300,12 @@ function BalanceImpactView(props: {
                   {item.lopTen ? ` · ${item.lopTen}` : ''}
                 </div>
               </div>
-              <Badge
-                variant={item.thayDoi < 0 ? 'destructive' : 'secondary'}
+              <StatusBadge
+                tone={item.thayDoi < 0 ? 'warning' : 'neutral'}
                 className='tabular-nums'
               >
                 {item.thayDoi > 0 ? `+${item.thayDoi}` : item.thayDoi}
-              </Badge>
+              </StatusBadge>
             </div>
             <div className='flex items-center gap-2'>
               <SessionBalanceBadge balance={item.soBuoiTruoc} size='sm' />
@@ -1336,12 +1339,12 @@ function BalanceImpactView(props: {
                   <SessionBalanceBadge balance={item.soBuoiTruoc} size='sm' />
                 </TableCell>
                 <TableCell>
-                  <Badge
-                    variant={item.thayDoi < 0 ? 'destructive' : 'secondary'}
+                  <StatusBadge
+                    tone={item.thayDoi < 0 ? 'warning' : 'neutral'}
                     className='tabular-nums'
                   >
                     {item.thayDoi > 0 ? `+${item.thayDoi}` : item.thayDoi}
-                  </Badge>
+                  </StatusBadge>
                 </TableCell>
                 <TableCell>
                   <SessionBalanceBadge balance={item.soBuoiSau} size='sm' />
@@ -1389,6 +1392,7 @@ function IssueRowsView(props: {
     <>
       <div className='space-y-3 md:hidden'>
         {props.rows.map((row) => (
+          // ui-component-exception: phone card of the same row the desktop Table below shows; the table is the record list
           <div
             key={row.recordId}
             className='space-y-1.5 rounded-xl border bg-card p-3.5 text-sm'

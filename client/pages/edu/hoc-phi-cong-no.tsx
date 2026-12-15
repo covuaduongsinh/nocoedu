@@ -5,6 +5,8 @@ import { useState, type ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
+import { Label } from '#components/ui/label';
 import {
   Table,
   TableBody,
@@ -73,17 +75,16 @@ export function DebtList(props: {
   return (
     <section className='flex flex-col gap-4'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <label className='flex items-center gap-2 text-sm'>
-          <input
-            type='checkbox'
+        <Label className='flex items-center gap-2 text-sm'>
+          <Checkbox
             checked={onlyLark}
-            onChange={(event) => {
+            onCheckedChange={(checked) => {
               setPage(1);
-              setOnlyLark(event.target.checked);
+              setOnlyLark(checked === true);
             }}
           />
           {t('edu.congNo.onlyLark')}
-        </label>
+        </Label>
         {result.state === 'ready' ? (
           <p className='text-sm' role='status'>
             {t('edu.congNo.summary', {

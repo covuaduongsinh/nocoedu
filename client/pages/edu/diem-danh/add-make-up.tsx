@@ -84,6 +84,7 @@ export function AddMakeUp({
       className='flex flex-col gap-2 rounded-xl border bg-card p-3'
     >
       <form
+        role='search'
         className='flex gap-2'
         onSubmit={(event) => {
           event.preventDefault();
@@ -132,6 +133,7 @@ export function AddMakeUp({
       {found && found.length > 0 ? (
         <ul className='flex flex-col gap-1'>
           {found.map((student) => (
+            // ui-component-exception: a search hit shown as one full-width Add button, a picker choice and not a record table row
             <li key={student.id}>
               <Button
                 variant='outline'

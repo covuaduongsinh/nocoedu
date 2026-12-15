@@ -145,13 +145,15 @@ export function Knowledge({
                     skill.mucDo !== null && skill.mucDo !== 'chua_vung',
                 ).length;
                 return (
+                  // ui-component-exception: a collapsible topic card with its skills inside the student file tab, a curriculum outline with no columns, sorting or paging
                   <Card key={topic.id}>
                     <CardContent className='flex flex-col gap-2 p-4'>
-                      <button
+                      <Button
                         type='button'
+                        variant='ghost'
                         aria-expanded={open}
                         onClick={() => toggle(topic.id)}
-                        className='flex w-full items-center justify-between gap-2 text-left'
+                        className='h-auto w-full justify-between gap-2 px-0 py-0 text-left font-normal hover:bg-transparent'
                       >
                         <span className='flex items-center gap-2'>
                           {open ? (
@@ -166,10 +168,11 @@ export function Knowledge({
                         <span className='text-xs tabular-nums text-muted-foreground'>
                           {learned}/{topic.kyNang.length}
                         </span>
-                      </button>
+                      </Button>
                       {open ? (
                         <ul className='flex flex-col divide-y rounded-lg border'>
                           {topic.kyNang.map((skill) => (
+                            // ui-component-exception: a skill line of the open topic with its status badges, an outline row with no columns, sorting or paging
                             <li
                               key={skill.id}
                               className='flex flex-wrap items-center justify-between gap-2 p-3'

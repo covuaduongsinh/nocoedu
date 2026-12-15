@@ -4,6 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 import { useHref } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import {
@@ -205,13 +206,11 @@ export function GiveHomework(props: {
         {made ? (
           <LinkList links={made.links} names={made.names} />
         ) : (
-          <form
+          <FeedbackForm
             id='btvn-giao'
             className='flex flex-col gap-4'
-            onSubmit={(event) => {
-              event.preventDefault();
-              void give();
-            }}
+            onSubmit={give}
+            submitting={busy}
           >
             <TextField
               id='btvn-ten'
@@ -264,7 +263,7 @@ export function GiveHomework(props: {
                 {error}
               </p>
             ) : null}
-          </form>
+          </FeedbackForm>
         )}
         <DialogFooter>
           <Button variant='outline' onClick={props.onClose}>

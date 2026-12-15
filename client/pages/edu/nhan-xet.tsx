@@ -6,6 +6,7 @@ import { buildSort } from '@nocobase/repository-input';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
@@ -393,125 +394,131 @@ function WriteTab({
               comment?.published && (comment.own || canPublish),
             );
             return (
+              // ui-component-exception: each card is an editor for one student's comment (textarea plus save), not a read-only record row for a DataTable
               <li
                 key={student.id}
                 className='flex flex-col gap-2 rounded-lg border bg-card p-4 shadow-sm'
               >
-                <div className='flex flex-wrap items-center justify-between gap-2 border-b pb-2'>
-                  <div className='flex items-center gap-2'>
-                    <label
-                      htmlFor={`nx-${student.id}`}
-                      className='text-base font-bold text-foreground'
-                    >
-                      {text(student.hoTen)}
-                    </label>
-                    <span className='rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground'>
-                      {text(student.ma)}
-                    </span>
-                    {comment?.published ? (
-                      <StatusBadge tone='success' size='sm'>
-                        {t('edu.nhanXet.published')}
-                      </StatusBadge>
-                    ) : null}
-                  </div>
-                  <div className='flex items-center gap-1.5'>
-                    <Button
-                      size='sm'
-                      type='button'
-                      variant='outline'
-                      onClick={() => void openHistory(student)}
-                      className='h-7 text-xs font-medium gap-1'
-                    >
-                      🔍 Xem lịch sử {month}
-                    </Button>
-                    {canWrite && !locked ? (
+                <FeedbackForm
+                  className='flex flex-col gap-2'
+                  onSubmit={() => save(student.id)}
+                >
+                  <div className='flex flex-wrap items-center justify-between gap-2 border-b pb-2'>
+                    <div className='flex items-center gap-2'>
+                      <label
+                        htmlFor={`nx-${student.id}`}
+                        className='text-base font-bold text-foreground'
+                      >
+                        {text(student.hoTen)}
+                      </label>
+                      <span className='rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground'>
+                        {text(student.ma)}
+                      </span>
+                      {comment?.published ? (
+                        <StatusBadge tone='success' size='sm'>
+                          {t('edu.nhanXet.published')}
+                        </StatusBadge>
+                      ) : null}
+                    </div>
+                    <div className='flex items-center gap-1.5'>
                       <Button
                         size='sm'
                         type='button'
-                        variant='default'
-                        disabled={filling[student.id]}
-                        onClick={() => void fillFromLessons(student)}
-                        className='h-7 text-xs font-medium gap-1 bg-violet-600 hover:bg-violet-700 text-white'
+                        variant='outline'
+                        onClick={() => void openHistory(student)}
+                        className='h-7 text-xs font-medium gap-1'
                       >
-                        {filling[student.id]
-                          ? t('edu.nhanXet.filling')
-                          : t('edu.nhanXet.fill')}
+                        🔍 Xem lịch sử {month}
                       </Button>
-                    ) : null}
-                  </div>
-                </div>
-
-                <Textarea
-                  id={`nx-${student.id}`}
-                  value={drafts[student.id] ?? ''}
-                  rows={4}
-                  placeholder={
-                    kind === 'thang'
-                      ? t('edu.nhanXet.fillPlaceholder')
-                      : t('edu.nhanXet.templateText')
-                  }
-                  maxLength={3000}
-                  disabled={!canWrite || locked}
-                  onChange={(event) =>
-                    setDrafts((d) => ({
-                      ...d,
-                      [student.id]: event.target.value,
-                    }))
-                  }
-                />
-                {comment?.published ? (
-                  <div className='flex flex-wrap items-center gap-3 pt-1'>
-                    {locked ? (
-                      <span className='text-xs text-muted-foreground'>
-                        {t('edu.nhanXet.publishedHint')}
-                      </span>
-                    ) : null}
-                    {canPublish ? (
-                      <UnpublishButton
-                        commentId={comment.id}
-                        onDone={() =>
-                          setSaved((current) => ({
-                            ...current,
-                            [student.id]: { ...comment, published: false },
-                          }))
-                        }
-                      />
-                    ) : null}
-                  </div>
-                ) : null}
-                {canWrite && !locked ? (
-                  <div className='flex items-center justify-between pt-1'>
-                    <div className='flex items-center gap-3'>
-                      <Button size='sm' onClick={() => void save(student.id)}>
-                        {t('edu.common.save')}
-                      </Button>
-                      {status[student.id] === 'saved' ? (
-                        <span className='text-xs font-medium text-emerald-600 flex items-center gap-1'>
-                          ✅ Đã lưu nhận xét
-                        </span>
-                      ) : null}
-                      {status[student.id] === 'noData' ? (
-                        <span
-                          role='status'
-                          className='text-xs text-muted-foreground'
+                      {canWrite && !locked ? (
+                        <Button
+                          size='sm'
+                          type='button'
+                          variant='default'
+                          disabled={filling[student.id]}
+                          onClick={() => void fillFromLessons(student)}
+                          className='h-7 text-xs font-medium gap-1'
                         >
-                          {t('edu.nhanXet.fillEmpty')}
-                        </span>
-                      ) : null}
-                      {status[student.id] === 'error' ? (
-                        <span
-                          role='alert'
-                          className='text-xs font-medium text-destructive'
-                        >
-                          {saveError[student.id] ?? t('edu.common.saveError')}
-                        </span>
+                          {filling[student.id]
+                            ? t('edu.nhanXet.filling')
+                            : t('edu.nhanXet.fill')}
+                        </Button>
                       ) : null}
                     </div>
-                    <span className='text-[11px] text-muted-foreground'>
-                      {(drafts[student.id] ?? '').length}/3000 ký tự
-                    </span>
                   </div>
-                ) : null}
+
+                  <Textarea
+                    id={`nx-${student.id}`}
+                    value={drafts[student.id] ?? ''}
+                    rows={4}
+                    placeholder={
+                      kind === 'thang'
+                        ? t('edu.nhanXet.fillPlaceholder')
+                        : t('edu.nhanXet.templateText')
+                    }
+                    maxLength={3000}
+                    disabled={!canWrite || locked}
+                    onChange={(event) =>
+                      setDrafts((d) => ({
+                        ...d,
+                        [student.id]: event.target.value,
+                      }))
+                    }
+                  />
+                  {comment?.published ? (
+                    <div className='flex flex-wrap items-center gap-3 pt-1'>
+                      {locked ? (
+                        <span className='text-xs text-muted-foreground'>
+                          {t('edu.nhanXet.publishedHint')}
+                        </span>
+                      ) : null}
+                      {canPublish ? (
+                        <UnpublishButton
+                          commentId={comment.id}
+                          onDone={() =>
+                            setSaved((current) => ({
+                              ...current,
+                              [student.id]: { ...comment, published: false },
+                            }))
+                          }
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {canWrite && !locked ? (
+                    <div className='flex items-center justify-between pt-1'>
+                      <div className='flex items-center gap-3'>
+                        <Button size='sm' type='submit'>
+                          {t('edu.common.save')}
+                        </Button>
+                        {status[student.id] === 'saved' ? (
+                          <span className='text-xs font-medium text-(--status-success) flex items-center gap-1'>
+                            ✅ Đã lưu nhận xét
+                          </span>
+                        ) : null}
+                        {status[student.id] === 'noData' ? (
+                          <span
+                            role='status'
+                            className='text-xs text-muted-foreground'
+                          >
+                            {t('edu.nhanXet.fillEmpty')}
+                          </span>
+                        ) : null}
+                        {status[student.id] === 'error' ? (
+                          <span
+                            role='alert'
+                            className='text-xs font-medium text-destructive'
+                          >
+                            {saveError[student.id] ?? t('edu.common.saveError')}
+                          </span>
+                        ) : null}
+                      </div>
+                      <span className='text-xs text-muted-foreground'>
+                        {(drafts[student.id] ?? '').length}/3000 ký tự
+                      </span>
+                    </div>
+                  ) : null}
+                </FeedbackForm>
               </li>
             );
           })}
@@ -575,7 +582,7 @@ function WriteTab({
               {/* Thống kê chỉ số */}
               <div className='grid grid-cols-2 gap-2 sm:grid-cols-4'>
                 <div className='rounded-md border bg-muted/40 p-2 text-center'>
-                  <span className='block text-[11px] text-muted-foreground'>
+                  <span className='block text-xs text-muted-foreground'>
                     Số buổi tham gia
                   </span>
                   <span className='font-bold text-sm text-foreground'>
@@ -584,17 +591,17 @@ function WriteTab({
                   </span>
                 </div>
                 <div className='rounded-md border bg-muted/40 p-2 text-center'>
-                  <span className='block text-[11px] text-muted-foreground'>
+                  <span className='block text-xs text-muted-foreground'>
                     Số buổi vắng
                   </span>
                   <span
-                    className={`font-bold text-sm ${historyModal.data.thongKe.soBuoiVang > 0 ? 'text-destructive' : 'text-emerald-600'}`}
+                    className={`font-bold text-sm ${historyModal.data.thongKe.soBuoiVang > 0 ? 'text-destructive' : 'text-(--status-success)'}`}
                   >
                     {historyModal.data.thongKe.soBuoiVang} buổi
                   </span>
                 </div>
                 <div className='rounded-md border bg-muted/40 p-2 text-center'>
-                  <span className='block text-[11px] text-muted-foreground'>
+                  <span className='block text-xs text-muted-foreground'>
                     Tỷ lệ làm BTVN
                   </span>
                   <span className='font-bold text-sm text-primary'>
@@ -602,10 +609,10 @@ function WriteTab({
                   </span>
                 </div>
                 <div className='rounded-md border bg-muted/40 p-2 text-center'>
-                  <span className='block text-[11px] text-muted-foreground'>
+                  <span className='block text-xs text-muted-foreground'>
                     Điểm ý thức TB
                   </span>
-                  <span className='font-bold text-sm text-amber-600'>
+                  <span className='font-bold text-sm text-(--status-warning)'>
                     {historyModal.data.thongKe.diemYThucTb != null
                       ? `${historyModal.data.thongKe.diemYThucTb}/10`
                       : '—'}
@@ -639,7 +646,7 @@ function WriteTab({
                             size='sm'
                           />
                         </div>
-                        <div className='flex items-center gap-3 text-muted-foreground text-[11px]'>
+                        <div className='flex items-center gap-3 text-muted-foreground text-xs'>
                           <span>
                             BTVN: {buoi.daLamBtvn ? '✅ Đã làm' : '❌ Chưa làm'}
                           </span>

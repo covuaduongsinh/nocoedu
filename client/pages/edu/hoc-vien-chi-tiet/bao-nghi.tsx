@@ -122,6 +122,7 @@ function Notices({ studentId }: { readonly studentId: number }): ReactElement {
             />
             <div className='flex flex-col gap-1'>
               <Label htmlFor='bao-nghi-luc'>{t('edu.baoNghi.toldAt')}</Label>
+              {/* ui-component-exception: the application has no DatePicker (react-day-picker and date-fns are not installed), so the told-at moment keeps its one native datetime-local control */}
               <Input
                 id='bao-nghi-luc'
                 type='datetime-local'
@@ -144,6 +145,7 @@ function Notices({ studentId }: { readonly studentId: number }): ReactElement {
           {result.data.baoNghi.length > 0 ? (
             <ul className='flex flex-col gap-2'>
               {result.data.baoNghi.map((row) => (
+                // ui-component-exception: a short list of one student's absence notices inside a section, no paging, sorting or selection to give a DataTable
                 <li
                   key={row.id}
                   className='flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm'

@@ -65,6 +65,7 @@ export function CloseDialog(props: {
         </p>
         <ul className='list-disc pl-5'>
           {list.map((row) => (
+            // ui-component-exception: a short list of links to the sessions that block closing the period, navigation, not a record table
             <li key={row.id}>
               <Link
                 className='underline'

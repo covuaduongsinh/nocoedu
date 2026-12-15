@@ -3,6 +3,12 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useState, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
 
 import type {
   ConsentPurpose,
@@ -171,15 +177,18 @@ export function ParentConsents({
                   ) : (
                     <>
                       {page.canTreDongY ? (
-                        <label className='flex items-start gap-2 text-sm'>
-                          <input
-                            type='checkbox'
-                            className='mt-0.5 size-4 shrink-0 accent-primary'
+                        <label
+                          htmlFor={`consent-child-agrees-${item.mucDich}`}
+                          className='flex items-start gap-2 text-sm'
+                        >
+                          <Checkbox
+                            id={`consent-child-agrees-${item.mucDich}`}
+                            className='mt-0.5'
                             checked={childAgrees[item.mucDich] === true}
-                            onChange={(event) =>
+                            onCheckedChange={(checked) =>
                               setChildAgrees((current) => ({
                                 ...current,
-                                [item.mucDich]: event.target.checked,
+                                [item.mucDich]: checked === true,
                               }))
                             }
                           />
@@ -214,11 +223,14 @@ export function ParentConsents({
           <p className='text-sm text-muted-foreground'>{terms.quyen}</p>
           <p className='text-sm text-muted-foreground'>{terms.ghiChuPhapLy}</p>
           {language === 'vi' ? null : (
-            <details className='text-sm'>
-              <summary className='cursor-pointer font-medium underline'>
+            <Collapsible className='text-sm'>
+              <CollapsibleTrigger className='cursor-pointer text-left font-medium underline'>
                 {t('edu.ph.consent.binding')}
-              </summary>
-              <div lang='vi' className='flex flex-col gap-2 pt-2'>
+              </CollapsibleTrigger>
+              <CollapsibleContent
+                lang='vi'
+                className='flex flex-col gap-2 pt-2'
+              >
                 <p>{page.dieuKhoan.vi.moDau}</p>
                 {page.mucDich.map((item) => (
                   <p key={item.mucDich}>
@@ -230,8 +242,8 @@ export function ParentConsents({
                 ))}
                 <p>{page.dieuKhoan.vi.treDongY}</p>
                 <p>{page.dieuKhoan.vi.quyen}</p>
-              </div>
-            </details>
+              </CollapsibleContent>
+            </Collapsible>
           )}
           <p className='text-xs text-muted-foreground'>
             {t('edu.ph.consent.version', { version: page.phienBan })}

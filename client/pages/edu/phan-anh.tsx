@@ -447,6 +447,7 @@ function DetailDialog(props: {
           ) : (
             <ul className='flex flex-col gap-1'>
               {data.tuongTac.map((talk) => (
+                // ui-component-exception: a read-only timeline of contacts inside a dialog, each a single line with no paging, sorting or selection
                 <li key={talk.id}>
                   {formatDay(talk.ngay)} - {text(talk.kenh)} - {text(talk.loai)}
                   {talk.diemHaiLong ? ` (${text(talk.diemHaiLong)}/5)` : ''}

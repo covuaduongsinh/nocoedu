@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
   Empty,
@@ -116,33 +116,33 @@ export function ListPage(props: {
           {props.tabs.map((tab) => {
             const isActive = props.activeTab === tab.key;
             return (
-              <button
+              <Button
                 key={tab.key}
                 type='button'
+                variant='ghost'
                 onClick={() => props.onTabChange?.(tab.key)}
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-all sm:text-sm',
+                  'h-auto gap-2 px-3 py-1.5 text-xs sm:text-sm',
                   isActive
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    ? 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 hover:text-primary-foreground'
+                    : 'text-muted-foreground',
                 )}
               >
                 {tab.icon}
                 <span>{tab.label}</span>
                 {tab.count != null ? (
-                  <Badge
-                    variant={isActive ? 'secondary' : 'outline'}
+                  <StatusBadge
                     className={cn(
-                      'px-1.5 py-0 text-[11px] font-semibold',
+                      'px-1.5 py-0 text-xs font-semibold',
                       isActive
                         ? 'bg-primary-foreground/20 text-primary-foreground'
-                        : '',
+                        : 'border-border bg-transparent',
                     )}
                   >
                     {tab.count}
-                  </Badge>
+                  </StatusBadge>
                 ) : null}
-              </button>
+              </Button>
             );
           })}
         </div>

@@ -200,7 +200,7 @@ export function TrialActions({
         <Button
           size='sm'
           variant='outline'
-          className='h-6 px-2 text-[11px]'
+          className='h-6 px-2 text-xs'
           onClick={() => setBooking(true)}
         >
           {t('edu.hocThu.book')}
@@ -209,7 +209,7 @@ export function TrialActions({
       {hocVienId ? (
         <RecordLink
           to={`/hoc-vien/${hocVienId}`}
-          className='text-[11px] text-primary hover:underline'
+          className='text-xs text-primary hover:underline'
         >
           {t('edu.hocThu.file')}
         </RecordLink>
@@ -218,7 +218,7 @@ export function TrialActions({
         <Button
           size='sm'
           variant='outline'
-          className='h-6 px-2 text-[11px]'
+          className='h-6 px-2 text-xs'
           onClick={() => setEnrolling(true)}
         >
           {t('edu.hocThu.enrol')}

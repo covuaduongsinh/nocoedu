@@ -315,6 +315,7 @@ export default function MarketingPage(): ReactElement {
       ) : (
         <ul className='flex flex-col gap-2'>
           {list.map((item) => (
+            // ui-component-exception: a short campaign list under the cost table, each line with one Edit action that opens the form, no columns or paging
             <li
               key={item.id}
               className='flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm'

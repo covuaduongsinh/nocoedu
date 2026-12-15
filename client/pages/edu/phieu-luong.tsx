@@ -115,6 +115,7 @@ function PayslipBody(props: {
           <p className='font-medium'>{t('edu.phieuLuong.slip.extras')}</p>
           <ul>
             {slip.khoanThem.map((extra) => (
+              // ui-component-exception: a line of the printed payslip body, a few extra amounts with no list controls
               <li key={extra.id}>
                 {t(`edu.kyLuong.extra.kind.${extra.loai}`)}:{' '}
                 {moneyText(t, extra.soTien)}
@@ -190,27 +191,29 @@ export function PayslipDialog(props: {
       {slip ? (
         <BodyPortal>
           {/* Shown on paper only (`data-print-sheet`, `client/styles.css`): black on white, a printed form. */}
-          <div
-            data-print-sheet
-            className='hidden bg-white p-6 font-serif text-black print:block'
-          >
-            <header className='mb-4 border-b-2 border-black pb-3 text-center'>
-              <p className='text-xl font-bold uppercase tracking-wider'>
-                {t('edu.hoSo.print.club')}
-              </p>
-              <h1 className='mt-1 text-lg font-bold uppercase'>
-                {t('edu.phieuLuong.slip.title', { month: slip.thang })}
-              </h1>
-            </header>
-            <PayslipBody slip={slip} showFlag={props.showFlag} />
-            <footer className='mt-10 grid grid-cols-2 text-center'>
-              <p className='font-medium'>
-                {t('edu.phieuLuong.slip.signMaker')}
-              </p>
-              <p className='font-medium'>
-                {t('edu.phieuLuong.slip.signCoach')}
-              </p>
-            </footer>
+          {/* ui-component-exception: printed payslip is white paper regardless of theme; theme tokens would invert in dark mode */}
+          <div data-print-sheet className='hidden bg-white print:block'>
+            {/* ui-component-exception: printed payslip text is black ink regardless of theme; theme tokens would invert in dark mode */}
+            <div className='p-6 font-serif text-black'>
+              {/* ui-component-exception: printed payslip rule is black ink regardless of theme */}
+              <header className='mb-4 border-b-2 border-black pb-3 text-center'>
+                <p className='text-xl font-bold uppercase tracking-wider'>
+                  {t('edu.hoSo.print.club')}
+                </p>
+                <h1 className='mt-1 text-lg font-bold uppercase'>
+                  {t('edu.phieuLuong.slip.title', { month: slip.thang })}
+                </h1>
+              </header>
+              <PayslipBody slip={slip} showFlag={props.showFlag} />
+              <footer className='mt-10 grid grid-cols-2 text-center'>
+                <p className='font-medium'>
+                  {t('edu.phieuLuong.slip.signMaker')}
+                </p>
+                <p className='font-medium'>
+                  {t('edu.phieuLuong.slip.signCoach')}
+                </p>
+              </footer>
+            </div>
           </div>
         </BodyPortal>
       ) : null}

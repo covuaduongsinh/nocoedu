@@ -3,6 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
@@ -126,6 +127,7 @@ export default function QuaTangPage(): ReactElement {
               (gift) => gift.coSoId === item.id,
             );
             return (
+              // ui-component-exception: a short per-branch gift list whose rows only open the editor below, not a record table with paging or sorting
               <section
                 key={item.id}
                 aria-label={item.ten}
@@ -139,6 +141,7 @@ export default function QuaTangPage(): ReactElement {
                 ) : (
                   <ul className='flex flex-col gap-2'>
                     {gifts.map((gift) => (
+                      // ui-component-exception: a gift line with one Edit action that fills the editor below, a catalogue of a few items per branch
                       <li
                         key={gift.id}
                         className='flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm'
@@ -184,79 +187,86 @@ export default function QuaTangPage(): ReactElement {
             )}
             className='flex flex-col gap-3 rounded-xl border bg-card p-3'
           >
-            <h2 className='text-base font-semibold'>
-              {t(
-                draft.id === undefined ? 'edu.quaTang.add' : 'edu.quaTang.edit',
-              )}
-            </h2>
-            {branches.length > 1 && draft.id === undefined ? (
-              <SelectField
-                id='qua-co-so'
-                label={t('edu.quaTang.branch')}
-                value={draft.coSoId}
-                onChange={(coSoId) => setDraft({ ...draft, coSoId })}
-                options={branches.map((item) => ({
-                  value: String(item.id),
-                  label: item.ten,
-                }))}
-              />
-            ) : null}
-            <div className='grid gap-2 sm:grid-cols-[2fr_1fr_1fr]'>
-              <Field id='qua-ten' label={t('edu.quaTang.name')}>
-                <Input
-                  id='qua-ten'
-                  maxLength={100}
-                  value={draft.ten}
-                  onChange={(event) =>
-                    setDraft({ ...draft, ten: event.target.value })
+            <FeedbackForm
+              className='flex flex-col gap-3'
+              onSubmit={() => save()}
+            >
+              <h2 className='text-base font-semibold'>
+                {t(
+                  draft.id === undefined
+                    ? 'edu.quaTang.add'
+                    : 'edu.quaTang.edit',
+                )}
+              </h2>
+              {branches.length > 1 && draft.id === undefined ? (
+                <SelectField
+                  id='qua-co-so'
+                  label={t('edu.quaTang.branch')}
+                  value={draft.coSoId}
+                  onChange={(coSoId) => setDraft({ ...draft, coSoId })}
+                  options={branches.map((item) => ({
+                    value: String(item.id),
+                    label: item.ten,
+                  }))}
+                />
+              ) : null}
+              <div className='grid gap-2 sm:grid-cols-[2fr_1fr_1fr]'>
+                <Field id='qua-ten' label={t('edu.quaTang.name')}>
+                  <Input
+                    id='qua-ten'
+                    maxLength={100}
+                    value={draft.ten}
+                    onChange={(event) =>
+                      setDraft({ ...draft, ten: event.target.value })
+                    }
+                  />
+                </Field>
+                <Field id='qua-diem' label={t('edu.quaTang.price')}>
+                  <Input
+                    id='qua-diem'
+                    inputMode='numeric'
+                    value={draft.diem}
+                    onChange={(event) =>
+                      setDraft({ ...draft, diem: event.target.value })
+                    }
+                  />
+                </Field>
+                <Field id='qua-so-con' label={t('edu.quaTang.left')}>
+                  <Input
+                    id='qua-so-con'
+                    inputMode='numeric'
+                    value={draft.soCon}
+                    onChange={(event) =>
+                      setDraft({ ...draft, soCon: event.target.value })
+                    }
+                  />
+                </Field>
+              </div>
+              <label className='flex items-center gap-2 text-sm'>
+                <Checkbox
+                  checked={draft.dangDung}
+                  onCheckedChange={(checked) =>
+                    setDraft({ ...draft, dangDung: checked === true })
                   }
                 />
-              </Field>
-              <Field id='qua-diem' label={t('edu.quaTang.price')}>
-                <Input
-                  id='qua-diem'
-                  inputMode='numeric'
-                  value={draft.diem}
-                  onChange={(event) =>
-                    setDraft({ ...draft, diem: event.target.value })
-                  }
-                />
-              </Field>
-              <Field id='qua-so-con' label={t('edu.quaTang.left')}>
-                <Input
-                  id='qua-so-con'
-                  inputMode='numeric'
-                  value={draft.soCon}
-                  onChange={(event) =>
-                    setDraft({ ...draft, soCon: event.target.value })
-                  }
-                />
-              </Field>
-            </div>
-            <label className='flex items-center gap-2 text-sm'>
-              <Checkbox
-                checked={draft.dangDung}
-                onCheckedChange={(checked) =>
-                  setDraft({ ...draft, dangDung: checked === true })
-                }
-              />
-              {t('edu.quaTang.active')}
-            </label>
-            {error ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {error}
-              </p>
-            ) : null}
-            <div className='flex gap-2'>
-              <Button disabled={busy || !complete} onClick={() => void save()}>
-                {t('edu.quaTang.save')}
-              </Button>
-              {draft.id === undefined ? null : (
-                <Button variant='outline' onClick={() => setDraft(EMPTY)}>
-                  {t('edu.quaTang.cancelEdit')}
+                {t('edu.quaTang.active')}
+              </label>
+              {error ? (
+                <p role='alert' className='text-sm text-destructive'>
+                  {error}
+                </p>
+              ) : null}
+              <div className='flex gap-2'>
+                <Button type='submit' disabled={busy || !complete}>
+                  {t('edu.quaTang.save')}
                 </Button>
-              )}
-            </div>
+                {draft.id === undefined ? null : (
+                  <Button variant='outline' onClick={() => setDraft(EMPTY)}>
+                    {t('edu.quaTang.cancelEdit')}
+                  </Button>
+                )}
+              </div>
+            </FeedbackForm>
           </section>
           {isAdmin ? <PointSettings /> : null}
         </div>
@@ -307,60 +317,64 @@ function PointSettings(): ReactElement | null {
       aria-label={t('edu.quaTang.settings')}
       className='flex flex-col gap-3 rounded-xl border bg-card p-3'
     >
-      <h2 className='text-base font-semibold'>{t('edu.quaTang.settings')}</h2>
-      <p className='text-xs text-muted-foreground'>
-        {t('edu.quaTang.settingsHint')}
-      </p>
-      <div className='grid gap-2 sm:grid-cols-3'>
-        {muc.map((level) => (
-          <Field
-            key={level.loai}
-            id={`muc-${level.loai}`}
-            label={t(`edu.diemThuong.kind.${level.loai}`)}
-          >
-            <Input
+      <FeedbackForm className='flex flex-col gap-3' onSubmit={() => save()}>
+        <h2 className='text-base font-semibold'>{t('edu.quaTang.settings')}</h2>
+        <p className='text-xs text-muted-foreground'>
+          {t('edu.quaTang.settingsHint')}
+        </p>
+        <div className='grid gap-2 sm:grid-cols-3'>
+          {muc.map((level) => (
+            <Field
+              key={level.loai}
               id={`muc-${level.loai}`}
-              inputMode='numeric'
-              value={levels[level.loai] ?? String(level.diem)}
+              label={t(`edu.diemThuong.kind.${level.loai}`)}
+            >
+              <Input
+                id={`muc-${level.loai}`}
+                inputMode='numeric'
+                value={levels[level.loai] ?? String(level.diem)}
+                onChange={(event) =>
+                  setLevels({ ...levels, [level.loai]: event.target.value })
+                }
+              />
+            </Field>
+          ))}
+        </div>
+        {coSo.map((item) => (
+          <Field
+            key={item.id}
+            id={`bat-${item.id}`}
+            label={t('edu.quaTang.startDay', { branch: item.ten })}
+          >
+            {/* ui-component-exception: date input kept: the application has no DatePicker yet (needs the calendar primitive with react-day-picker and date-fns, not installed); swap to DatePicker once added */}
+            <Input
+              id={`bat-${item.id}`}
+              type='date'
+              // ui-component-exception: the earliest start is today; the date input cannot show it as a rule in the interface language until DatePicker replaces it
+              min={todayVn()}
+              value={days[item.id] ?? item.tuNgay ?? ''}
               onChange={(event) =>
-                setLevels({ ...levels, [level.loai]: event.target.value })
+                setDays({ ...days, [item.id]: event.target.value })
               }
             />
           </Field>
         ))}
-      </div>
-      {coSo.map((item) => (
-        <Field
-          key={item.id}
-          id={`bat-${item.id}`}
-          label={t('edu.quaTang.startDay', { branch: item.ten })}
+        {error ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {error}
+          </p>
+        ) : null}
+        <Button
+          className='self-start'
+          disabled={
+            busy ||
+            (Object.keys(levels).length === 0 && Object.keys(days).length === 0)
+          }
+          type='submit'
         >
-          <Input
-            id={`bat-${item.id}`}
-            type='date'
-            min={todayVn()}
-            value={days[item.id] ?? item.tuNgay ?? ''}
-            onChange={(event) =>
-              setDays({ ...days, [item.id]: event.target.value })
-            }
-          />
-        </Field>
-      ))}
-      {error ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {error}
-        </p>
-      ) : null}
-      <Button
-        className='self-start'
-        disabled={
-          busy ||
-          (Object.keys(levels).length === 0 && Object.keys(days).length === 0)
-        }
-        onClick={() => void save()}
-      >
-        {t('edu.quaTang.saveSettings')}
-      </Button>
+          {t('edu.quaTang.saveSettings')}
+        </Button>
+      </FeedbackForm>
     </section>
   );
 }

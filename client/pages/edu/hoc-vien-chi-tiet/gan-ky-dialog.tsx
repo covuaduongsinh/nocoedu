@@ -4,6 +4,7 @@ import { Pin } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import {
@@ -334,203 +335,201 @@ export function PickTermSessionsDialog(props: {
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : props.onClose())}>
       <DialogContent className='flex max-h-[85vh] max-w-2xl flex-col'>
-        <DialogHeader>
-          <DialogTitle>
-            {t('edu.hoSo.assign.pickTitle', {
-              term: termLabel(t, props.term),
-            })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('edu.hoSo.assign.pickDescription', {
-              date: formatDay(props.term.ngayMua),
-            })}
-          </DialogDescription>
-        </DialogHeader>
+        <FeedbackForm className='contents' onSubmit={submit} submitting={busy}>
+          <DialogHeader>
+            <DialogTitle>
+              {t('edu.hoSo.assign.pickTitle', {
+                term: termLabel(t, props.term),
+              })}
+            </DialogTitle>
+            <DialogDescription>
+              {t('edu.hoSo.assign.pickDescription', {
+                date: formatDay(props.term.ngayMua),
+              })}
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className='grid grid-cols-3 gap-2 rounded-lg border bg-muted/30 p-3 text-center text-xs'>
-          <div>
-            <div className='text-muted-foreground'>
-              {t('edu.hocPhi.sessions')}
+          <div className='grid grid-cols-3 gap-2 rounded-lg border bg-muted/30 p-3 text-center text-xs'>
+            <div>
+              <div className='text-muted-foreground'>
+                {t('edu.hocPhi.sessions')}
+              </div>
+              <div className='mt-0.5 text-base font-bold'>
+                {props.term.soBuoi}
+              </div>
             </div>
-            <div className='mt-0.5 text-base font-bold'>
-              {props.term.soBuoi}
+            <div>
+              <div className='text-muted-foreground'>
+                {t('edu.hoSo.col.daDung')}
+              </div>
+              <div className='mt-0.5 text-base font-bold'>{projectedUsed}</div>
             </div>
-          </div>
-          <div>
-            <div className='text-muted-foreground'>
-              {t('edu.hoSo.col.daDung')}
-            </div>
-            <div className='mt-0.5 text-base font-bold'>{projectedUsed}</div>
-          </div>
-          <div>
-            <div className='text-muted-foreground'>
-              {t('edu.hoSo.col.conLai')}
-            </div>
-            <div
-              className={`mt-0.5 text-base font-bold ${projectedLeft < 0 ? 'text-destructive' : ''}`}
-            >
-              {projectedLeft}
-            </div>
-          </div>
-        </div>
-
-        {projectedLeft < 0 ? (
-          <p className='text-xs text-destructive'>
-            {t('edu.hoSo.assign.overWarning', {
-              over: Math.abs(projectedLeft),
-            })}
-          </p>
-        ) : null}
-
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <div className='flex flex-wrap gap-1.5'>
-            {(
-              [
-                ['all', t('edu.hoSo.assign.filterAll')],
-                ['this', t('edu.hoSo.assign.filterThis')],
-                ['unpinned', t('edu.hoSo.assign.filterUnpinned')],
-                ['other', t('edu.hoSo.assign.filterOther')],
-              ] as const
-            ).map(([key, label]) => (
-              <Button
-                key={key}
-                type='button'
-                size='sm'
-                variant={filter === key ? 'default' : 'outline'}
-                onClick={() => setFilter(key)}
+            <div>
+              <div className='text-muted-foreground'>
+                {t('edu.hoSo.col.conLai')}
+              </div>
+              <div
+                className={`mt-0.5 text-base font-bold ${projectedLeft < 0 ? 'text-destructive' : ''}`}
               >
-                {label}
-              </Button>
-            ))}
-          </div>
-          {filtered.length > 0 ? (
-            <div className='flex items-center gap-1.5'>
-              <Button
-                type='button'
-                size='sm'
-                variant='ghost'
-                onClick={selectAllFiltered}
-              >
-                {t('edu.hoSo.assign.selectAll')}
-              </Button>
-              <Button
-                type='button'
-                size='sm'
-                variant='ghost'
-                onClick={clearAllFiltered}
-              >
-                {t('edu.hoSo.assign.clearAll')}
-              </Button>
+                {projectedLeft}
+              </div>
             </div>
-          ) : null}
-        </div>
+          </div>
 
-        <div className='min-h-0 flex-1 overflow-y-auto rounded-lg border'>
-          {filtered.length === 0 ? (
-            <p className='p-6 text-center text-sm text-muted-foreground'>
-              {t('edu.hoSo.assign.noDeductibleSessions')}
+          {projectedLeft < 0 ? (
+            <p className='text-xs text-destructive'>
+              {t('edu.hoSo.assign.overWarning', {
+                over: Math.abs(projectedLeft),
+              })}
             </p>
-          ) : (
-            <ul className='divide-y'>
-              {filtered.map((session) => {
-                const isChecked = checked.has(session.diemDanhId);
-                const isPinnedHere = session.ganTayGoiHocId === goiHocId;
-                const isPinnedElsewhere =
-                  session.ganTayGoiHocId != null &&
-                  session.ganTayGoiHocId !== goiHocId;
-                return (
-                  <li key={session.diemDanhId}>
-                    <label className='flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm hover:bg-muted/40'>
-                      <span className='flex items-center gap-3'>
-                        <Checkbox
-                          checked={isChecked}
-                          onCheckedChange={() => toggle(session.diemDanhId)}
-                        />
-                        <span className='flex flex-col'>
-                          <span className='font-medium'>
-                            {session.ngay}{' '}
-                            <span className='font-normal text-muted-foreground'>
-                              {formatTime(session.gioBatDau)}
+          ) : null}
+
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <div className='flex flex-wrap gap-1.5'>
+              {(
+                [
+                  ['all', t('edu.hoSo.assign.filterAll')],
+                  ['this', t('edu.hoSo.assign.filterThis')],
+                  ['unpinned', t('edu.hoSo.assign.filterUnpinned')],
+                  ['other', t('edu.hoSo.assign.filterOther')],
+                ] as const
+              ).map(([key, label]) => (
+                <Button
+                  key={key}
+                  type='button'
+                  size='sm'
+                  variant={filter === key ? 'default' : 'outline'}
+                  onClick={() => setFilter(key)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            {filtered.length > 0 ? (
+              <div className='flex items-center gap-1.5'>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='ghost'
+                  onClick={selectAllFiltered}
+                >
+                  {t('edu.hoSo.assign.selectAll')}
+                </Button>
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='ghost'
+                  onClick={clearAllFiltered}
+                >
+                  {t('edu.hoSo.assign.clearAll')}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+
+          <div className='min-h-0 flex-1 overflow-y-auto rounded-lg border'>
+            {filtered.length === 0 ? (
+              <p className='p-6 text-center text-sm text-muted-foreground'>
+                {t('edu.hoSo.assign.noDeductibleSessions')}
+              </p>
+            ) : (
+              <ul className='divide-y'>
+                {filtered.map((session) => {
+                  const isChecked = checked.has(session.diemDanhId);
+                  const isPinnedHere = session.ganTayGoiHocId === goiHocId;
+                  const isPinnedElsewhere =
+                    session.ganTayGoiHocId != null &&
+                    session.ganTayGoiHocId !== goiHocId;
+                  return (
+                    <li key={session.diemDanhId}>
+                      <label className='flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm hover:bg-muted/40'>
+                        <span className='flex items-center gap-3'>
+                          <Checkbox
+                            checked={isChecked}
+                            onCheckedChange={() => toggle(session.diemDanhId)}
+                          />
+                          <span className='flex flex-col'>
+                            <span className='font-medium'>
+                              {session.ngay}{' '}
+                              <span className='font-normal text-muted-foreground'>
+                                {formatTime(session.gioBatDau)}
+                              </span>
+                            </span>
+                            <span className='text-xs text-muted-foreground'>
+                              {session.lopTen ?? '—'}
                             </span>
                           </span>
-                          <span className='text-xs text-muted-foreground'>
-                            {session.lopTen ?? '—'}
-                          </span>
                         </span>
-                      </span>
-                      <span className='flex flex-wrap items-center gap-2'>
-                        <AttendanceStatusBadge
-                          status={session.trangThai}
-                          size='sm'
-                        />
-                        {session.chuaTinhSoDu ? (
-                          <StatusBadge tone='warning' size='sm'>
-                            {t('edu.hoSo.assign.uncountedBadge')}
-                          </StatusBadge>
-                        ) : session.vuotSoDu ? (
-                          <StatusBadge tone='warning' size='sm'>
-                            {t('edu.hoSo.vuotGoi')}
-                          </StatusBadge>
-                        ) : (
-                          <StatusBadge
-                            tone={
-                              isPinnedHere
-                                ? 'info'
-                                : isPinnedElsewhere
-                                  ? 'warning'
-                                  : 'neutral'
-                            }
+                        <span className='flex flex-wrap items-center gap-2'>
+                          <AttendanceStatusBadge
+                            status={session.trangThai}
                             size='sm'
-                          >
-                            {session.ganTayGoiHocId != null ? (
-                              <Pin className='mr-1 inline size-3' />
-                            ) : null}
-                            {termName(session.kySo)}
-                          </StatusBadge>
-                        )}
-                      </span>
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+                          />
+                          {session.chuaTinhSoDu ? (
+                            <StatusBadge tone='warning' size='sm'>
+                              {t('edu.hoSo.assign.uncountedBadge')}
+                            </StatusBadge>
+                          ) : session.vuotSoDu ? (
+                            <StatusBadge tone='warning' size='sm'>
+                              {t('edu.hoSo.vuotGoi')}
+                            </StatusBadge>
+                          ) : (
+                            <StatusBadge
+                              tone={
+                                isPinnedHere
+                                  ? 'info'
+                                  : isPinnedElsewhere
+                                    ? 'warning'
+                                    : 'neutral'
+                              }
+                              size='sm'
+                            >
+                              {session.ganTayGoiHocId != null ? (
+                                <Pin className='mr-1 inline size-3' />
+                              ) : null}
+                              {termName(session.kySo)}
+                            </StatusBadge>
+                          )}
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
 
-        <p className='text-xs text-muted-foreground'>
-          {t('edu.hoSo.assign.pickHint', {
-            pinned: checked.size,
-            add: toAssign.length,
-            remove: toClear.length,
-          })}
-        </p>
-
-        {uncountedCheckedCount > 0 ? (
-          <p className='text-xs text-foreground'>
-            {t('edu.hoSo.assign.activateNote', {
-              count: uncountedCheckedCount,
+          <p className='text-xs text-muted-foreground'>
+            {t('edu.hoSo.assign.pickHint', {
+              pinned: checked.size,
+              add: toAssign.length,
+              remove: toClear.length,
             })}
           </p>
-        ) : null}
 
-        {error ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {error}
-          </p>
-        ) : null}
+          {uncountedCheckedCount > 0 ? (
+            <p className='text-xs text-foreground'>
+              {t('edu.hoSo.assign.activateNote', {
+                count: uncountedCheckedCount,
+              })}
+            </p>
+          ) : null}
 
-        <DialogFooter>
-          <Button type='button' variant='outline' onClick={props.onClose}>
-            {t('edu.common.cancel')}
-          </Button>
-          <Button
-            type='button'
-            disabled={busy || !hasChanges}
-            onClick={() => void submit()}
-          >
-            {busy ? t('edu.common.saving') : t('edu.common.save')}
-          </Button>
-        </DialogFooter>
+          {error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button type='button' variant='outline' onClick={props.onClose}>
+              {t('edu.common.cancel')}
+            </Button>
+            <Button type='submit' disabled={busy || !hasChanges}>
+              {busy ? t('edu.common.saving') : t('edu.common.save')}
+            </Button>
+          </DialogFooter>
+        </FeedbackForm>
       </DialogContent>
     </Dialog>
   );

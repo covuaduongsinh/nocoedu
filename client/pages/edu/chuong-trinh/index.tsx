@@ -214,6 +214,7 @@ export default function ChuongTrinhPage(): ReactElement {
           {topics.map((topic, topicIndex) => {
             const skills = skillsOf(topic.id);
             return (
+              // ui-component-exception: a two-level curriculum tree (topic cards holding ordered skills with move up/down actions); DataTable renders one flat record list and cannot lay out nested ordered groups
               <Card key={topic.id}>
                 <CardContent className='flex flex-col gap-3 p-4'>
                   <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -303,6 +304,7 @@ export default function ChuongTrinhPage(): ReactElement {
                   ) : (
                     <ul className='flex flex-col divide-y rounded-lg border'>
                       {skills.map((skill, index) => (
+                        // ui-component-exception: an ordered skill row inside its topic card, with move up/down actions; part of the curriculum tree above
                         <li
                           key={skill.id}
                           className='flex flex-wrap items-start justify-between gap-2 p-3'

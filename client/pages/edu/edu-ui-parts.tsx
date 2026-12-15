@@ -4,7 +4,6 @@ import type { LucideIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
-import { Badge } from '#components/ui/badge';
 import { Card, CardContent } from '#components/ui/card';
 import { balanceBand } from './format.js';
 import { text } from './kit.js';
@@ -46,13 +45,11 @@ export function LevelBadge({
   const style = LEVEL_STYLES[key] ?? LEVEL_STYLES.tot;
 
   return (
-    <Badge
-      variant='outline'
-      data-size={size === 'sm' ? 'sm' : undefined}
+    <StatusBadge
+      size={size === 'sm' ? 'sm' : undefined}
       className={cn(
         'inline-flex items-center gap-1.5 font-medium transition-colors',
         style,
-        size === 'sm' ? 'px-1.5 py-0.5 text-xs' : 'px-2.5 py-1 text-xs',
         className,
       )}
     >
@@ -60,7 +57,7 @@ export function LevelBadge({
         {icon}
       </span>
       <span>{label}</span>
-    </Badge>
+    </StatusBadge>
   );
 }
 
@@ -294,11 +291,7 @@ export function MetricCard({
                 <Icon className='h-5 w-5' />
               </div>
             ) : null}
-            {badgeText ? (
-              <Badge variant='outline' className='text-[10px]'>
-                {badgeText}
-              </Badge>
-            ) : null}
+            {badgeText ? <StatusBadge>{badgeText}</StatusBadge> : null}
           </div>
         </div>
       </CardContent>

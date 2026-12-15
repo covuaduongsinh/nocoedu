@@ -3,6 +3,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import {
@@ -141,140 +142,141 @@ export function ImportLichess(props: {
               {t('edu.baiTapCo.lichess.hint')}
             </DialogDescription>
           </DialogHeader>
-          <div className='flex flex-col gap-4'>
-            <Field
-              id='btc-lichess-ids'
-              label={t('edu.baiTapCo.lichess.ids')}
-              hint={t('edu.baiTapCo.lichess.idsHint', {
-                count: ids.length,
-                max: MAX_IDS,
-              })}
-            >
-              <Textarea
+          <FeedbackForm className='contents' onSubmit={read}>
+            <div className='flex flex-col gap-4'>
+              <Field
                 id='btc-lichess-ids'
-                rows={3}
-                maxLength={4000}
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-              />
-            </Field>
+                label={t('edu.baiTapCo.lichess.ids')}
+                hint={t('edu.baiTapCo.lichess.idsHint', {
+                  count: ids.length,
+                  max: MAX_IDS,
+                })}
+              >
+                <Textarea
+                  id='btc-lichess-ids'
+                  rows={3}
+                  maxLength={4000}
+                  value={text}
+                  onChange={(event) => setText(event.target.value)}
+                />
+              </Field>
 
-            {answer ? (
-              <section className='flex flex-col gap-3'>
-                {answer.dungLai ? (
-                  <p role='alert' className='text-sm text-destructive'>
-                    {t('edu.baiTapCo.lichess.stopped')}
-                  </p>
-                ) : null}
-                {answer.loi.length ? (
-                  <ul className='text-sm text-destructive'>
-                    {answer.loi.map((problem) => (
-                      <li key={problem.ma}>
-                        {problem.ma}:{' '}
-                        {t(`edu.baiTapCo.lichess.problem.${problem.code}`)}
+              {answer ? (
+                <section className='flex flex-col gap-3'>
+                  {answer.dungLai ? (
+                    <p role='alert' className='text-sm text-destructive'>
+                      {t('edu.baiTapCo.lichess.stopped')}
+                    </p>
+                  ) : null}
+                  {answer.loi.length ? (
+                    <ul className='text-sm text-destructive'>
+                      {answer.loi.map((problem) => (
+                        <li key={problem.ma}>
+                          {problem.ma}:{' '}
+                          {t(`edu.baiTapCo.lichess.problem.${problem.code}`)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <ul className='grid gap-3 sm:grid-cols-3'>
+                    {answer.baiTap.map((puzzle) => (
+                      <li
+                        key={puzzle.ma}
+                        className='flex flex-col gap-1 rounded-md border p-2 text-sm'
+                      >
+                        <img
+                          src={boardSvgDataUrl({
+                            fen: puzzle.startFen,
+                            orientation: puzzle.nguoiGiai,
+                            palette: 'classic',
+                            size: 200,
+                          })}
+                          alt={t('edu.baiTapCo.lichess.board', {
+                            id: puzzle.ma,
+                          })}
+                          className='aspect-square w-full'
+                        />
+                        <span className='font-medium'>
+                          {puzzle.ma}
+                          {puzzle.doKho === null ? '' : ` · ${puzzle.doKho}`}
+                        </span>
+                        <span className='text-muted-foreground'>
+                          {puzzle.nguoiGiai === 'white'
+                            ? t('edu.baiTapCo.whiteToMove')
+                            : t('edu.baiTapCo.blackToMove')}
+                          {puzzle.daCo
+                            ? ` · ${t('edu.baiTapCo.lichess.owned')}`
+                            : ''}
+                        </span>
                       </li>
                     ))}
                   </ul>
-                ) : null}
-                <ul className='grid gap-3 sm:grid-cols-3'>
-                  {answer.baiTap.map((puzzle) => (
-                    <li
-                      key={puzzle.ma}
-                      className='flex flex-col gap-1 rounded-md border p-2 text-sm'
-                    >
-                      <img
-                        src={boardSvgDataUrl({
-                          fen: puzzle.startFen,
-                          orientation: puzzle.nguoiGiai,
-                          palette: 'classic',
-                          size: 200,
-                        })}
-                        alt={t('edu.baiTapCo.lichess.board', {
-                          id: puzzle.ma,
-                        })}
-                        className='aspect-square w-full'
-                      />
-                      <span className='font-medium'>
-                        {puzzle.ma}
-                        {puzzle.doKho === null ? '' : ` · ${puzzle.doKho}`}
-                      </span>
-                      <span className='text-muted-foreground'>
-                        {puzzle.nguoiGiai === 'white'
-                          ? t('edu.baiTapCo.whiteToMove')
-                          : t('edu.baiTapCo.blackToMove')}
-                        {puzzle.daCo
-                          ? ` · ${t('edu.baiTapCo.lichess.owned')}`
-                          : ''}
-                      </span>
+                  {props.skillsAvailable ? (
+                    <SkillField
+                      id='btc-lichess-ky-nang'
+                      label={t('edu.baiTapCo.skill')}
+                      skills={props.skills}
+                      value={kyNangId}
+                      onChange={setKyNangId}
+                    />
+                  ) : null}
+                  <div className='flex items-center gap-2'>
+                    <Checkbox
+                      id='btc-lichess-chia-se'
+                      checked={chiaSe}
+                      onCheckedChange={(checked) => setChiaSe(checked === true)}
+                    />
+                    <Label htmlFor='btc-lichess-chia-se' className='text-sm'>
+                      {t('edu.baiTapCo.share')}
+                    </Label>
+                  </div>
+                </section>
+              ) : null}
+
+              {saved !== undefined ? (
+                <p role='status' className='text-sm'>
+                  {t('edu.baiTapCo.lichess.saved', { count: saved })}
+                </p>
+              ) : null}
+              {failed.length ? (
+                <ul role='alert' className='text-sm text-destructive'>
+                  {failed.map((item) => (
+                    <li key={item.ma}>
+                      {item.ma}: {item.error}
                     </li>
                   ))}
                 </ul>
-                {props.skillsAvailable ? (
-                  <SkillField
-                    id='btc-lichess-ky-nang'
-                    label={t('edu.baiTapCo.skill')}
-                    skills={props.skills}
-                    value={kyNangId}
-                    onChange={setKyNangId}
-                  />
-                ) : null}
-                <div className='flex items-center gap-2'>
-                  <Checkbox
-                    id='btc-lichess-chia-se'
-                    checked={chiaSe}
-                    onCheckedChange={(checked) => setChiaSe(checked === true)}
-                  />
-                  <Label htmlFor='btc-lichess-chia-se' className='text-sm'>
-                    {t('edu.baiTapCo.share')}
-                  </Label>
-                </div>
-              </section>
-            ) : null}
-
-            {saved !== undefined ? (
-              <p role='status' className='text-sm'>
-                {t('edu.baiTapCo.lichess.saved', { count: saved })}
-              </p>
-            ) : null}
-            {failed.length ? (
-              <ul role='alert' className='text-sm text-destructive'>
-                {failed.map((item) => (
-                  <li key={item.ma}>
-                    {item.ma}: {item.error}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {error ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {error}
-              </p>
-            ) : null}
-          </div>
-          <DialogFooter>
-            <Button type='button' variant='outline' onClick={close}>
-              {t('edu.baiTapCo.close')}
-            </Button>
-            <Button
-              type='button'
-              variant='outline'
-              disabled={ids.length === 0 || busy !== undefined}
-              onClick={() => void read()}
-            >
-              {busy === 'read'
-                ? t('edu.baiTapCo.lichess.reading')
-                : t('edu.baiTapCo.lichess.read')}
-            </Button>
-            <Button
-              type='button'
-              disabled={toSave.length === 0 || busy !== undefined}
-              onClick={() => void save()}
-            >
-              {busy === 'save'
-                ? t('edu.common.saving')
-                : t('edu.baiTapCo.lichess.save', { count: toSave.length })}
-            </Button>
-          </DialogFooter>
+              ) : null}
+              {error ? (
+                <p role='alert' className='text-sm text-destructive'>
+                  {error}
+                </p>
+              ) : null}
+            </div>
+            <DialogFooter>
+              <Button type='button' variant='outline' onClick={close}>
+                {t('edu.baiTapCo.close')}
+              </Button>
+              <Button
+                type='submit'
+                variant='outline'
+                disabled={ids.length === 0 || busy !== undefined}
+              >
+                {busy === 'read'
+                  ? t('edu.baiTapCo.lichess.reading')
+                  : t('edu.baiTapCo.lichess.read')}
+              </Button>
+              <Button
+                type='button'
+                disabled={toSave.length === 0 || busy !== undefined}
+                onClick={() => void save()}
+              >
+                {busy === 'save'
+                  ? t('edu.common.saving')
+                  : t('edu.baiTapCo.lichess.save', { count: toSave.length })}
+              </Button>
+            </DialogFooter>
+          </FeedbackForm>
         </DialogContent>
       </Dialog>
     </>

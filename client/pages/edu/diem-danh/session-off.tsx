@@ -4,6 +4,7 @@ import { useState, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
+import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
 
 import { groupCallOffMessage } from '../../../../shared/edu-mau-tin.js';
 import { Field, FormDialog, SelectField, TextField } from '../form-parts.js';
@@ -83,7 +84,7 @@ export function CallOffDialog(props: {
       open
       title={props.title}
       submitLabel={t(`edu.diemDanh.off.confirm.${kind ?? 'none'}`)}
-      submitDisabled={!chosen}
+      submitDisabled={!chosen || (makeUpNow && (!from || !to))}
       onClose={props.onClose}
       onSubmit={submit}
     >
@@ -91,18 +92,18 @@ export function CallOffDialog(props: {
         <legend className='mb-1 font-medium'>
           {t('edu.diemDanh.off.kindLegend')}
         </legend>
-        {(['hoan', 'huy'] as const).map((value) => (
-          <label key={value} className='flex items-center gap-2'>
-            <input
-              type='radio'
-              name='call-off-kind'
-              required
-              checked={kind === value}
-              onChange={() => setKind(value)}
-            />
-            {t(`edu.diemDanh.off.kind.${value}`)}
-          </label>
-        ))}
+        <RadioGroup
+          className='gap-2'
+          value={kind ?? ''}
+          onValueChange={(value) => setKind(value as Kind)}
+        >
+          {(['hoan', 'huy'] as const).map((value) => (
+            <label key={value} className='flex items-center gap-2'>
+              <RadioGroupItem value={value} />
+              {t(`edu.diemDanh.off.kind.${value}`)}
+            </label>
+          ))}
+        </RadioGroup>
       </fieldset>
       <SelectField
         id='call-off-reason'
@@ -127,18 +128,18 @@ export function CallOffDialog(props: {
           <legend className='mb-1 font-medium'>
             {t('edu.diemDanh.off.modeLegend')}
           </legend>
-          {(['now', 'later'] as const).map((value) => (
-            <label key={value} className='flex items-center gap-2'>
-              <input
-                type='radio'
-                name='call-off-mode'
-                required
-                checked={mode === value}
-                onChange={() => setMode(value)}
-              />
-              {t(`edu.diemDanh.off.mode.${value}`)}
-            </label>
-          ))}
+          <RadioGroup
+            className='gap-2'
+            value={mode ?? ''}
+            onValueChange={(value) => setMode(value as MakeUpMode)}
+          >
+            {(['now', 'later'] as const).map((value) => (
+              <label key={value} className='flex items-center gap-2'>
+                <RadioGroupItem value={value} />
+                {t(`edu.diemDanh.off.mode.${value}`)}
+              </label>
+            ))}
+          </RadioGroup>
         </fieldset>
       ) : null}
       {makeUpNow ? (
@@ -163,7 +164,6 @@ export function CallOffDialog(props: {
                 id={id}
                 type='time'
                 value={value}
-                required
                 onChange={(event) => set(event.target.value)}
               />
             </Field>

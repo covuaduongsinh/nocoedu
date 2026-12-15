@@ -14,17 +14,19 @@ import authentication from '@nocobase/app-plugin-authentication/client';
 import authorization from '@nocobase/app-plugin-authorization/client';
 import { pagePermissionTitles } from './pages/settings/page-permission-titles.js';
 import { permissionPageCatalog } from './pages/settings/permission-catalog.js';
-import { permissionWorkspaceSelection } from './pages/settings/permission-workspace.js';
 import databaseExplorer from '@nocobase/app-plugin-database-explorer/client';
 import users from '@nocobase/app-plugin-users/client';
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/client';
 import i18n from '@nocobase/app-plugin-i18n/client';
 import notification from '@nocobase/app-plugin-notification/client';
+import webPush, {
+  setAppBadge,
+} from '@nocobase/app-plugin-notification-web-push/client';
 import scheduler from '@nocobase/app-plugin-scheduler/client';
 import file from '@nocobase/app-plugin-file/client';
+import config from '@nocobase/app-plugin-config/client';
 import mail from '@nocobase/app-plugin-mail/client';
 import tableViews from '@nocobase/app-plugin-table-views/client';
-import notificationWebPush from '@nocobase/app-plugin-notification-web-push/client';
 import mcpServer from '@nocobase/app-plugin-mcp-server/client';
 
 const auditLabels = defineClientPlugin({
@@ -35,11 +37,13 @@ const auditLabels = defineClientPlugin({
 // Array order is contribution order. A plugin is enabled by appearing in this
 // list; removing its entry and its import disables it.
 const clientPlugins: AppClientPlugins = defineClientPlugins([
-  authentication(),
+  // What client/pages/auth/login.tsx renders besides the password form, which System settings › Authentication
+  // reports: single sign-on and social buttons by provider id, and the entries of sign-in methods other plugins add,
+  // such as the LDAP tab, by method id. Name each one here when you add it to the sign-in page.
+  authentication({ signInButtons: [], signInMethods: [] }),
   // The Roles and permissions pages list this application's pages and business objects.
   authorization({
     pageCatalog: permissionPageCatalog,
-    workspace: permissionWorkspaceSelection,
     pageTitles: pagePermissionTitles,
   }),
   defaultAccess(),
@@ -50,16 +54,20 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   apiKeys(),
   i18n(),
   auditLabels(),
-  notificationInApp(),
+  // The unread count also shows on the installed app's icon; without a revision it applies at once.
+  notificationInApp({ appBadge: (count) => void setAppBadge('/', count) }),
   notification(),
+  // Browser push devices under Personal settings › Notifications; push stays off until VAPID keys are set.
+  webPush(),
   file(),
+  // System settings › Application configuration: runtime settings, online changes and instance sync.
+  config(),
   scheduler(),
   mail({ routes: { mail: false, mailTeam: false } }),
   // The Agent panel and ✦ in the header, the conversation page, System settings › AI and Personal settings › Agent.
   agents(),
   foundation(),
   tableViews(),
-  notificationWebPush(),
   mcpServer(),
 ]);
 

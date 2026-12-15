@@ -8,7 +8,6 @@ import { Link, useParams } from 'react-router';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
-import { Badge } from '#components/ui/badge';
 import { Button, buttonVariants } from '#components/ui/button';
 import { Card, CardContent } from '#components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
@@ -198,9 +197,9 @@ function StudentFile({
                   <h1 className='text-2xl font-bold tracking-tight text-foreground sm:text-3xl'>
                     {text(student.hoTen)}
                   </h1>
-                  <Badge variant='outline' className='font-mono text-xs'>
+                  <StatusBadge className='font-mono'>
                     {text(student.ma)}
-                  </Badge>
+                  </StatusBadge>
                   <StatusBadge
                     tone={
                       student.trangThai === 'dang_hoc' ? 'success' : 'neutral'

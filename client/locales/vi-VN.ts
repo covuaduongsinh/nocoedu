@@ -10,6 +10,21 @@ import systemEnUS from './system/en-US.js';
  */
 const viVN: AppResource = {
   ...systemEnUS,
+  // NocoEdu keeps the Workflow management pages the template dropped in 3.0.0-beta.3 (`pages/settings/workflows/`), so
+  // their strings, no longer in `./system/`, are written here, extending the system group.
+  settings: {
+    ...systemEnUS.settings,
+    workflows: {
+      title: 'Quản lý Workflow',
+      description: 'Xem định nghĩa workflow và lịch sử chạy.',
+      definitions: 'Định nghĩa',
+      executions: 'Lịch sử chạy',
+      managementHint:
+        'Trong kho mã của dự án, hãy mô tả cho Agent workflow cần tạo, sửa hoặc xóa.',
+      documentation: 'Xem tài liệu',
+      emptyExecutions: 'Chưa có lần chạy workflow nào được ghi nhận.',
+    },
+  },
   dataTable: {
     noResults: 'Không có dữ liệu',
     sortAscending: 'Tăng dần',
