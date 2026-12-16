@@ -13,7 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -49,6 +49,7 @@ import {
 } from './kit.js';
 import { ListPage } from './list-page.js';
 import { CareLogButton } from './tuong-tac/cham-soc.js';
+import { ContactTaskButtons } from './tuyen-sinh-viec.js';
 import { useLienHeCounts } from './tuyen-sinh-counts.js';
 import { ReferrerField } from './tuyen-sinh-gioi-thieu.js';
 import { SamePhoneNotice } from './tuyen-sinh-trung-so.js';
@@ -96,6 +97,8 @@ export default function TuyenSinhPage(): ReactElement {
   const api = useApiClient();
   const list = useListState();
   const [viewMode, setViewMode] = useState<'kanban' | 'table'>('kanban');
+  const [params] = useSearchParams();
+  const linkedContact = Number(params.get('lienHe') ?? '');
 
   const [countsVersion, setCountsVersion] = useState(0);
   const {
@@ -103,6 +106,8 @@ export default function TuyenSinhPage(): ReactElement {
     total,
     reload: reloadPage,
   } = usePagedRows('lienHe', {
+    // `?lienHe=<id>` (from a task) shows that one contact.
+    ...(linkedContact > 0 ? { ids: [linkedContact] } : {}),
     page: list.page,
     search: list.applied,
     searchFields: ['hoTen', 'soDienThoai'],
@@ -390,6 +395,10 @@ export default function TuyenSinhPage(): ReactElement {
           canManage
             ? (row) => (
                 <div className='flex items-center justify-end gap-1.5'>
+                  <ContactTaskButtons
+                    lienHeId={Number(row.id)}
+                    name={text(row.hoTen)}
+                  />
                   <Button
                     size='sm'
                     variant='outline'
@@ -566,6 +575,11 @@ export default function TuyenSinhPage(): ReactElement {
 
                             <CareLogButton
                               subject={{ lienHeId: Number(row.id) }}
+                              name={text(row.hoTen)}
+                            />
+
+                            <ContactTaskButtons
+                              lienHeId={Number(row.id)}
                               name={text(row.hoTen)}
                             />
 

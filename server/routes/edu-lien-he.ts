@@ -230,6 +230,12 @@ export default [
             .set({ lienHeId: null })
             .where('lienHeId', '=', id)
             .execute();
+          // A task of the to-do list is never deleted: it only forgets the contact (G1).
+          await connection.query
+            .updateTable('eduViec')
+            .set({ lienHeId: null })
+            .where('lienHeId', '=', id)
+            .execute();
           await contacts.deleteOne({ filter: { id } });
         });
         noteAudit(c, 'eduLienHe', id);
@@ -273,6 +279,11 @@ export default [
               .execute();
             await connection.query
               .updateTable('eduSuKienDangKy')
+              .set({ lienHeId: null })
+              .where('lienHeId', '=', Number(row.id))
+              .execute();
+            await connection.query
+              .updateTable('eduViec')
               .set({ lienHeId: null })
               .where('lienHeId', '=', Number(row.id))
               .execute();

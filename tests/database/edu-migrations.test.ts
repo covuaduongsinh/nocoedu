@@ -2647,3 +2647,26 @@ describeMigration('202612120100_edu_lop_thu_lao_day_thay', {
     });
   },
 });
+
+describeMigration('202612170001_edu_viec_lien_he', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduViec').toHaveField('lienHeId', {
+      nullable: true,
+    });
+    await expectCollection('eduViec').toHaveIndex(['lienHeId']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduViec').toExist();
+    await expectCollection('eduViec').not.toHaveField('lienHeId');
+    await expectCollection('eduViec').toHaveIndex(['coSoId', 'trangThai']);
+  },
+});

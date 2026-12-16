@@ -25,6 +25,9 @@ export interface Task {
   readonly hanXuLy: string | null;
   readonly hocVienId: number | null;
   readonly lopId: number | null;
+  /** The admissions contact the task is about, only when the caller may read that contact (G1). */
+  readonly lienHeId?: number | null;
+  readonly tenLienHe?: string | null;
   readonly ngayTao: string;
   readonly ngayXong: string | null;
   readonly lyDoXong: string | null;
@@ -57,6 +60,8 @@ export default function ViecPage(): ReactElement {
   const api = useApiClient();
   const [params] = useSearchParams();
   const linkedStudent = Number(params.get('hocVienId') ?? '');
+  // `?lienHeId=` lists the tasks of one admissions contact and makes new ones about it (the card of the contact links here).
+  const linkedContact = Number(params.get('lienHeId') ?? '');
   const url = useUrlState({ loc: 'chua_xong' });
   const loc: Filter = (VIEC_FILTERS as readonly string[]).includes(
     url.values.loc,
@@ -67,6 +72,7 @@ export default function ViecPage(): ReactElement {
     loc,
     trang: url.page,
     limit: PAGE_SIZE,
+    ...(linkedContact > 0 ? { lienHeId: linkedContact } : {}),
   });
   const [adding, setAdding] = useState(false);
   const [closing, setClosing] = useState<Task>();
@@ -102,6 +108,12 @@ export default function ViecPage(): ReactElement {
           </Button>
         ))}
       </div>
+
+      {linkedContact > 0 ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('edu.viec.contact.filter')}
+        </p>
+      ) : null}
 
       {result.state === 'loading' ? (
         <p role='status' className='text-sm text-muted-foreground'>
@@ -139,6 +151,7 @@ export default function ViecPage(): ReactElement {
       {adding ? (
         <AddTask
           {...(linkedStudent > 0 ? { hocVienId: linkedStudent } : {})}
+          {...(linkedContact > 0 ? { lienHeId: linkedContact } : {})}
           onClose={() => setAdding(false)}
           onDone={reload}
         />
@@ -195,6 +208,14 @@ function TaskItem(props: {
               {t('edu.viec.hocVien', { id: task.hocVienId })}
             </Link>
           ) : null}
+          {task.lienHeId ? (
+            <Link
+              className='text-xs text-primary underline-offset-4 hover:underline'
+              to={`/tuyen-sinh?lienHe=${task.lienHeId}`}
+            >
+              {t('edu.viec.lienHe', { name: task.tenLienHe ?? '' })}
+            </Link>
+          ) : null}
           {task.lopId ? (
             <Link
               className='text-xs text-primary underline-offset-4 hover:underline'
@@ -245,8 +266,11 @@ function TaskItem(props: {
   );
 }
 
-function AddTask(props: {
+export function AddTask(props: {
   readonly hocVienId?: number;
+  /** The admissions contact the new task is about (G1); its name is only shown when the caller gives it. */
+  readonly lienHeId?: number;
+  readonly lienHeName?: string;
   readonly onClose: () => void;
   readonly onDone: () => void;
 }): ReactElement {
@@ -277,6 +301,7 @@ function AddTask(props: {
           hanXuLy: deadline || null,
           lopId: cls ? Number(cls) : null,
           hocVienId: props.hocVienId ?? null,
+          ...(props.lienHeId ? { lienHeId: props.lienHeId } : {}),
         });
         props.onDone();
       }}
@@ -342,6 +367,11 @@ function AddTask(props: {
       {props.hocVienId ? (
         <p className='text-sm text-muted-foreground'>
           {t('edu.viec.form.hocVien', { id: props.hocVienId })}
+        </p>
+      ) : null}
+      {props.lienHeId ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('edu.viec.form.lienHe', { name: props.lienHeName ?? '' })}
         </p>
       ) : null}
     </FormDialog>

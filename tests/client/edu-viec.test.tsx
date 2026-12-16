@@ -190,3 +190,49 @@ describe('the to-do list page', () => {
     );
   });
 });
+
+describe('the tasks of an admissions contact (G1)', () => {
+  beforeEach(() => {
+    api.mockClear();
+    rows = [];
+    canAssign = false;
+  });
+
+  it('links a task to its contact and lists only that contact when the address names it', async () => {
+    rows = [task({ id: 1, lienHeId: 5, tenLienHe: 'Phụ huynh Mẫu 01' })];
+    await render('/viec?lienHeId=5');
+    expect(
+      await screen.findByRole('link', { name: 'Liên hệ: Phụ huynh Mẫu 01' }),
+    ).toHaveAttribute('href', '/tuyen-sinh?lienHe=5');
+    expect(
+      screen.getByText('Đang xem việc của một liên hệ tuyển sinh.'),
+    ).toBeInTheDocument();
+    expect(calls('viec/danhSach')[0]?.json).toMatchObject({ lienHeId: 5 });
+  });
+
+  it('makes a task about the contact', async () => {
+    await render('/viec?lienHeId=5');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Thêm việc' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(
+      within(dialog).getByLabelText('Nội dung'),
+      'Gọi lại hẹn học thử',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(calls('viec/tao')[0]?.json).toMatchObject({
+        noiDung: 'Gọi lại hẹn học thử',
+        lienHeId: 5,
+      }),
+    );
+  });
+
+  it('shows no link for a task whose contact the caller may not read', async () => {
+    rows = [task({ id: 1, lienHeId: null, tenLienHe: null })];
+    await render();
+    await screen.findByText('Nhắc gửi bảng thù lao');
+    expect(screen.queryByRole('link', { name: /Liên hệ:/ })).toBeNull();
+  });
+});

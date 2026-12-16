@@ -24,6 +24,7 @@ import {
   type ViecFilter,
 } from '../../shared/edu-viec.js';
 import { staffIds } from '../edu/coach.js';
+import { anyOf } from '../edu/filters.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows } from '../edu/read-all.js';
 import { notifyTaskAssigned } from '../edu/reminders.js';
@@ -65,12 +66,15 @@ const CreateInput = z.object({
   hanXuLy: Day.nullish(),
   hocVienId: Id.nullish(),
   lopId: Id.nullish(),
+  lienHeId: Id.nullish(),
 });
 
 const ListInput = z.object({
   loc: z.enum(VIEC_FILTERS).default('chua_xong'),
   trang: z.number().int().min(1).max(1000).default(1),
   limit: z.number().int().min(1).max(50).default(25),
+  /** Only the tasks about one admissions contact (G1): the card of the contact opens this list. */
+  lienHeId: Id.optional(),
 });
 
 const CloseInput = z.object({
@@ -95,6 +99,7 @@ const COLUMNS = [
   'hanXuLy',
   'hocVienId',
   'lopId',
+  'lienHeId',
   'ngayTao',
   'createdAt',
   'ngayXong',
@@ -110,6 +115,7 @@ type Task = ViecRow & {
   readonly nguoiDuocGiaoId: string | null;
   readonly hocVienId: number | null;
   readonly lopId: number | null;
+  readonly lienHeId: number | null;
   readonly createdAt: string;
   readonly xongLuc: string | null;
   readonly nguoiXongId: string | null;
@@ -134,6 +140,7 @@ function toTask(row: Record<string, unknown>): Task {
     hanXuLy: textOrNull(row.hanXuLy),
     hocVienId: numberOrNull(row.hocVienId),
     lopId: numberOrNull(row.lopId),
+    lienHeId: numberOrNull(row.lienHeId),
     ngayTao: asText(row.ngayTao),
     createdAt: timeText(row.createdAt),
     ngayXong: textOrNull(row.ngayXong),
@@ -343,6 +350,26 @@ export default [
       return names;
     }
 
+    /** The names of the contacts, among `ids`, that the caller may read (none without the policy). */
+    async function visibleContactNames(
+      policy: RepositoryPolicy | undefined,
+      ids: readonly number[],
+    ): Promise<Map<number, string>> {
+      const names = new Map<number, string>();
+      if (!policy || ids.length === 0) return names;
+      for (const part of chunksOf([...new Set(ids)], 100)) {
+        const rows = await readAllRows(
+          database,
+          'eduLienHe',
+          policy,
+          anyOf('id', part),
+          part.length,
+        );
+        for (const row of rows) names.set(Number(row.id), asText(row.hoTen));
+      }
+      return names;
+    }
+
     router.post(
       '/viec/tao',
       describeRoute({
@@ -443,6 +470,30 @@ export default [
           }
         }
 
+        // A link to a contact names one the caller sees through `edu.tuyenSinh` (a coach holds none); out of scope is
+        // "not found", never a hint that the contact exists in another branch.
+        if (input.lienHeId) {
+          const policy = await requiredPolicy(
+            c,
+            'edu.tuyenSinh',
+            'view',
+            'eduLienHe',
+          );
+          const contact = await (
+            database.repository('eduLienHe').withPolicy(policy) as unknown as {
+              findOne(arg: unknown): Promise<unknown>;
+            }
+          ).findOne({ filter: { id: input.lienHeId } });
+          if (!contact) {
+            throw eduError(
+              'NOT_FOUND',
+              'EDU_CONTACT_NOT_FOUND',
+              'Record not found.',
+              'lienHeId',
+            );
+          }
+        }
+
         const usePolicy = policyOf(c, 'eduViec');
         const id = await database.transaction(async (connection) => {
           const created = await (
@@ -461,6 +512,7 @@ export default [
               hanXuLy: input.hanXuLy ?? null,
               hocVienId: input.hocVienId ?? null,
               lopId: input.lopId ?? null,
+              lienHeId: input.lienHeId ?? null,
               ngayTao: today,
               createdAt: new Date(),
             },
@@ -518,7 +570,18 @@ export default [
           'view',
           'eduViec',
         );
-        const tasks = await visibleTasks(userId, viewPolicy);
+        // The contact of a task is shown only to who may read that contact: the id and the name are left out for a
+        // task about a family the caller does not see (an assignee outside the admissions, for instance).
+        const contactPolicy = await optionalPolicy(
+          c,
+          'edu.tuyenSinh',
+          'view',
+          'eduLienHe',
+        );
+        const everyTask = await visibleTasks(userId, viewPolicy);
+        const tasks = input.lienHeId
+          ? everyTask.filter((task) => task.lienHeId === input.lienHeId)
+          : everyTask;
         const count = (filter: ViecFilter) =>
           tasks.filter((task) => showsIn(filter, task, today)).length;
         const shown = tasks
@@ -537,10 +600,21 @@ export default [
         );
         const name = (id: string | null) =>
           id == null ? null : (names.get(id) ?? '');
+        const contactNames = await visibleContactNames(
+          contactPolicy,
+          page.flatMap((task) => (task.lienHeId ? [task.lienHeId] : [])),
+        );
         return c.json({
           data: {
             rows: page.map((task) => ({
               ...task,
+              lienHeId:
+                task.lienHeId && contactNames.has(task.lienHeId)
+                  ? task.lienHeId
+                  : null,
+              tenLienHe: task.lienHeId
+                ? (contactNames.get(task.lienHeId) ?? null)
+                : null,
               tenNguoiTao: name(task.nguoiTaoId),
               tenNguoiDuocGiao: name(task.nguoiDuocGiaoId),
               tenNguoiXong: name(task.nguoiXongId),
