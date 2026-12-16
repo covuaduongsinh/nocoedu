@@ -205,6 +205,8 @@ Dấu mốc chung: không gộp hoặc triển khai các PR đụng sổ quỹ, 
 
 ### 5.6 G6 — Chuyển liên hệ còn mở từ nococrm cũ · Thầy đã chốt làm (Q8, 16/12/2026) · cỡ M
 
+> **Kết quả (16/12/2026): không làm lệnh nhập.** Kiểm kê chỉ đọc trên bản sao: 7 lead đang mở (2 thiếu SĐT, 4 đã là phụ huynh có con ghi danh), 349 cơ hội đều đã thắng, không có cơ hội mở; cả bộ là lô nhập Lark ngày 05/11/2026. Chỉ khoảng 1 lead đáng chuyển nên Thầy chọn tự nhập tay qua form Tuyển sinh và bỏ lệnh `nhap-nococrm`. Phần dưới giữ làm quy trình nếu sau này cần chuyển số lượng lớn.
+
 - **Quyết định:** Thầy chốt ngày 16/12/2026: **có chuyển** các liên hệ còn mở. Làm sau G5. Chạy **thật** trên production chỉ khi Thầy duyệt kết quả thử khô (bước 5 dưới đây).
 - **Phạm vi chuyển:** chỉ khách còn đang được chăm sóc: lead đang mở và phụ huynh của cơ hội tuyển sinh chưa chốt, chưa mất. Không chuyển công ty, cơ hội, tiền, tệp đính kèm, lịch sử bình luận. **Không chuyển tên, năm sinh hay trình cờ của con** (luật dữ liệu trẻ em: `eduLienHe` không có cột cho việc đó). Phần chưa kiểm kê: nococrm cũ có bao nhiêu bản ghi như vậy và có phải phần lớn là dữ liệu mẫu hay không; bước 1 trả lời.
 - **Mô hình dữ liệu:** không bảng mới. Ghi vào `eduLienHe` hiện có (`hoTen`, `soDienThoai`, `coSoId`, `kenh`, `ngayTao`, `ghiChu` ngắn, `trangThai` = `moi` hoặc `dang_cham_soc`), đặt `nguon = nococrm`, `khoaTiepNhan = nococrm:<mã bản ghi cũ>` làm khoá idempotent (chạy lại không nhân đôi), `chapNhanLienHeLuc` rỗng như alias cũ. Cơ sở đối chiếu theo tên cơ sở NocoEdu; bản ghi không xác định được cơ sở thì **không** đoán, đưa vào tệp "cần người quyết".
