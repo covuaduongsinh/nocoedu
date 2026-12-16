@@ -16,11 +16,13 @@ import { z } from 'zod';
 
 import { LY_DO_KHONG_CHOT } from '../../shared/edu-hoc-thu.js';
 import { LIEN_HE_STATUSES } from '../../shared/edu-lien-he-status.js';
+import { recordContactStatus } from '../edu/lien-he-lich-su.js';
 import { asText, normalizePhone } from '../edu/names.js';
 import { addDays, todayVn } from '../edu/so-du.js';
 import {
   auditedTargets,
   eduError,
+  currentUserId,
   needs,
   noteAudit,
   optionalPolicy,
@@ -36,7 +38,10 @@ export const RETENTION_DAYS = 365;
  * that adds such a key is added here and handled by `/lienHe/xoa` and `/lienHe/donQuaHan` in the same change:
  * `tests/server/edu-backup-guard.test.ts` fails when a foreign key points at a contact and the table is missing here.
  */
-export const CONTACT_DEPENDENTS: readonly string[] = ['eduTuongTac'];
+export const CONTACT_DEPENDENTS: readonly string[] = [
+  'eduTuongTac',
+  'eduLienHeLichSu',
+];
 // `eduViec.lienHeId` has no foreign key: both routes below clear it (the task stays) instead of deleting the task.
 
 export default [
@@ -100,13 +105,23 @@ export default [
           const contacts = connection
             .repository('eduLienHe')
             .withPolicy(policyOf(c, 'eduLienHe'));
-          if (!(await contacts.findOne({ filter: { id: input.id } }))) {
+          const before = await contacts.findOne({ filter: { id: input.id } });
+          if (!before) {
             throw eduError(
               'NOT_FOUND',
               'EDU_CONTACT_NOT_FOUND',
               'Contact not found.',
             );
           }
+          await recordContactStatus(connection.query, {
+            lienHeId: input.id,
+            coSoId: Number(before.coSoId),
+            tuTrangThai: asText(before.trangThai),
+            denTrangThai: input.trangThai,
+            lyDoKhongChot: lost ? input.lyDoKhongChot : null,
+            nguon: 'giao_dien',
+            nguoiThucHienId: currentUserId(c),
+          });
           await connection.query
             .updateTable('eduLienHe')
             .set({
@@ -220,6 +235,10 @@ export default [
             .deleteFrom('eduTuongTac')
             .where('lienHeId', '=', id)
             .execute();
+          await connection.query
+            .deleteFrom('eduLienHeLichSu')
+            .where('lienHeId', '=', id)
+            .execute();
           // The trial lessons and event registrations stay; they only forget the contact.
           await connection.query
             .updateTable('eduHocThu')
@@ -271,6 +290,10 @@ export default [
             // The care log of a contact goes with it (a foreign key points at the contact).
             await connection.query
               .deleteFrom('eduTuongTac')
+              .where('lienHeId', '=', Number(row.id))
+              .execute();
+            await connection.query
+              .deleteFrom('eduLienHeLichSu')
               .where('lienHeId', '=', Number(row.id))
               .execute();
             await connection.query

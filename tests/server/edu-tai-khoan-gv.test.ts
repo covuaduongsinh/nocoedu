@@ -341,7 +341,7 @@ test('a snapshot carries the account and a restore brings it back', async ({
   const { admin, q, save } = await setup(testApp, connection);
   expect((await save(admin)).status).toBe(200);
   const snapshot = (await json(await post(admin, BACKUP, {}))).data;
-  expect(snapshot.phienBan).toBe('2.48');
+  expect(snapshot.phienBan).toBe('2.49');
   const kept = snapshot.duLieu.eduTaiKhoanGv as Record<string, unknown>[];
   expect(kept).toEqual([
     expect.objectContaining({ soTaiKhoan: NUMBER, tenChuTaiKhoan: HOLDER }),
