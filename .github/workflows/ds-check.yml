@@ -187,6 +187,7 @@ jobs:
           tests/server/edu-gan-buoi-ky.test.ts
           tests/server/edu-viec.test.ts
           tests/server/edu-viec-cua-toi.test.ts
+          tests/server/edu-tim-nhanh.test.ts
           tests/server/edu-thu-lao-moc.test.ts
           tests/server/edu-thu-lao-moc-man.test.ts
           tests/server/edu-moc-lop.test.ts
