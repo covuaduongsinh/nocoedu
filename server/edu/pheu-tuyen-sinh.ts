@@ -44,6 +44,8 @@ export interface FunnelRow {
   lyDo: string;
 }
 
+type Query = ReturnType<DatabaseManager['connection']>['query'];
+
 const reasonName = (code: string): string =>
   LY_DO_KHONG_CHOT_TEN[code as LyDoKhongChot] ?? code;
 
@@ -87,24 +89,16 @@ export function computeFunnel(contacts: readonly FunnelContact[]): FunnelRow[] {
   });
 }
 
-export async function funnelReport(
-  database: DatabaseManager,
-  input: ReportInputType,
-  contactPolicy: RepositoryPolicy,
-): Promise<EduReport> {
-  const today = todayVn();
-  const to = input.denThang ?? today.slice(0, 7);
-  const from = input.tuThang ?? addDays(today, -150).slice(0, 7);
-  const query = database.connection().query;
-
-  const all = await readAllRows(database, 'eduLienHe', contactPolicy);
-  const contacts = all.filter((row) => {
-    const month = asText(row.ngayTao).slice(0, 7);
-    if (month < from || month > to) return false;
-    return !input.coSoId || Number(row.coSoId) === input.coSoId;
-  });
-  const ids = contacts.map((row) => Number(row.id));
-
+/** The steps each contact reached, read for these ids: who has been talked to, the reasons, the trials booked and come. */
+export async function readContactSteps(
+  query: Query,
+  ids: readonly number[],
+): Promise<{
+  talked: Set<number>;
+  extra: Map<number, string | null>;
+  booked: Set<number>;
+  came: Set<number>;
+}> {
   const talked = new Set<number>();
   const extra = new Map<number, string | null>();
   const trials: {
@@ -157,6 +151,28 @@ export async function funnelReport(
       .map((trial) => trial.lienHeId),
   );
 
+  return { talked, extra, booked, came };
+}
+
+export async function funnelReport(
+  database: DatabaseManager,
+  input: ReportInputType,
+  contactPolicy: RepositoryPolicy,
+): Promise<EduReport> {
+  const today = todayVn();
+  const to = input.denThang ?? today.slice(0, 7);
+  const from = input.tuThang ?? addDays(today, -150).slice(0, 7);
+  const query = database.connection().query;
+
+  const all = await readAllRows(database, 'eduLienHe', contactPolicy);
+  const contacts = all.filter((row) => {
+    const month = asText(row.ngayTao).slice(0, 7);
+    if (month < from || month > to) return false;
+    return !input.coSoId || Number(row.coSoId) === input.coSoId;
+  });
+  const ids = contacts.map((row) => Number(row.id));
+
+  const { talked, extra, booked, came } = await readContactSteps(query, ids);
   const rows = computeFunnel(
     contacts.map((row) => {
       const id = Number(row.id);

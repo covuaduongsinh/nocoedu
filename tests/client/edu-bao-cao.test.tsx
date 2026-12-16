@@ -98,6 +98,23 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
         ],
       },
     };
+  if (path === 'baoCao/xem' && json?.loai === 'tuyenSinhTonDong')
+    return {
+      data: {
+        columns: [
+          { key: 'coSo', label: 'Cơ sở' },
+          { key: 'giaiDoan', label: 'Giai đoạn' },
+          { key: 'tongLienHe', label: 'Tổng' },
+        ],
+        rows: [
+          {
+            coSo: 'Cơ sở A',
+            giaiDoan: '1. Mới, chưa ai trả lời',
+            tongLienHe: 3,
+          },
+        ],
+      },
+    };
   if (path === 'baoCao/xem')
     return {
       data: {
@@ -189,6 +206,33 @@ describe('reports page', () => {
         'Tái tục trong kỳ này: 62.5% (5 trên 8 gói đã chốt).',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('offers the three deeper admissions reports with their definitions, the backlog without a date', async () => {
+    await render(<BaoCaoPage />, '/bao-cao', '/bao-cao');
+    for (const name of [
+      'Thời gian từ liên hệ tới học viên',
+      'Liên hệ tồn theo giai đoạn',
+      'Tải việc tuyển sinh theo người',
+    ])
+      await screen.findByRole('option', { name });
+    await userEvent.selectOptions(
+      screen.getByRole('combobox'),
+      'tuyenSinhTonDong',
+    );
+    expect(
+      await screen.findByText('1. Mới, chưa ai trả lời'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Chỉ tính liên hệ còn mở, tới hôm nay/u),
+    ).toBeInTheDocument();
+    // A snapshot of today: no month or day to pick.
+    expect(document.querySelector('input[type="month"]')).toBeNull();
+    expect(document.querySelector('input[type="date"]')).toBeNull();
+    const asked = api.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.json?.loai === 'tuyenSinhTonDong');
+    expect(asked.length).toBeGreaterThan(0);
   });
 
   it('lists the data to complete, each row opening its student, and opens from the home tile link', async () => {
