@@ -687,7 +687,13 @@ export default function TuyenSinhPage(): ReactElement {
             if (form.id) {
               await updateOne(api, 'lienHe', form.id, payload);
             } else {
-              await createOne(api, 'lienHe', { ...payload, trangThai: 'moi' });
+              // `ngayTao` is NOT NULL with no default (the retention rule and the care queue read it): omitting it
+              // made every manual contact fail with the generic error.
+              await createOne(api, 'lienHe', {
+                ...payload,
+                trangThai: 'moi',
+                ngayTao: today,
+              });
             }
             reload();
           }}

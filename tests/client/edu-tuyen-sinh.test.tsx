@@ -38,6 +38,7 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
   if (path === 'lienHe/findMany') return { data: contacts };
   if (path === 'lienHe/doiTrangThai') return { data: { id: 7 } };
   if (path === 'lienHe/updateOne') return { data: {} };
+  if (path === 'lienHe/createOne') return { data: { id: 8 } };
   if (path === 'tuongTac/danhSach') return { data: [] };
   if (path === 'lienHe/count') {
     const status = Object.keys(COUNTS).find((key) =>
@@ -175,5 +176,32 @@ describe('admissions page', () => {
       trangThai: 'khong_chot',
       lyDoKhongChot: 'hoc_phi',
     });
+  });
+
+  it('stamps the day on a contact added by hand, because the column is NOT NULL', async () => {
+    const user = userEvent.setup();
+    await render();
+    await user.click(
+      (await screen.findAllByRole('button', { name: /Thêm liên hệ/u }))[0]!,
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.type(
+      within(dialog).getByLabelText(/Tên phụ huynh/u),
+      'Phụ huynh A',
+    );
+    await user.type(
+      within(dialog).getByLabelText(/Số điện thoại/u),
+      '0975811888',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(
+        api.mock.calls.filter(([call]) => call.path === 'lienHe/createOne'),
+      ).toHaveLength(1),
+    );
+    const call = api.mock.calls.find(
+      ([c]) => c.path === 'lienHe/createOne',
+    )![0];
+    expect(JSON.stringify(call.json)).toMatch(/"ngayTao":"\d{4}-\d{2}-\d{2}"/u);
   });
 });
