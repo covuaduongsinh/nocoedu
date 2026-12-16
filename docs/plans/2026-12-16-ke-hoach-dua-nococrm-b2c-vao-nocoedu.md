@@ -14,10 +14,10 @@ Gốc đối chiếu (chỉ đọc):
 
 - **Kết luận chính:** NocoEdu đã có sẵn phần lớn "xương" B2C mà NocoCRM có: liên hệ tuyển sinh có bảng Kanban, nhật ký chăm sóc, hẹn học thử, hàng đợi chăm sóc "Hôm nay" có SLA, phễu tuyển sinh, KPI chăm sóc, chiến dịch marketing, việc cần làm, luật nhắc, danh sách chờ xếp lớp. Vì vậy kế hoạch này **không dựng lại một CRM thứ hai** mà chỉ bổ sung những chỗ NocoEdu còn thiếu.
 - **NocoCRM là CRM B2B** ("open-source B2B sales CRM"): trục của nó là công ty, người liên hệ trong công ty, cơ hội có số tiền, báo giá/hợp đồng, phê duyệt điều khoản, tín hiệu công ty. Phần này **bỏ**.
-- **Cái đáng lấy** (đã chuyển sang ngữ cảnh CLB cờ vua): (1) việc cần làm gắn thẳng vào liên hệ tuyển sinh; (2) dòng thời gian hợp nhất của một liên hệ; (3) tìm nhanh toàn hệ thống; (4) báo cáo phễu sâu hơn; (5) kho lead theo cơ sở (tuỳ chọn); (6) nhóm trợ lý AI cho tuyển sinh (có điều kiện, cần Thầy quyết); (7) phê duyệt ưu đãi học phí (có điều kiện).
-- **Quy mô:** 7 giai đoạn, mỗi giai đoạn một PR được. Bốn giai đoạn đầu (G1–G4) nhỏ, không đụng tiền, không đụng số buổi, không đụng `server/edu/lark/*`. Ba giai đoạn sau (G5–G7) là **có điều kiện**, chỉ làm khi Thầy trả lời mục 6.
-- **Dữ liệu:** mặc định **không chuyển** dữ liệu nococrm cũ (mục 5.6).
-- **Mười một câu hỏi** cần Thầy quyết nằm ở mục 6, mỗi câu có đề xuất mặc định.
+- **Cái đáng lấy** (đã chuyển sang ngữ cảnh CLB cờ vua): (1) việc cần làm gắn thẳng vào liên hệ tuyển sinh; (2) dòng thời gian hợp nhất của một liên hệ; (3) tìm nhanh toàn hệ thống; (4) báo cáo phễu sâu hơn; (5) kho lead theo cơ sở (**Thầy đã chốt làm**, 16/12/2026); (6) chuyển các liên hệ còn mở từ nococrm cũ sang NocoEdu (**Thầy đã chốt làm**, 16/12/2026); (7) nhóm trợ lý AI cho tuyển sinh (có điều kiện, cần Thầy quyết); (8) phê duyệt ưu đãi học phí (có điều kiện).
+- **Quy mô:** 8 giai đoạn, mỗi giai đoạn một PR được, làm theo thứ tự G1 → G6. Sáu giai đoạn đầu **không còn phải chờ ai**: G1–G4 nhỏ và không đụng tiền, số buổi hay `server/edu/lark/*`; G5 (kho lead) và G6 (chuyển dữ liệu nococrm cũ) đã được Thầy chốt ngày 16/12/2026. Hai giai đoạn sau (G7 trợ lý AI, G8 duyệt ưu đãi học phí) là **có điều kiện**, chỉ làm khi Thầy trả lời Q3–Q5 ở mục 6.
+- **Dữ liệu:** Thầy đã chốt **có chuyển** các liên hệ còn mở từ nococrm cũ (G6, mục 5.6): trích CSV từ **bản sao** của dữ liệu cũ, thử khô, đối chiếu số lượng, không tạo trùng liên hệ đã có. **Chạy thật trên production chỉ khi Thầy duyệt** kết quả thử khô.
+- **Mười một câu hỏi** nằm ở mục 6. Ngày 16/12/2026 Thầy đã chốt Q2 (làm kho lead) và Q8 (chuyển dữ liệu); chín câu còn lại giữ đề xuất mặc định.
 
 ---
 
@@ -126,15 +126,15 @@ Cột "Loại": B2C = đúng khách cá nhân; Chung = dùng được cho cả h
 | M20 | Vai trò và quyền theo từng bản ghi                                              | Chung | Đã có: bộ quyền `edu.*`, `SCOPED_COLLECTIONS` theo cơ sở                                        | Giữ        | Hơn hẳn: có phạm vi cơ sở                                                                                   | —   |
 | M21 | Email gắn vào lead (Gmail, Microsoft 365, IMAP của từng người)                  | Chung | Plugin mail bật nhưng chưa dùng cho tuyển sinh                                                  | Bỏ         | Phụ huynh Việt Nam liên lạc bằng điện thoại và Zalo; email gần như không có ích                             | —   |
 | M22 | WhatsApp Business                                                               | B2B   | Chưa                                                                                            | Bỏ         | Không dùng ở thị trường này; Zalo OA theo quyết định 27 (chưa giao), tách kế hoạch riêng                    | —   |
-| M23 | Phê duyệt giảm giá/điều khoản, vòng đời, sơ đồ trạng thái                       | Chung | Chưa có quy trình duyệt ưu đãi học phí                                                          | Điều chỉnh | Chỉ khi Thầy cần duyệt giảm học phí/học bổng/ưu đãi anh–chị–em; đi theo mẫu vòng đời `@nocobase/lifecycle`  | G7  |
-| M24 | Trợ lý trò chuyện (Sales Expert)                                                | Chung | Có: 5 công cụ AI chỉ đọc                                                                        | Giữ        | Mở rộng chỉ khi G6 được duyệt                                                                               | —   |
-| M25 | Trợ lý theo dõi lead: đọc toàn bộ ngữ cảnh, đề xuất bước kế tiếp                | B2C   | Chưa                                                                                            | Điều chỉnh | "Gợi ý gọi gì, nói gì, hẹn học thử khi nào" cho liên hệ tuyển sinh; chỉ **đề xuất**, người bấm nhận mới ghi | G6  |
+| M23 | Phê duyệt giảm giá/điều khoản, vòng đời, sơ đồ trạng thái                       | Chung | Chưa có quy trình duyệt ưu đãi học phí                                                          | Điều chỉnh | Chỉ khi Thầy cần duyệt giảm học phí/học bổng/ưu đãi anh–chị–em; đi theo mẫu vòng đời `@nocobase/lifecycle`  | G8  |
+| M24 | Trợ lý trò chuyện (Sales Expert)                                                | Chung | Có: 5 công cụ AI chỉ đọc                                                                        | Giữ        | Mở rộng chỉ khi G7 được duyệt                                                                               | —   |
+| M25 | Trợ lý theo dõi lead: đọc toàn bộ ngữ cảnh, đề xuất bước kế tiếp                | B2C   | Chưa                                                                                            | Điều chỉnh | "Gợi ý gọi gì, nói gì, hẹn học thử khi nào" cho liên hệ tuyển sinh; chỉ **đề xuất**, người bấm nhận mới ghi | G7  |
 | M26 | Trợ lý theo dõi cơ hội                                                          | Chung | Chưa                                                                                            | Bỏ         | Gộp vào M25 vì NocoEdu không có "cơ hội" riêng                                                              | —   |
-| M27 | Trợ lý nhập biểu mẫu: dán tin nhắn/email, AI điền sẵn form, người duyệt rồi lưu | B2C   | Chưa                                                                                            | Điều chỉnh | Giá trị cao: phụ huynh nhắn Zalo, nhân viên dán vào để tạo liên hệ; phải ẩn tên con trước khi gửi mô hình   | G6  |
-| M28 | Trợ lý chuẩn bị công việc (trước cuộc gọi/cuộc hẹn)                             | Chung | Chưa                                                                                            | Điều chỉnh | Thành "chuẩn bị buổi học thử": tóm tắt lịch sử chăm sóc, câu cần hỏi, điểm cần nói                          | G6  |
+| M27 | Trợ lý nhập biểu mẫu: dán tin nhắn/email, AI điền sẵn form, người duyệt rồi lưu | B2C   | Chưa                                                                                            | Điều chỉnh | Giá trị cao: phụ huynh nhắn Zalo, nhân viên dán vào để tạo liên hệ; phải ẩn tên con trước khi gửi mô hình   | G7  |
+| M28 | Trợ lý chuẩn bị công việc (trước cuộc gọi/cuộc hẹn)                             | Chung | Chưa                                                                                            | Điều chỉnh | Thành "chuẩn bị buổi học thử": tóm tắt lịch sử chăm sóc, câu cần hỏi, điểm cần nói                          | G7  |
 | M29 | Trợ lý rà soát phê duyệt                                                        | Chung | Chưa                                                                                            | Bỏ         | Chỉ có nghĩa khi có M23; để mở đường sau                                                                    | —   |
 | M30 | Tín hiệu công ty (tin tức, tuyển dụng, đổi lãnh đạo)                            | B2B   | Chưa                                                                                            | Bỏ         | Phụ huynh không phải công ty                                                                                | —   |
-| M31 | Hộp quyết định AI, chạy nền, lịch sử từng lần chạy, hướng dẫn nghiệp vụ         | Chung | Chưa                                                                                            | Điều chỉnh | Hạ tầng của nhóm AI; chỉ làm cùng G6                                                                        | G6  |
+| M31 | Hộp quyết định AI, chạy nền, lịch sử từng lần chạy, hướng dẫn nghiệp vụ         | Chung | Chưa                                                                                            | Điều chỉnh | Hạ tầng của nhóm AI; chỉ làm cùng G7                                                                        | G7  |
 | M32 | Công ty, ngành, quy mô, doanh thu, địa chỉ, LinkedIn                            | B2B   | Chưa                                                                                            | Bỏ         | Trái ranh giới B2C                                                                                          | —   |
 | M33 | Nhiều người liên hệ trong một công ty, vai trò người quyết định                 | B2B   | Phụ huynh – học viên đã có (`eduHocVienPhuHuynh`)                                               | Bỏ         | Quan hệ gia đình đã được mô hình hoá riêng                                                                  | —   |
 | M34 | Chế độ demo, dữ liệu mẫu, đăng nhập một chạm                                    | Chung | Có dữ liệu mẫu riêng (`server/edu/sample-data.ts`)                                              | Bỏ         | Không cần                                                                                                   | —   |
@@ -147,7 +147,7 @@ Phần **tuỳ biến của bản nococrm cũ** (mục 3.3) không phải tính 
 
 ## 5. Kế hoạch triển khai theo giai đoạn
 
-Mỗi giai đoạn là **một PR**, nhánh riêng từ `main`, tự đứng được, bỏ được. Thứ tự: G1 → G2 → G3 → G4 là bốn bước nhỏ không đụng tiền. G5–G7 chỉ làm khi Thầy duyệt câu hỏi tương ứng ở mục 6. Các giai đoạn độc lập nhau trừ ghi chú.
+Mỗi giai đoạn là **một PR**, nhánh riêng từ `main`, tự đứng được, bỏ được. Thứ tự: G1 → G2 → G3 → G4 → G5 → G6. G1–G4 là bốn bước nhỏ không đụng tiền; G5 (kho lead) và G6 (chuyển dữ liệu) đã được Thầy chốt ngày 16/12/2026 nên làm tiếp sau G4, không chờ câu hỏi nào. G7 và G8 chỉ làm khi Thầy duyệt câu hỏi tương ứng ở mục 6. Các giai đoạn độc lập nhau trừ ghi chú (G5 dùng dòng thời gian của G2 nếu đã có, nhưng không phụ thuộc cứng).
 
 Dấu mốc chung: không gộp hoặc triển khai các PR đụng sổ quỹ, kỳ lương, số buổi, `server/edu/lark/*` trong 29–31/12/2026; không deploy production trong 29–31/12 (đóng băng DUO-80). G1–G4 không đụng các vùng này nên có thể làm trước và sau mốc, nhưng chọn thời điểm deploy ngoài khung đóng băng.
 
@@ -192,81 +192,96 @@ Dấu mốc chung: không gộp hoặc triển khai các PR đụng sổ quỹ, 
 - **Rủi ro:** "ngày chốt" phải lấy từ `chuyenDoiLuc`; liên hệ cũ chưa có giá trị này (nhập từ Lark) cần hiển thị "không rõ" thay vì tính sai.
 - **Xong khi:** số của báo cáo khớp với bảng Kanban khi cộng tay trên một cơ sở mẫu.
 
-### 5.5 G5 — Kho lead theo cơ sở (M04) · có điều kiện (câu hỏi Q2) · cỡ M
+### 5.5 G5 — Kho lead theo cơ sở (M04) · Thầy đã chốt làm (Q2, 16/12/2026) · cỡ M
 
-- **Điều kiện:** chỉ làm nếu Thầy xác nhận có nhiều người cùng nhận lead chung (mặc định: không).
+- **Quyết định:** Thầy chốt ngày 16/12/2026: **cần** kho lead chung theo cơ sở. Làm sau G4, không còn điều kiện.
 - **Mô hình dữ liệu:** dùng `eduLienHe.nguoiPhuTrachId` hiện có (rỗng = nằm trong kho). Không bảng mới; có thể thêm cột "thả lúc" để tính ngày nằm kho (migration thêm, có `down`).
 - **Quyền:** hành động `nhan` (người phụ trách của cơ sở), `giao` (quản lý cơ sở), grant mới đi qua seed mới theo mẫu `202611110001_edu_hoc_vien_import_grant`.
 - **Giao diện:** thẻ lọc "Chưa ai nhận" trên Kanban, nút nhận/giao/thả có lý do.
-- **Tự động hoá:** việc thu hồi định kỳ chỉ làm khi Thầy bật (mặc định tắt); chạy bằng scheduler, giới hạn số lead mỗi lần như upstream (`RECALL_LIMIT = 200`).
+- **Tự động hoá:** việc thu hồi định kỳ làm thành công tắc, **mặc định tắt**, Thầy bật khi đã thống nhất quy chế (số ngày để lâu); chạy bằng scheduler, giới hạn số lead mỗi lần như upstream (`RECALL_LIMIT = 200`).
 - **Test:** hai người cùng nhận một lead chỉ một người thắng (cạnh tranh ghi, idempotent); phạm vi; lead đã chốt hoặc không chốt không vào kho.
-- **Rủi ro:** chia lead công bằng là chuyện quy chế của CLB, không phải của phần mềm; đây là lý do mặc định là không làm.
+- **Rủi ro:** chia lead công bằng là chuyện quy chế của CLB, không phải của phần mềm; vì thế thu hồi tự động để tắt cho tới khi Thầy chốt quy chế. G5 không đụng tiền hay số buổi.
+- **Xong khi:** quản lý cơ sở thả, nhận, giao được lead, lead nằm kho hiện ở thẻ lọc đúng cơ sở, hai người nhận cùng lúc chỉ một người thắng, test phạm vi xanh trên SQLite và Postgres.
 
-### 5.6 G6 — Trợ lý AI cho tuyển sinh (M25, M27, M28, M31) · có điều kiện (Q3, Q4) · cỡ L, chia 3 PR
+### 5.6 G6 — Chuyển liên hệ còn mở từ nococrm cũ · Thầy đã chốt làm (Q8, 16/12/2026) · cỡ M
+
+- **Quyết định:** Thầy chốt ngày 16/12/2026: **có chuyển** các liên hệ còn mở. Làm sau G5. Chạy **thật** trên production chỉ khi Thầy duyệt kết quả thử khô (bước 5 dưới đây).
+- **Phạm vi chuyển:** chỉ khách còn đang được chăm sóc: lead đang mở và phụ huynh của cơ hội tuyển sinh chưa chốt, chưa mất. Không chuyển công ty, cơ hội, tiền, tệp đính kèm, lịch sử bình luận. **Không chuyển tên, năm sinh hay trình cờ của con** (luật dữ liệu trẻ em: `eduLienHe` không có cột cho việc đó). Phần chưa kiểm kê: nococrm cũ có bao nhiêu bản ghi như vậy và có phải phần lớn là dữ liệu mẫu hay không; bước 1 trả lời.
+- **Mô hình dữ liệu:** không bảng mới. Ghi vào `eduLienHe` hiện có (`hoTen`, `soDienThoai`, `coSoId`, `kenh`, `ngayTao`, `ghiChu` ngắn, `trangThai` = `moi` hoặc `dang_cham_soc`), đặt `nguon = nococrm`, `khoaTiepNhan = nococrm:<mã bản ghi cũ>` làm khoá idempotent (chạy lại không nhân đôi), `chapNhanLienHeLuc` rỗng như alias cũ. Cơ sở đối chiếu theo tên cơ sở NocoEdu; bản ghi không xác định được cơ sở thì **không** đoán, đưa vào tệp "cần người quyết".
+- **Công cụ:** hai phần tách nhau.
+  1. **Trích:** một script chỉ đọc, chạy trên **bản sao** cơ sở dữ liệu của nococrm cũ (sao chép tệp ra thư mục tạm, không mở trực tiếp bản đang chạy, không sửa `D:/code/nococrm`), xuất CSV chỉ gồm các cột nêu trên. CSV chứa SĐT phụ huynh nên **không commit**, để ngoài repo và xoá sau khi nhập.
+  2. **Nhập:** lệnh `pnpm nocobase app edu nhap-nococrm [--dry-run | --commit --user <id>]`, theo mẫu `nap-hoc-phi` và `import-lark` (`cli/commands/edu/`), đi qua cùng logic cổng tiếp nhận (`receiveRegistration`/chuẩn hoá SĐT) để dùng lại luật chống trùng. Mặc định `--dry-run`; `--commit` cần `--user` và cờ xác nhận rõ.
+- **Quy trình bắt buộc:**
+  1. **Kiểm kê (chỉ đọc):** báo Thầy số lượng theo trạng thái và theo cơ sở: tổng bản ghi, đang mở, thiếu SĐT, thiếu cơ sở, nghi dữ liệu mẫu.
+  2. **Thử khô:** in số dòng đọc, số sẽ tạo, số trùng, số bỏ qua kèm mã lý do; **không in tên hay SĐT** (luật `edu.md`: nhập CSV chỉ in số đếm và lý do).
+  3. **Đối chiếu số lượng:** đọc = tạo + trùng + bỏ qua + cần người quyết; lệch thì dừng. Sau nhập thật, số liên hệ `nguon = nococrm` phải bằng số "tạo" của thử khô.
+  4. **Không trùng liên hệ đã có:** một dòng trùng khi cùng SĐT chuẩn hoá trong cùng cơ sở với một liên hệ còn mở (theo luật 90 ngày của cổng) hoặc với liên hệ đã chuyển đổi/học viên; dòng trùng bỏ qua, **không ghi đè**, ghi lý do. Chạy lần hai phải tạo 0 dòng.
+  5. **Duyệt:** Thầy xem bản đếm của thử khô (không có danh sách tên) và nói rõ "đồng ý chạy thật". Không chạy thật khi chưa có câu đó.
+  6. **Chạy thật** trong một đợt, sau khi sao lưu JSON (`sao-luu`); ghi lại số liệu vào PR hoặc tệp kết quả; không chạy trong 29–31/12/2026.
+- **Quyền:** lệnh chạy bằng CLI của quản trị trên máy chủ; không thêm route HTTP, không thêm quyền mới.
+- **Test:** bộ CSV giả (tên "Phụ huynh Mẫu 01"): thử khô không ghi gì; chạy thật tạo đúng số; chạy lại tạo 0 (idempotent); trùng SĐT với liên hệ mở, với học viên, và trùng giữa hai dòng của chính CSV; thiếu SĐT/cơ sở vào tệp cần người quyết; SĐT sai định dạng; đầu ra không chứa tên hay SĐT; `down`/khôi phục từ sao lưu.
+- **Triển khai:** gộp mã công cụ trước (không ảnh hưởng người dùng); chạy trên production là một bước **riêng** sau khi Thầy duyệt, theo quy trình VPS hiện hành (sao lưu, chạy lệnh, kiểm số, `healthz`). Kế hoạch này không chạm VPS.
+- **Rủi ro:** SĐT phụ huynh trong tệp trung gian (giảm: bản sao, ngoài repo, xoá sau khi nhập); nhập nhầm dữ liệu mẫu thành khách thật (giảm: bước kiểm kê và Thầy duyệt); gọi nhầm người chưa từng đồng ý (giảm: ghi `nguon = nococrm`, `chapNhanLienHeLuc` rỗng, cùng cách đối xử với alias cũ, và nhắc Thầy trước khi nhân viên gọi hàng loạt).
+- **Xong khi:** lệnh có test; thử khô và đối chiếu đạt; Thầy duyệt; chạy thật khớp số; chạy lần hai tạo 0; nococrm cũ giữ nguyên không sửa. Việc tắt nococrm cũ là việc Ops riêng (mục O1 của kế hoạch 09/12), không thuộc G6.
+
+### 5.7 G7 — Trợ lý AI cho tuyển sinh (M25, M27, M28, M31) · có điều kiện (Q3, Q4) · cỡ L, chia 3 PR
 
 - **Điều kiện cứng:** quyết định 24 (09/12/2026) ghi "AI soạn nháp: chưa làm". Phải có quyết định mới của Thầy, kèm chọn mô hình và nhà cung cấp, và đồng ý về dữ liệu gửi đi.
 - **Nguyên tắc:** AI **chỉ đề xuất**, người bấm nhận mới ghi vào bản ghi (đúng cách NocoCRM làm: "Agents suggest; you decide"). Không gửi tin, không tạo liên hệ, không đổi trạng thái nếu người chưa duyệt. Không gửi tên con, ngày sinh, SĐT đầy đủ tới mô hình bên ngoài: làm sạch trước khi gửi (SĐT thành cụm che, tên con thành "bé").
-- **G6a — Nhập liên hệ từ tin nhắn (M27):** ô dán tin nhắn trong form "Thêm liên hệ"; AI điền tên phụ huynh, cơ sở mong muốn, nguồn; người xem và sửa rồi lưu qua `receiveRegistration` hiện có (chống trùng sẵn).
-- **G6b — Gợi ý bước kế tiếp (M25):** trên thẻ liên hệ, đọc dòng thời gian (G2) và đề xuất: gọi lại khi nào, nói gì, hẹn học thử, hay xếp "không chốt" với lý do. Kết quả là một thẻ chờ duyệt, không tự chạy.
-- **G6c — Chuẩn bị buổi học thử (M28):** tóm tắt cho HLV/quản lý trước buổi học thử.
+- **G7a — Nhập liên hệ từ tin nhắn (M27):** ô dán tin nhắn trong form "Thêm liên hệ"; AI điền tên phụ huynh, cơ sở mong muốn, nguồn; người xem và sửa rồi lưu qua `receiveRegistration` hiện có (chống trùng sẵn).
+- **G7b — Gợi ý bước kế tiếp (M25):** trên thẻ liên hệ, đọc dòng thời gian (G2) và đề xuất: gọi lại khi nào, nói gì, hẹn học thử, hay xếp "không chốt" với lý do. Kết quả là một thẻ chờ duyệt, không tự chạy.
+- **G7c — Chuẩn bị buổi học thử (M28):** tóm tắt cho HLV/quản lý trước buổi học thử.
 - **Hạ tầng (M31):** dùng plugin agents sẵn có (đang có 5 công cụ chỉ đọc ở `agent-tools.ts`); thêm công cụ **ghi nháp** chỉ vào một bảng nháp, không ghi thẳng bảng nghiệp vụ; mỗi lần chạy ghi nhật ký (không nội dung, chỉ số lần, mô hình, người, thời gian). Nghiên cứu kỹ năng upstream `ai/skills/lead-follow-up`, `form-capture`, `task-preparation` để lấy ý phương pháp (đọc ngữ cảnh trước, một kết luận kèm lý do, mặc định thận trọng), viết lại bằng tiếng Việt và theo ngữ cảnh phụ huynh/trẻ em.
 - **Test:** làm sạch dữ liệu (không còn SĐT/tên con trong yêu cầu gửi đi, kiểm bằng mô hình giả); AI không ghi được bảng nghiệp vụ; hết hạn mức/ lỗi mô hình thì form vẫn dùng bình thường; phạm vi theo cơ sở.
-- **Rủi ro:** quyền riêng tư dữ liệu trẻ em và chi phí mô hình; hiệu quả với tiếng Việt chưa đo. Làm G6a trước, đo, rồi mới tới G6b/G6c.
+- **Rủi ro:** quyền riêng tư dữ liệu trẻ em và chi phí mô hình; hiệu quả với tiếng Việt chưa đo. Làm G7a trước, đo, rồi mới tới G7b/G7c.
 
-### 5.7 G7 — Phê duyệt ưu đãi học phí (M23) · có điều kiện (Q5) · cỡ L
+### 5.8 G8 — Phê duyệt ưu đãi học phí (M23) · có điều kiện (Q5) · cỡ L
 
 - **Điều kiện:** Thầy xác nhận cần duyệt giảm học phí, học bổng, ưu đãi anh–chị–em, hoặc ngoại lệ gia hạn (mặc định: không). Hiện NocoEdu có luồng đề nghị thu và gia hạn (`eduDeNghiThu`, `eduYeuCauGiaHan`) nên cần so trước khi làm để không đẻ thêm một quy trình thứ ba.
 - **Mô hình:** một bản ghi yêu cầu duyệt với vòng đời `@nocobase/lifecycle` (nháp, chờ duyệt, đã duyệt, bị từ chối, rút lại), người duyệt theo quy tắc cấu hình được; theo quy định của `AGENTS.md` mỗi quy trình có thư mục định nghĩa, sơ đồ chuẩn (`#components/lifecycle-diagram`), tham số và lịch sử thực thi có phân quyền.
 - **Tiền:** đây là PR chạm tiền; theo quy ước, chờ Thầy duyệt gộp và không gộp trong 29–31/12.
 - **Test:** từng chuyển trạng thái hợp lệ và không hợp lệ; người duyệt đúng quy tắc; đồng thời hai người duyệt; trang lịch sử.
 
-### 5.8 Chuyển dữ liệu từ nococrm cũ (chỉ ghi phương án)
-
-**Mặc định: không chuyển.** Lý do: nococrm cũ chủ yếu là dữ liệu mẫu và dữ liệu nhập từ Lark (tuyển sinh nay đã nhập thẳng vào NocoEdu), và tuyển sinh có luật đồng ý, chống trùng và UTM riêng. Nếu Thầy muốn đem theo các liên hệ còn mở (Q8), phương án an toàn:
-
-1. Trích từ nococrm cũ một CSV chỉ gồm liên hệ còn mở: tên phụ huynh, SĐT, cơ sở, nguồn, ngày liên hệ, ghi chú ngắn. Bỏ công ty, cơ hội, tệp đính kèm, dữ liệu tên con.
-2. Nhập bằng công cụ nhập phổ quát hiện có (`edu-import-universal`), chạy **thử khô** trước, đối chiếu trùng SĐT với `eduLienHe` đang có; dòng trùng bỏ qua, không ghi đè.
-3. Không có đồng ý (`chapNhanLienHeLuc` rỗng, như alias cũ); đánh dấu `nguon = nococrm`.
-4. Người dùng duyệt danh sách trước khi nhập thật; nhập trong một đợt, sao lưu JSON trước.
-5. Nococrm cũ giữ nguyên, không sửa, không tắt trong kế hoạch này; việc tắt là việc Ops riêng (mục O1 của kế hoạch 09/12).
-
 ### 5.9 Tiêu chí xong của toàn kế hoạch
 
-- G1–G4 gộp, test xanh trên SQLite và Postgres, `edu.md` cập nhật, sao lưu/khôi phục chạy với bảng mới.
+- G1–G6 gộp (G6: lệnh chuyển dữ liệu đã có test; chạy thật chỉ khi Thầy duyệt), test xanh trên SQLite và Postgres, `edu.md` cập nhật, sao lưu/khôi phục chạy với bảng mới.
 - Một buổi dùng thử với quản lý cơ sở: tạo liên hệ, tạo việc, xem dòng thời gian, tìm nhanh, đọc báo cáo phễu, và Thầy ghi nhận hơn kém so với bản nococrm cũ để phục vụ chấm so sánh cuối tháng.
-- G5–G7: hoặc đã làm theo quyết định, hoặc ghi rõ "không làm, theo Q2/Q3/Q5" trong cuối kế hoạch này.
+- G7–G8: hoặc đã làm theo quyết định, hoặc ghi rõ "không làm, theo Q3/Q4/Q5" trong cuối kế hoạch này.
 
 ### 5.10 Rủi ro chung
 
-| Mã  | Rủi ro                                               | Cách giảm                                                                                                       |
-| --- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| R1  | Làm trùng thứ NocoEdu đã có                          | Bảng ánh xạ mục 4; người làm đọc lại `edu.md` mục "Admissions", "Care log", "Care queue" trước khi viết mã      |
-| R2  | Rò dữ liệu trẻ em qua tìm kiếm, dòng thời gian, AI   | Policy của người gọi trên mọi đọc; không SĐT đầy đủ; làm sạch trước AI; bảng mới vào danh sách chặn MCP khi cần |
-| R3  | Lệch quy ước khi bê ý từ NocoCRM (tiếng Anh, `crm*`) | Viết lại theo `edu*`; không chép mã (mục 1)                                                                     |
-| R4  | Vi phạm đóng băng DUO-80                             | Không chạm `server/edu/lark/*`; không gộp PR tiền/số buổi trong 29–31/12                                        |
-| R5  | Chi phí và chất lượng AI chưa rõ                     | G6a làm riêng và đo trước; có công tắc tắt; hạn mức mô hình                                                     |
-| R6  | Bảng mới quên vào sao lưu                            | Test `edu-crm-backup` bắt buộc; bảng cha trước con                                                              |
-| R7  | Mở rộng phạm vi thành CRM thứ hai                    | Mỗi PR đối chiếu bảng mục 4; không thêm trạng thái hay bảng "cơ hội"                                            |
+| Mã  | Rủi ro                                                          | Cách giảm                                                                                                       |
+| --- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| R1  | Làm trùng thứ NocoEdu đã có                                     | Bảng ánh xạ mục 4; người làm đọc lại `edu.md` mục "Admissions", "Care log", "Care queue" trước khi viết mã      |
+| R2  | Rò dữ liệu trẻ em qua tìm kiếm, dòng thời gian, AI              | Policy của người gọi trên mọi đọc; không SĐT đầy đủ; làm sạch trước AI; bảng mới vào danh sách chặn MCP khi cần |
+| R3  | Lệch quy ước khi bê ý từ NocoCRM (tiếng Anh, `crm*`)            | Viết lại theo `edu*`; không chép mã (mục 1)                                                                     |
+| R4  | Vi phạm đóng băng DUO-80                                        | Không chạm `server/edu/lark/*`; không gộp PR tiền/số buổi trong 29–31/12                                        |
+| R5  | Chi phí và chất lượng AI chưa rõ                                | G7a làm riêng và đo trước; có công tắc tắt; hạn mức mô hình                                                     |
+| R6  | Bảng mới quên vào sao lưu                                       | Test `edu-crm-backup` bắt buộc; bảng cha trước con                                                              |
+| R7  | Mở rộng phạm vi thành CRM thứ hai                               | Mỗi PR đối chiếu bảng mục 4; không thêm trạng thái hay bảng "cơ hội"                                            |
+| R8  | Nhập liên hệ cũ tạo trùng hoặc đưa dữ liệu mẫu thành khách thật | G6: kiểm kê, thử khô, đối chiếu số lượng, Thầy duyệt trước khi chạy thật, chạy lại tạo 0                        |
 
 ---
 
 ## 6. Câu hỏi cần Thầy quyết định
 
-| Mã  | Câu hỏi                                                                                                                                   | Đề xuất mặc định (nếu Thầy không trả lời)                                                                                             |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1  | Làm trước G1–G4 (nhỏ, không đụng tiền)?                                                                                                   | **Có.** Làm theo thứ tự G1 → G4                                                                                                       |
-| Q2  | Có cần kho lead chung theo cơ sở (G5)?                                                                                                    | **Không.** Hiện lead của cơ sở nào do quản lý cơ sở đó nhận                                                                           |
-| Q3  | Cho phép gửi nội dung tin nhắn của phụ huynh (đã che SĐT và tên con) tới nhà cung cấp mô hình AI? Đảo quyết định 24 riêng cho tuyển sinh? | **Chưa.** Giữ quyết định 24; chỉ khi Thầy chọn mô hình và nhà cung cấp mới làm G6                                                     |
-| Q4  | Nếu làm AI, bắt đầu với phần nào?                                                                                                         | **G6a** (dán tin nhắn thành liên hệ), đo xong mới tới G6b, G6c                                                                        |
-| Q5  | Có cần quy trình duyệt giảm học phí, học bổng, ưu đãi (G7)?                                                                               | **Không.** Giữ luồng đề nghị thu và gia hạn hiện có                                                                                   |
-| Q6  | Có cần email theo từng người dùng, gắn vào liên hệ (M21)?                                                                                 | **Không.** Phụ huynh dùng điện thoại và Zalo                                                                                          |
-| Q7  | Zalo OA (nhắn tự động cho phụ huynh)?                                                                                                     | **Chưa giao** (quyết định 27); làm kế hoạch riêng khi chốt nền tảng                                                                   |
-| Q8  | Có chuyển liên hệ còn mở từ nococrm cũ sang NocoEdu không?                                                                                | **Không chuyển.** Nếu muốn: phương án mục 5.8, dữ liệu qua CSV, thử khô trước                                                         |
-| Q9  | Có lưu "giá trị kỳ vọng" hay dự báo doanh thu tuyển sinh như NocoCRM?                                                                     | **Không.** Báo cáo chỉ đếm người, không lưu tiền, tránh trộn với sổ quỹ                                                               |
-| Q10 | Giữ nguyên 4 trạng thái liên hệ, hay thêm "nuôi dưỡng" như NocoCRM?                                                                       | **Giữ 4 trạng thái**; "hẹn gọi lại" đã là `ngayNhac`                                                                                  |
-| Q11 | Thời điểm deploy và ủy quyền gộp PR cho kế hoạch này?                                                                                     | G1–G4 gộp khi CI `check` và `postgres` xanh **sau khi Thầy duyệt kế hoạch này**; deploy ngoài 29–31/12; G5–G7 luôn chờ Thầy duyệt gộp |
+**Cập nhật 16/12/2026:** Thầy đã chốt **Q2 = CÓ** (làm kho lead, G5) và **Q8 = CÓ** (chuyển liên hệ còn mở từ nococrm cũ, G6). Chín câu còn lại giữ đề xuất mặc định.
 
-Ủy quyền "tự gộp khi CI xanh" từ 13/12/2026 được ghi cho kế hoạch EduManager; với kế hoạch này mặc định hỏi một lần (Q11) rồi mới áp dụng.
+| Mã  | Câu hỏi                                                                                                                                   | Đề xuất mặc định (nếu Thầy không trả lời)                                                                                                                      |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | Làm trước G1–G4 (nhỏ, không đụng tiền)?                                                                                                   | **Có.** Làm theo thứ tự G1 → G4                                                                                                                                |
+| Q2  | Có cần kho lead chung theo cơ sở (G5)?                                                                                                    | **Đã chốt 16/12/2026: CÓ.** G5 làm sau G4, không còn điều kiện; thu hồi tự động để tắt tới khi chốt quy chế                                                    |
+| Q3  | Cho phép gửi nội dung tin nhắn của phụ huynh (đã che SĐT và tên con) tới nhà cung cấp mô hình AI? Đảo quyết định 24 riêng cho tuyển sinh? | **Chưa.** Giữ quyết định 24; chỉ khi Thầy chọn mô hình và nhà cung cấp mới làm G7                                                                              |
+| Q4  | Nếu làm AI, bắt đầu với phần nào?                                                                                                         | **G7a** (dán tin nhắn thành liên hệ), đo xong mới tới G7b, G7c                                                                                                 |
+| Q5  | Có cần quy trình duyệt giảm học phí, học bổng, ưu đãi (G8)?                                                                               | **Không.** Giữ luồng đề nghị thu và gia hạn hiện có                                                                                                            |
+| Q6  | Có cần email theo từng người dùng, gắn vào liên hệ (M21)?                                                                                 | **Không.** Phụ huynh dùng điện thoại và Zalo                                                                                                                   |
+| Q7  | Zalo OA (nhắn tự động cho phụ huynh)?                                                                                                     | **Chưa giao** (quyết định 27); làm kế hoạch riêng khi chốt nền tảng                                                                                            |
+| Q8  | Có chuyển liên hệ còn mở từ nococrm cũ sang NocoEdu không?                                                                                | **Đã chốt 16/12/2026: CÓ.** G6 (mục 5.6): CSV từ bản sao, thử khô, đối chiếu số lượng, không trùng; chạy thật trên production chỉ khi Thầy duyệt               |
+| Q9  | Có lưu "giá trị kỳ vọng" hay dự báo doanh thu tuyển sinh như NocoCRM?                                                                     | **Không.** Báo cáo chỉ đếm người, không lưu tiền, tránh trộn với sổ quỹ                                                                                        |
+| Q10 | Giữ nguyên 4 trạng thái liên hệ, hay thêm "nuôi dưỡng" như NocoCRM?                                                                       | **Giữ 4 trạng thái**; "hẹn gọi lại" đã là `ngayNhac`                                                                                                           |
+| Q11 | Thời điểm deploy và ủy quyền gộp PR cho kế hoạch này?                                                                                     | G1–G6 gộp khi CI `check` và `postgres` xanh; deploy ngoài 29–31/12; chạy thật G6 trên production chỉ sau khi Thầy duyệt thử khô; G7–G8 luôn chờ Thầy duyệt gộp |
+
+Ủy quyền "tự gộp khi CI xanh" từ 13/12/2026 được ghi cho kế hoạch EduManager; với kế hoạch này Thầy đã cho gộp PR #228 (16/12/2026); các PR triển khai G1–G6 gộp khi CI xanh theo Q11, còn PR của G7–G8 và bước chạy thật G6 vẫn chờ Thầy.
 
 ---
 
@@ -289,9 +304,18 @@ Bạn là phiên triển khai cho NocoEdu (repo covuaduongsinh/nocoedu, thư m�
 docs/plans/2026-12-16-ke-hoach-dua-nococrm-b2c-vao-nocoedu.md (đọc hết, đặc biệt mục 4, 5 và 6).
 Trả lời bằng tiếng Việt; code, đường dẫn, tên lệnh giữ tiếng Anh.
 
-Việc cần làm: triển khai các giai đoạn G1, rồi G2, G3, G4 của kế hoạch, mỗi giai đoạn MỘT PR
-riêng, nhánh riêng từ main mới nhất (git fetch trước). Chỉ làm G5, G6, G7 khi Thầy đã trả lời
-câu hỏi Q2, Q3, Q5 ở mục 6 trong phiên này; chưa có trả lời thì dừng lại và hỏi.
+Việc cần làm: triển khai các giai đoạn G1, G2, G3, G4, G5, G6 theo đúng thứ tự đó, mỗi giai
+đoạn MỘT PR riêng, nhánh riêng từ main mới nhất (git fetch trước). Thầy đã chốt ngày 16/12/2026:
+Q2 = có kho lead (G5) và Q8 = có chuyển dữ liệu nococrm cũ (G6), nên G5 và G6 làm tiếp sau G4,
+không phải chờ thêm. G7 (trợ lý AI) và G8 (duyệt ưu đãi học phí) chỉ làm khi Thầy đã trả lời
+Q3/Q4 và Q5 ở mục 6 trong phiên này; chưa có trả lời thì dừng lại và hỏi.
+
+Riêng G6: mục 5.6 là quy trình bắt buộc. Trích CSV từ BẢN SAO dữ liệu nococrm cũ (không mở bản
+đang chạy, không sửa D:/code/nococrm), CSV chứa SĐT nên KHÔNG commit và xoá sau khi nhập. Lệnh nhập
+mặc định thử khô, đầu ra chỉ có số đếm và mã lý do, không in tên hay SĐT. Bắt buộc có kiểm kê trước,
+thử khô, đối chiếu số lượng (đọc = tạo + trùng + bỏ qua + cần người quyết), chạy lần hai tạo 0,
+không ghi đè liên hệ đã có. Mã công cụ được gộp bình thường; CHẠY THẬT trên production chỉ sau khi
+Thầy xem số liệu thử khô và nói rõ "đồng ý chạy thật"; không chạy trong 29-31/12/2026.
 
 Quy tắc bắt buộc:
 - Không làm trùng thứ NocoEdu đã có (bảng ánh xạ mục 4). Lấy ý từ NocoCRM, không chép mã
@@ -313,12 +337,12 @@ phạm vi và phần chưa kiểm.
 
 Mở PR: commit message tiếng Anh theo kiểu conventional commits (feat(edu): ..., fix(edu): ...),
 kết thúc bằng dòng Co-Authored-By theo hướng dẫn của phiên; mô tả PR nêu mã hạng mục (M13, G1...),
-phạm vi, kiểm thử đã chạy, tác động quyền và dữ liệu. Không gộp PR đầu tiên cho tới khi Thầy trả
-lời Q11 (ủy quyền gộp).
+phạm vi, kiểm thử đã chạy, tác động quyền và dữ liệu. PR của G1-G6 gộp được khi CI check và
+postgres xanh (Q11); PR của G7-G8 chờ Thầy.
 
 Dừng và hỏi Thầy khi: (1) cần quyết định nghiệp vụ không có trong kế hoạch; (2) PR sắp đụng tiền,
 số buổi hoặc server/edu/lark/*; (3) cần gửi dữ liệu ra dịch vụ ngoài (đặc biệt AI); (4) thêm
 trạng thái, bảng "cơ hội" hay thứ gì ngoài bảng ánh xạ; (5) CI đỏ mà không xác định được nguyên
-nhân; (6) trước khi gộp PR đầu tiên và mọi PR của G5-G7.
+nhân; (6) trước khi chạy thật G6 trên production và trước khi gộp mọi PR của G7-G8.
 Báo cáo cuối mỗi PR bằng tiếng Việt, ngắn: link PR, những gì đã làm, kiểm thử, việc còn lại.
 ```
