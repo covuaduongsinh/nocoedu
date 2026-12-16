@@ -9,11 +9,7 @@ import {
   describeRoute,
 } from '@nocobase/app-server/router';
 import { databaseManagerToken, type RepositoryPolicy } from '@nocobase/db';
-import {
-  buildFilter,
-  buildSort,
-  type FilterNode,
-} from '@nocobase/repository-input';
+import { buildFilter, buildSort } from '@nocobase/repository-input';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -72,7 +68,7 @@ export default [
     async function search(
       policy: RepositoryPolicy,
       collection: string,
-      filter: FilterNode,
+      filter: ReturnType<typeof buildFilter>,
       limit: number,
     ): Promise<Record<string, unknown>[]> {
       const rows = await database
