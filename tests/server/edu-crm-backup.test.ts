@@ -919,6 +919,25 @@ async function everyTable(
       ngayTao: '2026-11-04',
     })
     .execute();
+  // The status history of the contact above (G2).
+  const contactY = await q
+    .selectFrom('eduLienHe')
+    .select('id')
+    .where('hoTen', '=', 'Phụ huynh Mẫu Y')
+    .executeTakeFirstOrThrow();
+  await q
+    .insertInto('eduLienHeLichSu')
+    .values({
+      lienHeId: Number(contactY.id),
+      coSoId: ids.coSoA,
+      tuTrangThai: 'moi',
+      denTrangThai: 'dang_cham_soc',
+      nguon: 'cham_soc',
+      nguoiThucHienId: 'u1',
+      ngay: '2026-11-05',
+      createdAt: new Date('2026-11-05T01:00:00.000Z'),
+    })
+    .execute();
   await q
     .insertInto('eduHoSoGv')
     .values({
@@ -1621,7 +1640,7 @@ async function everyTable(
     .execute();
 }
 
-test('a snapshot holds all 80 tables and restoring it brings every one of them back', async ({
+test('a snapshot holds all 81 tables and restoring it brings every one of them back', async ({
   testApp,
   connection,
 }) => {
@@ -1629,8 +1648,8 @@ test('a snapshot holds all 80 tables and restoring it brings every one of them b
   await everyTable(connection, ids, hlvA.id);
 
   const before = (await (await post(admin, BACKUP, {})).json()) as Snapshot;
-  expect(before.data.phienBan).toBe('2.48');
-  expect(before.data.tongSoBang).toBe(80);
+  expect(before.data.phienBan).toBe('2.49');
+  expect(before.data.tongSoBang).toBe(81);
   for (const table of Object.keys(before.data.duLieu)) {
     expect(
       before.data.duLieu[table]?.length,

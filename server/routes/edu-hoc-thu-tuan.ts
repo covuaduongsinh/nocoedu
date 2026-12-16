@@ -23,10 +23,12 @@ import {
 } from '../../shared/edu-hoc-thu.js';
 import { anyOf } from '../edu/filters.js';
 import { readArrivals } from '../edu/hoc-thu.js';
+import { recordContactStatus } from '../edu/lien-he-lich-su.js';
 import { asText } from '../edu/names.js';
 import { addDays, todayVn } from '../edu/so-du.js';
 import {
   auditedTargets,
+  currentUserId,
   eduError,
   needs,
   noteAudit,
@@ -301,11 +303,22 @@ export default [
           const lienHeId = Number(trial.lienHeId);
           const contact = await connection.query
             .selectFrom('eduLienHe')
-            .select(['trangThai', 'lyDoKhongChot'])
+            .select(['trangThai', 'lyDoKhongChot', 'coSoId'])
             .where('id', '=', lienHeId)
             .executeTakeFirst();
           // An enrolled contact stays enrolled: the outcome of a lesson never undoes it.
           if (!contact || asText(contact.trangThai) === 'da_chot') return;
+          await recordContactStatus(connection.query, {
+            lienHeId,
+            coSoId: Number(contact.coSoId),
+            tuTrangThai: asText(contact.trangThai),
+            denTrangThai:
+              input.ketQua === 'khong_dang_ky' ? 'khong_chot' : 'dang_cham_soc',
+            lyDoKhongChot:
+              input.ketQua === 'khong_dang_ky' ? (input.lyDo ?? null) : null,
+            nguon: 'ket_qua_hoc_thu',
+            nguoiThucHienId: currentUserId(c),
+          });
           if (input.ketQua === 'khong_dang_ky') {
             await connection.query
               .updateTable('eduLienHe')
