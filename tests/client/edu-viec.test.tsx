@@ -21,6 +21,8 @@ const task = (patch: Partial<Task>): Task => ({
   hanXuLy: null,
   hocVienId: null,
   lopId: null,
+  lienHeId: null,
+  tenLienHe: null,
   ngayTao: '2027-01-05',
   ngayXong: null,
   lyDoXong: null,
@@ -187,6 +189,26 @@ describe('the to-do list page', () => {
         noiDung: 'Gọi nhà A',
         nguoiDuocGiaoId: 'u-2',
       }),
+    );
+  });
+
+  it('lists the tasks of one contact, shows the contact on a task and opens the board on it', async () => {
+    rows = [task({ id: 4, lienHeId: 7, tenLienHe: 'Phụ huynh Mẫu' })];
+    await render('/viec?lienHeId=7&loc=tat_ca');
+    const link = await screen.findByRole('link', {
+      name: 'Liên hệ: Phụ huynh Mẫu',
+    });
+    expect(link).toHaveAttribute(
+      'href',
+      `/tuyen-sinh?tim=${encodeURIComponent('Phụ huynh Mẫu')}`,
+    );
+    expect(calls('viec/danhSach')[0]?.json).toMatchObject({
+      loc: 'tat_ca',
+      lienHeId: 7,
+    });
+    expect(screen.getByRole('link', { name: 'Bỏ lọc' })).toHaveAttribute(
+      'href',
+      '/viec',
     );
   });
 });

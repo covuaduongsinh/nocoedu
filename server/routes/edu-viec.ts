@@ -25,7 +25,7 @@ import {
 } from '../../shared/edu-viec.js';
 import { staffIds } from '../edu/coach.js';
 import { asText } from '../edu/names.js';
-import { chunksOf, readAllRows } from '../edu/read-all.js';
+import { chunksOf, readAllRows, readRowsByIds } from '../edu/read-all.js';
 import { notifyTaskAssigned } from '../edu/reminders.js';
 import { todayVn } from '../edu/so-du.js';
 import {
@@ -65,12 +65,14 @@ const CreateInput = z.object({
   hanXuLy: Day.nullish(),
   hocVienId: Id.nullish(),
   lopId: Id.nullish(),
+  lienHeId: Id.nullish(),
 });
 
 const ListInput = z.object({
   loc: z.enum(VIEC_FILTERS).default('chua_xong'),
   trang: z.number().int().min(1).max(1000).default(1),
   limit: z.number().int().min(1).max(50).default(25),
+  lienHeId: Id.optional(),
 });
 
 const CloseInput = z.object({
@@ -95,6 +97,7 @@ const COLUMNS = [
   'hanXuLy',
   'hocVienId',
   'lopId',
+  'lienHeId',
   'ngayTao',
   'createdAt',
   'ngayXong',
@@ -110,6 +113,7 @@ type Task = ViecRow & {
   readonly nguoiDuocGiaoId: string | null;
   readonly hocVienId: number | null;
   readonly lopId: number | null;
+  readonly lienHeId: number | null;
   readonly createdAt: string;
   readonly xongLuc: string | null;
   readonly nguoiXongId: string | null;
@@ -134,6 +138,7 @@ function toTask(row: Record<string, unknown>): Task {
     hanXuLy: textOrNull(row.hanXuLy),
     hocVienId: numberOrNull(row.hocVienId),
     lopId: numberOrNull(row.lopId),
+    lienHeId: numberOrNull(row.lienHeId),
     ngayTao: asText(row.ngayTao),
     createdAt: timeText(row.createdAt),
     ngayXong: textOrNull(row.ngayXong),
@@ -389,11 +394,49 @@ export default [
             'hanXuLy',
           );
         }
-        if (input.coSoId) {
+        // A task about an admissions contact belongs to the branch of that contact (so the managers who see the contact
+        // are the managers who see the task); a contact out of the caller's scope is "not found" (G1, M13).
+        let taskBranch = input.coSoId ?? null;
+        if (input.lienHeId) {
+          const policy = await requiredPolicy(
+            c,
+            'edu.tuyenSinh',
+            'view',
+            'eduLienHe',
+          );
+          const contact = await (
+            database.repository('eduLienHe').withPolicy(policy) as unknown as {
+              findOne(arg: unknown): Promise<Record<string, unknown> | null>;
+            }
+          ).findOne({ filter: { id: input.lienHeId } });
+          if (!contact) {
+            throw eduError(
+              'NOT_FOUND',
+              'EDU_CONTACT_NOT_FOUND',
+              'Contact not found.',
+              'lienHeId',
+            );
+          }
+          const contactBranch = numberOrNull(contact.coSoId);
+          if (
+            input.coSoId != null &&
+            contactBranch != null &&
+            input.coSoId !== contactBranch
+          ) {
+            throw eduError(
+              'INVALID_ARGUMENT',
+              'EDU_TASK_BRANCH_MISMATCH',
+              'The branch of the task is the branch of its contact.',
+              'coSoId',
+            );
+          }
+          taskBranch = contactBranch ?? taskBranch;
+        }
+        if (taskBranch) {
           const branch = await query()
             .selectFrom('eduCoSo')
             .select('id')
-            .where('id', '=', input.coSoId)
+            .where('id', '=', taskBranch)
             .executeTakeFirst();
           if (!branch) {
             throw eduError(
@@ -454,13 +497,14 @@ export default [
           ).createOne({
             values: {
               noiDung: input.noiDung,
-              coSoId: input.coSoId ?? null,
+              coSoId: taskBranch,
               nguoiTaoId: userId,
               nguoiDuocGiaoId: assignee,
               trangThai: 'mo',
               hanXuLy: input.hanXuLy ?? null,
               hocVienId: input.hocVienId ?? null,
               lopId: input.lopId ?? null,
+              lienHeId: input.lienHeId ?? null,
               ngayTao: today,
               createdAt: new Date(),
             },
@@ -518,7 +562,26 @@ export default [
           'view',
           'eduViec',
         );
-        const tasks = await visibleTasks(userId, viewPolicy);
+        // The name of a contact shows only to who may see that contact (the policy of the admissions); a task keeps
+        // showing to its author and assignee either way.
+        const contactPolicy = await optionalPolicy(
+          c,
+          'edu.tuyenSinh',
+          'view',
+          'eduLienHe',
+        );
+        let tasks = await visibleTasks(userId, viewPolicy);
+        if (input.lienHeId != null) {
+          const seen = await readRowsByIds(
+            database,
+            'eduLienHe',
+            contactPolicy,
+            [input.lienHeId],
+          );
+          tasks = seen.has(input.lienHeId)
+            ? tasks.filter((task) => task.lienHeId === input.lienHeId)
+            : [];
+        }
         const count = (filter: ViecFilter) =>
           tasks.filter((task) => showsIn(filter, task, today)).length;
         const shown = tasks
@@ -537,10 +600,25 @@ export default [
         );
         const name = (id: string | null) =>
           id == null ? null : (names.get(id) ?? '');
+        const contacts = await readRowsByIds(
+          database,
+          'eduLienHe',
+          contactPolicy,
+          page.flatMap((task) => (task.lienHeId ? [task.lienHeId] : [])),
+        );
         return c.json({
           data: {
             rows: page.map((task) => ({
               ...task,
+              // `null` for a contact the caller does not see (or that was deleted): the id alone opens nothing.
+              lienHeId:
+                task.lienHeId != null && contacts.has(task.lienHeId)
+                  ? task.lienHeId
+                  : null,
+              tenLienHe:
+                task.lienHeId != null && contacts.has(task.lienHeId)
+                  ? asText(contacts.get(task.lienHeId)?.hoTen)
+                  : null,
               tenNguoiTao: name(task.nguoiTaoId),
               tenNguoiDuocGiao: name(task.nguoiDuocGiaoId),
               tenNguoiXong: name(task.nguoiXongId),

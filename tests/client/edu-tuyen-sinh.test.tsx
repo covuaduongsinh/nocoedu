@@ -49,6 +49,14 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
   if (path === 'coSo/findMany')
     return { data: [{ id: 1, ma: 'CS1', ten: 'Cơ sở Mẫu 1' }] };
   if (path === 'lienHe/donQuaHan') return { data: { daXoa: 0 } };
+  if (path === 'viec/nguoiNhan')
+    return {
+      data: {
+        giaoChoNguoiKhac: false,
+        nguoi: [{ id: 'u-me', ten: 'Quản lý Mẫu', laToi: true }],
+      },
+    };
+  if (path === 'viec/tao') return { data: { id: 3 } };
   return new Response(null, { status: 404 });
 });
 
@@ -203,5 +211,70 @@ describe('admissions page', () => {
       ([c]) => c.path === 'lienHe/createOne',
     )![0];
     expect(JSON.stringify(call.json)).toMatch(/"ngayTao":"\d{4}-\d{2}-\d{2}"/u);
+  });
+
+  it('makes a task about a contact from its card, and links to the tasks of that contact', async () => {
+    contacts = [
+      {
+        id: 7,
+        hoTen: 'Phụ huynh Mẫu',
+        soDienThoai: '0900000007',
+        coSoId: 1,
+        trangThai: 'moi',
+      },
+    ];
+    const user = userEvent.setup();
+    await render();
+    expect(
+      await screen.findByRole('link', { name: 'Xem việc' }),
+    ).toHaveAttribute('href', '/viec?lienHeId=7&loc=tat_ca');
+
+    await user.click(screen.getByRole('button', { name: 'Tạo việc' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(
+      within(dialog).getByLabelText('Nội dung'),
+      'Gọi lại hẹn học thử',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(
+        api.mock.calls.filter(([call]) => call.path === 'viec/tao'),
+      ).toHaveLength(1),
+    );
+    expect(
+      api.mock.calls.find(([call]) => call.path === 'viec/tao')![0].json,
+    ).toEqual({
+      noiDung: 'Gọi lại hẹn học thử',
+      nguoiDuocGiaoId: 'u-me',
+      hanXuLy: null,
+      lienHeId: 7,
+    });
+  });
+
+  it('offers no task button to who does not hold the to-do list', async () => {
+    contacts = [
+      {
+        id: 7,
+        hoTen: 'Phụ huynh Mẫu',
+        soDienThoai: '0900000007',
+        coSoId: 1,
+        trangThai: 'moi',
+      },
+    ];
+    permissions = {
+      unrestricted: false,
+      permissions: [
+        {
+          resource: { type: 'composite', id: 'edu.tuyenSinh' },
+          actions: ['view', 'manage'],
+        },
+      ],
+    };
+    await render();
+    // The card is there (its "Để sau" button needs the admissions): only the to-do list is missing.
+    expect(
+      await screen.findByRole('button', { name: 'Để sau' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tạo việc' })).toBeNull();
   });
 });
