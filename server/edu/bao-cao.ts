@@ -14,6 +14,11 @@ import {
 import { studentsWithConsent } from './dong-y.js';
 import { careKpiReport } from './kpi-cham-soc-bao-cao.js';
 import { funnelReport } from './pheu-tuyen-sinh.js';
+import {
+  backlogReport,
+  conversionTimeReport,
+  workloadReport,
+} from './tuyen-sinh-sau-bao-cao.js';
 import { kpiReport } from './kpi-bao-cao.js';
 import { churnReport, winBackReport } from './roi-bo-bao-cao.js';
 import { renewalReport } from './tai-tuc-bao-cao.js';
@@ -42,6 +47,9 @@ export const REPORTS = [
   'taiTuc',
   'kpiChamSoc',
   'pheuTuyenSinh',
+  'tuyenSinhThoiGianChot',
+  'tuyenSinhTonDong',
+  'tuyenSinhTaiViec',
   'roiBo',
   'quayLai',
   'nhomHocVien',
@@ -99,6 +107,10 @@ export const REPORT_GATE: Record<ReportKind, string> = {
   kpiChamSoc: 'edu.chamSoc',
   // The admissions funnel (D2-02b): who reads the contacts.
   pheuTuyenSinh: 'edu.tuyenSinh',
+  // The deeper admissions reports (G4): the same gate, derived from the same contacts.
+  tuyenSinhThoiGianChot: 'edu.tuyenSinh',
+  tuyenSinhTonDong: 'edu.tuyenSinh',
+  tuyenSinhTaiViec: 'edu.tuyenSinh',
   // Leaving and coming back (D2-06): who reads the status history, never a coach.
   roiBo: 'edu.trangThaiHv',
   quayLai: 'edu.trangThaiHv',
@@ -256,6 +268,21 @@ export async function generateEduReport(
   if (input.loai === 'pheuTuyenSinh') {
     if (!gate.eduLienHe) throw denied();
     return funnelReport(database, input, gate.eduLienHe);
+  }
+
+  if (input.loai === 'tuyenSinhThoiGianChot') {
+    if (!gate.eduLienHe) throw denied();
+    return conversionTimeReport(database, input, gate.eduLienHe);
+  }
+
+  if (input.loai === 'tuyenSinhTonDong') {
+    if (!gate.eduLienHe) throw denied();
+    return backlogReport(database, input, gate.eduLienHe);
+  }
+
+  if (input.loai === 'tuyenSinhTaiViec') {
+    if (!gate.eduLienHe) throw denied();
+    return workloadReport(database, input, gate.eduLienHe);
   }
 
   if (input.loai === 'roiBo' || input.loai === 'quayLai') {
