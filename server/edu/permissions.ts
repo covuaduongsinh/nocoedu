@@ -997,6 +997,11 @@ export const FIELDS = {
       'lyDoKhongChot',
       // The parent who sent them our way (V-15), optional.
       'gioiThieuPhuHuynhId',
+      // The lead pool (G5): who has it and since when, when it was put back and why. Written by `/khoLead/*` only.
+      'nguoiPhuTrachId',
+      'phuTrachLuc',
+      'daThaLuc',
+      'lyDoTha',
     ],
     write: [
       'hoTen',
@@ -1630,6 +1635,23 @@ export const tuyenSinh = simple('edu.tuyenSinh', 'Tuyển sinh', 'lienHe', {
   update: FIELDS.lienHe.write,
   remove: true,
 });
+// The lead pool of a branch (G5): taking a lead, giving it to somebody, putting it back. The ownership of a contact is
+// written by `/khoLead/*` only (it is in `FIELDS.lienHe.read` but not in `write`), so a record API cannot hand a lead over.
+const khoLeadRead = perm('lienHe', FIELDS.lienHe);
+export const khoLead = defineCompositeResource('edu.khoLead', (r) =>
+  r
+    .title('Kho lead tuyển sinh')
+    .action('nhan', (a) =>
+      a
+        .title('Nhận lead về mình, thả lead của mình')
+        .grant('data', khoLeadRead),
+    )
+    .action('giao', (a) =>
+      a
+        .title('Giao lead cho người khác, thả lead của người khác')
+        .grant('data', khoLeadRead),
+    ),
+);
 // A book is withdrawn by its status (`ngung`), never deleted: what was handed out points to it.
 export const sach = simple('edu.sach', 'Sách', 'sach', {
   create: true,

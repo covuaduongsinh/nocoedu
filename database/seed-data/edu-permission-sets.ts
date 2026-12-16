@@ -29,6 +29,7 @@ import {
   thanhToan,
   thanhToanHuy,
   thanhToanSuaNgay,
+  khoLead,
   goiHocChuyen,
   soDuDieuChinh,
   goiHocHuy,
@@ -416,6 +417,10 @@ export const eduQuanTri = definePermissionSet('edu_quan_tri')
   )
   // Correcting the day money was received: administrator and accountant, `202612140002_edu_thanh_toan_sua_ngay_grant`.
   .grant(thanhToanSuaNgay.reference().grant({ editDate: { data: ALL } }))
+  // The lead pool of a branch (G5): every branch, `202612160021_edu_kho_lead_grant`.
+  .grant(
+    khoLead.reference().grant({ nhan: { data: ALL }, giao: { data: ALL } }),
+  )
   .build();
 
 export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
@@ -661,6 +666,13 @@ export const eduQuanLyCoSo = definePermissionSet('edu_quan_ly_co_so')
       use: { data: ALL },
       assign: { data: MY_BRANCHES },
       view: { data: MY_BRANCHES },
+    }),
+  )
+  // The lead pool of a branch (G5): their own branches, `202612160021_edu_kho_lead_grant`.
+  .grant(
+    khoLead.reference().grant({
+      nhan: { data: MY_BRANCHES },
+      giao: { data: MY_BRANCHES },
     }),
   )
   .build();

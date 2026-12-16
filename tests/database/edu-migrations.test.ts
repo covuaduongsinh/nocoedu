@@ -2693,3 +2693,37 @@ describeMigration('202612120100_edu_lop_thu_lao_day_thay', {
     });
   },
 });
+
+describeMigration('202612160020_edu_kho_lead', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    for (const field of ['phuTrachLuc', 'daThaLuc', 'lyDoTha'])
+      await expectCollection('eduLienHe').toHaveField(field, {
+        nullable: true,
+      });
+    await expectCollection('eduLienHe').toHaveIndex([
+      'coSoId',
+      'nguoiPhuTrachId',
+    ]);
+    await expectCollection('eduCoSo').toHaveField('thuHoiLeadSauNgay', {
+      nullable: true,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    for (const field of ['phuTrachLuc', 'daThaLuc', 'lyDoTha'])
+      await expectCollection('eduLienHe').not.toHaveField(field);
+    await expectCollection('eduLienHe').toHaveField('nguoiPhuTrachId', {
+      nullable: true,
+    });
+    await expectCollection('eduCoSo').not.toHaveField('thuHoiLeadSauNgay');
+    await expectCollection('eduCoSo').toExist();
+  },
+});
