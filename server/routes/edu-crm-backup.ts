@@ -100,6 +100,8 @@ export const BACKUP_TABLES = [
   // The marketing campaigns (D2-09): a contact remembers the one that brought it, so they come first.
   'eduChienDich',
   'eduLienHe',
+  // The status history of a contact (G2): it points at the contact, so it comes after it.
+  'eduLienHeLichSu',
   'eduHoSoGv',
   // The knowledge system (GĐ 4): the curriculum (a skill may point at a book), then what was taught and what each
   // student has learned (they point at sessions, students, groups and skills).
@@ -216,7 +218,7 @@ export const BACKUP_EXCLUDED_TABLES = {
  * files (before the knowledge system of GĐ 4), 2.2 files (before the tests of GĐ 5), 2.3 files (before the marks of
  * the tuition notice) and 2.4 files (before the history of attendance corrections) and 2.5 files (before holidays) are still accepted by a restore: a table the file does not hold stays as it is.
  */
-export const BACKUP_VERSION = '2.48';
+export const BACKUP_VERSION = '2.49';
 const SUPPORTED_VERSIONS = [
   '1.0',
   '2.0',
@@ -268,6 +270,7 @@ const SUPPORTED_VERSIONS = [
   '2.46',
   '2.47',
   '2.48',
+  '2.49',
 ];
 /** Rows written per insert while restoring. */
 const RESTORE_BATCH = 200;

@@ -50,6 +50,7 @@ import {
 import { ListPage } from './list-page.js';
 import { CareLogButton } from './tuong-tac/cham-soc.js';
 import { useLienHeCounts } from './tuyen-sinh-counts.js';
+import { ContactTimelineButton } from './tuyen-sinh-dong-thoi-gian.js';
 import { ContactTaskButton } from './viec-lien-he.js';
 import { ReferrerField } from './tuyen-sinh-gioi-thieu.js';
 import { SamePhoneNotice } from './tuyen-sinh-trung-so.js';
@@ -574,6 +575,11 @@ export default function TuyenSinhPage(): ReactElement {
 
                             <CareLogButton
                               subject={{ lienHeId: Number(row.id) }}
+                              name={text(row.hoTen)}
+                            />
+
+                            <ContactTimelineButton
+                              lienHeId={Number(row.id)}
                               name={text(row.hoTen)}
                             />
 

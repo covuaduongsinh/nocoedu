@@ -26,6 +26,7 @@ import { anyOf } from '../edu/filters.js';
 import { endAccessOnNewChild, withPortalLock } from '../edu/cong-phu-huynh.js';
 import { reusableParent } from '../edu/gop-trung-db.js';
 import { anonymiseBefore, readArrivals } from '../edu/hoc-thu.js';
+import { recordContactStatus } from '../edu/lien-he-lich-su.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
 import { isHoliday } from '../edu/ngay-nghi.js';
 import { todayVn } from '../edu/so-du.js';
@@ -439,6 +440,14 @@ export default [
                 })
                 .execute();
             }
+            await recordContactStatus(connection.query, {
+              lienHeId: input.lienHeId,
+              coSoId,
+              tuTrangThai: status,
+              denTrangThai: 'hen_hoc_thu',
+              nguon: 'hen_hoc_thu',
+              nguoiThucHienId: userId,
+            });
             await connection.query
               .updateTable('eduLienHe')
               .set({
@@ -641,6 +650,21 @@ export default [
               .where('ngay', '>=', todayVn())
               .executeTakeFirst();
             if (!other) {
+              const contact = await connection.query
+                .selectFrom('eduLienHe')
+                .select(['coSoId', 'trangThai'])
+                .where('id', '=', Number(row.lienHeId))
+                .executeTakeFirst();
+              if (contact && asText(contact.trangThai) === 'hen_hoc_thu') {
+                await recordContactStatus(connection.query, {
+                  lienHeId: Number(row.lienHeId),
+                  coSoId: Number(contact.coSoId),
+                  tuTrangThai: 'hen_hoc_thu',
+                  denTrangThai: 'dang_cham_soc',
+                  nguon: 'huy_hoc_thu',
+                  nguoiThucHienId: currentUserId(c),
+                });
+              }
               await connection.query
                 .updateTable('eduLienHe')
                 .set({ trangThai: 'dang_cham_soc' })

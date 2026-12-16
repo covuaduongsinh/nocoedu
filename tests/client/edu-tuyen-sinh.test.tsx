@@ -57,6 +57,42 @@ const api = vi.fn(({ method, path, json }: ApiCall) => {
       },
     };
   if (path === 'viec/tao') return { data: { id: 3 } };
+  if (path === 'lienHe/dongThoiGian')
+    return {
+      data: {
+        tong: 2,
+        dem: { tao: 0, cham_soc: 1, hoc_thu: 0, viec: 0, trang_thai: 1 },
+        rows: [
+          {
+            khoa: 'trang_thai:1',
+            loai: 'trang_thai',
+            ngay: '2026-12-05',
+            gio: null,
+            chiTiet: {
+              tu: 'moi',
+              den: 'dang_cham_soc',
+              lyDo: null,
+              nguon: 'cham_soc',
+              nguoi: 'Quản lý Mẫu',
+            },
+          },
+          {
+            khoa: 'cham_soc:1',
+            loai: 'cham_soc',
+            ngay: '2026-12-04',
+            gio: '09:30',
+            chiTiet: {
+              kenh: 'goi',
+              chieu: 'di',
+              ketQua: 'lien_lac_duoc',
+              noiDung: 'Đã hỏi lịch học.',
+              henLai: null,
+              nguoi: 'Quản lý Mẫu',
+            },
+          },
+        ],
+      },
+    };
   return new Response(null, { status: 404 });
 });
 
@@ -276,5 +312,42 @@ describe('admissions page', () => {
       await screen.findByRole('button', { name: 'Để sau' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tạo việc' })).toBeNull();
+  });
+
+  it('opens the timeline of a contact and filters it by kind on the server', async () => {
+    contacts = [
+      {
+        id: 7,
+        hoTen: 'Phụ huynh Mẫu',
+        soDienThoai: '0900000007',
+        coSoId: 1,
+        trangThai: 'dang_cham_soc',
+      },
+    ];
+    const user = userEvent.setup();
+    await render();
+    await user.click(
+      await screen.findByRole('button', { name: 'Dòng thời gian' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText('Đã hỏi lịch học.'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/Mới → Đang chăm sóc/u),
+    ).toBeInTheDocument();
+    // The phone number never reaches the dialog.
+    expect(within(dialog).queryByText(/0900000007/u)).toBeNull();
+
+    await user.click(within(dialog).getByRole('tab', { name: /Chăm sóc/u }));
+    await waitFor(() => {
+      const sent = api.mock.calls
+        .map(([call]) => call)
+        .filter((call) => call.path === 'lienHe/dongThoiGian');
+      expect(sent.at(-1)?.json).toMatchObject({
+        lienHeId: 7,
+        loai: 'cham_soc',
+      });
+    });
   });
 });

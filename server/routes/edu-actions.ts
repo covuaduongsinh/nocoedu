@@ -23,6 +23,7 @@ import {
 import { STUDENT_CELL_FIELDS } from '../../shared/edu-table-plus.js';
 import { reusableParent } from '../edu/gop-trung-db.js';
 import { LEVEL_KEYS, levelOrder } from '../edu/levels.js';
+import { recordContactStatus } from '../edu/lien-he-lich-su.js';
 import { asText, codeFromId, normalizePhone, tempCode } from '../edu/names.js';
 import { asBoolean, todayVn } from '../edu/so-du.js';
 import { checkUpdate } from '../edu/sua-ban-ghi.js';
@@ -269,6 +270,14 @@ export default [
           // A contact already enrolled keeps its first child: this one is a sibling.
           if (contact && asText(contact.trangThai) !== 'da_chot') {
             const contactId = Number(contact.id);
+            await recordContactStatus(connection.query, {
+              lienHeId: contactId,
+              coSoId: Number(contact.coSoId),
+              tuTrangThai: asText(contact.trangThai),
+              denTrangThai: 'da_chot',
+              nguon: 'dang_ky',
+              nguoiThucHienId: currentUserId(c),
+            });
             await connection.query
               .updateTable('eduLienHe')
               .set({

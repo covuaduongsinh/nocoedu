@@ -16,6 +16,8 @@ export const EDU_MCP_BLOCKED_COLLECTIONS = [
   'eduTuongTac',
   'eduPhanAnh',
   'eduHocVienTrangThai',
+  // The status history of an admissions contact (G2): read only through the timeline route.
+  'eduLienHeLichSu',
   'eduGiaoDichNganHang',
   // The ledger of merged parents (D2-05): its snapshots hold phone numbers, read only through `/gopTrung/*`.
   'eduGopTrung',
