@@ -28,6 +28,7 @@ import {
 
 import { LY_DO_KHONG_CHOT } from '../../../shared/edu-hoc-thu.js';
 import {
+  LIEN_HE_OPEN_STATUSES,
   LIEN_HE_STATUSES,
   isOpenLienHe,
 } from '../../../shared/edu-lien-he-status.js';
@@ -47,6 +48,8 @@ import {
   useRows,
   type Row,
 } from './kit.js';
+import { LeadPoolControls } from './kho-lead.js';
+import { useLeadOwners } from './kho-lead-nguoi.js';
 import { ListPage } from './list-page.js';
 import { CareLogButton } from './tuong-tac/cham-soc.js';
 import { useLienHeCounts } from './tuyen-sinh-counts.js';
@@ -105,6 +108,7 @@ export default function TuyenSinhPage(): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- applies the address once, when the page opens
   }, []);
   const [viewMode, setViewMode] = useState<'kanban' | 'table'>('kanban');
+  const [poolOnly, setPoolOnly] = useState(false);
 
   const [countsVersion, setCountsVersion] = useState(0);
   const {
@@ -116,12 +120,25 @@ export default function TuyenSinhPage(): ReactElement {
     search: list.applied,
     searchFields: ['hoTen', 'soDienThoai'],
     descending: true,
+    // "Nobody has it" (G5): open contacts with no person in charge.
+    ...(poolOnly
+      ? {
+          whereEmptyText: ['nguoiPhuTrachId'],
+          whereIn: { trangThai: [...LIEN_HE_OPEN_STATUSES] },
+        }
+      : {}),
   });
+  const [ownerVersion, setOwnerVersion] = useState(0);
   const reload = (): void => {
     reloadPage();
     setCountsVersion((value) => value + 1);
+    setOwnerVersion((value) => value + 1);
   };
-  const counts = useLienHeCounts(list.applied, countsVersion);
+  const counts = useLienHeCounts(list.applied, countsVersion, poolOnly);
+  const owners = useLeadOwners(
+    loaded.state === 'ready' ? loaded.rows.map((row) => row.id) : [],
+    ownerVersion,
+  );
   const { can: canManage } = useCan({
     resource: { type: 'composite', id: 'edu.tuyenSinh' },
     action: 'manage',
@@ -275,25 +292,39 @@ export default function TuyenSinhPage(): ReactElement {
           },
         ]}
         filterControls={
-          <div className='flex items-center gap-1 rounded-lg border p-1'>
+          <div className='flex items-center gap-2'>
             <Button
               size='sm'
-              variant={viewMode === 'kanban' ? 'secondary' : 'ghost'}
-              className='h-7 gap-1.5 px-2.5 text-xs'
-              onClick={() => setViewMode('kanban')}
+              variant={poolOnly ? 'secondary' : 'outline'}
+              className='h-9 text-xs'
+              aria-pressed={poolOnly}
+              onClick={() => {
+                setPoolOnly((value) => !value);
+                list.setPage(1);
+              }}
             >
-              <Kanban className='h-3.5 w-3.5' />
-              <span>{t('edu.tuyenSinh.view.board')}</span>
+              {t('edu.khoLead.loc')}
             </Button>
-            <Button
-              size='sm'
-              variant={viewMode === 'table' ? 'secondary' : 'ghost'}
-              className='h-7 gap-1.5 px-2.5 text-xs'
-              onClick={() => setViewMode('table')}
-            >
-              <LayoutList className='h-3.5 w-3.5' />
-              <span>{t('edu.tuyenSinh.view.table')}</span>
-            </Button>
+            <div className='flex items-center gap-1 rounded-lg border p-1'>
+              <Button
+                size='sm'
+                variant={viewMode === 'kanban' ? 'secondary' : 'ghost'}
+                className='h-7 gap-1.5 px-2.5 text-xs'
+                onClick={() => setViewMode('kanban')}
+              >
+                <Kanban className='h-3.5 w-3.5' />
+                <span>{t('edu.tuyenSinh.view.board')}</span>
+              </Button>
+              <Button
+                size='sm'
+                variant={viewMode === 'table' ? 'secondary' : 'ghost'}
+                className='h-7 gap-1.5 px-2.5 text-xs'
+                onClick={() => setViewMode('table')}
+              >
+                <LayoutList className='h-3.5 w-3.5' />
+                <span>{t('edu.tuyenSinh.view.table')}</span>
+              </Button>
+            </div>
           </div>
         }
         actions={
@@ -584,6 +615,13 @@ export default function TuyenSinhPage(): ReactElement {
                             />
 
                             <ContactTaskButton lienHeId={Number(row.id)} />
+
+                            <LeadPoolControls
+                              lienHeId={Number(row.id)}
+                              status={text(row.trangThai) || 'moi'}
+                              owner={owners.get(Number(row.id))}
+                              onChanged={reload}
+                            />
 
                             <TrialActions contact={row} onChanged={reload} />
 

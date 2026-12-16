@@ -116,6 +116,8 @@ export interface PagedOptions {
   readonly whereIn?: Readonly<Record<string, readonly (number | string)[]>>;
   /** Numeric fields that must be empty (`['gopVaoId']`: parents that were not merged). */
   readonly whereEmpty?: readonly string[];
+  /** Text fields that must be empty (`['nguoiPhuTrachId']`: contacts nobody has taken). */
+  readonly whereEmptyText?: readonly string[];
   /** Newest first (highest id first). */
   readonly descending?: boolean;
   /** Order by this column first (the id breaks ties in the same direction as `descending`). */
@@ -133,11 +135,13 @@ export function pageFilter(options: PagedOptions): unknown {
   const where = Object.entries(options.where ?? {});
   const whereIn = Object.entries(options.whereIn ?? {});
   const whereEmpty = options.whereEmpty ?? [];
+  const whereEmptyText = options.whereEmptyText ?? [];
   if (
     !term &&
     where.length === 0 &&
     whereIn.length === 0 &&
     whereEmpty.length === 0 &&
+    whereEmptyText.length === 0 &&
     options.ids === undefined
   )
     return undefined;
@@ -152,6 +156,7 @@ export function pageFilter(options: PagedOptions): unknown {
     for (const [field, values] of whereIn)
       nodes.push(f.or(values.map((value) => equals(field, value))));
     for (const field of whereEmpty) nodes.push(f.number(field).empty());
+    for (const field of whereEmptyText) nodes.push(f.string(field).empty());
     if (options.ids !== undefined) {
       // No id at all matches nothing: a number no row has, never "no condition".
       const wanted = options.ids.slice(0, SERVER_LIMIT);

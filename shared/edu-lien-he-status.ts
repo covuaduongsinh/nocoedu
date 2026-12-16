@@ -22,6 +22,12 @@ export const LIEN_HE_OPEN_STATUSES = [
   'hen_hoc_thu',
 ] as const;
 
+/**
+ * The open states in which a lead is worked by its person in charge without a booked trial lesson: the only ones the
+ * lead pool may take back when it has been idle too long (a lead with a trial booked is being worked).
+ */
+export const LIEN_HE_RECALL_STATUSES = ['moi', 'dang_cham_soc'] as const;
+
 export const isLienHeStatus = (value: unknown): value is LienHeStatus =>
   typeof value === 'string' &&
   (LIEN_HE_STATUSES as readonly string[]).includes(value);
