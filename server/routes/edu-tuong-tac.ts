@@ -16,6 +16,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 
 import { refuseMergedParent } from '../edu/gop-trung-db.js';
+import { recordContactStatus } from '../edu/lien-he-lich-su.js';
 import { asText } from '../edu/names.js';
 import { todayVn } from '../edu/so-du.js';
 import {
@@ -280,6 +281,20 @@ export default [
               patch.trangThai = 'khong_chot';
               patch.lyDoKhongChot = input.lyDoKhongChot;
               patch.ngayNhac = null;
+            }
+            if (typeof patch.trangThai === 'string' && coSoId != null) {
+              await recordContactStatus(connection.query, {
+                lienHeId: contactId,
+                coSoId,
+                tuTrangThai: status,
+                denTrangThai: patch.trangThai,
+                lyDoKhongChot:
+                  patch.trangThai === 'khong_chot'
+                    ? (input.lyDoKhongChot ?? null)
+                    : null,
+                nguon: 'cham_soc',
+                nguoiThucHienId: userId,
+              });
             }
             if (Object.keys(patch).length > 0) {
               await connection.query

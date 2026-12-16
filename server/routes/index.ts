@@ -13,6 +13,7 @@ import eduNhapLarkBase from './edu-nhap-lark-base.js';
 import eduPhatSach from './edu-phat-sach.js';
 import eduNoiDungBuoi from './edu-noi-dung-buoi.js';
 import eduLienHe from './edu-lien-he.js';
+import eduLienHeDongThoiGian from './edu-lien-he-dong-thoi-gian.js';
 import eduNhanXet from './edu-nhan-xet.js';
 import eduCrmBackup from './edu-crm-backup.js';
 import eduXuatCsv from './edu-xuat-csv.js';
@@ -95,6 +96,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   ...eduActions,
   ...eduHocPhi,
   ...eduLienHe,
+  ...eduLienHeDongThoiGian,
   ...eduNhanXet,
   ...eduCrmBackup,
   ...eduHoSoGv,
