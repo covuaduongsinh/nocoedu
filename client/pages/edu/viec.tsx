@@ -25,6 +25,9 @@ export interface Task {
   readonly hanXuLy: string | null;
   readonly hocVienId: number | null;
   readonly lopId: number | null;
+  /** Set only when the caller may see the contact (the server hides the id otherwise). */
+  readonly lienHeId: number | null;
+  readonly tenLienHe: string | null;
   readonly ngayTao: string;
   readonly ngayXong: string | null;
   readonly lyDoXong: string | null;
@@ -57,6 +60,8 @@ export default function ViecPage(): ReactElement {
   const api = useApiClient();
   const [params] = useSearchParams();
   const linkedStudent = Number(params.get('hocVienId') ?? '');
+  // `?lienHeId=` lists the tasks of one admissions contact (the "Xem việc" link of its card).
+  const contactFilter = Number(params.get('lienHeId') ?? '');
   const url = useUrlState({ loc: 'chua_xong' });
   const loc: Filter = (VIEC_FILTERS as readonly string[]).includes(
     url.values.loc,
@@ -67,6 +72,7 @@ export default function ViecPage(): ReactElement {
     loc,
     trang: url.page,
     limit: PAGE_SIZE,
+    ...(contactFilter > 0 ? { lienHeId: contactFilter } : {}),
   });
   const [adding, setAdding] = useState(false);
   const [closing, setClosing] = useState<Task>();
@@ -102,6 +108,18 @@ export default function ViecPage(): ReactElement {
           </Button>
         ))}
       </div>
+
+      {contactFilter > 0 ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('edu.viec.lienHe.loc')}{' '}
+          <Link
+            className='text-primary underline-offset-4 hover:underline'
+            to='/viec'
+          >
+            {t('edu.viec.lienHe.boLoc')}
+          </Link>
+        </p>
+      ) : null}
 
       {result.state === 'loading' ? (
         <p role='status' className='text-sm text-muted-foreground'>
@@ -193,6 +211,14 @@ function TaskItem(props: {
               to={`/hoc-vien/${task.hocVienId}`}
             >
               {t('edu.viec.hocVien', { id: task.hocVienId })}
+            </Link>
+          ) : null}
+          {task.lienHeId && task.tenLienHe ? (
+            <Link
+              className='text-xs text-primary underline-offset-4 hover:underline'
+              to={`/tuyen-sinh?tim=${encodeURIComponent(task.tenLienHe)}`}
+            >
+              {t('edu.viec.lienHe.nhan', { name: task.tenLienHe })}
             </Link>
           ) : null}
           {task.lopId ? (

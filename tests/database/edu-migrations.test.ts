@@ -2356,6 +2356,29 @@ describeMigration('202612120010_create_edu_viec', {
   },
 });
 
+describeMigration('202612160001_edu_viec_lien_he', {
+  sources: [
+    {
+      packageName: 'nocoedu-migrations-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('eduViec').toHaveField('lienHeId', {
+      nullable: true,
+    });
+    await expectCollection('eduViec').toHaveIndex(['lienHeId']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('eduViec').toExist();
+    await expectCollection('eduViec').not.toHaveField('lienHeId');
+    await expectCollection('eduViec').toHaveIndex(['nguoiTaoId', 'trangThai']);
+  },
+});
+
 describeMigration('202612120030_edu_co_so_vang_khong_bu', {
   sources: [
     {

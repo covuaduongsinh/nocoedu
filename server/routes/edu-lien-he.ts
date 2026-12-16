@@ -37,6 +37,7 @@ export const RETENTION_DAYS = 365;
  * `tests/server/edu-backup-guard.test.ts` fails when a foreign key points at a contact and the table is missing here.
  */
 export const CONTACT_DEPENDENTS: readonly string[] = ['eduTuongTac'];
+// `eduViec.lienHeId` has no foreign key: both routes below clear it (the task stays) instead of deleting the task.
 
 export default [
   defineApiRoutes<AppPluginApplication>((app) => {
@@ -230,6 +231,12 @@ export default [
             .set({ lienHeId: null })
             .where('lienHeId', '=', id)
             .execute();
+          // A task about the contact stays, it only forgets it (G1, M13: a task is never deleted).
+          await connection.query
+            .updateTable('eduViec')
+            .set({ lienHeId: null })
+            .where('lienHeId', '=', id)
+            .execute();
           await contacts.deleteOne({ filter: { id } });
         });
         noteAudit(c, 'eduLienHe', id);
@@ -273,6 +280,11 @@ export default [
               .execute();
             await connection.query
               .updateTable('eduSuKienDangKy')
+              .set({ lienHeId: null })
+              .where('lienHeId', '=', Number(row.id))
+              .execute();
+            await connection.query
+              .updateTable('eduViec')
               .set({ lienHeId: null })
               .where('lienHeId', '=', Number(row.id))
               .execute();

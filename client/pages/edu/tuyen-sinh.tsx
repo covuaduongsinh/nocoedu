@@ -12,8 +12,8 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useState, type ReactElement } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -50,6 +50,7 @@ import {
 import { ListPage } from './list-page.js';
 import { CareLogButton } from './tuong-tac/cham-soc.js';
 import { useLienHeCounts } from './tuyen-sinh-counts.js';
+import { ContactTaskButton } from './viec-lien-he.js';
 import { ReferrerField } from './tuyen-sinh-gioi-thieu.js';
 import { SamePhoneNotice } from './tuyen-sinh-trung-so.js';
 
@@ -95,6 +96,13 @@ export default function TuyenSinhPage(): ReactElement {
   const navigate = useNavigate();
   const api = useApiClient();
   const list = useListState();
+  // `?tim=` opens the board already filtered (the task list links a task to its contact this way).
+  const [urlParams] = useSearchParams();
+  const initialSearch = urlParams.get('tim') ?? '';
+  useEffect(() => {
+    if (initialSearch) list.setSearch(initialSearch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- applies the address once, when the page opens
+  }, []);
   const [viewMode, setViewMode] = useState<'kanban' | 'table'>('kanban');
 
   const [countsVersion, setCountsVersion] = useState(0);
@@ -568,6 +576,8 @@ export default function TuyenSinhPage(): ReactElement {
                               subject={{ lienHeId: Number(row.id) }}
                               name={text(row.hoTen)}
                             />
+
+                            <ContactTaskButton lienHeId={Number(row.id)} />
 
                             <TrialActions contact={row} onChanged={reload} />
 
