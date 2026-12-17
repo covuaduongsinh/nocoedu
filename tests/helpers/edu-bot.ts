@@ -14,7 +14,7 @@ export const BOT_KEY_GRANTS = [
   },
 ];
 
-async function assign(admin: Session, set: string, userId: string) {
+export async function assign(admin: Session, set: string, userId: string) {
   const res = await post(
     admin,
     `/authorization/permissionSets/${set}/assignments`,
@@ -32,13 +32,19 @@ export async function unassign(admin: Session, set: string, userId: string) {
 }
 
 /**
- * The bot account the way it is set up for real: it holds `edu_bot`; the right to make a key and the write set are
- * given only while the key is made, then taken away (unless `keepWrite`).
+ * The bot account the way step 7.3 of the plan sets it up: it holds `edu_bot`. A key can only carry what the account
+ * holds while the key is made, so for that moment the account also holds `edu_bot_ghi` and the right to make keys;
+ * both are removed again. `writeWhileMaking: false` leaves the write set out, to show what goes wrong without it.
  */
 export async function botWithKey(
   testApp: TestApp,
   admin: Session,
-  options: { keepWrite?: boolean; grants?: unknown[]; keys?: number } = {},
+  options: {
+    keepWrite?: boolean;
+    grants?: unknown[];
+    keys?: number;
+    writeWhileMaking?: boolean;
+  } = {},
 ) {
   const maker = 'test_key_maker';
   await post(admin, '/authorization/permissionSets', {
@@ -52,7 +58,8 @@ export async function botWithKey(
     ],
   });
   const bot = await userWithRole(testApp, admin, 'tro-ly-ai', 'edu_bot');
-  await assign(admin, 'edu_bot_ghi', bot.id);
+  const writeWhileMaking = options.writeWhileMaking ?? true;
+  if (writeWhileMaking) await assign(admin, 'edu_bot_ghi', bot.id);
   await assign(admin, maker, bot.id);
   const all: { keyId: string; secret: string }[] = [];
   for (let index = 0; index < (options.keys ?? 1); index += 1) {
@@ -69,7 +76,8 @@ export async function botWithKey(
     all.push({ keyId: data.key.id, secret: data.secret });
   }
   await unassign(admin, maker, bot.id);
-  if (!options.keepWrite) await unassign(admin, 'edu_bot_ghi', bot.id);
+  if (writeWhileMaking && !options.keepWrite)
+    await unassign(admin, 'edu_bot_ghi', bot.id);
   const [first] = all;
   if (!first) throw new Error('no key was made');
   return { ...bot, ...first, all };
