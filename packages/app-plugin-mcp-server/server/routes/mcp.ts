@@ -105,7 +105,8 @@ export const mcpRoutes: AppApiRouteContribution<AppPluginApplication> =
 
     mcpTransportRouter.use(
       '*',
-      auth.required(),
+      // A scoped or service-account key may come through here: each tool authorizes what it does, within the key's scope.
+      auth.required({ scopedKeys: true }),
       authorization.middleware(),
       requireMcpPermission('use'),
     );

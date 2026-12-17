@@ -1,5 +1,6 @@
 import { definePermissionSet } from '@nocobase/authorization/permission-sets';
 
+import { BOT_RESOURCE_ID } from '../../server/edu/bot-resource.js';
 import { PAGES } from '../../server/edu/pages.js';
 import {
   baoCao,
@@ -881,10 +882,33 @@ export const eduApiDoc = definePermissionSet('edu_api_doc')
   )
   .build();
 
+// The AI assistant account, reading and writing apart: `202612170001_edu_bot_grant`.
+export const eduBot = definePermissionSet('edu_bot')
+  .title('NocoEdu - Trợ lý AI (đọc)')
+  .grant({
+    resource: { type: 'settings', id: 'mcpServer.configuration' },
+    actions: [{ action: 'use' }],
+  })
+  .grant({
+    resource: { type: 'settings', id: BOT_RESOURCE_ID },
+    actions: [{ action: 'read' }],
+  })
+  .build();
+
+export const eduBotGhi = definePermissionSet('edu_bot_ghi')
+  .title('NocoEdu - Trợ lý AI (ghi)')
+  .grant({
+    resource: { type: 'settings', id: BOT_RESOURCE_ID },
+    actions: [{ action: 'write' }],
+  })
+  .build();
+
 export const EDU_PERMISSION_SETS = [
   eduQuanTri,
   eduQuanLyCoSo,
   eduHlv,
   eduKeToan,
   eduApiDoc,
+  eduBot,
+  eduBotGhi,
 ] as const;
