@@ -87,6 +87,12 @@ export const mcpRoutes: AppApiRouteContribution<AppPluginApplication> =
     const mcpService = app.container.resolve(mcpServerServiceToken);
     const database = app.container.resolve(databaseManagerToken);
 
+    // What the tools of one request changed, read back by the audit of that request.
+    const changed = new WeakMap<
+      Request,
+      { collection: string; key: string | number }[]
+    >();
+
     const handleMcp = async (c: Context<AuthorizationEnv>) => {
       const authSession = (c as unknown as Context<AuthEnv>).get('auth');
       const userId = authSession?.user.id ?? 'anonymous';
@@ -100,6 +106,11 @@ export const mcpRoutes: AppApiRouteContribution<AppPluginApplication> =
         database,
         app,
         idempotencyPrincipal,
+        noteAuditTarget: (target) => {
+          const targets = changed.get(c.req.raw) ?? [];
+          targets.push(target);
+          changed.set(c.req.raw, targets);
+        },
       });
     };
 
@@ -117,6 +128,10 @@ export const mcpRoutes: AppApiRouteContribution<AppPluginApplication> =
         resource: 'mcpServer',
         action: 'rpc',
         captureBody: false,
+        resolveTargets: (_result, c) => {
+          const targets = changed.get(c.req.raw);
+          return targets && { targets };
+        },
       }),
       handleMcp,
     );
