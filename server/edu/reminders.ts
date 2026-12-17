@@ -32,6 +32,7 @@ export const COMPLAINT_REMINDER_KIND = 'edu.complaint-overdue';
 export const FREEZE_UNTOLD_REMINDER_KIND = 'edu.freeze-untold';
 export const FORGOTTEN_ATTENDANCE_KIND = 'edu.attendance-forgotten';
 export const TASK_ASSIGNED_KIND = 'edu.task-assigned';
+export const TASK_DONE_KIND = 'edu.task-done';
 
 export interface BranchReminderGroup {
   readonly coSoId: number;
@@ -744,6 +745,39 @@ export function renderTaskAssignedContent({
       ? `Hạn ${day}. Mở "Việc cần xử lý" để xem.`
       : 'Mở "Việc cần xử lý" để xem.',
   };
+}
+
+export function renderTaskDoneContent({
+  locale,
+}: {
+  readonly locale: string;
+}): { title: string; body: string } {
+  if (locale.startsWith('zh'))
+    return { title: '您分配的任务已完成', body: '打开“待办事项”查看。' };
+  if (locale.startsWith('en'))
+    return {
+      title: 'A task you gave is done',
+      body: 'Open "To-do" to see it.',
+    };
+  return {
+    title: 'Một việc bạn giao đã xong',
+    body: 'Mở "Việc cần xử lý" để xem.',
+  };
+}
+
+/** Tells who gave a task that it is done. Never the text of the task or its result. */
+export async function notifyTaskDone(
+  notifications: NotificationService,
+  task: { readonly id: number; readonly to: string; readonly xongLuc: Date },
+): Promise<void> {
+  await notifications.notify(TASK_DONE_KIND, {
+    to: [task.to],
+    data: {},
+    target: { type: 'route', path: '/viec' },
+    source: { type: 'eduViec', referenceId: String(task.id) },
+    // A reopened task that is finished again is told again.
+    idempotencyKey: `${TASK_DONE_KIND}:${task.id}:${task.xongLuc.getTime()}`,
+  });
 }
 
 /** Tells the person a task was given to, in the application. Never the text of the task. */

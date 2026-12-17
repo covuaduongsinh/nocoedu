@@ -77,7 +77,7 @@ export default class EduAgentProvider extends ServiceProvider<AppPluginApplicati
           }),
         );
       }
-      this.unregisterMcpTools.push(...registerEduBotTools(mcp));
+      this.unregisterMcpTools.push(...registerEduBotTools(mcp, this.app));
     }
   }
 
