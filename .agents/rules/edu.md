@@ -189,6 +189,7 @@ The generic MCP tools (`nb_*`) read any collection the caller's policy allows, s
 
 - Two sets, seeded by `202612170001_edu_bot_grant` and assigned to nobody: `edu_bot` (MCP gate and `edu.bot` `read`) and `edu_bot_ghi` (`edu.bot` `write`). `edu.bot` is a plain resource: it opens no table and no page. Not staff sets: `taskAssigneeIds` adds the `edu_bot` account to the people a task can be given to, `STAFF_SETS` is unchanged.
 - The MCP gate accepts scoped and service-account keys; every tool authorizes itself. `tests/server/edu-bot-quyen.test.ts` pins the few other routes the platform opens to such a key.
+- Read tools (`server/edu/bot-tools.ts`, MCP only, `edu.bot` `read`): counts per branch, the open tasks of the caller (a student by code only, a contact only as a flag), and who a task can be given to. No answer carries a family or student name or a phone number (`tests/server/edu-bot-doc.test.ts`).
 
 ## Backup guard (`tests/server/edu-backup-guard.test.ts`)
 
