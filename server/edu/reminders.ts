@@ -768,14 +768,15 @@ export function renderTaskDoneContent({
 /** Tells who gave a task that it is done. Never the text of the task or its result. */
 export async function notifyTaskDone(
   notifications: NotificationService,
-  task: { readonly id: number; readonly to: string },
+  task: { readonly id: number; readonly to: string; readonly xongLuc: Date },
 ): Promise<void> {
   await notifications.notify(TASK_DONE_KIND, {
     to: [task.to],
     data: {},
     target: { type: 'route', path: '/viec' },
     source: { type: 'eduViec', referenceId: String(task.id) },
-    idempotencyKey: `${TASK_DONE_KIND}:${task.id}`,
+    // A reopened task that is finished again is told again.
+    idempotencyKey: `${TASK_DONE_KIND}:${task.id}:${task.xongLuc.getTime()}`,
   });
 }
 
