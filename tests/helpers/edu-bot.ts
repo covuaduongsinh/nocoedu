@@ -111,3 +111,22 @@ export async function mcp(
     },
   };
 }
+
+/** The JSON one bot tool answered. */
+export async function botTool(
+  request: (path: string, init?: RequestInit) => Promise<Response>,
+  secret: string,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<Record<string, unknown>> {
+  const answer = await mcp(request, secret, 'tools/call', {
+    name,
+    arguments: args,
+  });
+  const text = answer.body.result?.content?.[0]?.text;
+  if (!text) throw new Error(`${name}: ${answer.status}`);
+  // What the MCP library refuses by itself (an input outside the schema) is plain text, not JSON.
+  return text.startsWith('{')
+    ? (JSON.parse(text) as Record<string, unknown>)
+    : { ok: false, code: 'INVALID_INPUT', message: text };
+}
