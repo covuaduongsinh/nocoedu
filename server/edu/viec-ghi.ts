@@ -83,7 +83,7 @@ export function tellAssignee(
 
 export function tellCreator(
   app: Host,
-  task: { readonly id: number; readonly to: string },
+  task: { readonly id: number; readonly to: string; readonly xongLuc: Date },
 ): Promise<void> {
   return tell(app, task.id, 'creator', (notifications) =>
     notifyTaskDone(notifications, task),

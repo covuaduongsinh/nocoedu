@@ -54,14 +54,14 @@ const IdempotencyKey = z
   .describe(
     'Mỗi yêu cầu mới một khóa `<mili giây>.<uuid v4>`; gửi lại giữ nguyên.',
   );
-const CreateTaskInput = z.object({
+const CreateTaskInput = z.strictObject({
   noiDung: z.string().trim().min(1).max(VIEC_TEXT_MAX),
   nguoiNhanId: z.string().trim().min(1).max(64),
   hanXuLy: Day.nullish(),
   coSoId: z.number().int().positive().nullish(),
   idempotencyKey: IdempotencyKey,
 });
-const CloseTaskInput = z.object({
+const CloseTaskInput = z.strictObject({
   id: z.number().int().positive(),
   ketQua: z.string().trim().max(VIEC_REASON_MAX),
   idempotencyKey: IdempotencyKey,
@@ -234,6 +234,7 @@ async function closeOwnTask(
   const denied = await botDenied(context, 'write');
   if (denied) return denied;
   let creator = '';
+  const xongLuc = new Date();
   const answer = await writeOnce(
     context,
     'edu_bot_xong_viec',
@@ -251,7 +252,7 @@ async function closeOwnTask(
       const moved = await moveTaskState(connection, input.id, 'mo', {
         trangThai: 'xong',
         ngayXong: todayVn(),
-        xongLuc: new Date(),
+        xongLuc,
         nguoiXongId: context.userId,
         lyDoXong: input.ketQua || null,
       });
@@ -260,7 +261,7 @@ async function closeOwnTask(
     },
   );
   if (answer.ok && !answer.replayed && creator !== context.userId)
-    await tellCreator(app, { id: answer.id, to: creator });
+    await tellCreator(app, { id: answer.id, to: creator, xongLuc });
   return answer;
 }
 

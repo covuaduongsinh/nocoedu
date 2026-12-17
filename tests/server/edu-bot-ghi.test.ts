@@ -17,8 +17,8 @@ import {
   userWithRole,
 } from '../helpers/edu.js';
 
-// The writing tools of the AI assistant account (PLAN-DSC-EDU-MAUSBOT-17, step 3). Every name is made up. This file is
-// in the PostgreSQL job of `ds-check.yml`: the concurrent cases mean little on SQLite alone.
+// The writing tools of the AI assistant account (PLAN-DSC-EDU-MAUSBOT-17, step 3). Every name is made up. The concurrent
+// cases mean little on SQLite alone: this file belongs in the PostgreSQL job of `ds-check.yml`.
 const test = createAppTest({
   createServer: createStandaloneServer,
   connections: ['main'],
@@ -118,6 +118,7 @@ test('the assistant makes and closes tasks only within its rules, and only while
     [{ hanXuLy: day(-1) }, 'EDU_TASK_DEADLINE_PAST'],
     [{ hanXuLy: '2027-02-30' }, 'INVALID_INPUT'],
     [{ noiDung: ' ' }, 'INVALID_INPUT'],
+    [{ truongLa: 1 }, 'INVALID_INPUT'],
     [{ noiDung: 'a'.repeat(501) }, 'INVALID_INPUT'],
     [{ coSoId: 9999 }, 'EDU_BRANCH_NOT_FOUND'],
     [{ idempotencyKey: 'khong-dung-dang' }, 'INVALID_OPERATION_KEY'],
@@ -223,6 +224,22 @@ test('the assistant makes and closes tasks only within its rules, and only while
   const race = await Promise.all([close(raced), close(raced)]);
   expect(race.map((answer) => answer.ok).sort()).toEqual([false, true]);
   expect(race.find((answer) => !answer.ok)?.code).toBe('EDU_TASK_ALREADY_DONE');
+
+  // Reopened and closed again: the giver is told both times.
+  const reTask = await forBot();
+  const giver = (await q
+    .selectFrom('eduViec')
+    .select('nguoiTaoId')
+    .where('id', '=', reTask)
+    .executeTakeFirstOrThrow()) as { nguoiTaoId: string };
+  const doneBefore = (await told(giver.nguoiTaoId, TASK_DONE_KIND)).length;
+  expect((await close(reTask)).ok).toBe(true);
+  const reopened = await post(admin, '/viec/moLai', { id: reTask });
+  expect(reopened.status).toBeLessThan(300);
+  expect((await close(reTask)).ok).toBe(true);
+  await expect
+    .poll(async () => (await told(giver.nguoiTaoId, TASK_DONE_KIND)).length)
+    .toBe(doneBefore + 2);
 
   // 30 a day: the 30th is made, the 31st is not, also when both arrive together. A retry is not counted.
   await q
