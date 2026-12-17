@@ -188,6 +188,7 @@ The generic MCP tools (`nb_*`) read any collection the caller's policy allows, s
 ## The AI assistant account (PLAN-DSC-EDU-MAUSBOT-17)
 
 - Two sets, seeded by `202612170001_edu_bot_grant` and assigned to nobody: `edu_bot` (MCP gate and `edu.bot` `read`) and `edu_bot_ghi` (`edu.bot` `write`). `edu.bot` is a plain resource: it opens no table and no page. Not staff sets: `taskAssigneeIds` adds the `edu_bot` account to the people a task can be given to, `STAFF_SETS` is unchanged.
+- Making the bot key: a scoped key only carries what the account holds at that moment (`403 KEY_SCOPE_EXCEEDS_YOURS` otherwise), and what a key was not given is never added later. So give the account `edu_bot_ghi` and `personalApiKeys:create` for the moment the key is made with both `edu.bot` actions, then remove both. Read-only until `edu_bot_ghi` is assigned again; assigning or removing it needs no new key.
 - The MCP gate accepts scoped and service-account keys; every tool authorizes itself. `tests/server/edu-bot-quyen.test.ts` pins the few other routes the platform opens to such a key.
 
 ## Backup guard (`tests/server/edu-backup-guard.test.ts`)

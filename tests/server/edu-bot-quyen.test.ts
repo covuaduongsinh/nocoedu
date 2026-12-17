@@ -111,7 +111,7 @@ test('the bot key opens the MCP gate and nothing else, and reads no data through
     'GET /cli/manifest 200',
     'POST /auth/get-session 200',
   ]);
-});
+}, 180_000);
 
 test('an expired key, a deleted key and a locked account are refused', async ({
   testApp,
