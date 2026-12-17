@@ -60,7 +60,12 @@ export const EDU_VIEC_ROWS: readonly Row[] = [
     'Done on {{day}} by {{name}}',
     '{{day}} 由 {{name}} 完成',
   ],
-  ['viec.lyDo', 'Lý do: {{reason}}', 'Reason: {{reason}}', '原因：{{reason}}'],
+  [
+    'viec.lyDo',
+    'Lý do/kết quả: {{reason}}',
+    'Reason/result: {{reason}}',
+    '原因/结果：{{reason}}',
+  ],
   ['viec.hocVien', 'Học viên #{{id}}', 'Student #{{id}}', '学员 #{{id}}'],
   ['viec.lop', 'Lớp #{{id}}', 'Class #{{id}}', '班级 #{{id}}'],
   ['viec.markDone', 'Đánh dấu xong', 'Mark done', '标记完成'],
@@ -85,6 +90,31 @@ export const EDU_VIEC_ROWS: readonly Row[] = [
     'Linked to student #{{id}}',
     '关联学员 #{{id}}',
   ],
+  [
+    'viec.form.troLy',
+    'Trợ lý AI sẽ đọc nội dung này. Nên gắn học viên ở ô bên dưới thay vì ghi tên; tránh ghi số điện thoại, địa chỉ, chuyện sức khỏe hoặc gia đình.',
+    'The AI assistant will read this text. Link the student in the box below instead of writing the name; leave out phone numbers, addresses, health and family matters.',
+    'AI 助手会阅读此内容。请在下方关联学员，不要写姓名；请勿填写电话号码、地址、健康或家庭情况。',
+  ],
+  [
+    'viec.form.chonCoSo',
+    'Hãy chọn cơ sở rồi lưu lại: bạn chỉ giao việc được trong cơ sở mình quản lý.',
+    'Choose a branch and save again: you may give tasks only within your own branches.',
+    '请选择分校后重新保存：您只能在所管理的分校内分派事项。',
+  ],
+  [
+    'viec.form.timHocVien',
+    'Tìm học viên (tên hoặc mã)',
+    'Find a student (name or code)',
+    '查找学员（姓名或编号）',
+  ],
+  ['viec.form.chonHocVien', 'Học viên', 'Student', '学员'],
+  [
+    'viec.form.khongThayHocVien',
+    'Không thấy học viên nào khớp.',
+    'No student matches.',
+    '没有匹配的学员。',
+  ],
   ['viec.done.title', 'Đánh dấu xong', 'Mark the task done', '标记为完成'],
   [
     'viec.done.hint',
@@ -94,9 +124,9 @@ export const EDU_VIEC_ROWS: readonly Row[] = [
   ],
   [
     'viec.done.lyDo',
-    'Lý do (không bắt buộc)',
-    'Reason (optional)',
-    '原因（选填）',
+    'Lý do hoặc kết quả (không bắt buộc)',
+    'Reason or result (optional)',
+    '原因或结果（选填）',
   ],
   ['dongThoiGian.open', 'Dòng thời gian', 'Timeline', '时间线'],
   [

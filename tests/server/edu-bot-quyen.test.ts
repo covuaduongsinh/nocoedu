@@ -195,11 +195,12 @@ test('the bot account can be given a task; the two bot sets are assigned to nobo
     body: '{}',
   });
   expect(people.status).toBe(200);
-  expect(
-    (
-      (await people.json()) as { data: { nguoi: { id: string }[] } }
-    ).data.nguoi.map((p) => p.id),
-  ).toContain(bot.id);
+  const listed = (
+    (await people.json()) as {
+      data: { nguoi: { id: string; laTroLy: boolean }[] };
+    }
+  ).data.nguoi;
+  expect(listed.filter((p) => p.laTroLy).map((p) => p.id)).toEqual([bot.id]);
   const made = await admin.fetch('/viec/tao', {
     method: 'POST',
     headers: jsonHeaders(),
