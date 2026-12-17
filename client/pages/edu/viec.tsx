@@ -47,7 +47,13 @@ interface ListAnswer {
 
 interface Assignees {
   readonly giaoChoNguoiKhac: boolean;
-  readonly nguoi: readonly { id: string; ten: string; laToi: boolean }[];
+  readonly nguoi: readonly {
+    id: string;
+    ten: string;
+    laToi: boolean;
+    /** The AI assistant account: what is typed for it is read by an AI. */
+    laTroLy?: boolean;
+  }[];
 }
 
 /**
@@ -286,8 +292,11 @@ function AddTask(props: {
   const [branch, setBranch] = useState('');
   const [deadline, setDeadline] = useState('');
   const [cls, setCls] = useState('');
+  const [student, setStudent] = useState('');
+  const [needBranch, setNeedBranch] = useState(false);
   const choices = people.result.state === 'ready' ? people.result.data : null;
   const me = choices?.nguoi.find((p) => p.laToi);
+  const chosen = choices?.nguoi.find((p) => p.id === (person || me?.id));
 
   return (
     <FormDialog
@@ -295,15 +304,26 @@ function AddTask(props: {
       title={t('edu.viec.form.title')}
       onClose={props.onClose}
       submitDisabled={content.trim() === ''}
+      errorKey={branch}
       onSubmit={async () => {
-        await post(api, '/viec/tao', {
-          noiDung: content.trim(),
-          nguoiDuocGiaoId: person || me?.id || null,
-          coSoId: branch ? Number(branch) : null,
-          hanXuLy: deadline || null,
-          lopId: cls ? Number(cls) : null,
-          hocVienId: props.hocVienId ?? null,
-        });
+        setNeedBranch(false);
+        try {
+          await post(api, '/viec/tao', {
+            noiDung: content.trim(),
+            nguoiDuocGiaoId: person || me?.id || null,
+            coSoId: branch ? Number(branch) : null,
+            hanXuLy: deadline || null,
+            lopId: cls ? Number(cls) : null,
+            hocVienId: props.hocVienId ?? (student ? Number(student) : null),
+          });
+        } catch (error) {
+          // Somebody who assigns only within their branches must say which one.
+          setNeedBranch(
+            !branch &&
+              (error as { reason?: string }).reason === 'EDU_OUT_OF_SCOPE',
+          );
+          throw error;
+        }
         props.onDone();
       }}
     >
@@ -333,6 +353,11 @@ function AddTask(props: {
           }))}
         />
       ) : null}
+      {chosen?.laTroLy ? (
+        <p role='note' className='text-sm text-muted-foreground'>
+          {t('edu.viec.form.troLy')}
+        </p>
+      ) : null}
       <SelectField
         id='viec-co-so'
         label={t('edu.viec.form.coSo')}
@@ -346,6 +371,11 @@ function AddTask(props: {
           })),
         ]}
       />
+      {needBranch && !branch ? (
+        <p role='alert' className='text-sm text-destructive'>
+          {t('edu.viec.form.chonCoSo')}
+        </p>
+      ) : null}
       <TextField
         id='viec-han'
         label={t('edu.viec.form.han')}
@@ -369,8 +399,71 @@ function AddTask(props: {
         <p className='text-sm text-muted-foreground'>
           {t('edu.viec.form.hocVien', { id: props.hocVienId })}
         </p>
-      ) : null}
+      ) : (
+        <StudentPicker value={student} onChange={setStudent} />
+      )}
     </FormDialog>
+  );
+}
+
+const MAX_MATCHES = 20;
+
+/** Folds case and Vietnamese marks, so "be an" finds "Bé Ân". */
+const fold = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .trim();
+
+/** Links a student to the task by name or code, so the text of the task need not name them. */
+function StudentPicker(props: {
+  readonly value: string;
+  readonly onChange: (id: string) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const students = useRows('hocVien', { newestFirst: true }).loaded;
+  const [search, setSearch] = useState('');
+  const rows = students.state === 'ready' ? students.rows : [];
+  const wanted = fold(search);
+  const matches = wanted
+    ? rows
+        .filter((row) =>
+          fold(`${text(row.ma)} ${text(row.hoTen)}`).includes(wanted),
+        )
+        .slice(0, MAX_MATCHES)
+    : [];
+  return (
+    <>
+      <TextField
+        id='viec-tim-hoc-vien'
+        label={t('edu.viec.form.timHocVien')}
+        value={search}
+        onChange={(next) => {
+          setSearch(next);
+          // A new search drops the choice, so a student that is no longer listed is never sent.
+          props.onChange('');
+        }}
+      />
+      {matches.length > 0 ? (
+        <SelectField
+          id='viec-hoc-vien'
+          label={t('edu.viec.form.chonHocVien')}
+          value={props.value}
+          allowEmpty
+          onChange={props.onChange}
+          options={matches.map((row) => ({
+            value: String(row.id),
+            label: `${text(row.ma)} — ${text(row.hoTen)}`,
+          }))}
+        />
+      ) : wanted && students.state === 'ready' ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('edu.viec.form.khongThayHocVien')}
+        </p>
+      ) : null}
+    </>
   );
 }
 

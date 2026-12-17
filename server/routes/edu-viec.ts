@@ -21,7 +21,7 @@ import {
   VIEC_TEXT_MAX,
   type ViecFilter,
 } from '../../shared/edu-viec.js';
-import { taskAssigneeIds } from '../edu/coach.js';
+import { activeHolders, BOT_SET, taskAssigneeIds } from '../edu/coach.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, readRowsByIds } from '../edu/read-all.js';
 import { todayVn } from '../edu/so-du.js';
@@ -717,6 +717,8 @@ export default [
           ? [...new Set([userId, ...(await taskAssigneeIds(database))])]
           : [userId];
         const names = await staffNames(ids);
+        // The page warns that what is typed for this account is read by an AI.
+        const bots = new Set(await activeHolders(database, [BOT_SET]));
         return c.json({
           data: {
             giaoChoNguoiKhac: canAssign,
@@ -725,6 +727,7 @@ export default [
                 id,
                 ten: names.get(id) ?? '',
                 laToi: id === userId,
+                laTroLy: bots.has(id),
               }))
               .sort((a, b) =>
                 a.laToi === b.laToi
