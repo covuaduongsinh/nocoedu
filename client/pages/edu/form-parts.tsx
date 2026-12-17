@@ -116,12 +116,19 @@ export function FormDialog(props: {
   readonly submitLabel?: string;
   /** Holds the submit button back, e.g. until the figures to confirm are on screen. */
   readonly submitDisabled?: boolean;
+  /** When this value changes, the refusal of the last attempt is taken off the form. */
+  readonly errorKey?: string;
   readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const message = useErrorMessage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [errorKey, setErrorKey] = useState(props.errorKey);
+  if (errorKey !== props.errorKey) {
+    setErrorKey(props.errorKey);
+    setError(undefined);
+  }
   const submit = async (): Promise<void> => {
     if (busy || props.submitDisabled) return;
     setBusy(true);

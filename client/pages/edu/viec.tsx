@@ -304,6 +304,7 @@ function AddTask(props: {
       title={t('edu.viec.form.title')}
       onClose={props.onClose}
       submitDisabled={content.trim() === ''}
+      errorKey={branch}
       onSubmit={async () => {
         setNeedBranch(false);
         try {

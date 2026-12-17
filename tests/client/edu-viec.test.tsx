@@ -62,6 +62,7 @@ const api = vi.fn(({ path }: ApiCall) => {
         ],
       },
     };
+  if (path === 'coSo/findMany') return { data: [{ id: 3, ten: 'Cơ sở Mẫu' }] };
   if (path === 'hocVien/findMany')
     return {
       data: [
@@ -287,5 +288,9 @@ describe('the to-do list page', () => {
     expect(
       await within(dialog).findByText(/Hãy chọn cơ sở rồi lưu lại/),
     ).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(2);
+    const branches = within(dialog).getByLabelText<HTMLSelectElement>('Cơ sở');
+    await userEvent.selectOptions(branches, branches.options[2]!);
+    expect(within(dialog).queryAllByRole('alert')).toHaveLength(0);
   });
 });
