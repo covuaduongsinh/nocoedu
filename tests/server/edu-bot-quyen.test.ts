@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 
 import seed from '../../database/main/seeds/202612170001_edu_bot_grant.js';
+import { COACH_SET } from '../../server/edu/coach.js';
 import { botWithKey, mcp } from '../helpers/edu-bot.js';
 import { adminSession, jsonHeaders, seedSchool, test } from '../helpers/edu.js';
 
@@ -189,6 +190,25 @@ test('the bot account can be given a task; the two bot sets are assigned to nobo
     },
   );
   expect(assigned.status).toBe(201);
+  const other = await admin.fetch('/users', {
+    method: 'POST',
+    headers: jsonHeaders(),
+    body: JSON.stringify({
+      name: 'Người thường',
+      email: 'nguoi-thuong@example.com',
+      password: 'nguoi-thuong-password',
+    }),
+  });
+  const plain = ((await other.json()) as { data: { id: string } }).data;
+  const coached = await admin.fetch(
+    `/authorization/permissionSets/${COACH_SET}/assignments`,
+    {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify({ subject: { type: 'user', id: plain.id } }),
+    },
+  );
+  expect(coached.status).toBe(201);
   const people = await admin.fetch('/viec/nguoiNhan', {
     method: 'POST',
     headers: jsonHeaders(),
@@ -200,7 +220,10 @@ test('the bot account can be given a task; the two bot sets are assigned to nobo
       data: { nguoi: { id: string; laTroLy: boolean }[] };
     }
   ).data.nguoi;
-  expect(listed.filter((p) => p.laTroLy).map((p) => p.id)).toEqual([bot.id]);
+  // Earlier tests in this file leave their own bot accounts behind, so look at these two only.
+  const flag = (id: string) => listed.find((p) => p.id === id)?.laTroLy;
+  expect(flag(bot.id)).toBe(true);
+  expect(flag(plain.id)).toBe(false);
   const made = await admin.fetch('/viec/tao', {
     method: 'POST',
     headers: jsonHeaders(),
