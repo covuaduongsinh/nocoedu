@@ -108,8 +108,8 @@ Bản thử chạy trong môi trường của MausBot, dữ liệu giả, gọi 
 Điều kiện: QA kết luận Đạt; bản sao lưu vừa tạo đã khôi phục thử được; đã diễn tập chạy image cũ trên DB thử có seed mới.
 1. Ghi commit đang chạy, rà mọi khác biệt tới commit sẽ lên, tạm ngừng gộp vào `main`, gắn thẻ `rollback-<ngày>` cho image đang chạy.
 2. Sao lưu DB, triển khai, kiểm tra `/main/api/healthz`.
-3. Tạo tài khoản "Trợ lý AI" với mật khẩu ngẫu nhiên không lưu ở MausBot, chỉ có bộ `edu_bot`. Tạo khóa giới hạn phạm vi hạn 90 ngày, nhập qua ô bảo mật. Quyền tạo khóa chỉ cấp tạm rồi gỡ.
-4. Tuần đầu chỉ chiều đọc. Đạt rồi mới gán `edu_bot_ghi`.
+3. Tạo tài khoản "Trợ lý AI" với mật khẩu ngẫu nhiên không lưu ở MausBot, chỉ có bộ `edu_bot`. Tạo khóa giới hạn phạm vi hạn 90 ngày, đủ cả `edu.bot` đọc và ghi, nhập qua ô bảo mật. Khóa chỉ mang được quyền tài khoản đang có lúc tạo (thiếu thì `403 KEY_SCOPE_EXCEEDS_YOURS`) và không được thêm quyền về sau, nên **tạm** gán `edu_bot_ghi` và quyền tạo khóa trong lúc tạo, tạo xong gỡ cả hai. Kiểm tra bot chưa ghi được trước khi đi tiếp.
+4. Tuần đầu chỉ chiều đọc. Đạt rồi mới gán `edu_bot_ghi`. Gán lại là khóa đang dùng ghi được ngay, không tạo khóa mới.
 
 ## 7. Cách quay lại
 
@@ -139,3 +139,8 @@ Dev viết mã; QA kiểm thử và review độc lập; UX xem bước 4; Ops l
 1. **Đã đồng ý 17/12/2026:** nội dung việc giao cho Trợ lý AI được dịch vụ AI bên ngoài xử lý. Thầy lưu ý việc cấm ghi tên, SĐT gây bất tiện; kế hoạch chuyển sang gắn học viên và chỉ nhắc.
 2. **Chờ quyết:** đưa lên bản thật theo bước 7, sau khi xem bản thử.
 3. **Chờ quyết, giai đoạn sau:** cho bot tra cứu học viên. Đề xuất: chưa, chờ Phòng Đào tạo đối soát xong.
+
+## Việc để sau (QA ghi nhận 17/12/2026)
+
+- Ô tìm học viên trong form giao việc chỉ tìm trong 2000 hồ sơ mới nhất.
+- Giá trị rỗng hiển thị lẫn giữa "Chung CLB" và "Chọn…".
