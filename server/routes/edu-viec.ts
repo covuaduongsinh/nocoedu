@@ -23,7 +23,7 @@ import {
   VIEC_TEXT_MAX,
   type ViecFilter,
 } from '../../shared/edu-viec.js';
-import { staffIds } from '../edu/coach.js';
+import { taskAssigneeIds } from '../edu/coach.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, readRowsByIds } from '../edu/read-all.js';
 import { notifyTaskAssigned } from '../edu/reminders.js';
@@ -378,7 +378,10 @@ export default [
             'nguoiDuocGiaoId',
           );
         }
-        if (forSomebodyElse && !(await staffIds(database)).includes(assignee)) {
+        if (
+          forSomebodyElse &&
+          !(await taskAssigneeIds(database)).includes(assignee)
+        ) {
           throw eduError(
             'INVALID_ARGUMENT',
             'EDU_TASK_ASSIGNEE_UNKNOWN',
@@ -760,7 +763,7 @@ export default [
           await optionalPolicy(c, 'edu.viec', 'assign', 'eduViec'),
         );
         const ids = canAssign
-          ? [...new Set([userId, ...(await staffIds(database))])]
+          ? [...new Set([userId, ...(await taskAssigneeIds(database))])]
           : [userId];
         const names = await staffNames(ids);
         return c.json({

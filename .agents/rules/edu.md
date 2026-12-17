@@ -185,6 +185,11 @@ Each signed-in person creates, lists and revokes **their own** API keys on `/kho
 
 The generic MCP tools (`nb_*`) read any collection the caller's policy allows, so sensitive NocoEdu tables are forced out of them: `EduAgentProvider` calls `mcpServerService.blockCollections(...)`, which the stored settings cannot undo. A table about children, families, bank lines or a log adds its name to `EDU_MCP_BLOCKED_COLLECTIONS` in the change that creates it (its `/api` record-route prefixes go to `EDU_MCP_BLOCKED_API_PREFIXES`); `tests/server/edu-mcp-blocklist.test.ts` pins the list. Domain tools (`edu_*`) and `/api/ext` are separate and read through their own policies. `nb_call_api` also refuses `/api/baoCao` (some reports name children and say why they left; the assistant uses `edu_bao_cao_tong_hop`) and `/api/hocVien/lichSuTrangThai`; the MCP plugin rejects a path with percent-encoding or anything the URL parser would rewrite, so the prefix cannot be written around. Other domain routes of the blocked tables are still reachable by a person who may call them.
 
+## The AI assistant account (PLAN-DSC-EDU-MAUSBOT-17)
+
+- Two sets, seeded by `202612170001_edu_bot_grant` and assigned to nobody: `edu_bot` (MCP gate and `edu.bot` `read`) and `edu_bot_ghi` (`edu.bot` `write`). `edu.bot` is a plain resource: it opens no table and no page. Not staff sets: `taskAssigneeIds` adds the `edu_bot` account to the people a task can be given to, `STAFF_SETS` is unchanged.
+- The MCP gate accepts scoped and service-account keys; every tool authorizes itself. `tests/server/edu-bot-quyen.test.ts` pins the few other routes the platform opens to such a key.
+
 ## Backup guard (`tests/server/edu-backup-guard.test.ts`)
 
 Every `edu*` table is in `BACKUP_TABLES` (parents before children, no self-pointing key) or in `BACKUP_EXCLUDED_TABLES` with the reason (`server/routes/edu-crm-backup.ts`); the test reads the real tables and foreign keys of the migrated database on SQLite and PostgreSQL. A table with a foreign key to `eduLienHe` must be named in `CONTACT_DEPENDENTS` (`server/routes/edu-lien-he.ts`) and cleared by `/lienHe/donQuaHan`. A new table adds itself to one list in the same change.

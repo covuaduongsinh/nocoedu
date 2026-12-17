@@ -61,6 +61,7 @@ import {
   chungNhan,
   viec,
 } from '../edu/permissions.js';
+import { BOT_RESOURCE_ID } from '../edu/bot-resource.js';
 import { registerEduRecordAccess } from '../edu/record-access.js';
 
 /**
@@ -90,6 +91,17 @@ export default class EduAuthorizationProvider extends ServiceProvider<AppPluginA
     // One call per resource: each has its own action names, so they do not share a type to loop over.
     const section = { section: 'edu' };
     authz.ui.place(authz.compositeResources.define(coSo), section);
+    // The AI assistant account (PLAN-DSC-EDU-MAUSBOT-17). A plain resource, not a business over data: holding it opens
+    // no table; each bot tool checks the action itself and returns only what it was written to return.
+    authz.settings.add({
+      id: BOT_RESOURCE_ID,
+      title: 'Trợ lý AI',
+      actions: [
+        { name: 'read', title: 'Đọc qua công cụ cho trợ lý' },
+        { name: 'write', title: 'Ghi qua công cụ cho trợ lý' },
+      ],
+    });
+    authz.ui.place({ type: 'settings', id: BOT_RESOURCE_ID }, section);
     authz.ui.place(authz.compositeResources.define(coSoQuanLy), section);
     authz.ui.place(authz.compositeResources.define(lop), section);
     authz.ui.place(authz.compositeResources.define(lopLich), section);

@@ -95,13 +95,16 @@ const withoutSessionScope = (grants: readonly unknown[]): unknown =>
     JSON.stringify(grants).replaceAll('edu.mySessions', 'edu.myClasses'),
   );
 const literal = JSON.stringify(
-  EDU_PERMISSION_SETS.map(({ key, title, grants }) => ({
-    key,
-    title,
-    grants: withoutSach(
-      withoutLaterActions(withoutSessionScope(grants) as unknown[]),
-    ),
-  })),
+  // The bot sets have a seed of their own (`202612170001_edu_bot_grant`).
+  EDU_PERMISSION_SETS.filter((set) => !set.key.startsWith('edu_bot')).map(
+    ({ key, title, grants }) => ({
+      key,
+      title,
+      grants: withoutSach(
+        withoutLaterActions(withoutSessionScope(grants) as unknown[]),
+      ),
+    }),
+  ),
   null,
   2,
 )

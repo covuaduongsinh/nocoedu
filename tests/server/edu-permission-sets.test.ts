@@ -29,6 +29,8 @@ test('the seeded permission sets equal their declarations and are assigned to no
     'edu_hlv',
     'edu_ke_toan',
     'edu_api_doc',
+    'edu_bot',
+    'edu_bot_ghi',
   ]);
 });
 

@@ -50,14 +50,19 @@ export const STAFF_SETS = [
   COACH_SET,
 ] as const;
 
-/** The ids of the active accounts that hold one of the staff permission sets (E-01: who a task can be given to). */
-export async function staffIds(database: DatabaseManager): Promise<string[]> {
+/** The reading set of the AI assistant account (PLAN-DSC-EDU-MAUSBOT-17). Not a staff set. */
+export const BOT_SET = 'edu_bot';
+
+async function activeHolders(
+  database: DatabaseManager,
+  sets: readonly string[],
+): Promise<string[]> {
   const q = database.connection().query;
   const rows = await q
     .selectFrom('authorizationPermissionSetAssignments')
     .select('subjectId')
     .where('subjectType', '=', 'user')
-    .where('permissionSetKey', 'in', [...STAFF_SETS])
+    .where('permissionSetKey', 'in', [...sets])
     .execute();
   const candidates = [...new Set(rows.map((row) => asText(row.subjectId)))];
   if (candidates.length === 0) return [];
@@ -68,4 +73,14 @@ export async function staffIds(database: DatabaseManager): Promise<string[]> {
     .where('disabledAt', 'is', null)
     .execute();
   return active.map((row) => asText(row.id));
+}
+
+/** The ids of the active accounts that hold one of the staff permission sets (E-01: who a task can be given to). */
+export function staffIds(database: DatabaseManager): Promise<string[]> {
+  return activeHolders(database, STAFF_SETS);
+}
+
+/** Who a task of the to-do list can be given to: the staff and the AI assistant account. */
+export function taskAssigneeIds(database: DatabaseManager): Promise<string[]> {
+  return activeHolders(database, [...STAFF_SETS, BOT_SET]);
 }
