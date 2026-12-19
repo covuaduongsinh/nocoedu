@@ -7,6 +7,8 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 
 const HOUR = 3_600_000;
 const REMIND_AFTER = 4 * HOUR;
+// The most edu_bot_viec returns in one call (server/edu/bot-tools.ts); it has no next page.
+const MAX_TASKS = 50;
 const env = process.env;
 
 const need = (name) => {
@@ -79,7 +81,7 @@ async function check() {
   const now = Date.now();
   const out = [expiryNote(state, now)];
   try {
-    const answer = await call('edu_bot_viec');
+    const answer = await call('edu_bot_viec', { limit: MAX_TASKS });
     if (!answer.ok) throw new Error(String(answer.code));
     state.failures = 0;
     delete state.failureTold;
@@ -102,6 +104,13 @@ async function check() {
           'không chuyển mã học viên đi nơi khác; xử lý xong mới chạy `da-xu-ly <id>`):',
         JSON.stringify(due),
       );
+    if (answer.viec.length < MAX_TASKS) delete state.fullTold;
+    else if (now - (state.fullTold ?? 0) >= REMIND_AFTER) {
+      state.fullTold = now;
+      out.push(
+        `Báo COS: danh sách việc chạm mức tối đa ${MAX_TASKS}, có thể còn việc chưa hiện (tổng ${answer.tong}).`,
+      );
+    }
   } catch (error) {
     state.failures += 1;
     if (state.failures >= 2 && now - (state.failureTold ?? 0) >= REMIND_AFTER) {

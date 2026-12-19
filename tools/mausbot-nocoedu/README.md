@@ -9,7 +9,7 @@ Biến môi trường:
 | `NOCOEDU_KEY_EXPIRES` | Ngày khóa hết hạn `YYYY-MM-DD`; nhắc trước 10 ngày.                                                                      |
 | `NOCOEDU_STATE_FILE`  | Tệp ghi việc đã nhắc và đã xử lý.                                                                                        |
 
-- `node nocoedu.mjs`: lượt kiểm tra. Không in gì là không có việc. Lỗi hai lượt liên tiếp thì in câu báo COS.
+- `node nocoedu.mjs`: lượt kiểm tra. Không in gì là không có việc. Lỗi hai lượt liên tiếp thì in câu báo COS. Mỗi lượt lấy tối đa 50 việc; chạm mức này thì báo (4 giờ một lần) là có thể còn việc chưa hiện.
 - `node nocoedu.mjs da-xu-ly <id>`: chỉ chạy sau khi xử lý xong. Chưa chạy thì 4 giờ sau nhắc lại.
 - `node nocoedu.mjs goi edu_bot_xong_viec '{"id":1,"ketQua":"…","idempotencyKey":"<mili giây>.<uuid v4>"}'`
 

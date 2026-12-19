@@ -11,14 +11,24 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const script = path.resolve('tools/mausbot-nocoedu/nocoedu.mjs');
 let status = 200;
 let tasks: { id: number; noiDung: string }[] = [];
-const server = createServer((_request, response) => {
-  response.writeHead(status, { 'content-type': 'application/json' });
-  const answer = { ok: true, tong: tasks.length, viec: tasks };
-  response.end(
-    JSON.stringify({
-      result: { content: [{ text: JSON.stringify(answer) }] },
-    }),
-  );
+// Pages like the real tool: 20 tasks unless asked, 50 at most, `tong` counts them all.
+const server = createServer((request, response) => {
+  let body = '';
+  request.on('data', (chunk) => (body += String(chunk)));
+  request.on('end', () => {
+    const { params } = JSON.parse(body) as {
+      params: { arguments: { limit?: number } };
+    };
+    const limit = Math.min(params.arguments.limit ?? 20, 50);
+    const viec = tasks.slice(0, limit);
+    const answer = { ok: true, tong: tasks.length, viec };
+    response.writeHead(status, { 'content-type': 'application/json' });
+    response.end(
+      JSON.stringify({
+        result: { content: [{ text: JSON.stringify(answer) }] },
+      }),
+    );
+  });
 });
 
 let dir = '';
@@ -90,5 +100,31 @@ describe('the MausBot side of the NocoEdu link', () => {
     await expect(
       run(['goi', 'edu_bot_viec'], { NOCOEDU_URL: 'https://example.com/api' }),
     ).rejects.toThrow(/được phép/u);
+  });
+
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: 100 + i,
+      noiDung: `Việc số ${i + 1}.`,
+    }));
+  const fresh = () => ({
+    NOCOEDU_STATE_FILE: path.join(dir, `state-${Math.random()}.json`),
+  });
+
+  it('reports the twenty-first task too', async () => {
+    tasks = many(21);
+    const report = await run([], fresh());
+    expect(report).toContain('Việc số 21.');
+    expect(report).not.toContain('chưa hiện');
+  });
+
+  it('says so when the list reaches the most the tool returns, not on every round', async () => {
+    tasks = many(60);
+    const state = fresh();
+    const report = await run([], state);
+    expect(report).toContain('Việc số 50.');
+    expect(report).toContain('có thể còn việc chưa hiện');
+    expect(report).toContain('tổng 60');
+    expect(await run([], state)).toBe('');
   });
 });
