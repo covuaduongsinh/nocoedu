@@ -727,8 +727,10 @@ export default [
           data: {
             giaoChoNguoiKhac: canAssign,
             // Assigns only within some branches, so a task for somebody else has to name one.
+            // An unrestricted read is `true` (the first Super Admin) or an object with `scope: true`.
             phaiChonCoSo:
               assignPolicy !== undefined &&
+              assignPolicy.read !== true &&
               (assignPolicy.read as { scope?: unknown }).scope !== true,
             nguoi: ids
               .map((id) => ({
