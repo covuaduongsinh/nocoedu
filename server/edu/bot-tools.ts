@@ -23,8 +23,8 @@ export const EDU_BOT_READ_TOOLS = [
 const DEFAULT_TASKS = 20;
 const MAX_LISTED_TASKS = 50;
 
-const NoInput = z.object({});
-const TaskListInput = z.object({
+const NoInput = z.strictObject({});
+const TaskListInput = z.strictObject({
   limit: z.number().int().min(1).max(MAX_LISTED_TASKS).default(DEFAULT_TASKS),
 });
 
