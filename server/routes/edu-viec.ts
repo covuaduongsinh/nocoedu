@@ -1,8 +1,6 @@
 import { describeAudit } from '@nocobase/audit';
-import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
-import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
@@ -26,7 +24,6 @@ import {
 import { taskAssigneeIds } from '../edu/coach.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, readRowsByIds } from '../edu/read-all.js';
-import { notifyTaskAssigned } from '../edu/reminders.js';
 import { todayVn } from '../edu/so-du.js';
 import {
   compareViec,
@@ -35,6 +32,7 @@ import {
   showsIn,
   type ViecRow,
 } from '../edu/viec.js';
+import { Day, moveTaskState, tellAssignee } from '../edu/viec-ghi.js';
 import {
   auditedTargets,
   currentUserId,
@@ -48,16 +46,6 @@ import {
 } from './edu-support.js';
 
 const Id = z.coerce.number().int().positive();
-const Day = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((day) => {
-    const date = new Date(`${day}T00:00:00Z`);
-    return (
-      !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day
-    );
-  }, 'Not a calendar day.');
-
 const CreateInput = z.object({
   noiDung: z.string().trim().min(1).max(VIEC_TEXT_MAX),
   coSoId: Id.nullish(),
@@ -276,22 +264,14 @@ export default [
       throw notFound;
     }
 
-    /**
-     * Moves a task from one state to the other in one transaction: the state is read again inside it, so a task closed
-     * twice at once is closed once (the second is refused).
-     */
+    /** The state is read again inside the transaction, so a task closed twice at once is closed once. */
     async function moveTask(
       id: number,
       from: 'mo' | 'xong',
       patch: Record<string, unknown>,
     ): Promise<void> {
       await database.transaction(async (connection) => {
-        const row = await connection.query
-          .selectFrom('eduViec')
-          .select('trangThai')
-          .where('id', '=', id)
-          .executeTakeFirst();
-        if (!row || asText(row.trangThai) !== from) {
+        if (!(await moveTaskState(connection, id, from, patch))) {
           throw eduError(
             'FAILED_PRECONDITION',
             from === 'mo' ? 'EDU_TASK_ALREADY_DONE' : 'EDU_TASK_NOT_DONE',
@@ -300,36 +280,7 @@ export default [
               : 'The task is still open.',
           );
         }
-        await connection.query
-          .updateTable('eduViec')
-          .set(patch)
-          .where('id', '=', id)
-          .where('trangThai', '=', from)
-          .execute();
       });
-    }
-
-    /** The task is saved either way: a notification that fails is logged with the id of the task only. */
-    async function tellAssignee(task: {
-      readonly id: number;
-      readonly to: string;
-      readonly hanXuLy: string | null;
-    }): Promise<void> {
-      if (!app.container.has(notificationServiceToken)) return;
-      try {
-        await notifyTaskAssigned(
-          app.container.resolve(notificationServiceToken),
-          task,
-        );
-      } catch {
-        if (app.container.has(loggingToken))
-          app.container
-            .resolve(loggingToken)
-            .getLogger('edu-viec')
-            .warn(
-              `Task ${task.id} was saved, but its assignee could not be notified.`,
-            );
-      }
     }
 
     /** `id` and `name` of staff accounts: nothing else of a user is read. */
@@ -536,7 +487,7 @@ export default [
         noteAudit(c, 'eduViec', id);
         // Only a task given to somebody else is news to its assignee (E-01 PR2).
         if (forSomebodyElse)
-          await tellAssignee({
+          await tellAssignee(app, {
             id,
             to: assignee,
             hanXuLy: input.hanXuLy ?? null,

@@ -54,6 +54,11 @@ export interface McpToolContext {
   readonly database: DatabaseManager;
   readonly app: McpHostApplication;
   readonly idempotencyPrincipal?: string;
+  /** Names a record a tool changed, for the audit event of the request. Ids only, never content. */
+  readonly noteAuditTarget?: (target: {
+    readonly collection: string;
+    readonly key: string | number;
+  }) => void;
 }
 
 export interface McpToolDefinition<TInput extends z.ZodTypeAny = z.ZodTypeAny> {
