@@ -13,10 +13,14 @@ const env = process.env;
 
 // Only the messages written here are printed. Any other error may quote what it was given.
 class SafeError extends Error {}
+class StateError extends SafeError {}
 
 const reason = (error) => {
   if (error instanceof SafeError) return error.message;
-  const code = error.cause?.code ?? error.code ?? error.name;
+  // A timeout's `code` is a number (23): only a named code says anything.
+  const code =
+    [error.cause?.code, error.code].find((c) => typeof c === 'string') ??
+    error.name;
   return /^\w+$/u.test(code) ? code : 'Error';
 };
 
@@ -79,13 +83,18 @@ async function call(tool, args = {}) {
   return JSON.parse(text);
 }
 
+// A broken file is left as it is for a person to look at.
 function loadState() {
+  const file = need('NOCOEDU_STATE_FILE');
   try {
-    return JSON.parse(readFileSync(need('NOCOEDU_STATE_FILE'), 'utf8'));
+    const state = JSON.parse(readFileSync(file, 'utf8'));
+    if (Array.isArray(state?.handled) && state.told) return state;
   } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    return { handled: [], told: {}, failures: 0 };
+    if (error.code === 'ENOENT') return { handled: [], told: {}, failures: 0 };
   }
+  throw new StateError(
+    'Báo COS: tệp trạng thái (NOCOEDU_STATE_FILE) bị hỏng hoặc không đọc được. Tệp được giữ nguyên, cần người kiểm tra.',
+  );
 }
 
 function saveState(state) {
@@ -104,7 +113,15 @@ function expiryNote(state, now) {
 }
 
 async function check() {
-  const state = loadState();
+  let state;
+  try {
+    state = loadState();
+  } catch (error) {
+    if (!(error instanceof StateError)) throw error;
+    // Printed like the other reports: the scheduled round passes this on.
+    console.log(error.message);
+    return;
+  }
   const now = Date.now();
   const out = [expiryNote(state, now)];
   try {
@@ -170,11 +187,11 @@ async function main([command, ...rest]) {
     const state = loadState();
     state.handled = [...new Set([...state.handled, Number(rest[0])])];
     saveState(state);
-  } else if (command === 'goi' && rest[0]?.startsWith('edu_bot_'))
-    console.log(
-      JSON.stringify(await call(rest[0], parseArgs(rest[1] ?? '{}'))),
-    );
-  else {
+  } else if (command === 'goi' && rest[0]?.startsWith('edu_bot_')) {
+    const answer = await call(rest[0], parseArgs(rest[1] ?? '{}'));
+    // The key never goes to the screen, even when the answer repeats it.
+    console.log(JSON.stringify(answer).replaceAll(readKey(), '***'));
+  } else {
     console.error(
       'Cách dùng: nocoedu.mjs [da-xu-ly <id> | goi <edu_bot_…> [json]]',
     );

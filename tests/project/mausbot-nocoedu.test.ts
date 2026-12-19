@@ -11,17 +11,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const script = path.resolve('tools/mausbot-nocoedu/nocoedu.mjs');
 let status = 200;
 let tasks: { id: number; noiDung: string }[] = [];
+let silent = false;
+let echo: string | undefined;
 // Pages like the real tool: 20 tasks unless asked, 50 at most, `tong` counts them all.
 const server = createServer((request, response) => {
   let body = '';
   request.on('data', (chunk) => (body += String(chunk)));
   request.on('end', () => {
+    if (silent) return;
     const { params } = JSON.parse(body) as {
       params: { arguments: { limit?: number } };
     };
     const limit = Math.min(params.arguments.limit ?? 20, 50);
     const viec = tasks.slice(0, limit);
-    const answer = { ok: true, tong: tasks.length, viec };
+    const answer = { ok: true, tong: tasks.length, viec, echo };
     response.writeHead(status, { 'content-type': 'application/json' });
     response.end(
       JSON.stringify({
@@ -199,5 +202,50 @@ describe('the MausBot side of the NocoEdu link', () => {
     );
     expect(text).toContain('Tham số phải là JSON');
     expect(text).not.toContain('SECRETPART');
+  });
+
+  it('names a timeout, not its number', async () => {
+    silent = true;
+    try {
+      const { goi, report } = await allOutput({ NOCOEDU_TIMEOUT_MS: '300' });
+      expect(goi.text).toContain('Lỗi: TimeoutError');
+      expect(report).toContain('(TimeoutError)');
+    } finally {
+      silent = false;
+    }
+  });
+
+  it('hides the key when an answer to a call by hand repeats it', async () => {
+    echo = 'khoa la khoa-gia, lap lai khoa-gia';
+    try {
+      const text = await run(['goi', 'edu_bot_viec']);
+      expect(text).not.toContain('khoa-gia');
+      expect(text).toContain('khoa la ***, lap lai ***');
+    } finally {
+      echo = undefined;
+    }
+  });
+
+  it.each([
+    ['cut off', '{"handled":['],
+    ['empty object', '{}'],
+    ['null', 'null'],
+  ])(
+    'tells COS about a broken state file and keeps it: %s',
+    async (_, content) => {
+      const state = fresh();
+      await writeFile(state.NOCOEDU_STATE_FILE, content);
+      const report = await run([], state);
+      expect(report).toContain('Báo COS: tệp trạng thái');
+      const marked = await everything(['da-xu-ly', '7'], state);
+      expect(marked.failed).toBe(true);
+      expect(marked.text).toContain('Báo COS: tệp trạng thái');
+      expect(await readFile(state.NOCOEDU_STATE_FILE, 'utf8')).toBe(content);
+    },
+  );
+
+  it('tells COS when the state file cannot be read', async () => {
+    const report = await run([], { NOCOEDU_STATE_FILE: dir });
+    expect(report).toContain('Báo COS: tệp trạng thái');
   });
 });
