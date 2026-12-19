@@ -13,7 +13,12 @@ import { post, todayVn, useRequest } from './kit.js';
 
 interface Assignees {
   readonly giaoChoNguoiKhac: boolean;
-  readonly nguoi: readonly { id: string; ten: string; laToi: boolean }[];
+  readonly nguoi: readonly {
+    id: string;
+    ten: string;
+    laToi: boolean;
+    laTroLy?: boolean;
+  }[];
 }
 
 /**
@@ -69,6 +74,7 @@ function ContactTaskDialog(props: {
   const [deadline, setDeadline] = useState('');
   const choices = people.result.state === 'ready' ? people.result.data : null;
   const me = choices?.nguoi.find((p) => p.laToi);
+  const chosen = choices?.nguoi.find((p) => p.id === (person || me?.id));
 
   return (
     <FormDialog
@@ -86,20 +92,6 @@ function ContactTaskDialog(props: {
         });
       }}
     >
-      <Field
-        id='viec-lh-noi-dung'
-        label={t('edu.viec.form.noiDung')}
-        hint={t('edu.viec.form.noiDungHint')}
-      >
-        <Textarea
-          id='viec-lh-noi-dung'
-          value={content}
-          maxLength={VIEC_TEXT_MAX}
-          // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
-          required
-          onChange={(event) => setContent(event.target.value)}
-        />
-      </Field>
       {choices?.giaoChoNguoiKhac ? (
         <SelectField
           id='viec-lh-nguoi'
@@ -112,6 +104,25 @@ function ContactTaskDialog(props: {
           }))}
         />
       ) : null}
+      <Field
+        id='viec-lh-noi-dung'
+        label={t('edu.viec.form.noiDung')}
+        hint={t(
+          chosen?.laTroLy
+            ? 'edu.viec.lienHe.troLy'
+            : 'edu.viec.form.noiDungHint',
+        )}
+      >
+        <Textarea
+          id='viec-lh-noi-dung'
+          aria-describedby='viec-lh-noi-dung-hint'
+          value={content}
+          maxLength={VIEC_TEXT_MAX}
+          // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
+          required
+          onChange={(event) => setContent(event.target.value)}
+        />
+      </Field>
       <TextField
         id='viec-lh-han'
         label={t('edu.viec.form.han')}

@@ -32,7 +32,11 @@ export function Field({
     <div className='flex flex-col gap-1.5'>
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {hint ? <p className='text-xs text-muted-foreground'>{hint}</p> : null}
+      {hint ? (
+        <p id={`${id}-hint`} className='text-xs text-muted-foreground'>
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -90,7 +94,10 @@ export function SelectField(props: {
         onChange={(event) => props.onChange(event.target.value)}
         className='w-full'
       >
-        {props.allowEmpty || props.value === '' ? (
+        {/* A choice of its own for the empty value ("whole club") is what shows then, not "choose". */}
+        {props.allowEmpty ||
+        (props.value === '' &&
+          !props.options.some((o) => o.value === '' && o.label !== '')) ? (
           <NativeSelectOption value=''>
             {t('edu.common.choose')}
           </NativeSelectOption>
@@ -116,12 +123,21 @@ export function FormDialog(props: {
   readonly submitLabel?: string;
   /** Holds the submit button back, e.g. until the figures to confirm are on screen. */
   readonly submitDisabled?: boolean;
+  /** When this value changes, the refusal of the last attempt is taken off the form. */
+  readonly errorKey?: string;
+  /** The form's own wording for a refusal it knows better than the reason code does. */
+  readonly errorText?: (cause: unknown) => string | undefined;
   readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const message = useErrorMessage();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [errorKey, setErrorKey] = useState(props.errorKey);
+  if (errorKey !== props.errorKey) {
+    setErrorKey(props.errorKey);
+    setError(undefined);
+  }
   const submit = async (): Promise<void> => {
     if (busy || props.submitDisabled) return;
     setBusy(true);
@@ -130,7 +146,7 @@ export function FormDialog(props: {
       await props.onSubmit();
       props.onClose();
     } catch (cause) {
-      setError(message(cause));
+      setError(props.errorText?.(cause) ?? message(cause));
     } finally {
       setBusy(false);
     }

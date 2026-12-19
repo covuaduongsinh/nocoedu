@@ -53,7 +53,7 @@ export const STAFF_SETS = [
 /** The reading set of the AI assistant account (PLAN-DSC-EDU-MAUSBOT-17). Not a staff set. */
 export const BOT_SET = 'edu_bot';
 
-async function activeHolders(
+export async function activeHolders(
   database: DatabaseManager,
   sets: readonly string[],
 ): Promise<string[]> {

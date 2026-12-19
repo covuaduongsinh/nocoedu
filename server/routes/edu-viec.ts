@@ -21,7 +21,7 @@ import {
   VIEC_TEXT_MAX,
   type ViecFilter,
 } from '../../shared/edu-viec.js';
-import { taskAssigneeIds } from '../edu/coach.js';
+import { activeHolders, BOT_SET, taskAssigneeIds } from '../edu/coach.js';
 import { asText } from '../edu/names.js';
 import { chunksOf, readAllRows, readRowsByIds } from '../edu/read-all.js';
 import { todayVn } from '../edu/so-du.js';
@@ -710,21 +710,34 @@ export default [
       needs('edu.viec', 'use'),
       async (c) => {
         const userId = currentUserId(c);
-        const canAssign = Boolean(
-          await optionalPolicy(c, 'edu.viec', 'assign', 'eduViec'),
+        const assignPolicy = await optionalPolicy(
+          c,
+          'edu.viec',
+          'assign',
+          'eduViec',
         );
+        const canAssign = Boolean(assignPolicy);
         const ids = canAssign
           ? [...new Set([userId, ...(await taskAssigneeIds(database))])]
           : [userId];
         const names = await staffNames(ids);
+        // The page warns that what is typed for this account is read by an AI.
+        const bots = new Set(await activeHolders(database, [BOT_SET]));
         return c.json({
           data: {
             giaoChoNguoiKhac: canAssign,
+            // Assigns only within some branches, so a task for somebody else has to name one.
+            // An unrestricted read is `true` (the first Super Admin) or an object with `scope: true`.
+            phaiChonCoSo:
+              assignPolicy !== undefined &&
+              assignPolicy.read !== true &&
+              (assignPolicy.read as { scope?: unknown }).scope !== true,
             nguoi: ids
               .map((id) => ({
                 id,
                 ten: names.get(id) ?? '',
                 laToi: id === userId,
+                laTroLy: bots.has(id),
               }))
               .sort((a, b) =>
                 a.laToi === b.laToi
