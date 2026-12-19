@@ -156,6 +156,12 @@ test('the read tools count by branch and show the bot only its own tasks, with n
   expect(list.map((p) => p.id)).not.toContain(bot.id);
   expect(Object.keys(list[0] ?? {}).sort()).toEqual(['id', 'ten']);
 
+  // A field a tool does not know is refused, not dropped: the same as the write tools.
+  for (const name of TOOLS) {
+    const answer = await botTool(request, bot.secret, name, { coSoId: 1 });
+    expect({ name, ok: answer.ok }).toEqual({ name, ok: false });
+  }
+
   for (const answer of [summary, mine, people]) {
     expect(JSON.stringify(answer)).not.toMatch(
       /Học viên Mẫu|Phụ huynh Mẫu|0900000/u,
