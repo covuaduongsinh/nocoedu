@@ -14,8 +14,12 @@ import {
   EDU_AGENT_SYSTEM_PROMPT,
   EDU_AGENT_TOOLS,
 } from '../edu/agent-tools.js';
+import { registerEduBotTools } from '../edu/bot-tools.js';
 
-/** Registers read-only NocoEdu lookup & reporting tools with both OnlineAgent and MCP Server. */
+/**
+ * Registers read-only NocoEdu lookup & reporting tools with both OnlineAgent and MCP Server, and the tools of the AI
+ * assistant account with the MCP Server only.
+ */
 export default class EduAgentProvider extends ServiceProvider<AppPluginApplication> {
   override readonly name = 'edu-agent';
   private readonly unregisterMcpTools: (() => void)[] = [];
@@ -73,6 +77,7 @@ export default class EduAgentProvider extends ServiceProvider<AppPluginApplicati
           }),
         );
       }
+      this.unregisterMcpTools.push(...registerEduBotTools(mcp));
     }
   }
 
