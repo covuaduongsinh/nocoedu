@@ -333,7 +333,12 @@ describe('tuition page', () => {
 
     await userEvent.clear(search);
     await userEvent.type(search, 'hs8');
-    expect(await screen.findByText('Học viên Mẫu 02')).toBeInTheDocument();
+    // A full code opens its student at once and closes the suggestions, where the name shows only in passing: wait
+    // for the student that is served.
+    expect(
+      await screen.findByRole('heading', { name: 'Học viên Mẫu 02' }),
+    ).toBeInTheDocument();
+    expect(search).toHaveValue('');
     expect(screen.getAllByText('Vượt 2 buổi').length).toBeGreaterThan(0);
   });
 
