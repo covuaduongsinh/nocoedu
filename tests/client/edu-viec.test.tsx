@@ -48,6 +48,7 @@ const task = (patch: Partial<Task>): Task => ({
 let rows: Task[] = [];
 let canAssign = false;
 let refuseCreate = false;
+let mustPickBranch = false;
 const STUDENTS = [
   { id: 5, ma: 'HV005', hoTen: 'Bé Ân Mẫu', coSoId: 3 },
   { id: 6, ma: 'HV006', hoTen: 'Bé Bình Mẫu', coSoId: null },
@@ -68,6 +69,7 @@ const api = vi.fn(({ path }: ApiCall) => {
     return {
       data: {
         giaoChoNguoiKhac: canAssign,
+        phaiChonCoSo: mustPickBranch,
         nguoi: [
           { id: 'u-me', ten: 'HLV Mẫu', laToi: true },
           ...(canAssign
@@ -126,6 +128,7 @@ const reset = (): void => {
   rows = [];
   canAssign = false;
   refuseCreate = false;
+  mustPickBranch = false;
   students = STUDENTS;
   studentRead = 'ok';
 };
@@ -141,12 +144,41 @@ async function openForm(): Promise<HTMLElement> {
 
 const SEARCH = 'Học viên liên quan (gõ tên hoặc mã)';
 const BOT_HINT =
-  'Trợ lý AI sẽ đọc nội dung này. Gắn học viên ở ô "Học viên" thay vì ghi tên. Hạn chế ghi số điện thoại, địa chỉ, chuyện sức khỏe, gia đình.';
+  'Trợ lý AI sẽ đọc nội dung này. Gắn học viên ở ô "Học viên liên quan" thay vì ghi tên. Hạn chế ghi số điện thoại, địa chỉ, chuyện sức khỏe, gia đình.';
 const LINKED_HINT =
   'Trợ lý AI sẽ đọc nội dung này. Học viên đã được gắn, không cần ghi tên. Hạn chế ghi số điện thoại, địa chỉ, chuyện sức khỏe, gia đình.';
 
 describe('the to-do list page', () => {
   beforeEach(reset);
+
+  const branchField = (dialog: HTMLElement) =>
+    within(dialog).getByLabelText<HTMLSelectElement>('Cơ sở');
+  const shownBranch = (dialog: HTMLElement) =>
+    branchField(dialog).selectedOptions[0]?.textContent;
+  const branchNames = (dialog: HTMLElement) =>
+    [...branchField(dialog).options].map((option) => option.textContent);
+
+  it('says "Chung CLB" while no branch is chosen', async () => {
+    canAssign = true;
+    const dialog = await openForm();
+    await waitFor(() =>
+      expect(branchNames(dialog)).toEqual(['Chung CLB', 'Cơ sở Mẫu']),
+    );
+    expect(shownBranch(dialog)).toBe('Chung CLB');
+  });
+
+  it('asks who assigns within their branches to choose, but only for somebody else', async () => {
+    canAssign = true;
+    mustPickBranch = true;
+    const dialog = await openForm();
+    await waitFor(() => expect(shownBranch(dialog)).toBe('Chung CLB'));
+    await userEvent.selectOptions(
+      await within(dialog).findByLabelText('Giao cho'),
+      'u-2',
+    );
+    expect(shownBranch(dialog)).toBe('Chọn…');
+    expect(branchNames(dialog)).toEqual(['Chọn…', 'Cơ sở Mẫu']);
+  });
 
   it('shows the open tasks first, with the counts of every filter, and switches filters', async () => {
     rows = [
@@ -411,7 +443,7 @@ describe('the to-do list page', () => {
     expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
     const branches = within(dialog).getByLabelText<HTMLSelectElement>('Cơ sở');
     await waitFor(() => expect(branches).toHaveFocus());
-    await userEvent.selectOptions(branches, branches.options[2]!);
+    await userEvent.selectOptions(branches, branches.options[1]!);
     expect(within(dialog).queryAllByRole('alert')).toHaveLength(0);
   });
 });

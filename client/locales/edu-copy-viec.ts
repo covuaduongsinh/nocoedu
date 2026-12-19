@@ -92,9 +92,9 @@ export const EDU_VIEC_ROWS: readonly Row[] = [
   ],
   [
     'viec.form.troLy',
-    'Trợ lý AI sẽ đọc nội dung này. Gắn học viên ở ô "Học viên" thay vì ghi tên. Hạn chế ghi số điện thoại, địa chỉ, chuyện sức khỏe, gia đình.',
-    'The AI assistant will read this text. Link the student in the "Student" box instead of writing the name. Avoid phone numbers, addresses, health and family matters.',
-    'AI 助手会阅读此内容。请在“学员”栏关联学员，不要写姓名。尽量不要填写电话号码、地址、健康或家庭情况。',
+    'Trợ lý AI sẽ đọc nội dung này. Gắn học viên ở ô "Học viên liên quan" thay vì ghi tên. Hạn chế ghi số điện thoại, địa chỉ, chuyện sức khỏe, gia đình.',
+    'The AI assistant will read this text. Link the student in the "Related student" box instead of writing the name. Avoid phone numbers, addresses, health and family matters.',
+    'AI 助手会阅读此内容。请在“相关学员”栏关联学员，不要写姓名。尽量不要填写电话号码、地址、健康或家庭情况。',
   ],
   [
     'viec.form.troLyDaGan',

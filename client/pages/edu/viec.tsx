@@ -57,6 +57,7 @@ interface ListAnswer {
 
 interface Assignees {
   readonly giaoChoNguoiKhac: boolean;
+  readonly phaiChonCoSo?: boolean;
   readonly nguoi: readonly {
     id: string;
     ten: string;
@@ -308,7 +309,9 @@ function AddTask(props: {
   const chosen = choices?.nguoi.find((p) => p.id === (person || me?.id));
 
   const linked = props.hocVienId !== undefined || student !== '';
-  // Somebody who assigns only within their branches must say which one.
+  // Somebody who assigns only within their branches must say which one for a task given to somebody else.
+  const mustPickBranch =
+    choices?.phaiChonCoSo === true && chosen !== undefined && !chosen.laToi;
   const needsBranch = (error: unknown): boolean =>
     !branch && (error as { reason?: string }).reason === 'EDU_OUT_OF_SCOPE';
 
@@ -379,7 +382,10 @@ function AddTask(props: {
         value={branch}
         onChange={setBranch}
         options={[
-          { value: '', label: t('edu.viec.form.chung') },
+          // With no choice of its own for the empty value, the field asks to choose one.
+          ...(mustPickBranch
+            ? []
+            : [{ value: '', label: t('edu.viec.form.chung') }]),
           ...(branches.state === 'ready' ? branches.rows : []).map((row) => ({
             value: String(row.id),
             label: text(row.ten),
