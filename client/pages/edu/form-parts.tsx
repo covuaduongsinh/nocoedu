@@ -32,7 +32,11 @@ export function Field({
     <div className='flex flex-col gap-1.5'>
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {hint ? <p className='text-xs text-muted-foreground'>{hint}</p> : null}
+      {hint ? (
+        <p id={`${id}-hint`} className='text-xs text-muted-foreground'>
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -118,6 +122,8 @@ export function FormDialog(props: {
   readonly submitDisabled?: boolean;
   /** When this value changes, the refusal of the last attempt is taken off the form. */
   readonly errorKey?: string;
+  /** The form's own wording for a refusal it knows better than the reason code does. */
+  readonly errorText?: (cause: unknown) => string | undefined;
   readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
@@ -137,7 +143,7 @@ export function FormDialog(props: {
       await props.onSubmit();
       props.onClose();
     } catch (cause) {
-      setError(message(cause));
+      setError(props.errorText?.(cause) ?? message(cause));
     } finally {
       setBusy(false);
     }
