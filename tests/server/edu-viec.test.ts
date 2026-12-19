@@ -176,6 +176,17 @@ test('each person sees their own tasks, a manager those of their branch, the adm
     data: { giaoChoNguoiKhac: boolean; nguoi: { id: string }[] };
   };
   expect(coachChoices.data.giaoChoNguoiKhac).toBe(false);
+  // Only an account that assigns within its branches has to name one when it gives a task to somebody else.
+  const mustPick = async (session: typeof boss.session) =>
+    (
+      (await (await post(session, '/viec/nguoiNhan', {})).json()) as {
+        data: { phaiChonCoSo: boolean };
+      }
+    ).data.phaiChonCoSo;
+  expect(await mustPick(managerA.session)).toBe(true);
+  expect(await mustPick(hlvA.session)).toBe(false);
+  expect(await mustPick(boss.session)).toBe(false);
+  expect(await mustPick(accountant.session)).toBe(false);
   expect(coachChoices.data.nguoi.map((p) => p.id)).toEqual([hlvA.id]);
   const bossChoices = (await (
     await post(boss.session, '/viec/nguoiNhan', {})

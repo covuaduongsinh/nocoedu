@@ -710,9 +710,13 @@ export default [
       needs('edu.viec', 'use'),
       async (c) => {
         const userId = currentUserId(c);
-        const canAssign = Boolean(
-          await optionalPolicy(c, 'edu.viec', 'assign', 'eduViec'),
+        const assignPolicy = await optionalPolicy(
+          c,
+          'edu.viec',
+          'assign',
+          'eduViec',
         );
+        const canAssign = Boolean(assignPolicy);
         const ids = canAssign
           ? [...new Set([userId, ...(await taskAssigneeIds(database))])]
           : [userId];
@@ -722,6 +726,10 @@ export default [
         return c.json({
           data: {
             giaoChoNguoiKhac: canAssign,
+            // Assigns only within some branches, so a task for somebody else has to name one.
+            phaiChonCoSo:
+              assignPolicy !== undefined &&
+              (assignPolicy.read as { scope?: unknown }).scope !== true,
             nguoi: ids
               .map((id) => ({
                 id,

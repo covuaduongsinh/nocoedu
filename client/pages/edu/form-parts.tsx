@@ -94,7 +94,10 @@ export function SelectField(props: {
         onChange={(event) => props.onChange(event.target.value)}
         className='w-full'
       >
-        {props.allowEmpty || props.value === '' ? (
+        {/* A choice of its own for the empty value ("whole club") is what shows then, not "choose". */}
+        {props.allowEmpty ||
+        (props.value === '' &&
+          !props.options.some((o) => o.value === '' && o.label !== '')) ? (
           <NativeSelectOption value=''>
             {t('edu.common.choose')}
           </NativeSelectOption>
