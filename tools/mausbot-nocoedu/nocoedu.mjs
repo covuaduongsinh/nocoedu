@@ -11,32 +11,59 @@ const REMIND_AFTER = 4 * HOUR;
 const MAX_TASKS = 50;
 const env = process.env;
 
+// Only the messages written here are printed. Any other error may quote what it was given.
+class SafeError extends Error {}
+
+const reason = (error) => {
+  if (error instanceof SafeError) return error.message;
+  const code = error.cause?.code ?? error.code ?? error.name;
+  return /^\w+$/u.test(code) ? code : 'Error';
+};
+
 const need = (name) => {
-  if (!env[name]) throw new Error(`Thiếu biến ${name}`);
+  if (!env[name]) throw new SafeError(`Thiếu biến ${name}`);
   return env[name];
 };
 
+function readKey() {
+  const file = need('NOCOEDU_KEY_FILE');
+  let key;
+  try {
+    key = readFileSync(file, 'utf8').trim();
+  } catch {
+    throw new SafeError('Không đọc được tệp khóa (NOCOEDU_KEY_FILE)');
+  }
+  // One line of the characters a key is made of; checked before it goes anywhere.
+  if (!/^[\w.~+/=-]+$/u.test(key)) throw new SafeError('Tệp khóa không hợp lệ');
+  return key;
+}
+
 function endpoint() {
-  const url = new URL(need('NOCOEDU_URL').replace(/\/?$/u, '/mcp'));
+  const address = need('NOCOEDU_URL').replace(/\/?$/u, '/mcp');
+  if (!URL.canParse(address))
+    throw new SafeError('NOCOEDU_URL không phải địa chỉ hợp lệ');
+  const url = new URL(address);
   const local = ['127.0.0.1', 'localhost'].includes(url.hostname);
   if (
     !local &&
     (url.hostname !== 'nocoedu.dsc.edu.vn' || url.protocol !== 'https:')
   )
-    throw new Error('NOCOEDU_URL không phải địa chỉ NocoEdu được phép');
+    throw new SafeError('NOCOEDU_URL không phải địa chỉ NocoEdu được phép');
   return url;
 }
 
 async function call(tool, args = {}) {
-  const res = await fetch(endpoint(), {
+  const url = endpoint();
+  const key = readKey();
+  const res = await fetch(url, {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(Number(env.NOCOEDU_TIMEOUT_MS ?? 30_000)),
     headers: {
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
-      origin: endpoint().origin,
-      'x-api-key': readFileSync(need('NOCOEDU_KEY_FILE'), 'utf8').trim(),
+      origin: url.origin,
+      'x-api-key': key,
     },
     body: JSON.stringify({
       jsonrpc: '2.0',
@@ -45,10 +72,10 @@ async function call(tool, args = {}) {
       params: { name: tool, arguments: args },
     }),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new SafeError(`HTTP ${res.status}`);
   const body = await res.json();
   const text = body.result?.content?.[0]?.text;
-  if (!text?.startsWith('{')) throw new Error('Trả lời không đúng dạng');
+  if (!text?.startsWith('{')) throw new SafeError('Trả lời không đúng dạng');
   return JSON.parse(text);
 }
 
@@ -82,7 +109,10 @@ async function check() {
   const out = [expiryNote(state, now)];
   try {
     const answer = await call('edu_bot_viec', { limit: MAX_TASKS });
-    if (!answer.ok) throw new Error(String(answer.code));
+    if (!answer.ok)
+      throw new SafeError(
+        /^[A-Z_]+$/u.test(answer.code) ? answer.code : 'Bị từ chối',
+      );
     state.failures = 0;
     delete state.failureTold;
     const open = new Set(answer.viec.map((task) => task.id));
@@ -115,12 +145,9 @@ async function check() {
     state.failures += 1;
     if (state.failures >= 2 && now - (state.failureTold ?? 0) >= REMIND_AFTER) {
       state.failureTold = now;
-      // Only a status or code: never the key, never task text.
-      const why = /^(HTTP \d+|[A-Z_]+)$/u.test(error.message)
-        ? error.message
-        : (error.cause?.code ?? error.name);
+      // Never the key, never task text.
       out.push(
-        `Báo COS: mất kết nối NocoEdu ${state.failures} lượt liên tiếp (${why}).`,
+        `Báo COS: mất kết nối NocoEdu ${state.failures} lượt liên tiếp (${reason(error)}).`,
       );
     }
   }
@@ -129,17 +156,35 @@ async function check() {
   if (text) console.log(text);
 }
 
-const [command, ...rest] = process.argv.slice(2);
-if (!command) await check();
-else if (command === 'da-xu-ly' && Number.isInteger(Number(rest[0]))) {
-  const state = loadState();
-  state.handled = [...new Set([...state.handled, Number(rest[0])])];
-  saveState(state);
-} else if (command === 'goi' && rest[0]?.startsWith('edu_bot_'))
-  console.log(JSON.stringify(await call(rest[0], JSON.parse(rest[1] ?? '{}'))));
-else {
-  console.error(
-    'Cách dùng: nocoedu.mjs [da-xu-ly <id> | goi <edu_bot_…> [json]]',
-  );
-  process.exitCode = 2;
+function parseArgs(json) {
+  try {
+    return JSON.parse(json);
+  } catch {
+    throw new SafeError('Tham số phải là JSON');
+  }
+}
+
+async function main([command, ...rest]) {
+  if (!command) await check();
+  else if (command === 'da-xu-ly' && Number.isInteger(Number(rest[0]))) {
+    const state = loadState();
+    state.handled = [...new Set([...state.handled, Number(rest[0])])];
+    saveState(state);
+  } else if (command === 'goi' && rest[0]?.startsWith('edu_bot_'))
+    console.log(
+      JSON.stringify(await call(rest[0], parseArgs(rest[1] ?? '{}'))),
+    );
+  else {
+    console.error(
+      'Cách dùng: nocoedu.mjs [da-xu-ly <id> | goi <edu_bot_…> [json]]',
+    );
+    process.exitCode = 2;
+  }
+}
+
+try {
+  await main(process.argv.slice(2));
+} catch (error) {
+  console.error(`Lỗi: ${reason(error)}`);
+  process.exitCode = 1;
 }

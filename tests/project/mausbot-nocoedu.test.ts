@@ -127,4 +127,77 @@ describe('the MausBot side of the NocoEdu link', () => {
     expect(report).toContain('tổng 60');
     expect(await run([], state)).toBe('');
   });
+
+  // Everything a run leaves behind, whether it succeeds or not.
+  const everything = async (args: string[], more: Record<string, string>) => {
+    try {
+      return { failed: false, text: await run(args, more) };
+    } catch (error) {
+      const { stdout, stderr } = error as { stdout: string; stderr: string };
+      return { failed: true, text: stdout + stderr };
+    }
+  };
+  /** A call by hand, then two scheduled rounds (the second one reports), and the state they leave. */
+  const allOutput = async (more: Record<string, string>) => {
+    const state = fresh();
+    const goi = await everything(['goi', 'edu_bot_viec'], {
+      ...state,
+      ...more,
+    });
+    const first = await everything([], { ...state, ...more });
+    const second = await everything([], { ...state, ...more });
+    const saved = await readFile(state.NOCOEDU_STATE_FILE, 'utf8');
+    return {
+      goi,
+      report: second.text,
+      all: goi.text + first.text + second.text + saved,
+    };
+  };
+
+  it.each([
+    ['two lines', 'SECRETPARTONE\nSECRETPARTTWO\n'],
+    ['odd characters', 'SECRETPARTONE é\u0001 SECRETPARTTWO\n'],
+    ['an empty file', ''],
+  ])('never shows a broken key file: %s', async (_, content) => {
+    const file = path.join(dir, 'broken-key');
+    await writeFile(file, content, { mode: 0o600 });
+    const { goi, report, all } = await allOutput({ NOCOEDU_KEY_FILE: file });
+    expect(all).not.toContain('SECRETPART');
+    expect(goi.failed).toBe(true);
+    expect(goi.text).toContain('Tệp khóa không hợp lệ');
+    expect(report).toContain('(Tệp khóa không hợp lệ)');
+  });
+
+  it.each([
+    [
+      'a missing key file',
+      { NOCOEDU_KEY_FILE: '/khong/co/tep' },
+      'Không đọc được tệp khóa (NOCOEDU_KEY_FILE)',
+    ],
+    [
+      'no key file named',
+      { NOCOEDU_KEY_FILE: '' },
+      'Thiếu biến NOCOEDU_KEY_FILE',
+    ],
+    ['no address', { NOCOEDU_URL: '' }, 'Thiếu biến NOCOEDU_URL'],
+    [
+      'a wrong address',
+      { NOCOEDU_URL: 'sai-dia-chi' },
+      'NOCOEDU_URL không phải địa chỉ hợp lệ',
+    ],
+  ])('names the cause of %s', async (_, more, cause) => {
+    const { goi, report, all } = await allOutput(more);
+    expect(goi.text).toContain(cause);
+    expect(report).toContain(`(${cause})`);
+    expect(all).not.toContain('khoa-gia');
+  });
+
+  it('does not echo arguments that are not JSON', async () => {
+    const { text } = await everything(
+      ['goi', 'edu_bot_viec', '{SECRETPART'],
+      {},
+    );
+    expect(text).toContain('Tham số phải là JSON');
+    expect(text).not.toContain('SECRETPART');
+  });
 });
