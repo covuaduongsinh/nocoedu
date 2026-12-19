@@ -7,11 +7,21 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import { Input } from '#components/ui/input';
+import { Label } from '#components/ui/label';
 import { Textarea } from '#components/ui/textarea';
 
 import { VIEC_FILTERS, VIEC_TEXT_MAX } from '../../../shared/edu-viec.js';
 import { Field, FormDialog, SelectField, TextField } from './form-parts.js';
-import { PAGE_SIZE, post, text, todayVn, useRequest, useRows } from './kit.js';
+import {
+  PAGE_SIZE,
+  post,
+  text,
+  todayVn,
+  useRequest,
+  useRows,
+  type Row,
+} from './kit.js';
 import { Pager } from './list-page.js';
 import { useUrlState } from './url-state.js';
 
@@ -293,10 +303,14 @@ function AddTask(props: {
   const [deadline, setDeadline] = useState('');
   const [cls, setCls] = useState('');
   const [student, setStudent] = useState('');
-  const [needBranch, setNeedBranch] = useState(false);
   const choices = people.result.state === 'ready' ? people.result.data : null;
   const me = choices?.nguoi.find((p) => p.laToi);
   const chosen = choices?.nguoi.find((p) => p.id === (person || me?.id));
+
+  const linked = props.hocVienId !== undefined || student !== '';
+  // Somebody who assigns only within their branches must say which one.
+  const needsBranch = (error: unknown): boolean =>
+    !branch && (error as { reason?: string }).reason === 'EDU_OUT_OF_SCOPE';
 
   return (
     <FormDialog
@@ -305,8 +319,10 @@ function AddTask(props: {
       onClose={props.onClose}
       submitDisabled={content.trim() === ''}
       errorKey={branch}
+      errorText={(error) =>
+        needsBranch(error) ? t('edu.viec.form.chonCoSo') : undefined
+      }
       onSubmit={async () => {
-        setNeedBranch(false);
         try {
           await post(api, '/viec/tao', {
             noiDung: content.trim(),
@@ -317,30 +333,13 @@ function AddTask(props: {
             hocVienId: props.hocVienId ?? (student ? Number(student) : null),
           });
         } catch (error) {
-          // Somebody who assigns only within their branches must say which one.
-          setNeedBranch(
-            !branch &&
-              (error as { reason?: string }).reason === 'EDU_OUT_OF_SCOPE',
-          );
+          if (needsBranch(error))
+            document.getElementById('viec-co-so')?.focus();
           throw error;
         }
         props.onDone();
       }}
     >
-      <Field
-        id='viec-noi-dung'
-        label={t('edu.viec.form.noiDung')}
-        hint={t('edu.viec.form.noiDungHint')}
-      >
-        <Textarea
-          id='viec-noi-dung'
-          value={content}
-          maxLength={VIEC_TEXT_MAX}
-          // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
-          required
-          onChange={(event) => setContent(event.target.value)}
-        />
-      </Field>
       {choices?.giaoChoNguoiKhac ? (
         <SelectField
           id='viec-nguoi'
@@ -353,11 +352,27 @@ function AddTask(props: {
           }))}
         />
       ) : null}
-      {chosen?.laTroLy ? (
-        <p role='note' className='text-sm text-muted-foreground'>
-          {t('edu.viec.form.troLy')}
-        </p>
-      ) : null}
+      <Field
+        id='viec-noi-dung'
+        label={t('edu.viec.form.noiDung')}
+        hint={t(
+          !chosen?.laTroLy
+            ? 'edu.viec.form.noiDungHint'
+            : linked
+              ? 'edu.viec.form.troLyDaGan'
+              : 'edu.viec.form.troLy',
+        )}
+      >
+        <Textarea
+          id='viec-noi-dung'
+          aria-describedby='viec-noi-dung-hint'
+          value={content}
+          maxLength={VIEC_TEXT_MAX}
+          // ui-component-exception: FormDialog's FeedbackForm reads this constraint and shows its failure in the interface language, never the browser's wording
+          required
+          onChange={(event) => setContent(event.target.value)}
+        />
+      </Field>
       <SelectField
         id='viec-co-so'
         label={t('edu.viec.form.coSo')}
@@ -371,11 +386,6 @@ function AddTask(props: {
           })),
         ]}
       />
-      {needBranch && !branch ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {t('edu.viec.form.chonCoSo')}
-        </p>
-      ) : null}
       <TextField
         id='viec-han'
         label={t('edu.viec.form.han')}
@@ -400,7 +410,11 @@ function AddTask(props: {
           {t('edu.viec.form.hocVien', { id: props.hocVienId })}
         </p>
       ) : (
-        <StudentPicker value={student} onChange={setStudent} />
+        <StudentPicker
+          value={student}
+          onChange={setStudent}
+          branches={branches.state === 'ready' ? branches.rows : []}
+        />
       )}
     </FormDialog>
   );
@@ -417,53 +431,115 @@ const fold = (value: string): string =>
     .toLowerCase()
     .trim();
 
-/** Links a student to the task by name or code, so the text of the task need not name them. */
+/**
+ * Links a student to the task by name or code, so the text of the task need not name them. The choice stays until it
+ * is dropped or replaced, and is always written out, so a student nobody can see on the form is never sent.
+ */
 function StudentPicker(props: {
   readonly value: string;
   readonly onChange: (id: string) => void;
+  readonly branches: readonly Row[];
 }): ReactElement {
   const { t } = useTranslation();
-  const students = useRows('hocVien', { newestFirst: true }).loaded;
+  const { loaded: students, reload } = useRows('hocVien', {
+    newestFirst: true,
+  });
   const [search, setSearch] = useState('');
   const rows = students.state === 'ready' ? students.rows : [];
   const wanted = fold(search);
-  const matches = wanted
-    ? rows
-        .filter((row) =>
-          fold(`${text(row.ma)} ${text(row.hoTen)}`).includes(wanted),
-        )
-        .slice(0, MAX_MATCHES)
+  const found = wanted
+    ? rows.filter((row) =>
+        fold(`${text(row.ma)} ${text(row.hoTen)}`).includes(wanted),
+      )
     : [];
+  const matches = found.slice(0, MAX_MATCHES);
+  const chosen = rows.find((row) => String(row.id) === props.value);
+  const name = (row: Row): string => `${text(row.ma)} — ${text(row.hoTen)}`;
+  const branchOf = (row: Row): string =>
+    text(props.branches.find((branch) => branch.id === row.coSoId)?.ten);
+  const toSearch = (): void =>
+    document.getElementById('viec-tim-hoc-vien')?.focus();
+  const pick = (row: Row): void => {
+    props.onChange(String(row.id));
+    setSearch('');
+    toSearch();
+  };
   return (
-    <>
-      <TextField
+    <div className='flex flex-col gap-1.5'>
+      <Label htmlFor='viec-tim-hoc-vien'>{t('edu.viec.form.timHocVien')}</Label>
+      <Input
         id='viec-tim-hoc-vien'
-        label={t('edu.viec.form.timHocVien')}
         value={search}
-        onChange={(next) => {
-          setSearch(next);
-          // A new search drops the choice, so a student that is no longer listed is never sent.
-          props.onChange('');
+        onChange={(event) => setSearch(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return;
+          // Enter here is about the student, never "save the task".
+          event.preventDefault();
+          const [only] = found;
+          if (found.length === 1 && only && !event.nativeEvent.isComposing)
+            pick(only);
         }}
       />
+      {students.state === 'loading' ? (
+        <p role='status' className='text-sm text-muted-foreground'>
+          {t('edu.viec.form.dangTaiHocVien')}
+        </p>
+      ) : null}
+      {students.state === 'error' ? (
+        <div className='flex flex-wrap items-center gap-2'>
+          <p role='status' className='text-sm text-destructive'>
+            {t('edu.viec.form.loiHocVien')}
+          </p>
+          <Button type='button' size='sm' variant='outline' onClick={reload}>
+            {t('edu.viec.form.thuLai')}
+          </Button>
+        </div>
+      ) : null}
       {matches.length > 0 ? (
-        <SelectField
-          id='viec-hoc-vien'
-          label={t('edu.viec.form.chonHocVien')}
-          value={props.value}
-          allowEmpty
-          onChange={props.onChange}
-          options={matches.map((row) => ({
-            value: String(row.id),
-            label: `${text(row.ma)} — ${text(row.hoTen)}`,
-          }))}
-        />
+        <ul className='max-h-48 overflow-y-auto rounded-md border'>
+          {matches.map((row) => (
+            // ui-component-exception: Choices of a search box inside a form dialog, not a record list
+            <li key={String(row.id)}>
+              <Button
+                type='button'
+                variant='ghost'
+                className='h-auto min-h-9 w-full justify-start text-left whitespace-normal'
+                onClick={() => pick(row)}
+              >
+                {branchOf(row) ? `${name(row)} · ${branchOf(row)}` : name(row)}
+              </Button>
+            </li>
+          ))}
+        </ul>
       ) : wanted && students.state === 'ready' ? (
         <p className='text-sm text-muted-foreground'>
           {t('edu.viec.form.khongThayHocVien')}
         </p>
       ) : null}
-    </>
+      {found.length > MAX_MATCHES ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('edu.viec.form.conNuaHocVien')}
+        </p>
+      ) : null}
+      {chosen ? (
+        <div className='flex flex-wrap items-center gap-2'>
+          <p role='status' className='text-sm'>
+            {t('edu.viec.form.daGan', { student: name(chosen) })}
+          </p>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={() => {
+              props.onChange('');
+              toSearch();
+            }}
+          >
+            {t('edu.viec.form.boChon')}
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

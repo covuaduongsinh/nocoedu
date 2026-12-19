@@ -1,3 +1,12 @@
+import { apiClientToken } from '@nocobase/app-client';
+import {
+  AuthenticationProvider,
+  authenticationClientToken,
+} from '@nocobase/app-plugin-authentication/client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+} from '@nocobase/app-plugin-authorization/client';
 import {
   answerApi,
   renderWithApp,
@@ -8,6 +17,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ContactTaskButton } from '../../client/pages/edu/viec-lien-he.js';
 import ViecPage, { type Task } from '../../client/pages/edu/viec.js';
 import viVN from '../../client/locales/vi-VN.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -38,6 +48,13 @@ const task = (patch: Partial<Task>): Task => ({
 let rows: Task[] = [];
 let canAssign = false;
 let refuseCreate = false;
+const STUDENTS = [
+  { id: 5, ma: 'HV005', hoTen: 'Bé Ân Mẫu', coSoId: 3 },
+  { id: 6, ma: 'HV006', hoTen: 'Bé Bình Mẫu', coSoId: null },
+];
+let students: readonly object[] = STUDENTS;
+/** How the next reads of the students go: answered, refused, or never answered. */
+let studentRead: 'ok' | 'fail' | 'wait' = 'ok';
 const api = vi.fn(({ path }: ApiCall) => {
   if (path === 'viec/danhSach')
     return {
@@ -63,13 +80,13 @@ const api = vi.fn(({ path }: ApiCall) => {
       },
     };
   if (path === 'coSo/findMany') return { data: [{ id: 3, ten: 'Cơ sở Mẫu' }] };
-  if (path === 'hocVien/findMany')
-    return {
-      data: [
-        { id: 5, ma: 'HV005', hoTen: 'Bé Ân Mẫu' },
-        { id: 6, ma: 'HV006', hoTen: 'Bé Bình Mẫu' },
-      ],
-    };
+  if (path === 'hocVien/findMany') {
+    if (studentRead === 'fail') return new Response(null, { status: 500 });
+    if (studentRead === 'wait') return new Promise<never>(() => {});
+    return { data: students };
+  }
+  if (path === 'authorization/permissions')
+    return { data: { unrestricted: true, permissions: [] } };
   if (path === 'viec/tao')
     return refuseCreate
       ? Response.json(
@@ -104,13 +121,32 @@ const render = (route = '/viec') =>
     },
   );
 
+const reset = (): void => {
+  api.mockClear();
+  rows = [];
+  canAssign = false;
+  refuseCreate = false;
+  students = STUDENTS;
+  studentRead = 'ok';
+};
+
+/** Opens "Thêm việc" and hands back the dialog. */
+async function openForm(): Promise<HTMLElement> {
+  await render();
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Thêm việc' }),
+  );
+  return screen.findByRole('dialog');
+}
+
+const SEARCH = 'Học viên liên quan (gõ tên hoặc mã)';
+const BOT_HINT =
+  'Trợ lý AI sẽ đọc nội dung này. Gắn học viên ở ô "Học viên" thay vì ghi tên. Hạn chế ghi số điện thoại, địa chỉ, chuyện sức khỏe, gia đình.';
+const LINKED_HINT =
+  'Trợ lý AI sẽ đọc nội dung này. Học viên đã được gắn, không cần ghi tên. Hạn chế ghi số điện thoại, địa chỉ, chuyện sức khỏe, gia đình.';
+
 describe('the to-do list page', () => {
-  beforeEach(() => {
-    api.mockClear();
-    rows = [];
-    canAssign = false;
-    refuseCreate = false;
-  });
+  beforeEach(reset);
 
   it('shows the open tasks first, with the counts of every filter, and switches filters', async () => {
     rows = [
@@ -239,58 +275,185 @@ describe('the to-do list page', () => {
     );
   });
 
-  it('warns when the AI assistant is chosen and picks the student by name or code', async () => {
+  it('shows one hint under the text, the notice for the AI assistant when it is chosen', async () => {
     canAssign = true;
-    await render();
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Thêm việc' }),
-    );
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openForm();
     const person = await within(dialog).findByLabelText('Giao cho');
-    expect(within(dialog).queryByText(/Trợ lý AI sẽ đọc/)).toBeNull();
-    await userEvent.selectOptions(person, 'u-bot');
-    expect(within(dialog).getByText(/Trợ lý AI sẽ đọc/)).toBeInTheDocument();
-
-    await userEvent.type(
-      within(dialog).getByLabelText('Tìm học viên (tên hoặc mã)'),
-      'be an',
+    const content = within(dialog).getByLabelText('Nội dung');
+    // "Giao cho" comes first, so the notice is known before anything is typed.
+    expect(person.compareDocumentPosition(content)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    const found = await within(dialog).findByLabelText('Học viên');
-    expect(within(found).queryByText(/Bình/)).toBeNull();
-    await userEvent.selectOptions(found, '5');
-    await userEvent.type(
-      within(dialog).getByLabelText('Nội dung'),
-      'Nhắc nộp bài',
+    expect(content).toHaveAccessibleDescription(/Tối đa 500 ký tự/);
+    await userEvent.selectOptions(person, 'u-bot');
+    expect(content).toHaveAccessibleDescription(BOT_HINT);
+    expect(within(dialog).queryByText(/Tối đa 500 ký tự/)).toBeNull();
+
+    await userEvent.type(within(dialog).getByLabelText(SEARCH), 'hv005');
+    await userEvent.click(
+      await within(dialog).findByRole('button', { name: /HV005/ }),
+    );
+    expect(content).toHaveAccessibleDescription(LINKED_HINT);
+  });
+
+  it('keeps the form open on Enter in the student box, and takes the only match', async () => {
+    const dialog = await openForm();
+    await userEvent.type(within(dialog).getByLabelText('Nội dung'), 'Nhắc');
+    const search = within(dialog).getByLabelText(SEARCH);
+    // Two matches: Enter does nothing.
+    await userEvent.type(search, 'be{Enter}');
+    expect(within(dialog).queryByText(/Đã gắn/)).toBeNull();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'be an{Enter}');
+    expect(
+      within(dialog).getByText('Đã gắn: HV005 — Bé Ân Mẫu'),
+    ).toBeInTheDocument();
+    expect(calls('viec/tao')).toHaveLength(0);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('picks a student with a click, keeps the choice while typing, and drops it on request', async () => {
+    const dialog = await openForm();
+    await userEvent.type(within(dialog).getByLabelText('Nội dung'), 'Nhắc');
+    const search = within(dialog).getByLabelText(SEARCH);
+    await userEvent.type(search, 'be an');
+    const found = await within(dialog).findByRole('button', {
+      name: 'HV005 — Bé Ân Mẫu · Cơ sở Mẫu',
+    });
+    expect(within(dialog).queryByRole('button', { name: /Bình/ })).toBeNull();
+    await userEvent.click(found);
+    await userEvent.type(search, ' ');
+    expect(
+      within(dialog).getByText('Đã gắn: HV005 — Bé Ân Mẫu'),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Bỏ chọn' }),
+    );
+    expect(within(dialog).queryByText(/Đã gắn/)).toBeNull();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'hv006');
+    await userEvent.click(
+      // No branch on the row: no branch name beside it.
+      within(dialog).getByRole('button', { name: 'HV006 — Bé Bình Mẫu' }),
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
     await waitFor(() =>
-      expect(calls('viec/tao')[0]?.json).toMatchObject({
-        nguoiDuocGiaoId: 'u-bot',
-        hocVienId: 5,
-      }),
+      expect(calls('viec/tao')[0]?.json).toMatchObject({ hocVienId: 6 }),
     );
   });
 
-  it('asks for a branch when giving a task without one is refused', async () => {
+  it('says the students are loading', async () => {
+    studentRead = 'wait';
+    const dialog = await openForm();
+    expect(
+      within(dialog).getByText('Đang tải danh sách học viên…'),
+    ).toBeInTheDocument();
+  });
+
+  it('says the students did not load, lets the task be saved and reads them again', async () => {
+    studentRead = 'fail';
+    const dialog = await openForm();
+    expect(
+      await within(dialog).findByText(
+        'Không tải được danh sách học viên. Bạn vẫn lưu việc được.',
+      ),
+    ).toBeInTheDocument();
+    studentRead = 'ok';
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Thử lại' }),
+    );
+    await userEvent.type(within(dialog).getByLabelText(SEARCH), 'zzz');
+    expect(
+      await within(dialog).findByText(
+        'Không tìm thấy học viên. Thử gõ mã hoặc một phần tên.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: 'Thử lại' }),
+    ).toBeNull();
+    await userEvent.type(within(dialog).getByLabelText('Nội dung'), 'Gọi');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(calls('viec/tao')).toHaveLength(1));
+  });
+
+  it('says when only the first 20 matches are shown', async () => {
+    students = Array.from({ length: 21 }, (_, index) => ({
+      id: index + 1,
+      ma: `HV${100 + index}`,
+      hoTen: 'Bé Mẫu',
+    }));
+    const dialog = await openForm();
+    await userEvent.type(within(dialog).getByLabelText(SEARCH), 'mau');
+    expect(
+      await within(dialog).findByText(
+        'Đang hiện 20 kết quả đầu. Gõ thêm tên hoặc mã.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getAllByRole('button', { name: /Bé Mẫu/ }),
+    ).toHaveLength(20);
+  });
+
+  it('asks for a branch once and moves to the branch box when a task without one is refused', async () => {
     canAssign = true;
     refuseCreate = true;
-    await render();
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Thêm việc' }),
-    );
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openForm();
     await userEvent.selectOptions(
       await within(dialog).findByLabelText('Giao cho'),
       'u-2',
     );
     await userEvent.type(within(dialog).getByLabelText('Nội dung'), 'Gọi');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
-    expect(
-      await within(dialog).findByText(/Hãy chọn cơ sở rồi lưu lại/),
-    ).toBeInTheDocument();
-    expect(within(dialog).getAllByRole('alert')).toHaveLength(2);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Hãy chọn cơ sở bạn quản lý, rồi bấm Lưu.',
+    );
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
     const branches = within(dialog).getByLabelText<HTMLSelectElement>('Cơ sở');
+    await waitFor(() => expect(branches).toHaveFocus());
     await userEvent.selectOptions(branches, branches.options[2]!);
     expect(within(dialog).queryAllByRole('alert')).toHaveLength(0);
+  });
+});
+
+describe('a task from an admissions contact', () => {
+  beforeEach(reset);
+
+  it('puts "Giao cho" first and warns when the AI assistant will read the text', async () => {
+    canAssign = true;
+    await renderWithApp(
+      <AuthenticationProvider>
+        <ContactTaskButton lienHeId={7} />
+      </AuthenticationProvider>,
+      {
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: viVN },
+        fetch: answerApi(api),
+        services: (app) => {
+          app.container.instance(authenticationClientToken, {
+            getSession: async () => ({ data: null }),
+          });
+          app.container.singleton(
+            authorizationClientToken,
+            (resolver) =>
+              new AuthorizationClient(resolver.resolve(apiClientToken)),
+          );
+        },
+      },
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Tạo việc' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const person = await within(dialog).findByLabelText('Giao cho');
+    const content = within(dialog).getByLabelText('Nội dung');
+    expect(person.compareDocumentPosition(content)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(content).toHaveAccessibleDescription(/Tối đa 500 ký tự/);
+    await userEvent.selectOptions(person, 'u-bot');
+    expect(content).toHaveAccessibleDescription(
+      'Trợ lý AI sẽ đọc nội dung này. Đừng ghi tên, số điện thoại, địa chỉ hay chuyện sức khỏe, gia đình nếu không thật cần.',
+    );
   });
 });
